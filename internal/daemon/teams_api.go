@@ -589,9 +589,6 @@ func (c *Client) Meta(ctx context.Context, path string, m core.Meta, undo bool) 
 	if m.Issue != nil {
 		body["issue"] = *m.Issue
 	}
-	if m.Reference != nil {
-		body["reference"] = *m.Reference
-	}
 	return v, c.do(ctx, http.MethodPost, "/api/meta", body, &v)
 }
 

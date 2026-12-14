@@ -26,7 +26,7 @@ func setFlags(fs *flag.FlagSet) map[string]bool {
 }
 
 // cmdMeta is `kalka meta <file> [--parent <id|pin>]… [--no-parent]
-// [--issue <ref>] [--reference <v>] [--undo] [--json]` (spec 6.20): the
+// [--issue <ref>] [--undo] [--json]` (spec 6.20): the
 // kalka_ keys are set through kalka. A team document's change is released
 // at once, by its owner; a Personal document is written. --undo restores
 // keys edited by hand to their released values.
@@ -38,10 +38,9 @@ func cmdMeta(args []string, stdout, stderr io.Writer) int {
 	fs.Var(&parents, "parent", "a parent's kalka_id or a domain pin <team>/<domain>@v<N>; repeat for several")
 	noParent := fs.Bool("no-parent", false, "remove kalka_parent")
 	issue := fs.String("issue", "", "the issue reference <scheme>:<id>; empty removes it")
-	ref := fs.String("reference", "", "the blueprint reference version, kalka-blueprint@v<N>; empty removes it")
 	undo := fs.Bool("undo", false, "restore the kalka_ keys edited by hand to their released values")
 	use := func() int {
-		fmt.Fprintf(stderr, "usage: %s meta <file> [--parent <id|pin>]… [--no-parent] [--issue <ref>] [--reference <v>] [--json]\n       %s meta <file> --undo [--json]\n", name.Binary, name.Binary)
+		fmt.Fprintf(stderr, "usage: %s meta <file> [--parent <id|pin>]… [--no-parent] [--issue <ref>] [--json]\n       %s meta <file> --undo [--json]\n", name.Binary, name.Binary)
 		return exitUsage
 	}
 	pos, err := parseInterspersed(fs, args)
@@ -59,10 +58,7 @@ func cmdMeta(args []string, stdout, stderr io.Writer) int {
 	if set["issue"] {
 		m.Issue = issue
 	}
-	if set["reference"] {
-		m.Reference = ref
-	}
-	if *undo == (m.SetParent || m.Issue != nil || m.Reference != nil) {
+	if *undo == (m.SetParent || m.Issue != nil) {
 		return use()
 	}
 	c, code := daemonFor(*asJSON, stdout, stderr)

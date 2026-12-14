@@ -140,12 +140,3 @@ func TestDomainBlueprintKeywords(t *testing.T) {
 		t.Errorf("domain glossary: %q", got)
 	}
 }
-
-func TestInvariantsSatisfyVerificationHint(t *testing.T) {
-	d, _ := Parse([]byte("---\nkalka_reference: kalka-blueprint@v2\n---\n# R\n\n```invariants\ninvariant I1: a\n```\n"))
-	for _, h := range Hints(d) {
-		if h.Rule == "H003" {
-			t.Error("an invariants block is a verification plan")
-		}
-	}
-}

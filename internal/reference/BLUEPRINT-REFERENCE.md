@@ -1,24 +1,13 @@
 ---
 name: kalka-blueprint
-description: How to write a blueprint (a Markdown implementation plan reviewed with kalka) that agents can act on safely, in the kalka language v2, with plan nodes, goals and domain trees. Use when writing, extending or implementing a blueprint or a plan node, or when recording where an implementation departed from one.
-kalka_reference: kalka-blueprint@v2
+description: How to write a blueprint (a Markdown implementation plan reviewed with kalka) that agents can act on safely, with plan nodes, goals, invariants, traces and domain trees. Use when writing, extending or implementing a blueprint or a plan node, or when recording where an implementation departed from one.
 ---
 
 # Writing blueprints agents can use
 
 A *blueprint* is one Markdown file describing an implementation plan. People and agents write it with their own tools; kalka passes it between teammates for review and collects their comments in a `## Review log` at the end of the file.
 
-This reference describes what a blueprint useful to agents usually contains. It is guidance, not a template you must fill: a short plan for a small change may need two of these sections, and kalka accepts any Markdown. kalka takes meaning only from the frontmatter and from typed blocks (`goals`, `invariants`, `glossary`, `trace`), all written in one line-oriented language, the kalka language v2. The examples come from an invented lending library.
-
-## Opting in
-
-Add one line to the blueprint's frontmatter:
-
-```yaml
-kalka_reference: kalka-blueprint@v2
-```
-
-kalka then shows soft hints, such as "no verification plan" (rules `H001` to `H005`), which anyone can dismiss. Documents without this line get no hints. Hints are information: they never block a sync and never fail `kalka check`.
+This reference describes what a blueprint useful to agents usually contains. It is advice, not a template you must fill: a short plan for a small change may need two of these parts, and kalka accepts any Markdown. kalka takes meaning only from the frontmatter and from typed blocks (`goals`, `invariants`, `glossary`, `trace`), all written in one line-oriented language. Prose is for people: kalka renders it and links the words and references in it, and never reads it as a claim that something is covered or done. The examples come from an invented lending library.
 
 ## Rules for agents working on a blueprint
 
@@ -27,26 +16,29 @@ kalka then shows soft hints, such as "no verification plan" (rules `H001` to `H0
 - **Leave unknown frontmatter alone.** Keys you do not understand belong to someone's pipeline.
 - **Stay inside the scope.** Work that does not fit becomes a seed, not a larger change (see "When to split off a seed").
 - **Do not "clean up" critical sections.** They look wrong on purpose. Read their reasoning first and ask a human.
-- **Ids are permanent.** Comments attach to the ids of steps, invariants and goals; keep them when you change a block.
+- **Names are names.** Comments attach to the names of goals, invariants and steps. Keep a name when you change its text; give a new thing a new name. A name reused for something else reads as a change of the old one.
 - **Start from the context.** `kalka context <file>` prints what the document's work needs: the parent goals it realizes and the goals above them, every invariant that binds it, the domain terms it uses, how current each document is, and what is missing ("not here", who else claims a goal, which goals nothing claims). It leaves out the document's own text: read the document itself. Terms and other goals it left out are named on one line.
 - **Ask, do not guess.** For a term the context names but does not define, run `kalka context <file> --term <name>`; `--full` prints everything on the paths. A gap the context names ("not here", "not looked for") is a gap: do not fill it with an assumption.
 - **When the code and the context disagree,** do not quietly follow either. Domain terms and invariants are binding at the pinned versions; an approved blueprint describes the intended change as of its approval, and the code may have moved since. Record a deviation (`kalka comment <file> --kind deviation --anchor <slug> -m "<what differs>"`) or ask a human.
 
-## The sections
+## What the plan rests on
 
-Use these headings (any level) so that people, agents and kalka's hints find them. Each one says why it helps an agent.
-
-### Domain reference
-
-Which domain document, and which version of it, the plan was written against. Put it in the frontmatter, and repeat it in prose if the plan relies on particular terms:
+Name the domain nodes the plan is written against in the frontmatter, and the issue it answers:
 
 ```yaml
 kalka_parent: team-lending/library.reservations@v1
+kalka_issue: jira:DEV-123
 ```
 
-A top-level blueprint names the domains it rests on in `kalka_parent`; a story names only its epic's `kalka_id` there and takes the epic's domains (naming its own is `P013`). One pin is enough: the domain node names its parent's version, so the plan rests on the whole path from the root domain (`library@v2`) to the node. Write the plan in the glossary's terms. Where the domain lists a word as an alias ("book" for "copy"), use the term: `kalka check` warns about each alias it finds, with the term to write instead (`G020`). Name a domain invariant on the trace step that keeps it, with `guards` (see "Trace blocks").
+A top-level blueprint names the domains it rests on in `kalka_parent`; a story names only its epic's `kalka_id` there and takes the epic's domains (naming its own is `P013`). One pin is enough: the domain node names its parent's version, so the plan rests on the whole path from the root domain (`library@v2`) to the node. Write the plan in the glossary's terms. Where the domain lists a word as an alias ("book" for "copy"), use the term: `kalka check` warns about each alias it finds, with the term to write instead (`G020`).
 
-*Why agents benefit:* the domain documents define the team's words (what a "hold" is, when a copy counts as "returned"). An agent that reads the right versions uses the same names and respects the same invariants as the rest of the code. kalka shows when a newer version changes something the plan uses, so the plan's author can decide whether it matters.
+The part of `kalka_issue` before the colon picks the tracker's plugin (`jira:` for Jira); the rest is the issue's key. One issue per blueprint. kalka shows each reader the issue's title and status through their own plugin and credentials, and never writes them into the file. Once a version is released, the owner can export it to that issue (`kalka export`), which attaches the file and records an `exported` entry; do not write those yourself. `kalka check` warns about a malformed key (`F020`).
+
+*Why agents benefit:* the domain documents define the team's words (what a "hold" is, when a copy counts as "returned"). An agent that reads the right versions uses the same names and respects the same invariants as the rest of the code. When a newer version changes or retires an item the plan uses, kalka lists each one with its text before and after (`R003`), so the plan's author can decide whether it matters.
+
+## The sections
+
+Use these headings (any level) so that people and agents find them. Each one says why it helps an agent. None is required, and kalka does not look for them.
 
 ### Scope
 
@@ -55,28 +47,6 @@ The bounded contexts, modules and interfaces the change is expected to touch, an
 > Touches the `loans` module and a new `holds` module. Does not change the catalogue or the members' web page.
 
 *Why agents benefit:* an explicit boundary lets an agent tell "part of this plan" from "a new idea". When the work turns out to need more, the agent stops and proposes a seed instead of quietly growing the change, which keeps the review the reviewers agreed to.
-
-### Verification plan
-
-Invariants that must hold, as an `invariants` block, and in prose the edge cases and what a human reviewer must specifically check. Write it while planning, not while reviewing.
-
-````markdown
-```invariants
-invariant N1: A copy on hold is never put back on the shelf
-  why the queue head would lose it
-
-invariant N2: A member who cancels a reservation while a hold is created gets no email
-```
-````
-
-- `invariant <id>: <statement>`: the statement is one sentence saying what holds, not what the code does.
-- `why` says why it must hold.
-- The plan's own invariants hold for its work. To say what the plan does to a domain, use a block whose first line is `for <domain node>`: items are named as the node names its own: an invariant with a name the node has changes it (`invariant L3: …`), any other is new, and `retires L5` removes one. `kalka check` labels each item new, changed or retired (`D043`); `retires` outside a `for` block is an error (`I018`). The domain owner adopts these into the next domain version.
-- The plan answers for its own invariants, the ones its trace steps `guards` (a domain's as `<domain>#<id>`, a plan node's above as `parent#<id>`), and its `for` items. Do not list other invariants it only touches.
-- Inherited invariants (from the plan nodes above) may not be loosened or removed: never reuse an inherited id for an invariant of your own (`P023`).
-- In a trace, the steps that keep an invariant true name it with `guards` (see "Trace blocks"). An own invariant no step guards is a gap (`I030`). How an invariant is tested belongs in the tests, not in the block.
-
-*Why agents benefit:* an agent cannot know which properties matter most to the team. A verification plan written up front turns them into tests the agent writes first, and tells the reviewer where to spend their attention instead of rereading everything.
 
 ### Critical sections
 
@@ -108,7 +78,7 @@ kalka comment plan.md --anchor scope --kind deviation \
 
 *Why agents benefit:* the plan stays the agreed reference, and the log says what changed and why. The next agent, or the reviewer, sees both, instead of a plan silently rewritten to match the code.
 
-## Plan nodes and goals
+## Goals
 
 Plans can form a tree. A *plan node* (an epic, say) holds goals and invariants; the blueprints below it hold goals of their own and are what gets implemented. kalka has no level names: one edge, `kalka_parent`, any depth, and one kind of goal at every level. All of it is optional, and a single blueprint may hold goals, invariants and a trace together.
 
@@ -117,8 +87,6 @@ A child names its parent by the parent's `kalka_id`:
 ```yaml
 kalka_parent: 8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11
 ```
-
-In the text a plan node above is always `parent`: `parent#G1` is goal G1 of the nearest plan node above that has one, the parent first, `parent#E1` its invariant E1.
 
 A plan node declares its goals in the domain's business language:
 
@@ -129,23 +97,59 @@ goal G2: A held copy is not lent to anyone else
 ```
 ````
 
-A story holds goals in the same block, each naming the goal it serves with `realizes`. At the bottom, each concrete case is a goal of its own, said as the outcome that is true when it is done; leave the steps (given, when, then) to the test:
+**Leaf goals are the acceptance criteria.** A goal nothing below realizes is where acceptance is said: one concrete case per goal, written as the outcome that is true when it is done. Leave the steps (given, when, then) to the test. A story's goals name the goal they serve with `realizes`:
 
 ````markdown
 ```goals
 goal AC1: When a copy whose title has two open reservations is returned,
     the queue head gets one email and the second member gets nothing
   realizes parent#G1
+goal AC2: A copy returned with no open reservation goes back on the shelf
+  realizes parent#G2
 ```
 ````
 
-- A goal realizes a goal of its own document (`realizes G1`) or of a plan node above (`realizes parent#G1`). It may name several.
-- A goal's state is computed, never written: *claimed* (a goal or a trace step realizes it) or *unclaimed*. kalka does not record whether anything is implemented; the tracker, git and CI do.
-- A team document also has an approval state, computed from its review log: *draft*, *approved vN* or *changed since approved vN*. The owner approves with `kalka approve <file>`; never write it by hand. `kalka context` names each level's state: it says where the review stands, not whether the work is done.
-- An unclaimed goal is a warning (`P030`) where something is meant to realize it: the document has documents below it, or a trace. Warnings never block: a deliberate gap is fine, the line just shows it.
-- In a trace, a step of the first lane names the goal it reaches with `realizes AC1`. One chain then runs from the epic's goal through the goals below it and the steps to code with a `ref`.
+- A goal realizes a goal of its own document (`realizes G1`) or of a plan node above (`realizes parent#G1`: the nearest plan node above with a goal of that name). It may name several. A goal that leads back to itself is an error (`P005`).
+- A goal's state is computed, never written: *claimed* (a goal or a trace step realizes it) or *unclaimed*. kalka cannot tell whether anything is implemented or tested, and never says so; the tracker, git and CI do.
+- An unclaimed goal is a warning (`P030`) only where something is meant to realize it: the document has documents below it, or a trace. In a document with neither, the goals are the acceptance level, and need nothing below them.
+- A team document also has an approval state, computed from its review log: *draft*, *approved vN* or *changed since approved vN*. The owner approves with `kalka approve <file>`; never write it by hand.
+- In a trace, a step of the first lane may name the goal it reaches with `realizes AC1`. One chain then runs from the epic's goal through the goals below it and the steps to code with a `ref`.
 
-*Why agents benefit:* the goals above a blueprint say why it exists and what it must not break, and its own goals say when it is done. An agent that reads `kalka context` before starting works toward the epic's goals instead of only the words of one story, sees which sibling story already claims a goal, and a reviewer sees at once which goal nothing serves yet.
+*Why agents benefit:* the goals above a blueprint say why it exists, and its leaf goals say when it is done. An agent that reads `kalka context` before starting works toward the epic's goals instead of only the words of one story, sees which sibling story already claims a goal, and a reviewer sees at once which goal nothing claims yet.
+
+## Invariants
+
+What must always hold, in an `invariants` block. Write them while planning, not while reviewing.
+
+````markdown
+```invariants
+invariant N1: A copy on hold is never put back on the shelf
+  why the queue head would lose it
+
+invariant N2: A member who cancels a reservation while a hold is created gets no email
+```
+````
+
+- `invariant <name>: <statement>`: one sentence saying what holds, not what the code does or how it is tested. `why` says why it must hold.
+- The plan answers for its own invariants, for the ones its trace steps `guards` (a domain's as `<domain>#<name>`, a plan node's above as `parent#<name>`), and for its `for` items. Do not list other invariants it only touches.
+- In a trace, the step that keeps an invariant true names it with `guards`, in the lowest lane that shows it. With a trace, an own invariant no step guards is a gap (`I030`). How an invariant is tested belongs in the tests.
+- Inherited invariants (from the plan nodes above) may not be loosened or removed: do not give an invariant of your own the name of an inherited one (`P023`).
+
+*Why agents benefit:* an agent cannot know which properties matter most to the team. Invariants written up front become the tests the agent writes first, and tell the reviewer where to spend their attention instead of rereading everything.
+
+**What the plan does to a domain.** The plan's own invariants and terms hold for its work and end with it. To change a domain, write a block whose first line is `for <domain node>`, and name items as the node names its own: an item with a name the node has changes it, any other is new, and `retires` removes one, an invariant by its name, a term by its name.
+
+````markdown
+```invariants
+for library.loans
+
+invariant N1: Online and desk renewals give the same due date
+invariant L3: A loan is renewed at most three times
+retires L5
+```
+````
+
+`kalka check` labels each item with what it does to the node at the pinned version (`D043`): new, changes it (with the text it has now), or retires it (with the text it removes). Read the labels: a name you meant as new that the node already has is a change. `retires` outside a `for` block is an error (`I018`). Approving the blueprint proposes the items to the node's owner, who adopts or declines each; `A001`–`A004` say what became of each item. An adopted item keeps the plan's name unless the owner gives another. Once it is released, reference it in the domain rather than copying it. A `for` block may name a new child of a node on the path, `for library.renewals`: approving asks the owners of the team it would live in to found it.
 
 ## The kalka language
 
@@ -153,29 +157,18 @@ Every typed block is written in one line-oriented language, readable as plain te
 
 - A header line starts in column 0: an item `<keyword> <name>: <text>` (`step B1: A member returns a copy`), or a section `<keyword> <text>` (`lane business`).
 - An attribute line is indented by exactly two spaces: `<keyword> <value>`. There is no third level.
-- One line is one value. A list is a repeated keyword (`alias patron`, then `alias reader`). There is no line continuation and no `and`.
+- A line indented by four spaces continues the text above it, joined with one space. A list is a repeated keyword (`alias patron`, then `alias reader`); there is no `and`.
 - Keywords are lower case, singular and whole words (`goal`, `realizes`), and come only at the start of a line. Never put a colon after a keyword: `why because`, not `why: because`.
 - Free text may hold commas, colons and quotes; nothing needs escaping or quoting.
-- Ids (`invariant`, `goal`, `step`) start with a letter and use letters, digits, `-` and `_`, at most 32 characters. A `term` name may hold spaces and ends at the first `: `.
-- References: `<id>` within the document, `parent#<id>` for the parent plan node, `<domain>#<id>` for a domain node (`library.reservations#R1`).
+- Names (`goal`, `invariant`, `step`) start with a letter and use letters, digits, `-` and `_`, at most 32 characters. A `term` may hold spaces and ends at the first `: `. Goals, invariants, steps and terms share one set of names in a document (`S033`).
+- References: `<name>` within the document, `parent#<name>` for the nearest plan node above with that name, `<domain>#<name>` for a domain node (`library.reservations#R1`). Every reference, in a block or in prose, shows the item's text, where it comes from and its state on hover, and goes there on a click.
 - No tabs and no comments: say it in the prose around the block. A keyword of your own starts with `x-` and is ignored.
-- Do not drift into familiar formats: no `Scenario:` or `Given` (Gherkin), no `- id:` or `lanes:` (YAML). `kalka check` reports them with the v2 form to write (`S010`).
-
-## The issue it addresses
-
-When the plan is written for an issue in the team's tracker and you know its key, put it in the frontmatter while planning:
-
-```yaml
-kalka_issue: jira:DEV-123
-```
-
-The part before the colon picks the tracker's plugin (`jira:` for Jira); the rest is the issue's key. One issue per blueprint. kalka shows each reader the issue's title and status through their own plugin and credentials, and never writes them into the file. Once a version is released, the owner can export it to that issue (`kalka export`), which attaches the file and records an `exported` entry. Do not write `exported` entries yourself. `kalka check` warns about a malformed key (`F020`).
-
-Why it helps: the issue holds the request and the discussion the plan answers. Linking it lets people find the plan from the work item, and lets kalka group plans by epic or status.
+- The fence names the block and nothing else: `goals`, not `goals v2`.
+- Do not drift into familiar formats: no `Scenario:` or `Given` (Gherkin), no `- id:` or `lanes:` (YAML). `kalka check` reports them with the form to write (`S010`).
 
 ## Trace blocks
 
-A trace block shows one process at one or more levels (lanes), most abstract first, and links the levels. kalka draws it and lists where the levels differ. Write one when a plan describes a pipeline or algorithm in words and the reader needs to find it in the code.
+A trace block shows one process at one or more levels (lanes), most abstract first, and links the levels. kalka draws it and, with two lanes or more, lists where the levels differ. Write one when a plan describes a pipeline or algorithm in words and the reader needs to find it in the code.
 
 *Why agents benefit:* the next agent finds the code for each step of the plan without searching, and the reviewer sees at once which code steps the plan never mentioned.
 
@@ -203,8 +196,8 @@ step C2: Send the hold email
 **Format**
 
 - Fence the block as `trace`.
-- A `lane <name>` line opens each lane, most abstract first; the steps of a lane follow it, in the order things happen.
-- `step <id>: <text>` is one step; its attributes are indented below it: `next`, `back`, `realizes`, `ref`, `guards`, `why`, `change`. Do not invent other keywords; one of your own must start with `x-`.
+- A `lane <name>` line opens each lane, most abstract first; the steps of a lane follow it, in the order things happen. One lane is enough when there is one level to show.
+- `step <name>: <text>` is one step; its attributes are indented below it: `next`, `back`, `realizes`, `ref`, `guards`, `why`, `change`. Do not invent other keywords; one of your own must start with `x-`.
 
 **Content**
 
@@ -212,7 +205,7 @@ step C2: Send the hold email
 - The step's text is one short line saying what happens. Keep it under 100 characters.
 - Describe the code as it is, including the steps nobody asked for: guards, retries, caches, batching, clean-up. Do not leave a code step out to make the lanes match, and do not add `realizes` to a step that implements nothing above it. The differences are what the reviewer needs.
 - A step that realizes nothing gets a `why`.
-- Every step in the bottom lane gets a `ref` to the lines it describes, unless it is `change new`.
+- Every step in the bottom lane gets a `ref` to the lines it describes, unless it is `change new`. A reference no plugin could resolve is listed as *unresolved*.
 - `next` names what follows in the same lane, one per line. For a branch, add a label after `: ` saying when each edge is taken:
 
   ```text
@@ -222,19 +215,19 @@ step C2: Send the hold email
 
 - A loop or retry is a `back` on the step where the flow returns, with a label saying when: `back C1: while pages remain`. `next` must never lead back to an earlier step.
 - `realizes` names steps in lanes above. In three lanes, link each step to the lane directly above where you can; do not also link it to the top lane.
-- A step of the top lane that reaches a goal of the document names it with `realizes`.
-- A step that keeps an invariant true names it with `guards`: the document's own by id, the parent plan node's as `parent#<id>`, a domain's as `<domain>#<id>`. Put it on the step where the property is enforced, in the lowest lane that shows it.
+- A step of the top lane that reaches a goal names it with `realizes`.
+- A step that keeps an invariant true names it with `guards`: the document's own by name, a plan node's above as `parent#<name>`, a domain's as `<domain>#<name>`. Put it on the step where the property is enforced, in the lowest lane that shows it.
 - When the trace describes a plan, mark what the plan does: `change new`, `change modified` or `change removed`. Leave unchanged steps unmarked. Keep removed steps in the flow where they are today.
 - Aim for 20 steps or fewer in a block; 40 is the limit. For a larger process, put an overview block under one heading and one block per phase under its own heading, and repeat the last step of a phase as the first step of the next.
 
-**Ids are permanent**
+**Names**
 
-Reviewers' comments are attached to step ids. When you change an existing trace:
+Reviewers' comments are attached to step names. When you change an existing trace:
 
-- read the existing block first and keep the id of every step that is still the same step, even if its text changes or it moves;
-- give a new step an id that was never used in that block; do not renumber the others to make room;
-- never give a deleted step's id to a different step;
-- use a different prefix per lane and per block under the same heading (`B1…`, `C1…`), so that two blocks never share an id.
+- read the existing block first and keep the name of every step that is still the same step, even if its text changes or it moves;
+- give a new step a name not used in the document; do not renumber the others to make room;
+- do not give a deleted step's name to a different step: a comment on the old one would read as a comment on the new;
+- use a different prefix per lane and per block (`B1…`, `C1…`): steps share the document's one set of names.
 
 **Check**
 
@@ -244,7 +237,7 @@ Renaming the heading above a block detaches the comments on its steps, as it doe
 
 ## Domain documents
 
-A domain document (`kalka_kind: domain`) holds a team's shared language and what must always hold. Blueprints rest on one released version of it, named in their `kalka_parent: <team>/<domain>@v<N>`, and kalka links their text against that version.
+A domain document (`kalka_kind: domain`) holds a team's shared language and what must always hold. Blueprints rest on one released version of it, named in their `kalka_parent: <team>/<domain>@v<N>`, and kalka links their text against that version. A domain document says what holds, in the domain's words; it points at no code (a step `ref` in it is `D050`). Code references belong to the blueprints, which pin the commit they were written against.
 
 **The domain tree.** Domains form a tree: a root domain, its subdomains, theirs and so on. The tree may span teams: a product team's subdomain can pin a domain team's node, `kalka_parent: platform/library@v2`. Where nodes of two teams on your paths share a name, write references with the team, `platform/library#L1` (`D022`). A name is a path, `library.reservations`, and starts with its parent's name. A subdomain pins its parent's version:
 
@@ -254,7 +247,7 @@ kalka_domain: library.reservations
 kalka_parent: team-lending/library@v2
 ```
 
-A new parent version bumps nothing below it: the subdomain shows "parent newer" (`D030`) until its owner moves the pin. A subdomain only adds words and invariants; redefining an inherited term is an error (`D010`). To narrow an inherited term, write an invariant that says so in the inherited words; the term's hover lists it:
+A subdomain's text is linked against its whole path, so it writes in its parent's words. A new parent version bumps nothing below it: the subdomain shows "parent newer" (`D030`) until its owner moves the pin. A subdomain only adds words and invariants; redefining an inherited term is an error (`D010`). To narrow an inherited term, write an invariant that says so in the inherited words; the term's hover lists the invariants that mention it:
 
 ````markdown
 ```invariants
@@ -283,10 +276,11 @@ term queue head: The member whose reservation is first in the queue
 - `term <word>: <definition>`: the word the team uses, and one sentence a reader sees on hover. `form` lines are other forms of the same word (plurals); `alias` lines are words people also use that the plan should not (each use is a warning). `see` names related terms of the same glossary or of a domain above it.
 - A word names one entry: the same term, form or alias in two entries is an error.
 - Matching ignores case and works on whole words; a term interrupted by markup does not match. Code, link targets and the frontmatter are never matched.
+- To rename a term, write the new term in a `for` block, give the old word as an `alias` if people should stop using it, and `retires` the old term.
 
-**A plan's own words.** A blueprint may define its own words in a `glossary` block, and its own invariants in an `invariants` block. kalka links and checks the plan against them together with its domain path's; they only add, so redefining a word of the path is an error (`D010`). To change or add a domain word, write it in a `for <domain node>` block (`retires <term>` removes one, by its name). Approving the blueprint proposes those items to the node's owner, who adopts or declines each; `A001`–`A004` say what became of each item. Once an item is adopted and released, reference it in the domain (`A001` names it) rather than copying it. A `for` block may name a new child of a node on the path, `for library.renewals`: approving asks the owners of the team it would live in to found it.
+**A plan's own words.** A blueprint may define its own words in a `glossary` block. kalka links and checks the plan against them together with its domain path's; they only add, so redefining a word of the path is an error (`D010`). To change or add a domain word, write it in a `for <domain node>` block, as for invariants.
 
-**Invariants.** List them in an `invariants` block, as in a plan but without `for` or `retires`. Ids are referenced from blueprints as `<domain>#<id>`; never reuse the id of a removed invariant for a different one. When the owner releases a version that removes an invariant or adds an alias, kalka lists the held blueprints that rely on it.
+**Invariants.** List them in an `invariants` block, as in a plan but without `for` or `retires`. Blueprints reference them as `<domain>#<name>`. When the owner releases a version that changes or retires an invariant or adds an alias, kalka lists the held blueprints that rely on it.
 
 ## When to split off a seed
 
@@ -482,17 +476,6 @@ The exit code is 0 when there is nothing to fix, 1 for errors, 2 for warnings on
 | `R010` | warning | **Reference does not resolve.** With --with-plugins: a trace `ref` has no plugin or does not resolve. |
 | `R011` | warning | **Referenced lines changed.** With --with-plugins: a plugin warns about a reference, for example that its lines changed since the plan was written. |
 
-#### Hints (H)
-
-| Rule | Severity | What it means |
-|---|---|---|
-| `H001` | info | **No domain reference.** An opted-in blueprint names no domain version: no domain pin or epic in `kalka_parent:` and no "Domain reference" section. |
-| `H002` | info | **No scope.** An opted-in blueprint has no "Scope" section. |
-| `H003` | info | **No verification plan.** An opted-in blueprint has neither an invariants block nor a "Verification plan" section. |
-| `H004` | info | **No critical sections.** An opted-in blueprint has no "Critical sections" section. |
-| `H005` | info | **No operations.** An opted-in blueprint has no "Operations" section. |
-| `H010` | info | **Unknown blueprint reference version.** The document follows a version of the blueprint reference this kalka does not know; no hints are given. |
-
 <!-- /rules -->
 
 ## A skeleton
@@ -500,8 +483,6 @@ The exit code is 0 when there is nothing to fix, 1 for errors, 2 for warnings on
 ````markdown
 ---
 kalka_owner: dana@example.org
-kalka_reference: kalka-blueprint@v2
-kalka_parent: team-lending/library.reservations@v1
 kalka_parent: 8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11
 kalka_issue: jira:DEV-123
 ---
@@ -518,7 +499,6 @@ goal AC1: …
 ```
 
 ## Plan
-## Verification plan
 
 ```invariants
 invariant N1: …
@@ -528,4 +508,4 @@ invariant N1: …
 ## Operations
 ````
 
-The review log is added by kalka when the first comment arrives.
+A story under an epic names the epic in `kalka_parent`, as here; a top-level blueprint names its domain pins there instead. The review log is added by kalka when the first comment arrives.

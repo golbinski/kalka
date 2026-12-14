@@ -54,7 +54,6 @@ func TestCheckExitCodesByFile(t *testing.T) {
 		want int
 	}{
 		{[]string{f("clean.md")}, checkClean},
-		{[]string{f("hints.md"), "--domain", corpus}, checkClean}, // information only
 		{[]string{f("missing-domain.md"), "--domain", corpus}, checkClean},
 		{[]string{f("errors.md")}, checkErrors},
 		{[]string{f("warnings.md")}, checkWarnings},
@@ -77,7 +76,7 @@ func TestCheckExitCodesByFile(t *testing.T) {
 // Without --domain and with no folder set up, the domain rules say they
 // could not check.
 func TestCheckWithoutDomain(t *testing.T) {
-	_, out, _ := runCLI("check", "--verbose", filepath.Join(corpus, "hints.md"))
+	_, out, _ := runCLI("check", "--verbose", filepath.Join(corpus, "typed.md"))
 	if !strings.Contains(out, "[R001]") || !strings.Contains(out, "no document of domain lending/loans") {
 		t.Fatalf("%s", out)
 	}
@@ -108,7 +107,7 @@ func TestCheckFolders(t *testing.T) {
 	for _, f := range res.Files {
 		names = append(names, filepath.Base(f.File))
 	}
-	if got := strings.Join(names, " "); got != "clean.md errors.md hints.md lending-loans-domain.md lending-loans-domain@v1.md missing-domain.md typed.md warnings.md" {
+	if got := strings.Join(names, " "); got != "clean.md errors.md lending-loans-domain.md lending-loans-domain@v1.md missing-domain.md typed.md warnings.md" {
 		t.Fatalf("files %s", got)
 	}
 }

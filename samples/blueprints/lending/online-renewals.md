@@ -2,7 +2,6 @@
 kalka_id: a62e0f14-9b3c-4d71-8f25-1c0e7b94d6a8
 kalka_team: lending
 kalka_owner: olga@example.org
-kalka_reference: kalka-blueprint@v2
 kalka_parent: lending/loans@v1
 ---
 
@@ -43,7 +42,7 @@ step C2: renew() writes the new due date and an audit line in one transaction
   guards N3
 ```
 
-## Verification plan
+## Invariants
 
 ```invariants
 for loans
@@ -71,9 +70,9 @@ Watch the refusal rate in the first week: a sudden rise means the hold check rea
 
 ## Review log
 
-### release · olga@example.org · 2026-11-12T10:00:00Z · § · rev:1449ff9a · id:27671138c98491e52d77d671c3aa5538 · sig:VFGmP0ln6fKRxXXYWEmIBpeeiiL-xzT6tmGUr0vt6Pr40AKjPVmbwAcIPu-oT9Lhb6CxA6xEzM6U0cnMM9wUBw
-v1 · plan:d55bcf05c2934b4eda08a91d7538efb80c9b265d7c43d444612b7a6dd2ad307b · owner:olga@example.org
+### release · olga@example.org · 2026-11-12T10:00:00Z · § · rev:232d96d1 · id:1108062c8c32ee9acf9f3bdb6549a37d · sig:sRqFjQA8_ZBKZoCuWntbn_pn87OZRQYTeDnuUo5SkhkkzxYyLHKBJA0uYPEBH4276yoLdZi4lw5auZsh-w1YAA
+v1 · plan:ab1f8ab2cba20834566963c03ff18c43203041e13567015258f2ed4fd7cc49da · owner:olga@example.org
 
-### approved · olga@example.org · 2026-11-13T15:00:00Z · § · rev:1449ff9a · id:21e21477186ac7811026916965d22acc · sig:60xMzM34KFyonZL33FxLd_7TelSIChzfahaz_EbcajFLTCHrh0DGq6jrUY1SKszlA8nfCF77Lacbax3qncpqDg
-approved: v1 · plan:d55bcf05c2934b4eda08a91d7538efb80c9b265d7c43d444612b7a6dd2ad307b
+### approved · olga@example.org · 2026-11-13T15:00:00Z · § · rev:232d96d1 · id:59a1d5726f43cae912fa297b59cf8675 · sig:f3v4ipE9ova2qESfXSn37FSibCWWZLneVSavdqbzPovuNys-q3_nyhcDfwbS9tQjZz1H6D6qf514p-lnK-_ZAg
+approved: v1 · plan:ab1f8ab2cba20834566963c03ff18c43203041e13567015258f2ed4fd7cc49da
 Reviewed with the desk staff.

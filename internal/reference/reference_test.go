@@ -7,10 +7,7 @@ import (
 	bp "github.com/golbinski/kalka/internal/blueprint"
 )
 
-func TestVersionAndShape(t *testing.T) {
-	if Version != bp.HintsVersion || declared() != Version {
-		t.Fatalf("versions: package %s, hints %s, file %s", Version, bp.HintsVersion, declared())
-	}
+func TestShape(t *testing.T) {
 	// Usable as an agent skill file: frontmatter with name and description.
 	d, err := bp.Parse(Bytes())
 	if err != nil || d.HasErrors() {
@@ -21,8 +18,8 @@ func TestVersionAndShape(t *testing.T) {
 			t.Fatalf("frontmatter %s missing", k)
 		}
 	}
-	// The six recommended sections, in order; trace blocks are explained
-	// in a part of their own.
+	// The four sections, in order; goals, invariants and traces are
+	// explained in parts of their own.
 	var heads []string
 	in := false
 	for _, h := range d.Headings() {
@@ -33,8 +30,7 @@ func TestVersionAndShape(t *testing.T) {
 			heads = append(heads, h.Text)
 		}
 	}
-	want := "Domain reference,Scope,Verification plan,Critical sections,Operations,Deviation log"
-	if strings.Join(heads, ",") != want {
+	if want := "Scope,Critical sections,Operations,Deviation log"; strings.Join(heads, ",") != want {
 		t.Fatalf("sections %v", heads)
 	}
 	if n := strings.Count(string(Bytes()), "*Why agents benefit:*"); n != 8 {

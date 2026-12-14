@@ -8,23 +8,22 @@ import { TraceInline } from './Trace'
 import { groupEntries, oldThread, thread, versionAt } from './entries'
 import { attestedBadge, shortName } from './scope'
 import { DiagnosticsPanel } from './Diagnostics'
-import { hintsOf } from './diag'
 import { DocHeader } from './DocHeader'
 import { GoalsBlock } from './Goals'
-import { GlossaryBlock, InvariantBlock, InvariantsPanel, LinkContext, linkerOf, showInvariant, TermsPanel, useLink } from './Aids'
+import { GlossaryBlock, InvariantBlock, InvariantsPanel, LinkContext, linkerOf, showItem, TermsPanel, useLink } from './Aids'
 import { docHref, localTime, plural } from './util'
 
 export function Markdown({ src, className }: { src: string; className?: string }) {
   // render() escapes raw HTML and filters links (markdown.ts), so its output
   // is safe to insert.
-  // Comments link invariant ids, not terms (spec 6.16).
+  // Comments link item references, not terms (spec 6.16).
   const link = useLink()
-  const html = useMemo(() => render(src, link && { invariants: link.invariants }), [src, link])
+  const html = useMemo(() => render(src, link && { items: link.items }), [src, link])
   return <div className={'md ' + (className ?? '')} dangerouslySetInnerHTML={{ __html: html }} />
 }
 
-// Hint dismissals are per viewer and per document, kept in localStorage
-// (which may be missing or throw: then hints simply come back).
+// Notice dismissals are per viewer and per document, kept in localStorage
+// (which may be missing or throw: then the notice simply comes back).
 const hintKey = (id: string, code: string) => `kalka.hint-dismissed.${id}.${code}`
 
 function hintDismissed(id: string, code: string): boolean {
@@ -42,41 +41,6 @@ function setHintDismissed(id: string, code: string, on: boolean) {
   } catch {
     /* not persisted */
   }
-}
-
-export function HintStrip({ doc }: { doc: Doc }) {
-  const id = doc.kalka_id || doc.rel
-  const [, bump] = useState(0)
-  const [showAll, setShowAll] = useState(false)
-  const hints = hintsOf(doc)
-  if (hints.length === 0) return null
-  const dismissed = hints.filter((h) => hintDismissed(id, h.rule))
-  const shown = showAll ? hints : hints.filter((h) => !hintDismissed(id, h.rule))
-  const toggle = (code: string, on: boolean) => {
-    setHintDismissed(id, code, on)
-    bump((n) => n + 1)
-  }
-  return (
-    <div className="hints" aria-label="Blueprint reference hints">
-      {shown.map((h) => {
-        const off = hintDismissed(id, h.rule)
-        return (
-          <div key={h.rule} className={'hint' + (off ? ' off' : '')}>
-            <span className="hint-label">hint</span>
-            <span className="hint-text">{h.message}</span>
-            <button type="button" className="link" onClick={() => toggle(h.rule, !off)}>
-              {off ? 'Restore' : 'Dismiss'}
-            </button>
-          </div>
-        )
-      })}
-      {dismissed.length > 0 && (
-        <button type="button" className="link hint-more" onClick={() => setShowAll(!showAll)}>
-          {showAll ? 'Hide dismissed hints' : `Show dismissed hints (${dismissed.length})`}
-        </button>
-      )}
-    </div>
-  )
 }
 
 // SeedStrip heads a seed (spec 6.11): where it came from (the parent whose
@@ -546,11 +510,11 @@ export function Review({
 
   const { bySlug, general, orphaned, replies, byId } = useMemo(() => groupEntries(doc), [doc])
   const link = useMemo(() => linkerOf(doc), [doc])
-  // A linked invariant id goes to its card, by click or keyboard.
-  const followInvariant = (e: React.MouseEvent | React.KeyboardEvent) => {
+  // A linked reference goes to its item, by click or keyboard.
+  const followItem = (e: React.MouseEvent | React.KeyboardEvent) => {
     if ('key' in e && e.key !== 'Enter') return
-    const el = (e.target as HTMLElement).closest('[data-inv]')
-    if (el) showInvariant(el.getAttribute('data-inv') ?? '')
+    const el = (e.target as HTMLElement).closest('[data-item]')
+    if (el) showItem(el.getAttribute('data-item') ?? '', link)
   }
 
   // Scroll to a section or entry named in the location, once.
@@ -638,13 +602,12 @@ export function Review({
 
   return (
     <LinkContext.Provider value={link}>
-    <div className="review-wrap" onClick={followInvariant} onKeyDown={followInvariant}>
+    <div className="review-wrap" onClick={followItem} onKeyDown={followItem}>
       <Outline doc={doc} bySlug={bySlug} replies={replies} general={general.length} orphaned={orphaned.length} />
     <RefLayer doc={doc} className="review">
       <DocHeader doc={doc} reload={reload} onSeed={onSeed && (() => onSeed())} onPublish={onPublish} />
       <DomainRefStrip doc={doc} />
       <SeedStrip doc={doc} reload={reload} />
-      <HintStrip doc={doc} />
       <DiagnosticsPanel doc={doc} />
       <InvariantsPanel doc={doc} />
       <TermsPanel doc={doc} />

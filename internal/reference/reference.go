@@ -5,12 +5,11 @@ package reference
 
 import (
 	_ "embed"
-	"strings"
 )
 
-// Version is the reference version documents opt into with
-// `kalka_reference: <Version>` in their frontmatter.
-const Version = "kalka-blueprint@v2"
+// Version names this text of the reference, as `kalka reference
+// version` and `kalka version` print it.
+const Version = "kalka-blueprint@v3"
 
 // FileName is the name the reference is exported under.
 const FileName = "BLUEPRINT-REFERENCE.md"
@@ -20,14 +19,3 @@ var text string
 
 // Bytes returns the embedded reference.
 func Bytes() []byte { return []byte(text) }
-
-// declared is the version the embedded file states in its frontmatter;
-// a test keeps it equal to Version.
-func declared() string {
-	for _, line := range strings.Split(text, "\n") {
-		if v, ok := strings.CutPrefix(line, "kalka_reference: "); ok {
-			return strings.TrimSpace(v)
-		}
-	}
-	return ""
-}

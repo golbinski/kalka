@@ -1,5 +1,4 @@
 ---
-kalka_reference: kalka-blueprint@v2
 kalka_parent: packaging/release@v1
 repo: golbinski/kalka-blueprint-sharing
 base_sha: 8d56d5b47dbb7bfe0316f8b128fa1b8ed658c160
@@ -51,7 +50,7 @@ step C3: Refuse a release without the icon
   why a build that lost the resources would ship with the default icon unnoticed
 ```
 
-## Verification plan
+## Invariants
 
 ```invariants
 invariant A1: The icon group with the lowest id in kalka-desktop.exe is the app icon

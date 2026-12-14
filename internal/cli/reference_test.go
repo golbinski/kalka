@@ -2,8 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
-	bp "github.com/golbinski/kalka/internal/blueprint"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,46 +55,10 @@ func TestReferenceExport(t *testing.T) {
 		t.Fatal("dir export")
 	}
 
-	// The exported file declares its version.
-	if !strings.Contains(string(reference.Bytes()), "kalka_reference: "+reference.Version) {
-		t.Fatal("version not declared")
-	}
 	if code, out, _ := runCLI("reference", "version"); code != exitOK || strings.TrimSpace(out) != reference.Version {
 		t.Fatalf("version: %q", out)
 	}
 	if code, _, _ := runCLI("reference", "bogus"); code != exitUsage {
 		t.Fatal("bogus subcommand")
-	}
-}
-
-// Hints show in `kalka check --verbose` and JSON, and never fail it.
-func TestCheckHints(t *testing.T) {
-	f := filepath.Join(t.TempDir(), "plan.md")
-	os.WriteFile(f, []byte("---\nkalka_reference: kalka-blueprint@v2\n---\n# Redelivery\n\n## Scope\nThe redelivery module.\n"), 0o644)
-
-	code, out, _ := runCLI("check", f)
-	if code != exitOK || strings.Contains(out, "H00") {
-		t.Fatalf("plain check: %d %q", code, out)
-	}
-	code, out, _ = runCLI("check", f, "--verbose")
-	if code != exitOK || !strings.Contains(out, "[H003]") || strings.Contains(out, "H002") {
-		t.Fatalf("verbose: %d %q", code, out)
-	}
-	code, out, _ = runCLI("check", f, "--json")
-	var res checkOutput
-	if err := json.Unmarshal([]byte(out), &res); err != nil || code != exitOK || res.Summary.Errors != 0 {
-		t.Fatalf("json: %d %v %s", code, err, out)
-	}
-	n := 0
-	for _, p := range res.Files[0].Diagnostics {
-		if strings.HasPrefix(p.Rule, "H") {
-			if p.Severity != bp.Info {
-				t.Fatalf("hint severity %q", p.Severity)
-			}
-			n++
-		}
-	}
-	if n != 4 {
-		t.Fatalf("%d hints in %s", n, out)
 	}
 }

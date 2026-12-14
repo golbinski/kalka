@@ -1,5 +1,4 @@
 ---
-kalka_reference: kalka-blueprint@v2
 kalka_parent: lending/loans@v1
 ---
 
@@ -75,7 +74,7 @@ step D4: Stop the reminders once the loan is returned
   change new
 ```
 
-## Verification plan
+## Invariants
 
 ```invariants
 invariant N1: A loan 22 or more days overdue gets no notice, only a place on the call list

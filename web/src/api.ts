@@ -487,7 +487,7 @@ export interface Doc {
   headings: Heading[]
   entries: Entry[]
   log_lead?: string
-  /** Diagnostics (spec 6.17), hints (H…) included. */
+  /** Diagnostics (spec 6.17). */
   problems: Problem[]
   invariants: InvariantRow[]
   glossary: Glossary
@@ -836,7 +836,6 @@ export interface MetaChange {
   parents?: string[]
   set_parent?: boolean
   issue?: string
-  reference?: string
 }
 
 export interface MetaResult {

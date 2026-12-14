@@ -160,10 +160,9 @@ The specification holds the principles, the architecture, the app, the CLI and t
 
 - `kalka reference export` writes the **blueprint reference**: a short
   guide, in the form of an agent skill, to writing blueprints agents can
-  act on safely (scope, verification plan, critical sections, operations,
-  the deviation log, plan nodes and goals). A blueprint
-  opts in with `kalka_reference: kalka-blueprint@v2` and then gets soft
-  hints such as "no verification plan".
+  act on safely (scope, critical sections, operations, the deviation log,
+  goals with leaf goals as acceptance, invariants, traces and domains).
+  It is advice: kalka never checks a document against it.
 - `kalka context <file>` prints what an agent needs before working on a
   document: the goals and invariants of every plan node above it, and the
   terms and invariants of every domain node it rests on.

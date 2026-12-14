@@ -29,15 +29,13 @@ are signed by nothing.
 | `kalka_domain` | dotted name, `library.loans` | domain only | yes | `track --name`, publish, founding | A release renaming a published domain is refused |
 | `kalka_version` | positive integer | all | no | every release | Must match the release |
 | `kalka_created` | RFC 3339 UTC | seed | no | `seed` | — |
-| `kalka_reference` | `kalka-blueprint@v<N>` | blueprint | yes | `meta --reference`, *Properties…* | — |
 | `kalka_issue` | `<scheme>:<payload>` | blueprint, seed | yes | `meta --issue`, *Properties…* | — |
 | `kalka_archived` | RFC 3339 UTC | all | no | `archive`, *Archive* | — |
 | `kalka_format` | positive integer, absent means 1 | all | yes | written by hand only when a newer format needs it | A format this kalka does not read shows the typed blocks as code (F030) |
 | `kalka_moved_to` | `<team>/<kalka_id>` | all, on a tombstone stub | no | `move` | Only with the move's release |
 
 - **Personal holds intent, never identity.** In Personal a document may carry
-  `kalka_kind`, `kalka_parent`, `kalka_domain`, `kalka_reference` and
-  `kalka_issue`. The identity keys are written when it is published. The one
+  `kalka_kind`, `kalka_parent`, `kalka_domain` and `kalka_issue`. The identity keys are written when it is published. The one
   exception is a subdomain just founded: it waits in Personal with the
   `kalka_id`, `kalka_team` and `kalka_owner` its founding answer named, and
   publishing it keeps them.

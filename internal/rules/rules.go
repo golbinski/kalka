@@ -47,10 +47,9 @@ var Groups = []struct{ Letter, Name string }{
 	{"D", "Domain tree"},
 	{"A", "Adoption"},
 	{"R", "References to other documents"},
-	{"H", "Hints"},
 }
 
-var idRe = regexp.MustCompile(`^[FBSTGIPDARH][0-9]{3}$`)
+var idRe = regexp.MustCompile(`^[FBSTGIPDAR][0-9]{3}$`)
 
 var byID = map[string]*Rule{}
 

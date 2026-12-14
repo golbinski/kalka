@@ -3,7 +3,7 @@
 // of the documents below, and trace steps of the first lane. kalka says
 // only what is written; "unclaimed" shows only where something is meant
 // to realize the goal (P030), never on the acceptance level.
-import { CodeWithNote, Linked } from './Aids'
+import { CodeWithNote, ItemRefLink, Linked } from './Aids'
 import type { Doc, GoalNode, GoalState } from './api'
 import { docHref, plural } from './util'
 
@@ -105,7 +105,17 @@ export function GoalsBlock({
               <span className="muted small">Goal</span>
               <span className="mono b">{n.id}</span>
               <StateBadge state={shownState(doc, n)} />
-              {(n.realizes ?? []).length > 0 && <span className="muted small">realizes {n.realizes!.join(', ')}</span>}
+              {(n.realizes ?? []).length > 0 && (
+                <span className="muted small">
+                  realizes{' '}
+                  {n.realizes!.map((r, i) => (
+                    <span key={r}>
+                      {i > 0 && ', '}
+                      <ItemRefLink doc={doc} refName={r} />
+                    </span>
+                  ))}
+                </span>
+              )}
               <span className="grow" />
               {notes > 0 && <span className="muted small">{plural(notes, 'comment')}</span>}
               {onComment && anchor && (

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import corpus from '../../testdata/glossary/corpus.json'
 import type { Term } from './api'
 import { Matcher } from './glossary'
-import { render, renderParts, termCounts } from './markdown'
+import { render, renderParts, termCounts, type ItemRef, type Linker } from './markdown'
 
 const terms = corpus.terms.map((t) => ({ ...t, line: 0 })) as Term[]
 
@@ -18,7 +18,16 @@ describe('glossary corpus', () => {
 })
 
 describe('linking', () => {
-  const link = { terms: new Matcher(terms), invariants: new Map([['I1', 'A parcel has one courier at a time'], ['delivery#I3', 'At most three attempts']]) }
+  const link: Linker = {
+    terms: new Matcher(terms),
+    items: new Map<string, ItemRef>([
+      ['I1', { kind: 'invariant', text: 'A parcel has one courier at a time', origin: 'this document', state: 'guarded by C2' }],
+      ['delivery#I3', { kind: 'invariant', text: 'At most three attempts', origin: 'domain delivery' }],
+      ['G1', { kind: 'goal', text: 'The recipient knows when to expect the parcel', origin: 'this document', state: 'claimed' }],
+      ['parent#G2', { kind: 'goal', text: 'No parcel is lost', origin: 'DEV-100 Parcels', state: 'claimed', href: '#/doc/epic.md?at=goal-G2' }],
+      ['C2', { kind: 'step', text: 'Assign the courier', origin: 'trace 1, lane code', href: '#/trace/plan.md/1?node=C2' }],
+    ]),
+  }
   const dom = (src: string) => {
     const d = document.createElement('div')
     d.innerHTML = render(src, link)
@@ -38,10 +47,22 @@ describe('linking', () => {
     expect([...d.querySelectorAll('.term')].map((e) => e.textContent)).toEqual(['delivery\nattempt'])
   })
 
-  it('links invariant ids as whole words, not inside links', () => {
+  it('links item references as whole words, not inside links', () => {
     const d = dom('I1 holds, see delivery#I3; not I10 or xI1, [I1](https://example.org)')
-    expect([...d.querySelectorAll('.inv-ref')].map((e) => e.getAttribute('data-inv'))).toEqual(['I1', 'delivery#I3'])
-    expect(d.querySelector('.inv-ref')?.getAttribute('data-def')).toBe('A parcel has one courier at a time')
+    expect([...d.querySelectorAll('.item-ref')].map((e) => e.getAttribute('data-item'))).toEqual(['I1', 'delivery#I3'])
+    expect(d.querySelector('.item-ref')?.getAttribute('data-def')).toBe('A parcel has one courier at a time\ninvariant · this document · guarded by C2')
+  })
+
+  it('links every kind of reference the same way: text, origin, state', () => {
+    const d = dom('G1 is reached by C2, toward parent#G2; G2 alone is nothing here.')
+    const refs = [...d.querySelectorAll('.item-ref')]
+    expect(refs.map((e) => e.getAttribute('data-item'))).toEqual(['G1', 'C2', 'parent#G2'])
+    expect(refs.map((e) => e.getAttribute('data-def'))).toEqual([
+      'The recipient knows when to expect the parcel\ngoal · this document · claimed',
+      'Assign the courier\nstep · trace 1, lane code',
+      'No parcel is lost\ngoal · DEV-100 Parcels · claimed',
+    ])
+    expect(refs.every((e) => e.getAttribute('role') === 'link' && e.getAttribute('tabindex') === '0')).toBe(true)
   })
 
   it('escapes what it inserts', () => {
@@ -53,7 +74,7 @@ describe('linking', () => {
   })
 
   it('counts terms and cuts out typed blocks', () => {
-    const c = termCounts(['Parcels go to the depot.', '# Parcel'], link.terms)
+    const c = termCounts(['Parcels go to the depot.', '# Parcel'], link.terms!)
     expect([...c.entries()].sort()).toEqual([
       [0, 2],
       [3, 1],

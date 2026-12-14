@@ -15,20 +15,20 @@ import (
 // TestSamples keeps the sample folder (samples/blueprints, used for manual
 // testing) as samples/README.md describes it: each file passes `kalka
 // check` with no error and only the warnings it is there to show, every
-// trace block is valid, and each shows the hints it says. Each folder's
+// trace block is valid. Each folder's
 // plans are checked against its domain document (--domain).
 func TestSamples(t *testing.T) {
 	root := filepath.Join("..", "..", "samples", "blueprints")
-	want := map[string][]string{ // hints, then the warnings shown on purpose
+	want := map[string][]string{ // the warnings shown on purpose
 		"kalka-core-sync-domain.md":                           nil,
 		"push-during-round.md":                                nil,
-		"retry-first-release.md":                              {"H003", "H004", "H005"},
+		"retry-first-release.md":                              nil,
 		"relay-indicator.md":                                  nil,
 		"seed-push-latency.md":                                nil,
 		"join-flow-trace.md":                                  nil,
 		"rendering-checks.md":                                 nil,
 		"packaging/packaging-release-domain.md":               nil,
-		"packaging/windows-installer.md":                      {"H004"},
+		"packaging/windows-installer.md":                      nil,
 		"packaging/windows-app-icon.md":                       nil,
 		"lending/loans-domain.md":                             nil,
 		"lending/online-renewals.md":                          {"I030"},
@@ -81,13 +81,13 @@ func TestSamples(t *testing.T) {
 			switch {
 			case p.Severity == bp.Error:
 				t.Errorf("%s: %s %s: %s", rel, p.Severity, p.Rule, p.Message)
-			case p.Severity == bp.Warning, strings.HasPrefix(p.Rule, "H"):
+			case p.Severity == bp.Warning:
 				got = append(got, p.Rule)
 			}
 		}
 		slices.Sort(got)
 		if !slices.Equal(got, hints) {
-			t.Errorf("%s: hints and warnings %v, want %v", rel, got, hints)
+			t.Errorf("%s: warnings %v, want %v", rel, got, hints)
 		}
 		for i, tr := range r.Traces {
 			if !tr.Valid {
@@ -96,7 +96,7 @@ func TestSamples(t *testing.T) {
 		}
 		// No sample carries a key kalka dropped.
 		raw, _ := os.ReadFile(p)
-		for _, k := range []string{"kalka_status:", "kalka_origin:", "kalka_breakdown:", "kalka_copied_from:", "kalka_moved_from:"} {
+		for _, k := range []string{"kalka_status:", "kalka_origin:", "kalka_breakdown:", "kalka_copied_from:", "kalka_moved_from:", "kalka_reference:"} {
 			if strings.Contains(string(raw), "\n"+k) {
 				t.Errorf("%s: %s is no longer a kalka key", rel, k)
 			}

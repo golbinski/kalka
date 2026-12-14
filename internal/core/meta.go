@@ -25,7 +25,6 @@ type Meta struct {
 	Parents   []string `json:"parents,omitempty"`
 	SetParent bool     `json:"set_parent,omitempty"`
 	Issue     *string  `json:"issue,omitempty"`
-	Reference *string  `json:"reference,omitempty"`
 	// Kind and Name are intent for a Personal document only: its kind
 	// (blueprint or domain) and a domain draft's own name. On a team
 	// document the kind changes only by promotion and a domain is never
@@ -35,7 +34,7 @@ type Meta struct {
 }
 
 func (m Meta) empty() bool {
-	return !m.SetParent && m.Issue == nil && m.Reference == nil && m.Kind == "" && m.Name == nil
+	return !m.SetParent && m.Issue == nil && m.Kind == "" && m.Name == nil
 }
 
 // MetaResult reports a change of kalka_ keys.
@@ -113,12 +112,9 @@ func (m Meta) apply(doc *bp.Document) []string {
 	if m.Issue != nil {
 		set(bp.KeyIssue, *m.Issue)
 	}
-	if m.Reference != nil {
-		set(bp.ReferenceKey, *m.Reference)
-	}
 	after := doc.Frontmatter().KalkaKeys()
 	var keys []string
-	for _, k := range []string{bp.KeyKind, bp.KeyDomain, bp.KeyParent, bp.KeyIssue, bp.ReferenceKey} {
+	for _, k := range []string{bp.KeyKind, bp.KeyDomain, bp.KeyParent, bp.KeyIssue} {
 		if before[k] != after[k] {
 			keys = append(keys, k)
 		}

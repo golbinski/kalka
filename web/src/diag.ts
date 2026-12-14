@@ -8,12 +8,9 @@ export const blocking = (doc: Pick<Doc, 'problems'>): Problem[] => doc.problems.
 /** Errors that do not block: Publish and Release ask first. */
 export const confirmable = (doc: Pick<Doc, 'problems'>): Problem[] => doc.problems.filter((p) => p.severity === 'error' && !p.blocks)
 
-/** Hints of the blueprint reference (H…), shown in their own strip. */
-export const hintsOf = (doc: Pick<Doc, 'problems'>): Problem[] => doc.problems.filter((p) => p.rule.startsWith('H'))
-
-/** What the diagnostics list shows: everything but hints and the note
- * that a document is local. */
-export const listed = (doc: Pick<Doc, 'problems'>): Problem[] => doc.problems.filter((p) => !p.rule.startsWith('H') && p.rule !== 'F005')
+/** What the diagnostics list shows: everything but the note that a
+ * document is local. */
+export const listed = (doc: Pick<Doc, 'problems'>): Problem[] => doc.problems.filter((p) => p.rule !== 'F005')
 
 const order = { error: 0, warning: 1, info: 2 }
 

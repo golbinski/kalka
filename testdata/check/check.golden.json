@@ -42,37 +42,6 @@
       ]
     },
     {
-      "file": "../../testdata/check/corpus/hints.md",
-      "diagnostics": [
-        {
-          "rule": "F005",
-          "severity": "info",
-          "message": "no kalka_id: a local blueprint, given an id on first send"
-        },
-        {
-          "rule": "H003",
-          "severity": "info",
-          "message": "no verification plan: an invariants block saying what must hold and how each is verified, or a “Verification plan” section"
-        },
-        {
-          "rule": "H004",
-          "severity": "info",
-          "message": "no critical sections: places that deliberately depart from the clean design, so agents leave them alone"
-        },
-        {
-          "rule": "H005",
-          "severity": "info",
-          "message": "no operations: failure modes, what to watch, how to roll back"
-        },
-        {
-          "line": 3,
-          "rule": "R003",
-          "severity": "info",
-          "message": "v2 of lending/loans changes term reader, which said: Someone with a library card (forms: readers); it now says: Someone with a library card (forms: readers) (not: patron); the plan uses it and is written against v1"
-        }
-      ]
-    },
-    {
       "file": "../../testdata/check/corpus/lending/lending-loans-domain.md",
       "diagnostics": [
         {
@@ -229,6 +198,6 @@
   "summary": {
     "errors": 2,
     "warnings": 4,
-    "info": 15
+    "info": 10
   }
 }

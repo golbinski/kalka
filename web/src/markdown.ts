@@ -82,11 +82,28 @@ md.renderer.rules.image = (tokens, idx) => {
   return `<span class="img-link">[image: ${alt}]</span>`
 }
 
-// Linker says what to link in prose (spec 6.15, 6.16): glossary terms,
-// and invariant ids with their statements (ref → statement).
+// Linker says what to link in prose (spec 6.14, 6.16): glossary terms,
+// and references to items (goals, invariants, steps), each as written
+// (G1, parent#G1, library#L3), with its text, origin and state.
 export interface Linker {
   terms?: Matcher
-  invariants?: Map<string, string>
+  items?: Map<string, ItemRef>
+}
+
+/** ItemRef is what a reference to an item shows on hover, and where a
+ * click goes: href, or the item's card on the page. */
+export interface ItemRef {
+  kind: 'goal' | 'invariant' | 'step'
+  text: string
+  origin: string
+  state?: string
+  href?: string
+}
+
+/** itemDef is an item reference's hover text. */
+export function itemDef(r: ItemRef | undefined): string {
+  if (!r) return 'not found where it points'
+  return `${r.text}\n${r.kind} · ${r.origin}${r.state ? ' · ' + r.state : ''}`
 }
 
 // LinkEnv is markdown-it's env while linking: counts collects how often
@@ -103,8 +120,8 @@ type TokenCtor = new (type: string, tag: string, nesting: -1 | 0 | 1) => Token
 const esc = (s: string) => md.utils.escapeHtml(s)
 const wordCh = /[\p{L}\p{Nd}\p{M}#_-]/u
 
-// invariantMatches finds the invariant refs in s as whole words.
-function invariantMatches(s: string, refs: Map<string, string>): { start: number; end: number; ref: string }[] {
+// itemMatches finds the item refs in s as whole words.
+function itemMatches(s: string, refs: Map<string, unknown>): { start: number; end: number; ref: string }[] {
   if (refs.size === 0) return []
   const keys = [...refs.keys()].sort((a, b) => b.length - a.length)
   const re = new RegExp(keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g')
@@ -121,7 +138,7 @@ function invariantMatches(s: string, refs: Map<string, string>): { start: number
 }
 
 // linkInline replaces runs of text in one inline token's children with
-// linked terms and invariant ids. Code, link targets and images are not
+// linked terms and item references. Code, link targets and images are not
 // text tokens, so they are never linked; ids are not linked inside links.
 function linkInline(children: Token[], env: LinkEnv, TokenCtor: TokenCtor): Token[] {
   const link = env.link!
@@ -137,18 +154,17 @@ function linkInline(children: Token[], env: LinkEnv, TokenCtor: TokenCtor): Toke
     if (run.length === 0) return
     const text = run.map((t) => (t.type === 'softbreak' ? '\n' : t.content)).join('')
     const terms = link.terms && !link.terms.empty ? link.terms.match(text) : []
-    const invs = depth === 0 && link.invariants ? invariantMatches(text, link.invariants) : []
+    const invs = depth === 0 && link.items ? itemMatches(text, link.items) : []
     type M = { start: number; end: number; html: string }
     const ms: M[] = []
     for (const m of invs) {
-      const st = link.invariants!.get(m.ref) || 'not found in the domain version'
       ms.push({
         start: m.start,
         end: m.end,
-        html: `<span class="inv-ref" tabindex="0" role="link" data-inv="${esc(m.ref)}" data-def="${esc(st)}">${esc(m.ref)}</span>`,
+        html: `<span class="item-ref" tabindex="0" role="link" data-item="${esc(m.ref)}" data-def="${esc(itemDef(link.items!.get(m.ref)))}">${esc(m.ref)}</span>`,
       })
     }
-    // An invariant reference wins over a term inside it.
+    // An item reference wins over a term inside it.
     for (const m of terms) {
       if (invs.some((x) => m.start < x.end && x.start < m.end)) continue
       const t = link.terms!.terms[m.term]

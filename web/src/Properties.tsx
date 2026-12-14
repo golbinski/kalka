@@ -1,5 +1,5 @@
 // The kalka_ keys are kalka's (spec 6.20): Properties… sets a document's
-// parents, issue and reference; Track… gives a Personal note its kind and
+// parents and issue; Track… gives a Personal note its kind and
 // parents; a hand edit of a kalka_ key is flagged with Undo, since a
 // release refuses it.
 import { useState } from 'react'
@@ -40,7 +40,6 @@ export function PropertiesDialog({ doc, onClose, onDone }: { doc: Doc; onClose: 
   const keys = doc.keys ?? {}
   const [parents, setParents] = useState(parentsOf(keys).join('\n'))
   const [issue, setIssue] = useState(keys['kalka_issue'] ?? '')
-  const [reference, setReference] = useState(keys['kalka_reference'] ?? '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const team = doc.scope !== 'personal'
@@ -49,7 +48,7 @@ export function PropertiesDialog({ doc, onClose, onDone }: { doc: Doc; onClose: 
     setBusy(true)
     setErr('')
     try {
-      await api.meta(doc.rel, { parents: lines(parents), set_parent: true, issue: issue.trim(), reference: reference.trim() })
+      await api.meta(doc.rel, { parents: lines(parents), set_parent: true, issue: issue.trim() })
       onDone()
     } catch (e) {
       setErr((e as Error).message)
@@ -73,10 +72,6 @@ export function PropertiesDialog({ doc, onClose, onDone }: { doc: Doc; onClose: 
         <label>
           Issue <span className="muted">(optional, scheme:id)</span>
           <input value={issue} onChange={(e) => setIssue(e.target.value)} />
-        </label>
-        <label>
-          Blueprint reference <span className="muted">(optional, for writing hints)</span>
-          <input value={reference} placeholder="kalka-blueprint@v2" onChange={(e) => setReference(e.target.value)} />
         </label>
         {err && <p className="error-text">{err}</p>}
         <div className="row">

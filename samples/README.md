@@ -12,7 +12,7 @@ leaves both out of the copies it puts in Personal. Every typed block is in the k
 (`docs/language.md`).
 
 `TestSamples` (`internal/cli/samples_test.go`) keeps each one passing
-`kalka check` with the hints and warnings listed below. Each folder is
+`kalka check` with only the warnings listed below. Each folder is
 checked against its domain document (`--domain`).
 
 Four folders:
@@ -36,8 +36,8 @@ and the decision.
 | File | What it exercises |
 |---|---|
 | `kalka-core-sync-domain.md` | A domain document (`kalka_kind: domain`, `kalka_domain: sync`): a glossary block (terms, forms, aliases, `see`) and an invariants block (`why`), plus the team log's operations. It pins no repository: a domain document points at no code. |
-| `push-during-round.md` | A full blueprint opted into the reference (`kalka_reference: kalka-blueprint@v2`) on `kalka-core/sync@v1`: every section, so no hints; a Mermaid flowchart; `gh:` links in the text; a two-lane trace with `ref`, `why` and `guards` (a domain invariant, `sync#I5`, and the plan's own); an invariants block that `affects` a domain invariant; one divergence to review (C4, implementation-only); a critical section. |
-| `retry-first-release.md` | A short opted-in plan with `gh:` links and a trace of a planned change: `change removed`, `new` and `modified`, a labelled branch and a `back` loop (retry). Hints for no verification plan, no critical sections and no operations. |
+| `push-during-round.md` | A full blueprint on `kalka-core/sync@v1`, with every section the blueprint reference suggests; a Mermaid flowchart; `gh:` links in the text; a two-lane trace with `ref`, `why` and `guards` (a domain invariant, `sync#I5`, and the plan's own); an invariants block of its own; one divergence to review (C4, implementation-only); a critical section. |
+| `retry-first-release.md` | A short plan with `gh:` links and a trace of a planned change: `change removed`, `new` and `modified`, a labelled branch and a `back` loop (retry). |
 | `join-flow-trace.md` | Trace blocks over kalka's join flow, every code node linked to its lines: two and three lanes, a labelled branch, a node that loops back to itself, an author's `x-` keyword, and the divergence classes implementation-only, merged and expanded. A Mermaid sequence diagram. No domain, so a glossary of its own under `## Words`. |
 | `seed-push-latency.md` | A seed: `kalka_kind: seed` and `kalka_created` (its parent's `budded` entry is its only link back), and the body kalka writes (a title, `## Problem`, `## Why it was split off`). The origin ids are placeholders: publishing the seed shows it in *Seeds* split off from a document that is not held. For a real one, use *Split off a seed…* on `push-during-round.md`. |
 | `rendering-checks.md` | A manual test of the review view: raw HTML and a `javascript:` link that must not run, a plugin reference with no plugin, glossary linking edge cases (a term across a line break, in code, in a link, interrupted by markup), a table, a task list, Mermaid, repeated and non-ASCII headings for the anchors. On `kalka-core/sync@v1`. |
@@ -105,9 +105,7 @@ kalka graph --domain samples/blueprints/library samples/blueprints/library/retur
 
 The warnings the samples show on purpose are exactly these: `I030` in
 `online-renewals.md`, two `G020` in `hold-notices.md`, and
-`P030` in `holds-on-return.md`. The
-hints (`H003`, `H004`, `H005` in `retry-first-release.md`, `H004` in
-`windows-installer.md`) are information, never errors.
+`P030` in `holds-on-return.md`.
 
 ## Using them
 

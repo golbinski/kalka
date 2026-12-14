@@ -1338,7 +1338,7 @@ button.icon {
   border-top: 1px solid var(--line);
 }
 
-/* Blueprint reference hints (spec 6.13): quiet, dismissible, never errors. */
+/* Notice strips (the domain a blueprint rests on): quiet, dismissible, never errors. */
 .hints {
   display: flex;
   flex-direction: column;
@@ -1369,11 +1369,6 @@ button.icon {
 .hint-text {
   flex: 1 1 16em;
 }
-.hint-more {
-  align-self: flex-start;
-  font-size: 12px;
-}
-
 /* Seeds (spec 6.11) */
 .seed-form {
   display: flex;
@@ -2507,10 +2502,10 @@ details.diagnostics {
   color: var(--text-2);
 }
 
-/* Review aids (spec 6.15, 6.16): linked terms and invariant ids, with
-   their definition or statement on hover and keyboard focus. */
+/* Review aids (spec 6.14, 6.16): linked terms and item references, with
+   their definition, or text, origin and state, on hover and focus. */
 .term,
-.inv-ref {
+.item-ref {
   position: relative;
   text-decoration: underline dotted var(--line-strong);
   text-underline-offset: 3px;
@@ -2519,22 +2514,22 @@ details.diagnostics {
 .term.alias {
   text-decoration: underline wavy var(--div-line);
 }
-.inv-ref {
+.item-ref {
   font-family: var(--mono);
   font-size: 0.92em;
   color: var(--link);
   cursor: pointer;
 }
 .term:focus-visible,
-.inv-ref:focus-visible {
+.item-ref:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
   border-radius: 2px;
 }
 .term:hover::after,
 .term:focus::after,
-.inv-ref:hover::after,
-.inv-ref:focus::after {
+.item-ref:hover::after,
+.item-ref:focus::after {
   content: attr(data-def);
   position: absolute;
   left: 0;
@@ -2549,7 +2544,7 @@ details.diagnostics {
   color: var(--text);
   box-shadow: 0 2px 8px var(--shadow);
   font: 400 13px/1.4 var(--sans);
-  white-space: normal;
+  white-space: pre-line;
   text-decoration: none;
   pointer-events: none;
 }

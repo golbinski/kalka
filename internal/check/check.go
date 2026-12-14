@@ -66,7 +66,6 @@ type Result struct {
 func Document(doc *bp.Document, o Options) Result {
 	var r Result
 	ps := append([]bp.Problem(nil), doc.Problems()...)
-	ps = append(ps, bp.Hints(doc)...)
 	r.Context = domainContext(doc, o.Domains, o.Docs)
 	r.Glossary = GlossaryOf(doc, r.Context)
 	ps = append(ps, domainRefProblems(doc, r.Context, r.Glossary, o.Domains)...)

@@ -172,14 +172,3 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 | `R010` | warning | **Reference does not resolve.** With --with-plugins: a trace `ref` has no plugin or does not resolve. |
 | `R011` | warning | **Referenced lines changed.** With --with-plugins: a plugin warns about a reference, for example that its lines changed since the plan was written. |
 
-## Hints (H)
-
-| Rule | Severity | What it means |
-|---|---|---|
-| `H001` | info | **No domain reference.** An opted-in blueprint names no domain version: no domain pin or epic in `kalka_parent:` and no "Domain reference" section. |
-| `H002` | info | **No scope.** An opted-in blueprint has no "Scope" section. |
-| `H003` | info | **No verification plan.** An opted-in blueprint has neither an invariants block nor a "Verification plan" section. |
-| `H004` | info | **No critical sections.** An opted-in blueprint has no "Critical sections" section. |
-| `H005` | info | **No operations.** An opted-in blueprint has no "Operations" section. |
-| `H010` | info | **Unknown blueprint reference version.** The document follows a version of the blueprint reference this kalka does not know; no hints are given. |
-

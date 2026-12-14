@@ -1,5 +1,4 @@
 ---
-kalka_reference: kalka-blueprint@v2
 kalka_parent: packaging/release@v1
 repo: golbinski/kalka-blueprint-sharing
 base_sha: 54b089f5733189be0b75fb1704efc8236109de74
@@ -51,7 +50,7 @@ step C3: A hyphen in the tag adds --prerelease
   guards release#I3
 ```
 
-## Verification plan
+## Invariants
 
 ```invariants
 invariant W1: A tagged run publishes an installer for each Windows architecture, or fails

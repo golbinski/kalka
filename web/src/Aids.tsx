@@ -3,10 +3,10 @@
 // drawn in the body, and what a domain release would mean for held
 // blueprints.
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { api, type Affected, type Doc, type Entry, type InvariantRow, type Term } from './api'
+import { api, type Affected, type Doc, type Entry, type GoalNode, type InvariantRow, type Term } from './api'
 import { Matcher } from './glossary'
-import { linkPlain, termCounts, type Linker } from './markdown'
-import { plural } from './util'
+import { itemDef, linkPlain, termCounts, type ItemRef, type Linker } from './markdown'
+import { atHref, plural, traceHref } from './util'
 
 /** The document's linker, for the parts of the page that render text. */
 export const LinkContext = createContext<Linker | undefined>(undefined)
@@ -15,12 +15,59 @@ export function useLink(): Linker | undefined {
   return useContext(LinkContext)
 }
 
-/** linkerOf links the glossary the daemon resolved and the invariants of the matrix. */
+/** linkerOf links the glossary the daemon resolved, and every item a
+ * reference may name: the invariants of the matrix, the goals of the
+ * plan view (own, and those above as parent#), and the trace steps. Each
+ * hovers with its text, origin and state, and a click goes to it. */
 export function linkerOf(doc: Doc): Linker {
-  const invariants = new Map<string, string>()
-  for (const r of doc.invariants) invariants.set(r.ref, r.statement ?? '')
+  const items = new Map<string, ItemRef>()
+  for (const r of doc.invariants) {
+    const origin = r.domain ? `domain ${r.domain}` : r.ref.startsWith('parent#') ? 'a plan node above' : r.for ? `this document, for ${r.for}` : 'this document'
+    const state = !r.resolved ? 'not found' : r.gaps.includes('unguarded') ? 'not guarded' : r.guarded_by.length > 0 ? `guarded by ${r.guarded_by.map((g) => g.node).join(', ')}` : undefined
+    items.set(r.ref, { kind: 'invariant', text: r.statement ?? '', origin, state })
+  }
+  const rels = new Map((doc.plan?.path ?? []).map((c) => [c.kalka_id, c]))
+  const walk = (ns: GoalNode[]) => {
+    for (const n of ns) {
+      if (n.kind === 'goal') {
+        const key = n.own ? n.id : 'parent#' + n.id
+        if (!items.has(key)) {
+          const above = n.doc ? rels.get(n.doc) : undefined
+          const origin = n.own ? 'this document' : above ? `${above.issue ? above.issue.replace(/^[a-z]+:/, '') + ' ' : ''}${above.title}` : 'a plan node above'
+          items.set(key, { kind: 'goal', text: n.text, origin, state: n.state, href: !n.own && above?.rel ? atHref(above.rel, 'goal-' + n.id) : undefined })
+        }
+      }
+      walk(n.claimants ?? [])
+    }
+  }
+  walk(doc.plan?.goals ?? [])
+  for (const t of doc.traces) {
+    for (const s of t.nodes ?? []) {
+      if (items.has(s.id)) continue
+      items.set(s.id, { kind: 'step', text: s.text, origin: `trace ${t.index + 1}${t.title ? ` (${t.title})` : ''}, lane ${s.lane}`, href: traceHref(doc.rel, t.index) + '?node=' + encodeURIComponent(s.id) })
+    }
+  }
   const terms = doc.glossary.state === 'held' && doc.glossary.terms.length > 0 ? new Matcher(doc.glossary.terms) : undefined
-  return { terms, invariants }
+  return { terms, items }
+}
+
+/** showItem goes to a referenced item: its page, or its card here. */
+export function showItem(ref: string, link?: Linker) {
+  const r = link?.items?.get(ref)
+  if (r?.href) {
+    location.hash = r.href
+    return
+  }
+  if (r?.kind === 'goal') {
+    const el = document.getElementById('goal-' + ref)
+    if (el) {
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      el.classList.add('flash')
+      setTimeout(() => el.classList.remove('flash'), 2000)
+    }
+    return
+  }
+  showInvariant(ref)
 }
 
 /** Linked renders plain text with terms and invariant ids linked. */
@@ -267,6 +314,27 @@ export function CodeWithNote({ source }: { source: string }) {
   )
 }
 
+/** ItemRefLink is one reference to an item, as prose links it: its text,
+ * origin and state on hover and focus, and a click or Enter goes to it. */
+export function ItemRefLink({ doc, refName }: { doc: Doc; refName: string }) {
+  const ctx = useLink()
+  const link = useMemo(() => ctx ?? linkerOf(doc), [ctx, doc])
+  const go = () => showItem(refName, link)
+  return (
+    <span
+      className="item-ref"
+      tabIndex={0}
+      role="link"
+      data-item={refName}
+      data-def={itemDef(link.items?.get(refName))}
+      onClick={go}
+      onKeyDown={(e) => e.key === 'Enter' && go()}
+    >
+      {refName}
+    </span>
+  )
+}
+
 /** GuardsList is the invariants a trace step guards, with their statements. */
 export function GuardsList({ doc, guards }: { doc: Doc; guards?: string[] }) {
   if (!guards?.length) return null
@@ -278,9 +346,7 @@ export function GuardsList({ doc, guards }: { doc: Doc; guards?: string[] }) {
         return (
           <span key={g}>
             {i > 0 && ', '}
-            <button type="button" className="link mono" title={r?.statement || 'not found'} onClick={() => showInvariant(g)}>
-              {g}
-            </button>
+            <ItemRefLink doc={doc} refName={g} />
             {r?.statement && <span className="muted"> ({r.statement})</span>}
           </span>
         )
