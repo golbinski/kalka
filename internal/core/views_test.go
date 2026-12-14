@@ -60,7 +60,7 @@ func TestViewsAfterAnyMergeOrder(t *testing.T) {
 			}
 		}
 	}
-	if _, err := c.d.Propose(must(c.teamFile(did)), "```invariants v2\ninvariant D1: A fine never exceeds the copy's price\n```\n"); err != nil {
+	if _, err := c.d.Propose(must(c.teamFile(did)), "```invariants\ninvariant D1: A fine never exceeds the copy's price\n```\n"); err != nil {
 		t.Fatal(err)
 	}
 	// Each member hears the others in another order.

@@ -22,6 +22,7 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 | `F020` | warning | **Issue link malformed.** `kalka_issue:` is not `<scheme>:<issue>`: a plugin scheme, a colon and the issue's key, with no spaces. |
 | `F021` | info | **Issue scheme without a shipped plugin.** `kalka_issue:` names a scheme no plugin shipped with kalka handles; a plugin installed for it may. |
 | `F022` | warning | **Archive time malformed.** `kalka_archived:` is not a UTC time; the blueprint is not treated as archived. |
+| `F030` | error | **Format not read.** `kalka_format:` names a format this kalka does not read: anything but 1. The typed blocks are shown as code. |
 
 ## Structure and the review log (B)
 
@@ -39,7 +40,7 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 | `B015` | warning | **Comment on a removed section.** An entry is anchored to a section, trace step or invariant that is no longer in the body. |
 | `B016` | info | **Comment on an earlier version.** An entry was written against an earlier text of the body. |
 
-## The kalka language v2 (S)
+## The kalka language (S)
 
 | Rule | Severity | What it means |
 |---|---|---|
@@ -52,10 +53,9 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 | `S007` | error | **Empty value.** A keyword has no value after it, or a label after `: ` is empty. |
 | `S008` | error | **Keyword on the wrong level.** An attribute keyword starts a line in column 0, or a header keyword is indented. |
 | `S009` | error | **Reference with spaces.** A keyword of type reference has a value with spaces, or several references on one line. |
-| `S010` | error | **Familiar format instead of v2.** The block drifts into a familiar format: Gherkin (`Given`, `Scenario:`, `And`) or YAML (`- id:`, `lanes:`). The message, and where it can a fix, shows the v2 form. |
+| `S010` | error | **Familiar format instead of the kalka language.** The block drifts into a familiar format: Gherkin (`Given`, `Scenario:`, `And`) or YAML (`- id:`, `lanes:`). The message, and where it can a fix, shows the form to write. |
 | `S011` | error | **Comment in a block.** A line of a typed block starts with `#` or `//`. |
-| `S012` | error | **Block version not read.** The fence names a version this kalka does not read: anything but v2. A newer one says it needs a newer kalka. The block is shown as code. |
-| `S013` | warning | **Fence without a version.** The fence names the block (`goals`) with no version; it is read as v2. |
+| `S012` | warning | **Word after the block kind.** The fence names the block and something more, such as a version. The block is read all the same; the fix removes the word. |
 | `S020` | warning | **Unknown keyword.** A line starts with a word that is not a keyword of the block and does not start with `x-`; the line, and for a header its attributes, is ignored. The message names the nearest keyword. |
 | `S021` | error | **Keyword written twice.** A keyword that takes one value (`why`, `ref`, `change`) appears twice under one item; the second is ignored. |
 | `S022` | error | **Value not one of the allowed words.** A trace step's `change` is not `new`, `modified` or `removed`. |

@@ -12,7 +12,7 @@ The shared language of kalka's sync: what the words in the team's blueprints mea
 
 ## Glossary
 
-```glossary v2
+```glossary
 term blueprint: A Markdown file describing an implementation plan. Its body is the plan; a Review log at the end holds its entries.
   form blueprints
   alias design doc
@@ -54,7 +54,7 @@ term seed: A small blueprint for an idea split off from a plan whose scope was g
 
 ## Invariants
 
-```invariants v2
+```invariants
 invariant I1: Only a release by the current owner changes the plan other members see
   why a plan edited by anyone else would be two plans with one name
   verified-by gh:internal/core/ownership_test.go

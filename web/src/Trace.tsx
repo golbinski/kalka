@@ -176,28 +176,17 @@ export function TraceDiagram({
 }
 
 // TraceInvalid shows a block that failed validation as code with the
-// errors beside it (spec 6.10). A block of a newer language version is
-// not an authoring mistake and says so.
+// errors beside it (spec 6.10).
 export function TraceInvalid({ t }: { t: Trace }) {
-  const newer = (t.errors ?? []).some((e) => e.code === 'T005') && t.version > 1
   return (
     <div className="tinvalid">
       <pre>
         <code>{t.source}</code>
       </pre>
       <div className="tinvalid-errors">
-        {newer ? (
-          <>
-            <b>trace v{t.version}: needs a newer kalka</b>
-            <span className="muted small">This block uses a version of the trace language this kalka does not read. It is shown as code.</span>
-          </>
-        ) : (
-          <>
-            <b>This trace block is not valid</b>
-            <ProblemList items={t.errors ?? []} />
-            <span className="muted small">It is shown as code. It does not block syncing.</span>
-          </>
-        )}
+        <b>This trace block is not valid</b>
+        <ProblemList items={t.errors ?? []} />
+        <span className="muted small">It is shown as code. It does not block syncing.</span>
       </div>
     </div>
   )

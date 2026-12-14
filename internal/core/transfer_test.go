@@ -785,7 +785,7 @@ kalka_domain: lockers
 ---
 # Parcel lockers
 
-` + "```glossary v2\nterm locker bank: The lockers at one depot\n```\n"
+` + "```glossary\nterm locker bank: The lockers at one depot\n```\n"
 
 // A domain moved at v3 continues at v4 in its new team; pins to the
 // source keep resolving to v3 from its tombstone and snapshots, with R004

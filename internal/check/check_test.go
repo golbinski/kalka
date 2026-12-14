@@ -140,7 +140,7 @@ func writeDomain(t *testing.T, dir string, v int, snapshot bool, glossary, invar
 	if snapshot {
 		name = "lending-loans-domain@v" + string(rune('0'+v)) + ".md"
 	}
-	domainFile(t, filepath.Join(dir, name), "lending", v, "```glossary v2\n"+glossary+"```\n\n## Rules\n\n```invariants v2\n"+invariants+"```")
+	domainFile(t, filepath.Join(dir, name), "lending", v, "```glossary\n"+glossary+"```\n\n## Rules\n\n```invariants\n"+invariants+"```")
 }
 
 const (
@@ -176,7 +176,7 @@ func ruleList(ps []bp.Problem, prefixes string) string {
 	return strings.Join(ids, " ")
 }
 
-const guardsTrace = "```trace v2\nlane business\nstep B1: A borrowing is renewed\n  guards loans#I1\n  guards loans#I3\nlane code\n```\n"
+const guardsTrace = "```trace\nlane business\nstep B1: A borrowing is renewed\n  guards loans#I1\n  guards loans#I3\nlane code\n```\n"
 
 func TestDomainInvariantsAndTerms(t *testing.T) {
 	f := lendingFolder(t)
@@ -218,7 +218,7 @@ func TestDomainInvariantsAndTerms(t *testing.T) {
 // A blueprint is linked and checked against its own glossary, a leaf
 // below its domain path when it names one (spec 6.16).
 func TestOwnGlossary(t *testing.T) {
-	src := "# Shelving\n\n```glossary v2\nterm returns cart: The trolley returned books wait on\n  alias trolley\n```\n\nEach book on the Trolley is labelled.\n"
+	src := "# Shelving\n\n```glossary\nterm returns cart: The trolley returned books wait on\n  alias trolley\n```\n\nEach book on the Trolley is labelled.\n"
 	d, err := bp.Parse([]byte(src))
 	if err != nil {
 		t.Fatal(err)
@@ -246,7 +246,7 @@ func TestOwnGlossary(t *testing.T) {
 		t.Errorf("with a domain: %+v %q", r.Glossary, ruleList(r.Problems, "GD"))
 	}
 	// A word of the path redefined outside a for block is D010.
-	d, _ = bp.Parse([]byte("---\nkalka_parent: lending/loans@v1\n---\n# Loans\n\n```glossary v2\nterm loan: A book out\n```\n"))
+	d, _ = bp.Parse([]byte("---\nkalka_parent: lending/loans@v1\n---\n# Loans\n\n```glossary\nterm loan: A book out\n```\n"))
 	if got := ruleList(Document(d, Options{Domains: lendingFolder(t)}).Problems, "D"); got != "D010" {
 		t.Errorf("redefined: %q", got)
 	}
@@ -254,7 +254,7 @@ func TestOwnGlossary(t *testing.T) {
 
 func TestMatrixAndImpact(t *testing.T) {
 	f := lendingFolder(t)
-	p := plan(t, "v1", "## Plan\n\n```invariants v2\naffects loans#I3\ninvariant N1: A renewal is logged\n```\n\nThe member returns the borrowing.\n\n"+guardsTrace)
+	p := plan(t, "v1", "## Plan\n\n```invariants\naffects loans#I3\ninvariant N1: A renewal is logged\n```\n\nThe member returns the borrowing.\n\n"+guardsTrace)
 	r := Document(p, Options{Domains: f})
 	rows := Matrix(p, r.Context, nil)
 	_ = r
@@ -293,7 +293,7 @@ func TestMovedDomain(t *testing.T) {
 	path := filepath.Join(team, "lending-loans-domain.md")
 	os.MkdirAll(team, 0o755)
 	id := "6b1f0c2e-8a7d-4e3b-9f51-0d2c4a6e8b13"
-	doc, _ := bp.Parse([]byte("---\nkalka_kind: domain\nkalka_id: " + id + "\nkalka_team: lending\nkalka_owner: ewa@example.org\nkalka_domain: loans\n---\n# Loans\n\n```glossary v2\nterm loan: One copy lent\n```\n"))
+	doc, _ := bp.Parse([]byte("---\nkalka_kind: domain\nkalka_id: " + id + "\nkalka_team: lending\nkalka_owner: ewa@example.org\nkalka_domain: loans\n---\n# Loans\n\n```glossary\nterm loan: One copy lent\n```\n"))
 	released(t, team, path, doc, 1)
 	doc.SetFrontmatter(bp.KeyMovedTo, "platform/9c1d2e3f-0a4b-4c5d-8e6f-7a8b9c0d1e2f")
 	os.MkdirAll(filepath.Join(team, ".kalka", "tombstones"), 0o755)

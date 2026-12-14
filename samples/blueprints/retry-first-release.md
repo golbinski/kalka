@@ -21,7 +21,7 @@ Transfers only: [afterTransfers](gh:internal/core/transfer.go#L525-L559) and `in
 - In `afterTransfers`, treat an installed file with no release, whose accepted owner is the local user, as an install still to finish, and release it.
 - Log the failed attempt and leave the next one to the next team log change or round.
 
-```trace v2
+```trace
 lane business
 
 step B1: An accepted document becomes an ordinary team document

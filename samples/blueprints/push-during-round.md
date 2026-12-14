@@ -37,7 +37,7 @@ flowchart LR
 
 ### The push path
 
-```trace v2
+```trace
 lane business
 
 step B1: The owner releases a version
@@ -71,7 +71,7 @@ step C4: No new round once the daemon is stopping
 
 ## Verification plan
 
-```invariants v2
+```invariants
 affects sync#I5
 
 invariant P1: A release made while a round runs reaches an online teammate before the next periodic round

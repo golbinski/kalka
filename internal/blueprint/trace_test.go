@@ -24,8 +24,8 @@ func traceDoc(t *testing.T, blocks ...string) *Document {
 	return d
 }
 
-// block wraps a block's content in a trace v2 fence.
-func block(src string) string { return "```trace v2\n" + src + "```\n" }
+// block wraps a block's content in a trace fence.
+func block(src string) string { return "```trace\n" + src + "```\n" }
 
 // ty writes a block from a compact form: the lanes, then one step per
 // string, "ID lane text" followed by " | key: value" parts in the flow
@@ -129,7 +129,7 @@ func TestTraceSpecExamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := string(raw) + "\n# The main specification\n" + string(main)
-	fenceRe := regexp.MustCompile("(?s)\n```trace v2\n(.*?)\n```\n")
+	fenceRe := regexp.MustCompile("(?s)\n```trace\n(.*?)\n```\n")
 	itemRe := regexp.MustCompile("(?m)^- `([^`]+)`")
 	matches := fenceRe.FindAllStringSubmatchIndex(src, -1)
 	examples := 0
@@ -309,9 +309,6 @@ func TestTraceErrors(t *testing.T) {
 	}
 	many += "lane b\n"
 	cases := []struct{ name, info, src, code, node, want string }{
-		{"newer version", "trace v3", two + node("X", ""), "S012", "", "needs a newer kalka"},
-		{"older version", "trace v1", "lanes: [a, b]\n", "S012", "", "reads only trace v2"},
-		{"not a version", "trace lanes", two + node("X", ""), "S012", "", "not a version"},
 		{"tab", "", two + "step X: t\n\tnext A\n", "S001", "", "tab"},
 		{"capital", "", two + "Step X: t\n", "S002", "", "lower case"},
 		{"colon after keyword", "", two + "step X: t\n  why: because\n", "S003", "", "no colon after the keyword why"},
@@ -396,7 +393,7 @@ func TestTraceWarnings(t *testing.T) {
 		return ty("business, code", append([]string{"B1 business a"}, append([]string{"C1 code x | realizes: [B1]"}, extra...)...)...)
 	}
 	cases := []struct{ name, info, src, code, node string }{
-		{"no version", "trace", ok(), "S013", ""},
+		{"version word", "trace v2", ok(), "S012", ""},
 		{"unknown keyword", "", ty("business, code", "B1 business a", "C1 code x | realises: [B1]"), "S020", ""},
 		{"duplicate", "", ty("business, code", "B1 business a", "C1 code x | realizes: [B1, B1]"), "T104", "C1"},
 		{"duplicate in back", "", ty("business, code", "B1 business a",
@@ -470,7 +467,7 @@ func TestTracePlacementAndNodeAnchors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := Append(d, KindComment, "bob@library.example", time.Date(2026, 11, 12, 9, 0, 0, 0, time.UTC), "first#Y", "", "", "Why here?\n\n```trace v2\nlane a\n```", Signer{})
+	e, err := Append(d, KindComment, "bob@library.example", time.Date(2026, 11, 12, 9, 0, 0, 0, time.UTC), "first#Y", "", "", "Why here?\n\n```trace\nlane a\n```", Signer{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,6 @@ const spec: Trace = {
   index: 0,
   line: 1,
   source: '',
-  version: 1,
   divergences: [],
   graph: 0,
   lanes: ['business', 'code'],

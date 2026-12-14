@@ -182,9 +182,7 @@ func (d *Document) buildInvariants(fences []fence) {
 // invariantBlock reads one block: invariant lines and, in a blueprint,
 // affects lines.
 func (d *Document) invariantBlock(p *langParser, f fence) ([]Invariant, []Affect) {
-	if !p.version(f.info) {
-		return nil, nil
-	}
+	p.fence(f.info, f.raw)
 	items := p.parse(f.source)
 	if len(items) == 0 && len(p.errors) == 0 {
 		p.fail("S031", "", f.line, "the block is empty; write invariant I1: <what must hold>, or affects <domain>#<id>")

@@ -7,7 +7,7 @@ kalka_parent: lending/loans@v1
 
 Send a reminder the day after a borrowing is due. A patron is a reader here, not an alias yet.
 
-```trace v2
+```trace
 lane business
 
 step B1: A reader with an overdue loan gets a reminder
@@ -22,6 +22,6 @@ step C1: remind() runs once a day
 
 ## Verification plan
 
-```invariants v2
+```invariants
 invariant N1: A reader gets at most one reminder a day
 ```

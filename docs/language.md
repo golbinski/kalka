@@ -1,28 +1,26 @@
-# The kalka language, version 2
+# The kalka language
 
 This is the business language: what a plan or a domain *says*, in typed blocks, the fenced code blocks whose info string names a kind kalka knows (`goals`, `invariants`, `glossary`, `trace`). Everything else is prose, which kalka renders and links but never interprets. This document defines the language every typed block is written in: its lexis, its grammar, the keyword table, references, ids and anchors, one chapter per block, and the knowledge path a document reads its words from. What kalka records about a document (its `kalka_` keys, releases, approvals, proposals) is the administrative layer, in [documents.md](documents.md); `trace.md` defines the trace block in full.
 
-kalka reads only v2; a block of any other version is shown as code (S012).
+A document names its format once, in the frontmatter: `kalka_format: 1`, covering both its `kalka_` keys and the language of its typed blocks ([documents.md](documents.md)). Absent, it is 1, the one format this kalka reads; any other value shows the typed blocks as code (F030). Until kalka 1.0 the format stays 1 and the language changes in place.
 
 ## 1. Design
 
 - **One line, one value.** A list is a repeated keyword. There is no nesting beyond one indented level, no line continuation, no quoting and no escaping.
 - **Readable as plain text.** A block reads as sentences: `term copy: One physical item of a title that can be lent`.
-- **Hard to drift from.** Keywords are lower case, singular whole words, only at the start of a line. Familiar formats an author or an agent might slip into, Gherkin (`Scenario:`, `Given`) and YAML (`- id:`, `lanes:`), are recognised and reported with the v2 form to write (S010).
+- **Hard to drift from.** Keywords are lower case, singular whole words, only at the start of a line. Familiar formats an author or an agent might slip into, Gherkin (`Scenario:`, `Given`) and YAML (`- id:`, `lanes:`), are recognised and reported with the form to write (S010).
 - **Every mistake names its fix.** Each lexical rule says what to write instead, and most carry the replacement line.
 
 ## 2. The fence
 
 ```ebnf
-info    = kind , [ " " , version ] ;
-kind    = "goals" | "invariants" | "glossary" | "trace" ;
-version = "v" , nonzero , { digit } ;
+info = kind ;
+kind = "goals" | "invariants" | "glossary" | "trace" ;
 ```
 
-- `v2` is the version this document defines. It is the same number for every block: the version of the language, not of one block.
-- A fence with no version is read as v2 with warning S013.
-- Any other version, or a second word that is not a version, is S012: the block is shown as code and not read. A newer version says "needs a newer kalka".
+- The fence names the block and nothing else. A word after the kind, such as an old `v2`, is warning S012, whose fix removes it; the block is read all the same.
 - A block inside a list item or a quote is not a typed block: it stays code.
+- The language grows by adding: a keyword a reader does not know is ignored with a warning (S020), so a document written for a newer kalka still reads, less the new lines. A change that cannot be read that way raises `kalka_format`.
 
 ## 3. Lines
 
@@ -108,7 +106,7 @@ An id starts with a letter and uses letters, digits, `-` and `_`, at most 32 cha
 
 Goals of a plan node, and acceptance criteria of the blueprints below it (specification 6.18).
 
-```goals v2
+```goals
 goal G1: The queue head learns that a copy is waiting for them
 goal G2: A held copy is not lent to anyone else
 
@@ -126,7 +124,7 @@ A goal realizes only goals of the parent (P004); a criterion realizes a goal of 
 
 What must hold (specification 6.15).
 
-```invariants v2
+```invariants
 affects library#L1
 
 invariant N1: A copy on hold is never put back on the shelf
@@ -140,7 +138,7 @@ invariant N1: A copy on hold is never put back on the shelf
 
 A blueprint's own invariants and terms are the plan's: they hold for its work and sit below its domain path, never replacing a word or rule there (D010). What the plan does to a domain node is said in a block whose first line is `for <node>` (S032), naming a node on the blueprint's domain path or a new child of one (D040). In it an item with its own id is new to that node; an item named by the node's item, `<domain>#<id>`, changes it (D041); `retires` removes one (D042). A change or `retires` outside a `for` block is I018. Domain documents use none of these (I008, G009): their history is their versions.
 
-```invariants v2
+```invariants
 for library.loans
 
 invariant N1: Online and desk renewals give the same due date
@@ -150,7 +148,7 @@ invariant library.loans#L3: A loan is renewed at most three times
 retires library.loans#L5
 ```
 
-```glossary v2
+```glossary
 for library
 
 term renewal: Another loan period for a copy already lent
@@ -165,7 +163,7 @@ What the domain makes of the items is the domain owner's decision, recorded outs
 
 The shared words of a domain, or of a plan (specification 6.16). A plan's own terms are linked together with its domain path's.
 
-```glossary v2
+```glossary
 term queue head: The member whose reservation is first in the queue
   form queue heads
   alias next in line
@@ -178,7 +176,7 @@ A term's name may hold spaces and ends at the first `: `. A word names one entry
 
 One process at two or more levels, most abstract first, and the links between them. Defined in full in [`trace.md`](trace.md).
 
-```trace v2
+```trace
 lane business
 step B1: A member returns a copy
   next B2
@@ -208,10 +206,9 @@ step C2: Send the hold email
 | S007 | error | A keyword with no value. |
 | S008 | error | A keyword on the wrong level: an attribute in column 0, a header indented. |
 | S009 | error | A reference with spaces; one reference per line. |
-| S010 | error | Gherkin or YAML: `Scenario:`, `Given`, `And`, `- id:`, `lanes:`. The message says the v2 form. |
+| S010 | error | Gherkin or YAML: `Scenario:`, `Given`, `And`, `- id:`, `lanes:`. The message says the form to write. |
 | S011 | error | A comment line. |
-| S012 | error | A fence version this kalka does not read: anything but v2. |
-| S013 | warning | A fence with no version; read as v2. |
+| S012 | warning | A word after the block kind on the fence; the fix removes it. |
 | S020 | warning | An unknown keyword, not starting with `x-`; ignored, with the nearest known one suggested. |
 | S021 | error | A keyword of multiplicity one written twice under one item. |
 | S022 | error | A value that is not one of the allowed words. |

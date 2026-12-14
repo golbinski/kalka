@@ -25,7 +25,7 @@ A new package that writes Windows icon resources, the generator for `cmd/kalka-d
 2. [winicon](gh:tools/winicon/main.go#L19-L58) draws the sizes from the app icon and writes `rsrc_windows_amd64.syso` and `rsrc_windows_arm64.syso`, which the Go linker embeds in every Windows build of the package. They are committed, so a plain `go build` gets them.
 3. The release refuses a `kalka-desktop.exe` without the icon ([check](gh:tools/release/pe.go#L50-L58)).
 
-```trace v2
+```trace
 lane business
 
 step B1: The taskbar and Start menu show kalka's icon
@@ -53,7 +53,7 @@ step C3: Refuse a release without the icon
 
 ## Verification plan
 
-```invariants v2
+```invariants
 affects release#I4
 
 invariant A1: The icon group with the lowest id in kalka-desktop.exe is the app icon

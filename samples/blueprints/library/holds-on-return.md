@@ -12,7 +12,7 @@ When a copy comes back, the first person in the queue should get it and be told.
 
 ## Goals
 
-```goals v2
+```goals
 goal G1: The queue head learns that a copy is waiting for them
 goal G2: A held copy is not lent to anyone else
 goal G3: Members can see their queue position
@@ -22,7 +22,7 @@ goal G3: Members can see their queue position
 
 ## Invariants
 
-```invariants v2
+```invariants
 invariant E1: A member is notified at most once per hold
   why duplicate emails were the top complaint about the old system
   verified-by gh:test/notify_test.py#L20-L75

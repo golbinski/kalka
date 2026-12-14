@@ -50,7 +50,7 @@ func teamPlan(t *testing.T, f *Folder, fm, body string) Result {
 func TestDomainPathAcrossTeams(t *testing.T) {
 	f, _ := platform(t, nil)
 	r := teamPlan(t, f, "kalka_parent: app-a/library.desk@v1\n", "A member gets a slip.\n\n"+
-		"```trace v2\nlane business\nstep B1: Print the slip\n  guards library#L1\n  guards platform/library#L1\n  guards library.desk#K1\nlane code\n```\n")
+		"```trace\nlane business\nstep B1: Print the slip\n  guards library#L1\n  guards platform/library#L1\n  guards library.desk#K1\nlane code\n```\n")
 	if got := ruleList(r.Problems, "DIR"); got != "" {
 		t.Errorf("rules %q", got)
 	}
@@ -82,8 +82,8 @@ func TestDomainNameCollision(t *testing.T) {
 		teamNode(t, dir, "app-a", "library", "", 1, gloss("term shelf: Where copies stand\n")+invs("invariant L1: A shelf holds forty copies\n"))
 	})
 	r := teamPlan(t, f, "kalka_parent: [app-a/library.desk@v1, app-a/library@v1]\n",
-		"```trace v2\nlane business\nstep B1: Shelve\n  guards library#L1\n  guards platform/library#L1\n  guards app-a/library#L1\nlane code\n```\n\n"+
-			"```invariants v2\nfor library\ninvariant N1: a\n  verified-by x\n```\n")
+		"```trace\nlane business\nstep B1: Shelve\n  guards library#L1\n  guards platform/library#L1\n  guards app-a/library#L1\nlane code\n```\n\n"+
+			"```invariants\nfor library\ninvariant N1: a\n  verified-by x\n```\n")
 	got := ruleList(r.Problems, "D")
 	if strings.Count(got, "D022") != 2 {
 		t.Errorf("rules %q", got)
@@ -104,7 +104,7 @@ func TestSharedNodeAtTwoVersions(t *testing.T) {
 		teamNode(t, dir, "app-a", "library.shelf", "platform/library@v2", 1, gloss("term shelf: Where copies stand\n"))
 	})
 	r := teamPlan(t, f, "kalka_parent: [app-a/library.desk@v1, app-a/library.shelf@v1]\n",
-		"```trace v2\nlane business\nstep B1: Lend\n  guards library#L2\nlane code\n```\n")
+		"```trace\nlane business\nstep B1: Lend\n  guards library#L2\nlane code\n```\n")
 	if got := ruleList(r.Problems, "DI"); !strings.Contains(got, "D021") || strings.Contains(got, "I020") {
 		t.Errorf("rules %q", got)
 	}

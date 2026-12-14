@@ -59,7 +59,7 @@ criteria, with states kalka works out), **trace blocks** (a process at
 business level and in code side by side, with kalka pointing out where
 they diverge), **transfers** of documents between teams. Every typed block
 is written in one small line-oriented language, the
-[kalka language v2](docs/language.md).
+[kalka language](docs/language.md).
 
 ## Install
 
@@ -148,7 +148,7 @@ The specification holds the principles, the architecture, the app, the CLI and t
 | [docs/protocol-rendezvous.md](docs/protocol-rendezvous.md) | The rendezvous protocol: peer IDs, the handshake, invite tokens, the trust boundary |
 | [docs/peer-protocol.md](docs/peer-protocol.md) | The peer-to-peer protocol: sessions, inventories, merging, refusals |
 | [docs/documents.md](docs/documents.md) | Documents: keys, kinds, lifecycle, review log entries, files on disk |
-| [docs/language.md](docs/language.md) | The kalka language v2: the syntax of goals, invariants, glossary and trace blocks |
+| [docs/language.md](docs/language.md) | The kalka language: the syntax of goals, invariants, glossary and trace blocks |
 | [docs/jira.md](docs/jira.md) | Linking blueprints to Jira issues, and exporting released versions |
 | [docs/trace.md](docs/trace.md) | Trace blocks in full: semantics, validation, divergences |
 | [docs/rules.md](docs/rules.md) | Every rule of `kalka check` |

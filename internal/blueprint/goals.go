@@ -88,7 +88,8 @@ func (d *Document) buildGoals(fences []fence) {
 		if h := d.sectionHeading(f.line); h != nil {
 			section = h.Slug
 		}
-		if p.version(f.info) {
+		p.fence(f.info, f.raw)
+		{
 			items := p.parse(f.source)
 			if len(items) == 0 && len(p.errors) == 0 {
 				p.fail("S031", "", f.line, "the block is empty; write goal G1: <the outcome>, or criterion AC1: <what is accepted>")

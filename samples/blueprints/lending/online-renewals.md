@@ -20,7 +20,7 @@ The account page and the renewal service. Notices and the catalogue stay as they
 
 A member opens their loans, picks one and renews it. The renewal service applies the rules of the loans domain and moves the due date on; the account page shows the new due date, or why the renewal was refused.
 
-```trace v2
+```trace
 lane business
 
 step B1: A member picks a loan on their account page
@@ -45,7 +45,7 @@ step C2: renew() writes the new due date and an audit line in one transaction
 
 ## Verification plan
 
-```invariants v2
+```invariants
 for loans
 
 invariant N1: An online renewal and a desk renewal of the same loan give the same due date
@@ -54,7 +54,7 @@ invariant N1: An online renewal and a desk renewal of the same loan give the sam
 
 N1 is meant for the loans domain: the desk and the account page renew by the same rule.
 
-```invariants v2
+```invariants
 affects loans#I2
 affects loans#I3
 
@@ -76,9 +76,9 @@ Watch the refusal rate in the first week: a sudden rise means the hold check rea
 
 ## Review log
 
-### release · olga@example.org · 2026-11-12T10:00:00Z · § · rev:0bc1af86 · id:1f9a2e45cec1ae60cbaaddbcfec2c432 · sig:-4jS2B2vrpsl7Ae3y3UsCEcS3Z6p-R_QnHwQeGWSoOo6lLPUzLoYQ8_0DECwe14xLDoo6al5wTK6Apaai6DJAg
-v1 · plan:1a45f1a4af87fe9a993523a3d280f99408729f151afa07d1af1c9fa418cb925c · owner:olga@example.org
+### release · olga@example.org · 2026-11-12T10:00:00Z · § · rev:1907cfb7 · id:f3e915453bd316f3149c8dec84ada2e3 · sig:0nHZxOxqrynTXFV-HIXC7BvAYyd1WUFma3n3hXOe1ljqEkXBJhnYrHVeKk0nf-D8__lzMe9M_PBu3Pxy7FsPAg
+v1 · plan:23d15d4c83b26363e364522e6bc7432dff095d4d7d5e660f7069615ac8b3c4db · owner:olga@example.org
 
-### approved · olga@example.org · 2026-11-13T15:00:00Z · § · rev:0bc1af86 · id:a3eca77cd611519adb2bdb4feef7de32 · sig:MDk29MvXnns6QoQM57j0dWuDRknuG4C-L6Xx-viSXI_h4uqxetES3k-zQcuNh_1ePh6gVKs2NbQ_1v0lmVnnAw
-approved: v1 · plan:1a45f1a4af87fe9a993523a3d280f99408729f151afa07d1af1c9fa418cb925c
+### approved · olga@example.org · 2026-11-13T15:00:00Z · § · rev:1907cfb7 · id:b402bca2203628b71bdc72f99058359d · sig:y71B6PMKI3j7T9oo7nUbtw0pTlEjEm9ZTeaikdZMV8mDI0UESQljUXwU2NPjr6dk4tvN6PDHTMzRpoER2hTDDg
+approved: v1 · plan:23d15d4c83b26363e364522e6bc7432dff095d4d7d5e660f7069615ac8b3c4db
 Reviewed with the desk staff.

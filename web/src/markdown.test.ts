@@ -87,10 +87,10 @@ describe('plugin references, shared with the daemon', () => {
   }
 })
 
-describe('the kalka language v2 blocks', () => {
+describe('the kalka language blocks', () => {
   it('cuts out a goals block with its file lines', async () => {
     const { renderParts, plainText } = await import('./markdown')
-    const src = 'Intro\n\n```goals v2\ngoal G1: The queue head learns\n```\n\nAfter\n'
+    const src = 'Intro\n\n```goals\ngoal G1: The queue head learns\n```\n\nAfter\n'
     const parts = renderParts(src, 10)
     expect(parts.map((p) => p.kind)).toEqual(['html', 'goals', 'html'])
     const g = parts[1] as { kind: 'goals'; line: number; end: number }

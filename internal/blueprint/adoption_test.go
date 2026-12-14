@@ -6,9 +6,9 @@ import (
 	"time"
 )
 
-const forPlan = "# Renewals\n\n## Plan\n\n```invariants v2\nfor library.loans\n\ninvariant N1: Online and desk renewals give the same due date\n  verified-by gh:test/renew_test.py#L10\ninvariant library.loans#L3: A loan is renewed at most three times\nretires library.loans#L5\n```\n\n```glossary v2\nfor library.loans\nterm renewal: Another loan period for a copy already lent\nterm loan: One copy lent for three weeks\n```\n"
+const forPlan = "# Renewals\n\n## Plan\n\n```invariants\nfor library.loans\n\ninvariant N1: Online and desk renewals give the same due date\n  verified-by gh:test/renew_test.py#L10\ninvariant library.loans#L3: A loan is renewed at most three times\nretires library.loans#L5\n```\n\n```glossary\nfor library.loans\nterm renewal: Another loan period for a copy already lent\nterm loan: One copy lent for three weeks\n```\n"
 
-const loansNode = "---\nkalka_kind: domain\nkalka_id: 7c1f0c2e8a7d4e3b9f510d2c4a6e8b13\nkalka_domain: library.loans\nkalka_team: lending\nkalka_owner: dana@example.org\nkalka_version: 4\n---\n# Loans\n\n```glossary v2\nterm loan: One copy lent\n```\n"
+const loansNode = "---\nkalka_kind: domain\nkalka_id: 7c1f0c2e8a7d4e3b9f510d2c4a6e8b13\nkalka_domain: library.loans\nkalka_team: lending\nkalka_owner: dana@example.org\nkalka_version: 4\n---\n# Loans\n\n```glossary\nterm loan: One copy lent\n```\n"
 
 func TestProposalItemsAndBodies(t *testing.T) {
 	bp, _ := Parse([]byte(forPlan))

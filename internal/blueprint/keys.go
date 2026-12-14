@@ -10,6 +10,14 @@ import (
 // The kalka_ keys are kalka's (spec 6.2): set through commands and app
 // controls only, never by hand. Every other key passes through.
 
+// KeyFormat names the format a document is written in: the kalka_ keys
+// and the language of its typed blocks together (docs/documents.md).
+// Absent, it is FormatVersion.
+const KeyFormat = name.Product + "_format"
+
+// FormatVersion is the one format this kalka reads.
+const FormatVersion = "1"
+
 // releaseWritten are the keys a release writes itself, so a hand edit of
 // one is overwritten, not refused.
 var releaseWritten = []string{KeyVersion, name.FrontmatterOwner, KeyTeam}

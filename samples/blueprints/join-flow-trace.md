@@ -11,7 +11,7 @@ How an invite link becomes a member, at the level a user sees and in kalka's cod
 
 This plan names no domain, so it keeps its own words: kalka links them in the text and on the trace steps.
 
-```glossary v2
+```glossary
 term invite: A signed offer to join a team, for one email address, until it expires
   form invites
 
@@ -35,7 +35,7 @@ sequenceDiagram
 
 The trace below follows the same path, with the business steps on the left and the code on the right. K3 loops back to itself while the owner is offline, and K4 carries a key of the author's own (`x-threat-model`), which kalka ignores without a warning.
 
-```trace v2
+```trace
 lane business
 
 step J1: The owner invites a teammate by email
@@ -82,7 +82,7 @@ step K6: Keep the log only if it names the joiner
 
 ## When the invite is refused
 
-```trace v2
+```trace
 lane business
 
 step R1: The teammate opens a link that no longer works

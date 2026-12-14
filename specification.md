@@ -243,6 +243,7 @@ Moved the weight check into the intake handler because …
 | `kalka_reference` | `kalka-blueprint@v<N>` | Opts the document into hints (6.13) | `kalka meta --reference`, *Properties…* |
 | `kalka_issue` | `<scheme>:<payload>`, a plugin reference (10.1) of at most 200 characters, such as `jira:DEV-123` | The one issue the blueprint addresses (10.5) | `kalka meta --issue`, *Properties…* |
 | `kalka_archived` | RFC 3339 UTC | Archived since then: lists hide it unless asked (10.5) | On *Archive*; removed on *Unarchive* |
+| `kalka_format` | positive integer | The format of the document: its `kalka_` keys and the language of its typed blocks together. Absent means 1, the only format before kalka 1.0; another value shows the typed blocks as code (`F030`) | Never by kalka today |
 
 - Every other key, `owner`, `team` or `version` included, is the team's own. Whether a document is deleted is never a key: its deleted release decides (20.6). Nor is whether it is approved: its `approved` entries decide (6.18).
 - The `repo` and `base_sha` keys in the example above are an instance of this: they mean something to the `gh` plugin only. So does `repos`, its map of further repositories (10.4).
@@ -334,10 +335,10 @@ File at most 2 MiB; entry body at most 64 KiB. Larger inputs are rejected with a
 
 A trace block describes the same process at two or more levels of abstraction and links the levels. Its purpose is to make visible where a high-level description (the idea) and its formalization (typically code) stop lining up, because those are the details a reviewer needs and prose loses. The language is defined in full in [`docs/trace.md`](docs/trace.md); this section summarizes it.
 
-It is a fenced code block with the info string `trace v2`, written in the kalka language v2 (6.14, [`docs/language.md`](docs/language.md)). It is part of the body, so only the owner can change it. It is intended to be written by an agent and read by people; `kalka` renders it and never edits it.
+It is a fenced code block with the info string `trace`, written in the kalka language (6.14, [`docs/language.md`](docs/language.md)). It is part of the body, so only the owner can change it. It is intended to be written by an agent and read by people; `kalka` renders it and never edits it.
 
 ````markdown
-```trace v2
+```trace
 lane business
 
 step D1: Extract text
@@ -424,7 +425,7 @@ The parent's frontmatter and body are not touched. The backlink reaches the pare
 
 A *domain document* holds a team's shared language for one domain: glossary, bounded contexts, invariants, domain events. Agents read it as context when they work on blueprints. A team may have several domains.
 
-`kalka` interprets only its typed blocks: `glossary v2` (6.16) and `invariants v2` (6.15). Its prose, however it is organised, is for people (6.14). The review view of a domain document lists its invariants with the held blueprints that reference each one.
+`kalka` interprets only its typed blocks: `glossary` (6.16) and `invariants` (6.15). Its prose, however it is organised, is for people (6.14). The review view of a domain document lists its invariants with the held blueprints that reference each one.
 
 - File name: `<team>-<domain>-domain.md`, created by its author. `kalka` finds domain documents by frontmatter, never by file name.
 - Frontmatter: `kalka_kind: domain`, `kalka_domain`, `kalka_team`, `kalka_owner`, `kalka_version`, and for a subdomain `kalka_parent`. Published, it is a team document (20.1); a draft may wait in Personal (6.20).
@@ -464,29 +465,29 @@ It tells agents to run `kalka check --json` before handing a document over, and 
 
 1. **Domain reference**: which domain document and version applies (`kalka_parent:`, 6.12).
 2. **Scope**: the bounded contexts and modules expected to be touched. Work beyond the scope becomes a seed (6.11), not a larger change.
-3. **Verification plan**: an `invariants v2` block (6.15) whose invariants say how each is verified (`verified-by`), with edge cases and what a human reviewer must specifically check. Written at planning time, not at review time. Trace steps name the invariants they keep with `guards`.
+3. **Verification plan**: an `invariants` block (6.15) whose invariants say how each is verified (`verified-by`), with edge cases and what a human reviewer must specifically check. Written at planning time, not at review time. Trace steps name the invariants they keep with `guards`.
 4. **Critical sections**: where the design deliberately departs from the clean model, for example for performance, and why. Agents must not "clean them up"; human review is required there.
 5. **Operations**: failure modes, what to observe, how to roll back.
 6. **Deviation log**: the `deviation` entries of the review log (6.5), recorded with `kalka comment --kind deviation`, never a body section.
 
-It also describes plan nodes, goals and acceptance criteria (6.18), the domain tree (6.12) and the language v2 (6.14). It tells agents to start from `kalka context <file>`, the focused context, to ask for a term left out with `--term <name>` rather than guess its meaning, and, when the code and the context disagree, to record a deviation (`kalka comment --kind deviation`) or ask, never to resolve it silently either way. What to do on a conflict is said there once, not in every context.
+It also describes plan nodes, goals and acceptance criteria (6.18), the domain tree (6.12) and the kalka language (6.14). It tells agents to start from `kalka context <file>`, the focused context, to ask for a term left out with `--term <name>` rather than guess its meaning, and, when the code and the context disagree, to record a deviation (`kalka comment --kind deviation`) or ask, never to resolve it silently either way. What to do on a conflict is said there once, not in every context.
 
 **Hints** are opt-in. Only a document whose frontmatter says `kalka_reference: kalka-blueprint@v2` gets them: one hint per recommended body section (1 to 5) that has no heading with the matching slug (at any level; a `-N` duplicate suffix is ignored), for example "no verification plan". A domain pin or an epic in `kalka_parent:` also satisfies the domain-reference hint. The hints are rules `H001` (no domain reference), `H002` (scope), `H003` (verification plan, also satisfied by an invariants block), `H004` (critical sections) and `H005` (operations); an unknown version gives `H010`. There is no hint for the deviation log, since a plan not yet implemented has none. Hints are information only: they never change the exit code of `kalka check`, never stop a sync, and can be dismissed per document in the UI. Dismissal is kept in the browser, not in the file or the config. A document naming an unknown reference version gets one information line and no hints. Every other document gets no hints at all.
 
 ### 6.14 Conventions live in typed blocks
 
-`kalka` takes meaning only from the frontmatter and from typed fenced blocks: `trace v2` (6.10), `invariants v2` (6.15), `glossary v2` (6.16) and `goals v2` (6.18). It never infers meaning from prose or from headings, with two exceptions: headings give comment anchors (6.5), and the opt-in hints of 6.13 look for headings by slug. Everything else in the body is for people and is rendered, never interpreted.
+`kalka` takes meaning only from the frontmatter and from typed fenced blocks: `trace` (6.10), `invariants` (6.15), `glossary` (6.16) and `goals` (6.18). It never infers meaning from prose or from headings, with two exceptions: headings give comment anchors (6.5), and the opt-in hints of 6.13 look for headings by slug. Everything else in the body is for people and is rendered, never interpreted.
 
-**The kalka language v2.** The typed blocks share one line-oriented language, defined in full in [`docs/language.md`](docs/language.md) (lexis, EBNF, the keyword table, references, ids and anchors):
+**The kalka language.** The typed blocks share one line-oriented language, defined in full in [`docs/language.md`](docs/language.md) (lexis, EBNF, the keyword table, references, ids and anchors):
 
 - A header line starts in column 0: an item `<keyword> <name>: <text>`, a section `<keyword> <text>`, or a declaration `<keyword> <ref>`. An attribute line is indented by exactly two spaces, `<keyword> <value>`, and belongs to the item above. There is no third level.
 - One line is one value; a list is a repeated keyword. No line continuation, no quoting, no escaping: free text may hold commas, colons and quotes.
 - Keywords are lower case, singular, whole words, only at the start of a line, never followed by a colon. No tabs and no comments.
 - References are `<id>` within the document, `parent#<id>` for the parent plan node (6.18) and `<domain>#<id>` for a domain node (6.12).
 - A keyword starting with `x-` belongs to the author and is ignored silently; another unknown keyword is ignored with a warning naming the nearest known one.
-- Drift into familiar formats, Gherkin (`Scenario:`, `Given`, `And`) or YAML (`- id:`, `lanes:`), is an error naming the v2 form to write.
+- Drift into familiar formats, Gherkin (`Scenario:`, `Given`, `And`) or YAML (`- id:`, `lanes:`), is an error naming the form to write.
 
-The fence names the block and the language version (`invariants v2`); a block with no version is read as v2 with a warning, and any other version is shown as code: kalka is not yet at 1.0 and keeps no compatibility between its versions. The lexical rules are the `S` group (6.17), shared by every block; each block's own rules follow. Each lexical diagnostic says what to write instead, and most carry the replacement line as a fix.
+The fence names the block and nothing else (`invariants`); a word after the kind, such as an old version, is a warning whose fix removes it, and the block is read all the same. The document names its format once, `kalka_format: 1` in the frontmatter (absent means 1), covering its `kalka_` keys and its language together; any other value shows the typed blocks as code (`F030`). kalka is not yet at 1.0: the format stays 1 and the language changes in place, with no compatibility between its versions. The lexical rules are the `S` group (6.17), shared by every block; each block's own rules follow. Each lexical diagnostic says what to write instead, and most carry the replacement line as a fix.
 
 What `kalka` finds in a document is reported as **diagnostics** (6.17), the same from `kalka check` and in the app.
 
@@ -495,7 +496,7 @@ What `kalka` finds in a document is reported as **diagnostics** (6.17), the same
 An *invariant* is a property that must hold whatever the code does: "a parcel is never handed to two couriers at once". Invariants are first-class items: they have ids, take comments, and are checked against the trace that should guard them.
 
 ````markdown
-```invariants v2
+```invariants
 affects parcel-delivery#I3
 
 invariant I1: A parcel has at most three redelivery attempts
@@ -536,7 +537,7 @@ The block is allowed in domain documents and in blueprints, anywhere in the body
 A domain document defines its terms in typed blocks. So may a blueprint: its own words are a leaf below its domain path, or the whole glossary of a sketch that has no domain yet.
 
 ````markdown
-```glossary v2
+```glossary
 term parcel: One item the depot accepts, labelled and tracked on its own
   form parcels
   alias package
@@ -581,7 +582,7 @@ Every finding of `kalka check` and of the app is a diagnostic: a file and positi
 |---|---|
 | `F` | Frontmatter: identity, owner, domain keys, the issue (`F020`–`F022`). |
 | `B` | Structure and the review log: fences, entries, anchors. |
-| `S` | The lexis of the kalka language v2, shared by every typed block (6.14, `docs/language.md`). |
+| `S` | The lexis of the kalka language, shared by every typed block (6.14, `docs/language.md`). |
 | `T` | Trace blocks (6.10, `docs/trace.md`). |
 | `G` | Glossary blocks and term use (6.16). |
 | `I` | Invariants blocks and references (6.15). |
@@ -603,9 +604,9 @@ Every finding of `kalka check` and of the app is a diagnostic: a file and positi
 Plans form a tree: a *plan node* (an epic, say) holds goals and invariants; the blueprints below it hold acceptance criteria and are what gets implemented. There are no level names, only one edge and any depth, and all of it is optional: a single blueprint may hold goals, criteria, invariants and a trace together.
 
 - **The edge.** A document names its parent plan node with `kalka_parent: <the parent's kalka_id>` (6.2). In the text the parent is always `parent`: `parent#G1`, `parent#E1`. A parent, or a node further up, that is not held here is `P010`, and the invariants inherited from above the gap are not checked against; when the checker read only the files it was given, a parent or children not among them are not looked for, and `P011` says so once instead of `P010` or `P030`; a `kalka_parent` chain that leads back is `P012`, which says where the loop is. Plan nodes are looked up in the document's scope (14): a parent elsewhere is found when none is in the scope, but only children in the scope claim its goals, so a Personal draft does not change a team plan's states. A plan tree may span teams: for a team document, the children in every team held here count, for claims, siblings and `P030`. `parent#<id>` in a document with no `kalka_parent` is `P021`.
-- **Goals and criteria** are a `goals v2` block (6.14):
+- **Goals and criteria** are a `goals` block (6.14):
 
-  ```goals v2
+  ```goals
   goal G1: The queue head learns that a copy is waiting for them
 
   criterion AC1: The queue head is notified exactly once

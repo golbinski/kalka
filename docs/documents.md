@@ -32,6 +32,7 @@ are signed by nothing.
 | `kalka_reference` | `kalka-blueprint@v<N>` | blueprint | yes | `meta --reference`, *Properties…* | — |
 | `kalka_issue` | `<scheme>:<payload>` | blueprint, seed | yes | `meta --issue`, *Properties…* | — |
 | `kalka_archived` | RFC 3339 UTC | all | no | `archive`, *Archive* | — |
+| `kalka_format` | positive integer, absent means 1 | all | yes | written by hand only when a newer format needs it | A format this kalka does not read shows the typed blocks as code (F030) |
 | `kalka_moved_to` | `<team>/<kalka_id>` | all, on a tombstone stub | no | `move` | Only with the move's release |
 
 - **Personal holds intent, never identity.** In Personal a document may carry

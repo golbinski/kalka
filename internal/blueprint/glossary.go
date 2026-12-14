@@ -124,9 +124,7 @@ func onlyCode(es []TraceError, code string) bool {
 // glossaryBlock reads one block: term lines with their attributes, and
 // in a blueprint its for and retires lines.
 func (d *Document) glossaryBlock(p *langParser, f fence) []Term {
-	if !p.version(f.info) {
-		return nil
-	}
+	p.fence(f.info, f.raw)
 	items := p.parse(f.source)
 	if len(items) == 0 && len(p.errors) == 0 {
 		p.fail("S031", "", f.line, "the block has no terms; write term copy: <what it means here>")

@@ -13,7 +13,7 @@ The reservation queue subdomain. A domain name is a path in the tree (`library.r
 
 ## Glossary
 
-```glossary v2
+```glossary
 term queue: The ordered list of open reservations for one title
   form queues
   see reservation
@@ -33,7 +33,7 @@ term hold: A copy set aside for the queue head after a return
 
 `refines` names a term of a domain above this one. Without `refines loan`, R2 would narrow an inherited term without saying so.
 
-```invariants v2
+```invariants
 invariant R1: A copy on hold is lent only to the member it is held for
   why otherwise the queue head loses the copy they waited for
   verified-by gh:test/holds_test.py#L5-L60

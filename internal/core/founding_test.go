@@ -14,8 +14,8 @@ import (
 
 func nightPlan(parent, forRef string) string {
 	return "---\nkalka_parent: " + parent + "\n---\n# Night pickup\n\n## Plan\n\nOpen at night.\n\n" +
-		"```invariants v2\nfor " + forRef + "\n\ninvariant NP1: A night locker opens only with a code sent that day\n  verified-by gh:test/night_test.py#L5\n```\n\n" +
-		"```glossary v2\nfor " + forRef + "\nterm night locker: A locker that opens after the depot closes\n```\n"
+		"```invariants\nfor " + forRef + "\n\ninvariant NP1: A night locker opens only with a code sent that day\n  verified-by gh:test/night_test.py#L5\n```\n\n" +
+		"```glossary\nfor " + forRef + "\nterm night locker: A locker that opens after the depot closes\n```\n"
 }
 
 func publishIn(t *testing.T, n *node, file, team, want string) string {

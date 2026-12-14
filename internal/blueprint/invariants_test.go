@@ -5,11 +5,11 @@ import (
 	"testing"
 )
 
-const lendingTrace = "```trace v2\nlane business\nstep B1: A member renews a loan\n  guards I1\n\n" +
+const lendingTrace = "```trace\nlane business\nstep B1: A member renews a loan\n  guards I1\n\n" +
 	"lane code\nstep C1: renew() counts the renewals\n  realizes B1\n  guards loans#I3\n```\n"
 
 func TestInvariantBlocks(t *testing.T) {
-	inv := func(body string) string { return "```invariants v2\n" + body + "```\n" }
+	inv := func(body string) string { return "```invariants\n" + body + "```\n" }
 	for _, c := range []struct {
 		name, body string
 		n          int
@@ -66,7 +66,7 @@ func TestInvariantBlocks(t *testing.T) {
 // its own id is new there, one named by a domain item changes it,
 // retires removes one; outside a for block a change is I018.
 func TestForBlocks(t *testing.T) {
-	inv := func(s string) string { return "```invariants v2\n" + s + "```\n" }
+	inv := func(s string) string { return "```invariants\n" + s + "```\n" }
 	d, _ := Parse([]byte("# R\n\n## Plan\n\n" + inv("for library.loans\n\ninvariant N1: Online and desk renewals give the same due date\ninvariant library.loans#L3: A loan is renewed at most three times\nretires library.loans#L5\n")))
 	if got := rulesOf(d, "S") + rulesOf(d, "I"); got != "I031 I031" {
 		t.Errorf("rules %q", got)
@@ -88,14 +88,14 @@ func TestForBlocks(t *testing.T) {
 	if got := rulesOf(d, "I"); got != "I018 I018" {
 		t.Errorf("outside a for block: %q", got)
 	}
-	g, _ := Parse([]byte("# R\n\n```glossary v2\nfor library\nterm renewal: Another loan period\nretires library#fine\n```\n"))
+	g, _ := Parse([]byte("# R\n\n```glossary\nfor library\nterm renewal: Another loan period\nretires library#fine\n```\n"))
 	if ts := g.Glossary(); len(ts) != 1 || ts[0].For != "library" || len(g.Retires()) != 1 {
 		t.Errorf("glossary for: %+v %+v", ts, g.Retires())
 	}
 }
 
 func TestInvariantAnchorsAndGuards(t *testing.T) {
-	d, _ := Parse([]byte("# Renewals\n\n## Plan\n\n```invariants v2\ninvariant I1: a\n```\n\n" + lendingTrace))
+	d, _ := Parse([]byte("# Renewals\n\n## Plan\n\n```invariants\ninvariant I1: a\n```\n\n" + lendingTrace))
 	if !d.HasAnchor("plan#I1") || !d.HasAnchor("plan#B1") || d.HasAnchor("plan#I9") || d.HasAnchor("other#I1") {
 		t.Error("anchors")
 	}
@@ -122,18 +122,18 @@ func TestInvariantAnchorsAndGuards(t *testing.T) {
 }
 
 func TestDomainBlueprintKeywords(t *testing.T) {
-	d, _ := Parse([]byte(loansDomain + "```invariants v2\nfor loans\naffects loans#I1\ninvariant I1: a\n  verified-by x\nretires loans#I2\n```\n"))
+	d, _ := Parse([]byte(loansDomain + "```invariants\nfor loans\naffects loans#I1\ninvariant I1: a\n  verified-by x\nretires loans#I2\n```\n"))
 	if got := rulesOf(d, "I"); got != "I008 I008 I008" || len(d.Retires()) != 0 {
 		t.Errorf("domain: %q", got)
 	}
-	d, _ = Parse([]byte(loansDomain + "```glossary v2\nfor loans\nterm loan: a\n```\n"))
+	d, _ = Parse([]byte(loansDomain + "```glossary\nfor loans\nterm loan: a\n```\n"))
 	if got := rulesOf(d, "G"); got != "G009" {
 		t.Errorf("domain glossary: %q", got)
 	}
 }
 
 func TestInvariantsSatisfyVerificationHint(t *testing.T) {
-	d, _ := Parse([]byte("---\nkalka_reference: kalka-blueprint@v2\n---\n# R\n\n```invariants v2\ninvariant I1: a\n```\n"))
+	d, _ := Parse([]byte("---\nkalka_reference: kalka-blueprint@v2\n---\n# R\n\n```invariants\ninvariant I1: a\n```\n"))
 	for _, h := range Hints(d) {
 		if h.Rule == "H003" {
 			t.Error("an invariants block is a verification plan")

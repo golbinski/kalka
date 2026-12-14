@@ -11,7 +11,7 @@ import (
 	"github.com/golbinski/kalka/internal/plugin"
 )
 
-const tracePlan = "# Import pipeline refactor\n\n## Plan\n\n```trace v2\n" + `lane business
+const tracePlan = "# Import pipeline refactor\n\n## Plan\n\n```trace\n" + `lane business
 step B1: Receive files
   next B2
 step B2: Notify
@@ -168,7 +168,7 @@ func TestTraceViewReferences(t *testing.T) {
 func TestTraceViewChange(t *testing.T) {
 	w := newWorld(t)
 	alice := w.node("alice@library.example")
-	alice.write("plan.md", "# Renewals\n\n## Plan\n\n```trace v2\n"+`lane business
+	alice.write("plan.md", "# Renewals\n\n## Plan\n\n```trace\n"+`lane business
 step B1: A member renews a loan
   ref https://example.com/policy
 

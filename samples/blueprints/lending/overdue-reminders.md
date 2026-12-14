@@ -17,7 +17,7 @@ The notices context: a daily reminder job and its message text. The desk's lendi
 
 Each morning the job lists the overdue loans. For a loan 1, 8 or 15 days past its due date, it sends the member a notice naming the title, the branch and the due date. A loan 22 days past goes on the desk's list for a call. Returning the copy ends the reminders.
 
-```trace v2
+```trace
 lane business
 
 step B1: A member is reminded when a loan is overdue
@@ -77,7 +77,7 @@ step D4: Stop the reminders once the loan is returned
 
 ## Verification plan
 
-```invariants v2
+```invariants
 affects loans#I6
 
 invariant N1: A loan 22 or more days overdue gets no notice, only a place on the call list

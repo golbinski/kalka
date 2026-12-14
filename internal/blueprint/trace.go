@@ -61,11 +61,8 @@ type Trace struct {
 	Section string `json:"section,omitempty"`
 	Title   string `json:"title,omitempty"`
 	// Nested is set for a block inside a list or block quote.
-	Nested bool   `json:"nested,omitempty"`
-	Source string `json:"source"`
-	// Version is the language version the fence names: 2 when it names
-	// none, or the number this reader does not interpret (S012).
-	Version     int          `json:"version"`
+	Nested      bool         `json:"nested,omitempty"`
+	Source      string       `json:"source"`
 	Lanes       []string     `json:"lanes,omitempty"`
 	Nodes       []TraceNode  `json:"nodes,omitempty"`
 	Errors      []TraceError `json:"errors,omitempty"`
@@ -172,6 +169,7 @@ func (d *Document) HasAnchor(anchor string) bool {
 type fence struct {
 	line   int    // file line of the opening fence
 	info   string // the whole info string
+	raw    string // the opening fence line as written
 	word   string // its first word: trace, glossary, invariants or goals
 	nested bool
 	source string
@@ -188,9 +186,17 @@ func findFences(root ast.Node, src []byte, lineAt func(int) int, base int, keep 
 		if !entering || !ok {
 			return ast.WalkContinue, nil
 		}
-		info := ""
+		info, raw := "", ""
 		if fc.Info != nil {
 			info = strings.TrimSpace(string(fc.Info.Segment.Value(src)))
+			a, b := fc.Info.Segment.Start, fc.Info.Segment.Stop
+			for a > 0 && src[a-1] != '\n' {
+				a--
+			}
+			for b < len(src) && src[b] != '\n' {
+				b++
+			}
+			raw = strings.TrimRight(string(src[a:b]), "\r")
 		}
 		word, _, _ := strings.Cut(strings.ReplaceAll(info, "\t", " "), " ")
 		if word != TraceInfo && word != GlossaryInfo && word != InvariantsInfo && word != GoalsInfo {
@@ -212,7 +218,7 @@ func findFences(root ast.Node, src []byte, lineAt func(int) int, base int, keep 
 		if !keep(open) {
 			return ast.WalkSkipChildren, nil
 		}
-		out = append(out, fence{line: base + open + 1, info: info, word: word, nested: fc.Parent() != root, source: b.String()})
+		out = append(out, fence{line: base + open + 1, info: info, raw: raw, word: word, nested: fc.Parent() != root, source: b.String()})
 		return ast.WalkSkipChildren, nil
 	})
 	return out
@@ -226,7 +232,7 @@ func (d *Document) buildTraces(fences []fence) {
 		if f.word != TraceInfo {
 			continue
 		}
-		t := parseTrace(f.source, f.line, f.info)
+		t := parseTrace(f.source, f.line, f.info, f.raw)
 		t.Index, t.Line, t.Nested = len(d.traces), f.line, f.nested
 		if h := d.sectionHeading(f.line); h != nil {
 			t.Section, t.Title = h.Slug, h.Text
@@ -299,22 +305,12 @@ var refFormRe = regexp.MustCompile(`^[a-z][a-z0-9+.-]*:\S+$`)
 
 // parseTrace reads and validates one block (docs/trace.md, 4). The stages
 // run in order, each only if the ones before found no error.
-func parseTrace(src string, fenceLine int, info string) Trace {
-	t := Trace{Source: src, Version: LangVersion, Line: fenceLine}
+func parseTrace(src string, fenceLine int, info, raw string) Trace {
+	t := Trace{Source: src, Line: fenceLine}
 	lp := &langParser{lang: traceLang, base: fenceLine}
-	ok := lp.version(info)
-	var items []langItem
-	if ok {
-		items = lp.parse(src)
-	}
+	lp.fence(info, raw)
+	items := lp.parse(src)
 	t.Errors, t.Warnings = lp.errors, lp.warns
-	if !ok {
-		t.Version = 0
-		if v := strings.Fields(info); len(v) > 1 && langVerRe.MatchString(v[1]) {
-			fmt.Sscanf(v[1], "v%d", &t.Version)
-		}
-		return t
-	}
 	p := &traceParser{t: &t}
 
 	// Stage 1: lanes and steps.

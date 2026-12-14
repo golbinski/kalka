@@ -6,7 +6,7 @@ kalka_owner: ida@library.example
 
 ## The renewal path
 
-```trace v2
+```trace
 lane desk
 
 step D1: The reader asks to renew a loan

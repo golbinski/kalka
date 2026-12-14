@@ -154,7 +154,7 @@ export function DecideDialog({ doc, p, onClose, onDone }: { doc: Doc; p: Proposa
  * for this domain unless a block says otherwise. */
 export function ProposeDialog({ doc, onClose, onDone }: { doc: Doc; onClose: () => void; onDone: () => void }) {
   const name = doc.domain!.name
-  const [text, setText] = useState('```invariants v2\ninvariant N1: \n```\n')
+  const [text, setText] = useState('```invariants\ninvariant N1: \n```\n')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const submit = async (ev: React.FormEvent) => {

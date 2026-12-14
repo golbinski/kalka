@@ -51,7 +51,7 @@ kalka_issue: jira:PARCEL-412
 ---
 # Redelivery after a failed attempt
 ## Plan
-```goals v2 …```   ```trace v2 …```
+```goals …```   ```trace …```
 ## Review log
 ### comment · marek · §plan
 ### release · ewa · v2 · sig:…

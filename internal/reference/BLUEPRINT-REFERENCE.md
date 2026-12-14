@@ -58,10 +58,10 @@ The bounded contexts, modules and interfaces the change is expected to touch, an
 
 ### Verification plan
 
-Invariants that must hold, how each is verified, and what a human reviewer must specifically check, as an `invariants v2` block. Write it while planning, not while reviewing.
+Invariants that must hold, how each is verified, and what a human reviewer must specifically check, as an `invariants` block. Write it while planning, not while reviewing.
 
 ````markdown
-```invariants v2
+```invariants
 affects library.reservations#R1
 affects parent#E1
 
@@ -128,7 +128,7 @@ In the text the parent is always `parent`: `parent#G1` is goal G1 of the parent 
 A plan node declares its goals in the domain's business language:
 
 ````markdown
-```goals v2
+```goals
 goal G1: The queue head learns that a copy is waiting for them
 goal G2: A held copy is not lent to anyone else
 ```
@@ -137,7 +137,7 @@ goal G2: A held copy is not lent to anyone else
 A leaf holds acceptance criteria in the same block. Each realizes a goal of its direct parent, and says given, when and then, one line each, in that order; repeat a keyword instead of writing `and`:
 
 ````markdown
-```goals v2
+```goals
 criterion AC1: The queue head is notified exactly once
   realizes parent#G1
   given a copy whose title has two open reservations
@@ -155,7 +155,7 @@ criterion AC1: The queue head is notified exactly once
 
 *Why agents benefit:* the goals above a blueprint say why it exists and what it must not break, and the criteria say when it is done. An agent that reads `kalka context` before starting works toward the epic's goals instead of only the words of one story, sees which sibling story already claims a goal, and a reviewer sees at once which goal nothing serves yet.
 
-## The kalka language v2
+## The kalka language
 
 Every typed block is written in one line-oriented language, readable as plain text:
 
@@ -188,7 +188,7 @@ A trace block shows one process at two or more levels (lanes), most abstract fir
 *Why agents benefit:* the next agent finds the code for each step of the plan without searching, and the reviewer sees at once which code steps the plan never mentioned.
 
 ````markdown
-```trace v2
+```trace
 lane business
 
 step B1: A member returns a copy at the desk
@@ -210,7 +210,7 @@ step C2: Send the hold email
 
 **Format**
 
-- Fence the block as `trace v2`.
+- Fence the block as `trace`.
 - A `lane <name>` line opens each lane, most abstract first; the steps of a lane follow it, in the order things happen.
 - `step <id>: <text>` is one step; its attributes are indented below it: `next`, `back`, `realizes`, `covers`, `ref`, `guards`, `why`, `change`. Do not invent other keywords; one of your own must start with `x-`.
 
@@ -265,7 +265,7 @@ kalka_parent: team-lending/library@v2
 A new parent version bumps nothing below it: the subdomain shows "parent newer" (`D030`) until its owner moves the pin. A subdomain only adds words and invariants; redefining an inherited term is an error (`D010`). To narrow an inherited term, write an invariant that says so with `refines`:
 
 ````markdown
-```invariants v2
+```invariants
 invariant R2: A loan of a copy whose title has open reservations cannot be renewed
   refines loan
   why renewing would keep the queue waiting indefinitely
@@ -274,10 +274,10 @@ invariant R2: A loan of a copy whose title has open reservations cannot be renew
 
 An invariant that speaks only of inherited terms and does not say which it refines is an error (`D011`). When two branches need different meanings of one word, use two terms, or move the term down into each branch. A top-level blueprint may name several domain nodes, as a list `kalka_parent: [team-lending/library.reservations@v1, team-lending/library.fines@v1]`; where two of them define a word differently, write it qualified, `library.reservations#hold` (`D020`).
 
-**Glossary.** Define the terms in one or more `glossary v2` blocks:
+**Glossary.** Define the terms in one or more `glossary` blocks:
 
 ````markdown
-```glossary v2
+```glossary
 term copy: One physical item of a title that can be lent
   form copies
   alias item
@@ -293,9 +293,9 @@ term queue head: The member whose reservation is first in the queue
 - A word names one entry: the same term, form or alias in two entries is an error.
 - Matching ignores case and works on whole words; a term interrupted by markup does not match. Code, link targets and the frontmatter are never matched.
 
-**A plan's own words.** A blueprint may define its own words in a `glossary v2` block, and its own invariants in an `invariants v2` block. kalka links and checks the plan against them together with its domain path's; they only add, so redefining a word of the path is an error (`D010`). To change or add a domain word, write it in a `for <domain node>` block (`retires library#<term>` removes one). Approving the blueprint proposes those items to the node's owner, who adopts or declines each; `A001`–`A004` say what became of each item. Once an item is adopted and released, reference the domain's id (`A001` names it) rather than copying it. A `for` block may name a new child of a node on the path, `for library.renewals`: approving asks the owners of the team it would live in to found it.
+**A plan's own words.** A blueprint may define its own words in a `glossary` block, and its own invariants in an `invariants` block. kalka links and checks the plan against them together with its domain path's; they only add, so redefining a word of the path is an error (`D010`). To change or add a domain word, write it in a `for <domain node>` block (`retires library#<term>` removes one). Approving the blueprint proposes those items to the node's owner, who adopts or declines each; `A001`–`A004` say what became of each item. Once an item is adopted and released, reference the domain's id (`A001` names it) rather than copying it. A `for` block may name a new child of a node on the path, `for library.renewals`: approving asks the owners of the team it would live in to found it.
 
-**Invariants.** List them in an `invariants v2` block, as in a plan but without `affects`, `for` or `retires`. Ids are referenced from blueprints as `<domain>#<id>`; never reuse the id of a removed invariant for a different one. When the owner releases a version that removes an invariant or adds an alias, kalka lists the held blueprints that rely on it.
+**Invariants.** List them in an `invariants` block, as in a plan but without `affects`, `for` or `retires`. Ids are referenced from blueprints as `<domain>#<id>`; never reuse the id of a removed invariant for a different one. When the owner releases a version that removes an invariant or adds an alias, kalka lists the held blueprints that rely on it.
 
 ## When to split off a seed
 
@@ -341,6 +341,7 @@ The exit code is 0 when there is nothing to fix, 1 for errors, 2 for warnings on
 | `F020` | warning | **Issue link malformed.** `kalka_issue:` is not `<scheme>:<issue>`: a plugin scheme, a colon and the issue's key, with no spaces. |
 | `F021` | info | **Issue scheme without a shipped plugin.** `kalka_issue:` names a scheme no plugin shipped with kalka handles; a plugin installed for it may. |
 | `F022` | warning | **Archive time malformed.** `kalka_archived:` is not a UTC time; the blueprint is not treated as archived. |
+| `F030` | error | **Format not read.** `kalka_format:` names a format this kalka does not read: anything but 1. The typed blocks are shown as code. |
 
 #### Structure and the review log (B)
 
@@ -358,7 +359,7 @@ The exit code is 0 when there is nothing to fix, 1 for errors, 2 for warnings on
 | `B015` | warning | **Comment on a removed section.** An entry is anchored to a section, trace step or invariant that is no longer in the body. |
 | `B016` | info | **Comment on an earlier version.** An entry was written against an earlier text of the body. |
 
-#### The kalka language v2 (S)
+#### The kalka language (S)
 
 | Rule | Severity | What it means |
 |---|---|---|
@@ -371,10 +372,9 @@ The exit code is 0 when there is nothing to fix, 1 for errors, 2 for warnings on
 | `S007` | error | **Empty value.** A keyword has no value after it, or a label after `: ` is empty. |
 | `S008` | error | **Keyword on the wrong level.** An attribute keyword starts a line in column 0, or a header keyword is indented. |
 | `S009` | error | **Reference with spaces.** A keyword of type reference has a value with spaces, or several references on one line. |
-| `S010` | error | **Familiar format instead of v2.** The block drifts into a familiar format: Gherkin (`Given`, `Scenario:`, `And`) or YAML (`- id:`, `lanes:`). The message, and where it can a fix, shows the v2 form. |
+| `S010` | error | **Familiar format instead of the kalka language.** The block drifts into a familiar format: Gherkin (`Given`, `Scenario:`, `And`) or YAML (`- id:`, `lanes:`). The message, and where it can a fix, shows the form to write. |
 | `S011` | error | **Comment in a block.** A line of a typed block starts with `#` or `//`. |
-| `S012` | error | **Block version not read.** The fence names a version this kalka does not read: anything but v2. A newer one says it needs a newer kalka. The block is shown as code. |
-| `S013` | warning | **Fence without a version.** The fence names the block (`goals`) with no version; it is read as v2. |
+| `S012` | warning | **Word after the block kind.** The fence names the block and something more, such as a version. The block is read all the same; the fix removes the word. |
 | `S020` | warning | **Unknown keyword.** A line starts with a word that is not a keyword of the block and does not start with `x-`; the line, and for a header its attributes, is ignored. The message names the nearest keyword. |
 | `S021` | error | **Keyword written twice.** A keyword that takes one value (`why`, `ref`, `change`) appears twice under one item; the second is ignored. |
 | `S022` | error | **Value not one of the allowed words.** A trace step's `change` is not `new`, `modified` or `removed`. |
@@ -529,7 +529,7 @@ kalka_issue: jira:DEV-123
 ## Scope
 ## Acceptance criteria
 
-```goals v2
+```goals
 criterion AC1: …
   realizes parent#G1
   given …
@@ -540,7 +540,7 @@ criterion AC1: …
 ## Plan
 ## Verification plan
 
-```invariants v2
+```invariants
 affects parent#E1
 
 invariant N1: …

@@ -8,7 +8,7 @@ or review log: kalka adds those as you publish them and comment on them,
 under your own identity. The `library` stories also carry `kalka_team` and
 a release and an approval in their review log, so that `kalka context
 --domain` shows team documents with their approval states; `kalka samples`
-leaves both out of the copies it puts in Personal. Every typed block is in the kalka language v2
+leaves both out of the copies it puts in Personal. Every typed block is in the kalka language
 (`docs/language.md`).
 
 `TestSamples` (`internal/cli/samples_test.go`) keeps each one passing

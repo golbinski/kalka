@@ -30,7 +30,7 @@ func planDoc(t *testing.T, dir, file, id, parent, extra, title, body string) {
 	}
 }
 
-func goals(body string) string { return "```goals v2\n" + body + "```\n\n" }
+func goals(body string) string { return "```goals\n" + body + "```\n\n" }
 
 const epicGoals = "goal G1: The queue head learns that a copy waits\ngoal G2: A held copy is not lent to anyone else\n"
 
@@ -127,7 +127,7 @@ func TestPlanRules(t *testing.T) {
 		}, "P023"},
 		{"inherited invariant guarded", "leaf.md", func(d string) {
 			epic(d, "", goals("goal G1: x\n")+invs("invariant E1: A hold is never lent\n"))
-			leaf(d, epicID, "", goals(criterion)+invs("affects parent#E1\n")+"```trace v2\nlane business\nstep B1: Return\n  covers AC1\n  guards parent#E1\nlane code\nstep C1: x\n  realizes B1\n  ref gh:a.go\n```\n")
+			leaf(d, epicID, "", goals(criterion)+invs("affects parent#E1\n")+"```trace\nlane business\nstep B1: Return\n  covers AC1\n  guards parent#E1\nlane code\nstep C1: x\n  realizes B1\n  ref gh:a.go\n```\n")
 		}, ""},
 		{"no such inherited invariant", "leaf.md", func(d string) {
 			epic(d, "", goals("goal G1: x\n"))
@@ -181,7 +181,7 @@ func TestGoalsBlock(t *testing.T) {
 		}
 	}
 	// Steps keep their keywords and order; covers on a missing criterion.
-	d, _ := bp.Parse([]byte("# Plan\n\n" + goals(criterion+"  then the second member gets nothing\n") + "```trace v2\nlane a\nstep B1: x\n  covers AC9\nlane b\n```\n"))
+	d, _ := bp.Parse([]byte("# Plan\n\n" + goals(criterion+"  then the second member gets nothing\n") + "```trace\nlane a\nstep B1: x\n  covers AC9\nlane b\n```\n"))
 	g := d.Goal("AC1")
 	if g == nil || len(g.Steps) != 4 || g.Steps[3].Keyword != "then" || g.Steps[3].Text != "the second member gets nothing" {
 		t.Errorf("criterion %+v", g)

@@ -1,6 +1,6 @@
-# kalka trace blocks: language specification, version 2
+# kalka trace blocks
 
-This is the full definition of the trace block that `specification.md` section 6.10 summarizes. It is written in the kalka language v2, whose lexis is shared by every typed block and defined in [`language.md`](language.md); this document defines what is particular to traces. Every block fenced as `trace v2` in this document is a valid instance, and the divergences listed under each example are the ones kalka computes; a test (`TestTraceSpecExamples`) keeps both true.
+This is the full definition of the trace block that `specification.md` section 6.10 summarizes. It is written in the kalka language, whose lexis is shared by every typed block and defined in [`language.md`](language.md); this document defines what is particular to traces. Every block fenced as `trace` in this document is a valid instance, and the divergences listed under each example are the ones kalka computes; a test (`TestTraceSpecExamples`) keeps both true.
 
 ## 1. Purpose and scope
 
@@ -28,7 +28,7 @@ Words used throughout:
 
 ### 2.1 The fence
 
-A trace block is a Markdown fenced code block whose info string is `trace v2`. The fence and its version follow the rules every typed block shares (language.md, section 2): `trace` with no version is read as v2 with warning S013; `trace v1`, the retired YAML form, and any newer or malformed version are shown as code (S012).
+A trace block is a Markdown fenced code block whose info string is `trace`, and nothing else: the fence follows the rules every typed block shares (language.md, section 2), and a word after `trace` is warning S012, whose fix removes it.
 
 ### 2.2 The content
 
@@ -75,7 +75,7 @@ The order of lanes, steps and repeated attributes is significant and must be kep
 
 **Steps.** A step is one node in one lane. Its text says what happens, not how well or why. Steps are listed under their lane, in flow order where there is one.
 
-**`next`.** `next` on node A naming node B says B follows A in the same lane. The `next` edges of a lane must not form a cycle, and a node may not name itself. A node with several `next` edges is a point where the flow divides; the labels say when each edge is taken. v2 does not distinguish "one of these" from "all of these, in parallel": the label must say it (section 6.2 reserves keywords for a later distinction). A node with no incoming `next` edge is a start of its lane's flow and a node with no outgoing `next` is an end; a lane may have several of each.
+**`next`.** `next` on node A naming node B says B follows A in the same lane. The `next` edges of a lane must not form a cycle, and a node may not name itself. A node with several `next` edges is a point where the flow divides; the labels say when each edge is taken. The language does not distinguish "one of these" from "all of these, in parallel": the label must say it (section 6.2 reserves keywords for a later distinction). A node with no incoming `next` edge is a start of its lane's flow and a node with no outgoing `next` is an end; a lane may have several of each.
 
 **Order.** In one lane, A *precedes* B (written A ≺ B) when a path of one or more `next` edges leads from A to B. Because `next` has no cycles, ≺ is a strict partial order. Two nodes of a lane that neither precede nor follow each other are *unordered* (for example the two arms of a branch).
 
@@ -143,7 +143,7 @@ Stage 1 is the lexis of language.md.
 
 ### 4.2 Warnings
 
-The shared lexical warnings (S013 no version, S020 an unknown keyword, with the nearest known one suggested) are in language.md. The warnings particular to traces:
+The shared lexical warnings (S012 a word after the kind, S020 an unknown keyword, with the nearest known one suggested) are in language.md. The warnings particular to traces:
 
 | Id | Condition |
 |---|---|
@@ -273,7 +273,7 @@ With at most 40 nodes every step is small; no optimisation is needed.
 
 ### 6.2 Reserved names
 
-These keywords are reserved for later versions and must not be given another meaning by tools. In v2 they are unknown keywords (S020).
+These keywords are reserved for later versions and must not be given another meaning by tools. Today they are unknown keywords (S020).
 
 | Name | Level | Kept for |
 |---|---|---|
@@ -287,11 +287,9 @@ These keywords are reserved for later versions and must not be given another mea
 
 ### 6.3 Versions
 
-- The version is the number in the fence, the same for every typed block: the version of the kalka language (language.md, section 2). It changes only when a block that was valid before would be read differently, or when the syntax changes in a way an old reader cannot ignore.
-- Any version but v2 is shown as code with S012 and not read.
-- A reader that meets a newer version does not interpret the content. It shows the source as code with the note "needs a newer kalka" (S012). It does not guess.
-- Within v2, later revisions may add optional keywords, and only where a reader that ignores the keyword still reads a correct, less detailed trace and computes the same graph divergences for it. Such a keyword shows as S020 on an older reader.
-- Later revisions of v2 may add warnings. They may not add errors that reject blocks valid under this document, and may not change the definitions of section 5.2.
+- A trace has no version of its own. The document's format (`kalka_format`, language.md) covers every typed block; a reader that does not know the format shows the blocks as code (F030) and does not guess.
+- The language grows by adding: a later kalka may add optional keywords, only where a reader that ignores the keyword still reads a correct, less detailed trace and computes the same graph divergences for it. Such a keyword shows as S020 on an older reader.
+- A later kalka may add warnings. It may not add errors that reject blocks valid under this document, nor change the definitions of section 5.2, without raising the format.
 - Tools that read divergence lists must accept class names they do not know.
 - Validity and divergences are computed on each reader's machine and stored nowhere, so two peers on different kalka versions may see different warnings for the same block. This is the same situation as unverified and stale.
 
@@ -308,7 +306,7 @@ These keywords are reserved for later versions and must not be given another mea
 | `why` length, advised | 300 characters | T109 |
 | Label length, advised | 40 characters | T109 |
 
-A block is self-contained: no construct in v2 names a step of another block. A process too large for one block is split under several headings, one block each (section 9).
+A block is self-contained: no construct names a step of another block. A process too large for one block is split under several headings, one block each (section 9).
 
 ## 8. Examples
 
@@ -316,7 +314,7 @@ Each example lists the graph divergences a validator must report, in the notatio
 
 ### 8.1 Minimal: two lanes
 
-```trace v2
+```trace
 lane business
 
 step B1: A member returns a book
@@ -340,7 +338,7 @@ Divergences: none.
 
 `C5` realizes the business step `P3` directly; the service lane says nothing about returns.
 
-```trace v2
+```trace
 lane business
 
 step P1: The courier attempts delivery
@@ -389,7 +387,7 @@ Divergences:
 
 ### 8.3 A branch with an error path
 
-```trace v2
+```trace
 lane business
 
 step D1: Receive uploaded files
@@ -435,7 +433,7 @@ Divergences:
 
 The archive returns documents a page at a time. `F3` returns to `F1` under `back`; the forward flow stays `F1 → F2 → F3 → F4`.
 
-```trace v2
+```trace
 lane business
 
 step A1: Fetch the list of documents from the archive
@@ -472,7 +470,7 @@ Divergences:
 
 ### 8.5 Reordered
 
-```trace v2
+```trace
 lane business
 
 step B1: Check the address
@@ -499,7 +497,7 @@ Divergences:
 
 The plan adds a reservation check on the server, changes the eligibility check, and deletes two things: the desk app's own warning and the nightly reminder job.
 
-```trace v2
+```trace
 lane business
 
 step B1: A member asks to borrow a book
@@ -561,7 +559,7 @@ A trace block shows one process at two or more levels (lanes), most abstract fir
 *Why agents benefit:* the next agent finds the code for each step of the plan without searching, and the reviewer sees at once which code steps the plan never mentioned.
 
 ````markdown
-```trace v2
+```trace
 lane business
 
 step B1: A member returns a book
@@ -582,7 +580,7 @@ step C2: Email the first open reservation
 
 **Format**
 
-- Fence the block as `trace v2`.
+- Fence the block as `trace`.
 - A `lane <name>` line opens each lane, most abstract first; the steps of a lane follow it, in the order things happen.
 - `step <id>: <text>` is one step; its attributes are indented below it: `next`, `back`, `realizes`, `covers`, `ref`, `guards`, `why`, `change`. Do not invent other keywords; one of your own must start with `x-`.
 

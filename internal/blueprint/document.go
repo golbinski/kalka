@@ -278,6 +278,10 @@ func Parse(data []byte) (*Document, error) {
 		fences = append(fences, findFences(troot, []byte(tlf), lineAt(tstarts), base+logEnd, func(int) bool { return true })...)
 		d.runs = append(d.runs, collectRuns(troot, &textSource{lf: tlf, starts: tstarts, base: base + logEnd}, func(int) bool { return true })...)
 	}
+	if v := d.get(KeyFormat); v != "" && v != FormatVersion {
+		d.problem("F030", d.fm.KeyLine(KeyFormat), fmt.Sprintf("`kalka_format: %s`: this kalka reads format %s only, so the typed blocks are shown as code; it needs a newer kalka", v, FormatVersion))
+		fences = nil
+	}
 	d.buildTraces(fences)
 	d.buildGlossary(fences)
 	d.buildInvariants(fences)

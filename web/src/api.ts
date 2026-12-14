@@ -454,9 +454,6 @@ export interface Trace {
   source: string
   lanes?: string[]
   nodes?: TraceNode[]
-  // version is the language version the fence names; a block with a
-  // version this kalka does not know is shown as code (T005).
-  version: number
   errors?: TraceProblem[]
   warnings?: TraceProblem[]
   divergences: Divergence[]

@@ -328,7 +328,7 @@ type ProposeResult struct {
 	Items    int    `json:"items"`
 }
 
-var blockOpenRe = regexp.MustCompile("^```(invariants|glossary) v2\\s*$")
+var blockOpenRe = regexp.MustCompile("^```(invariants|glossary)\\s*$")
 
 // Propose files a direct proposal on the domain document at path (spec
 // 6.21): text holds invariants and glossary blocks in the for block
@@ -715,7 +715,7 @@ func insertItem(lines []string, block string, item []string) []string {
 	for end > 0 && strings.TrimSpace(lines[end-1]) == "" {
 		end--
 	}
-	add := append([]string{"", "```" + block + " v2"}, item...)
+	add := append([]string{"", "```" + block}, item...)
 	add = append(add, "```", "")
 	return slices.Insert(lines[:end], end, add...)
 }

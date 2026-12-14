@@ -16,7 +16,7 @@ Returning a copy in the `loans` module, and a new `holds` module. Queue position
 
 Each criterion names the goal of the epic it realizes, `parent#<id>`.
 
-```goals v2
+```goals
 criterion AC1: The queue head is notified exactly once
   realizes parent#G1
   given a copy whose title has two open reservations
@@ -36,14 +36,14 @@ criterion AC2: A held copy is refused to other members
 
 The plan adds no invariants of its own; it declares which domain and epic invariants it touches.
 
-```invariants v2
+```invariants
 affects library.reservations#R1
 affects parent#E1
 ```
 
 ## Trace
 
-```trace v2
+```trace
 lane business
 
 step B1: A member returns a copy
@@ -85,9 +85,9 @@ One chain runs from the epic to the code: `parent#G1` ← `AC1` ← `B3` ← `C4
 
 ## Review log
 
-### release · marek@example.org · 2026-11-20T09:30:00Z · § · rev:89598eac · id:6d90b9e8fb58e81ba3217d7f2bc35604 · sig:oIWI3fw7QgNgqP7AXfwsq81LBc4nqx4Com4APD0xziE-mY9hpY6SVv6wKkTPTmxd0bZQhO-SWHfvnYe7G9MgDg
-v1 · plan:a69bd0a54bb2aa4096e8d77dacca5da724f17cb34f556520a3cae3f2aded98a3 · owner:marek@example.org
+### release · marek@example.org · 2026-11-20T09:30:00Z · § · rev:07b2048d · id:2e428a925615ef7f99b61e4e09c95ce2 · sig:yxxQm6YBRgGrktYwRCSFzjGbXS18zzhrx12fP1T_ahaXmd3E3gsUPRs8BizQTvXfVaSi2hFTdM7kBWMZj-UfDw
+v1 · plan:89dc86f49cae496b11cc11bdb68e9984c9cc9e74fb0745f866ca6a592c62547d · owner:marek@example.org
 
-### approved · marek@example.org · 2026-11-20T11:30:00Z · § · rev:89598eac · id:70026de122237a30bd2411d6c854a95a · sig:vG5fbGgTUp-w06eSTAXEQKJQiJFuoS-Fh9_rr1yVBSqRWCp_b_lBhpcNTVd8CY12fElX5A7snByntH4tYy9HDQ
-approved: v1 · plan:a69bd0a54bb2aa4096e8d77dacca5da724f17cb34f556520a3cae3f2aded98a3
+### approved · marek@example.org · 2026-11-20T11:30:00Z · § · rev:07b2048d · id:b06d3f943d1fb4a68cd8562940899246 · sig:qImNTA3CQvWVP4xBu2bWLMuKA9EPrIQqSjgGF4GLVh1dwDnGwsTYKQscP9JfHmnuQLPLE_Ktn1nt7uqpjmdPCg
+approved: v1 · plan:89dc86f49cae496b11cc11bdb68e9984c9cc9e74fb0745f866ca6a592c62547d
 Reviewed with the desk staff.

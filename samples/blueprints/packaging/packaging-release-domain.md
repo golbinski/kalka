@@ -12,7 +12,7 @@ The language of how kalka is built, packaged and published, and what must hold f
 
 ## Glossary
 
-```glossary v2
+```glossary
 term release: The set of artifacts published for one tag, with the checksum file that covers them
   form releases
   see tag
@@ -46,7 +46,7 @@ term installer: A per-user Windows setup executable built with NSIS, for one arc
 
 ## Invariants
 
-```invariants v2
+```invariants
 invariant I1: The checksum file lists every artifact of a release, and only those
   why a user verifies a download against it; a missing line reads as a bad download
   verified-by gh:tools/release/release_test.go#L217-L277

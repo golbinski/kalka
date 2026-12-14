@@ -13,7 +13,7 @@ The shared language of a lending library's loans desk, and what must always hold
 
 ## Glossary
 
-```glossary v2
+```glossary
 term member: Someone with a library card, who may borrow copies
   form members
   alias patron
@@ -59,7 +59,7 @@ term notice: A message the library sends a member about a loan or a hold
 
 ## Invariants
 
-```invariants v2
+```invariants
 invariant I1: A copy is on at most one loan at a time
   why the barcode names the copy; two loans of one copy mean one of them is wrong
   verified-by Test: the desk refuses to lend a copy already on loan
@@ -95,20 +95,20 @@ invariant I7: An online renewal and a desk renewal of the same loan give the sam
 
 ## Review log
 
-### release · dana@example.org · 2026-11-10T09:00:00Z · § · rev:38341f94 · id:3aabe312d4d4b56425f32256c5068b7f · sig:Ao7Gb7b9nltjOxAuAOIXvU_cn2lVD7NxaerubU_R-dQHwN3Ep1hioaKnoAxMGu5Mby6QjiEXeOdmFjjnIv9iDA
-v1 · plan:388d2302d3eaba9c2e52b0b643eaae1670a0eba65890eb5c2f76ba08a435accd · owner:dana@example.org
+### release · dana@example.org · 2026-11-10T09:00:00Z · § · rev:7ea6b398 · id:d6de70e6c3b86c2f07876246525dfaa6 · sig:psgB1zUTKPOAmjODVpuW0T1EwWyjAE2adzrE_WjwaWpkHZAzyZLsS9B73uTuz9fCXxud17QPqx5317-hilL3Cg
+v1 · plan:0887cdf583b6b4e9cfdd9d75b2cd87499c6cdacdfb0a75cc950aa3ce165250e4 · owner:dana@example.org
 
-### proposal · olga@example.org · 2026-11-13T15:00:01Z · § · rev:38341f94 · id:40f9dbdebb0dface1d4eb431a4da2648 · sig:4R8jyxYXfzuGzu-fhmBB5qVtuZ4AdKbeM0WTF-5RF9TjdaaIScGx4T4JG5zKHqbFBd2vI9hGEuF3JfhW9wuDBg
-proposal · target:loans · source:lending/a62e0f14-9b3c-4d71-8f25-1c0e7b94d6a8@v1 · plan:1a45f1a4af87fe9a993523a3d280f99408729f151afa07d1af1c9fa418cb925c
+### proposal · olga@example.org · 2026-11-13T15:00:01Z · § · rev:7ea6b398 · id:83d92d9c6bab38679bc2c58d204fc524 · sig:31kNBqiYVThc0IdJVY3TDH6REz3skcTGKkoFcnnQcql6wGR85pGnvFP3Qb0YjW0UAo7QeLc04JGjugXwVQBeBg
+proposal · target:loans · source:lending/a62e0f14-9b3c-4d71-8f25-1c0e7b94d6a8@v1 · plan:23d15d4c83b26363e364522e6bc7432dff095d4d7d5e660f7069615ac8b3c4db
 item · invariant · N1 · new · hash:d028feb2b1af2d12
     invariant N1: An online renewal and a desk renewal of the same loan give the same due date
       verified-by Test: renew from the account page and at the desk, compare
 
-### decision · dana@example.org · 2026-11-14T11:00:00Z · § · rev:38341f94 · id:f464549885a98b5c18a4b6fa4e483e30 · sig:CGeAD1FGBwEg18SOX8vG2k0czPJYWfFmMhq1Eido72kLCXuxcc1D2ttUp-KsB7VuoDU_lBHj7BPnuEea4uTBBQ
-decision · re:40f9dbdebb0dface1d4eb431a4da2648 · on:v1
+### decision · dana@example.org · 2026-11-14T11:00:00Z · § · rev:7ea6b398 · id:cfce07c223f38c28e5b5971267f02c12 · sig:WOBOMhCetcAN6N2VU91gCNbXs3FAH3QwyY_mtiB67ql8Bz0OCqPqA2_0qc3BfX8H5xRKoWnnO0SRAKfdtbBbBg
+decision · re:83d92d9c6bab38679bc2c58d204fc524 · on:v1
 adopted · N1 · as:I7
 
-### release · dana@example.org · 2026-11-14T16:00:00Z · § · rev:5372cfdb · id:7d6b921ca72a91d65a2ffa720fb5aacc · sig:zDKisxkXilwp7K1Ba8JzjPpVd--dMUOaTdDFA8dcgaXOgIXdbHYP9Nu0eU20kDxtDbARERauU0iURjV01k8OCg
-v2 · plan:31f752318a831b22353330a8b669cb56d1a9e6141747fdae83b944c50b73fb8e · owner:dana@example.org
-incorporates: f464549885a98b5c18a4b6fa4e483e30
+### release · dana@example.org · 2026-11-14T16:00:00Z · § · rev:e6b8a472 · id:d14c34fda2fb2507ca4bb29d33e1fd7e · sig:XMTkD9Ssa0UQDh8BW7_eCibTS3yGIjQ-oH_7OyiCFi0HfXATreqw3aa_7TvpvNp-ZnKc-AU4YbL3lAQTS8ZyCw
+v2 · plan:3c5cff4900fc3be46e478f5592a95038114b6c179ebbf8997b3aa9df981ea921 · owner:dana@example.org
+incorporates: cfce07c223f38c28e5b5971267f02c12
 Adopted the online renewals rule as I7.

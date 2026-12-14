@@ -25,7 +25,7 @@ The `release` job in [ci.yml](gh:.github/workflows/ci.yml#L114-L143) and the [NS
 2. Publish a tag with a hyphen, such as `v0.1.0-rc1`, as a pre-release.
 3. Keep Kalka.app out of this job: it [needs a Mac](gh:tools/release/main.go#L267-L286).
 
-```trace v2
+```trace
 lane business
 
 step B1: A tagged release ships a Windows installer
@@ -53,7 +53,7 @@ step C3: A hyphen in the tag adds --prerelease
 
 ## Verification plan
 
-```invariants v2
+```invariants
 affects release#I1
 affects release#I3
 

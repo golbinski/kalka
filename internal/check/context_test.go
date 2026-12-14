@@ -205,7 +205,7 @@ func TestContextTermSelection(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("desk-domain.md", "---\nkalka_kind: domain\nkalka_domain: desk\nkalka_version: 1\n---\n# Desk\n\n```glossary v2\nterm loan slip: The paper a member signs for a loan\n  alias chit\nterm shelf: Where returned copies wait\n```\n")
+	write("desk-domain.md", "---\nkalka_kind: domain\nkalka_domain: desk\nkalka_version: 1\n---\n# Desk\n\n```glossary\nterm loan slip: The paper a member signs for a loan\n  alias chit\nterm shelf: Where returned copies wait\n```\n")
 	write("lone.md", "---\nkalka_parent: team-lending/library.reservations@v1\n---\n# Lone\n\nThe queue head gets the copy.\n")
 	write("slip.md", "---\nkalka_parent: team-lending/desk@v1\n---\n# Slip\n\nPrint a chit at the desk.\n")
 	c := contextIn(t, dir, "lone.md", false)
@@ -217,7 +217,7 @@ func TestContextTermSelection(t *testing.T) {
 		t.Errorf("alias: %v, left out %v", got, c.TermsLeftOut)
 	}
 	// The focus has no kalka_domain: no domain section, no terms.
-	write("bare.md", "# Bare\n\nA queue head and a chit.\n\n```glossary v2\nterm chit: A note\n```\n")
+	write("bare.md", "# Bare\n\nA queue head and a chit.\n\n```glossary\nterm chit: A note\n```\n")
 	c = contextIn(t, dir, "bare.md", false)
 	if md := c.Markdown(); len(c.Invariants.Domains) != 0 || len(c.Terms) != 0 || strings.Contains(md, "## Terms used") || strings.Contains(md, "Domain path") {
 		t.Errorf("no kalka_domain:\n%s", md)

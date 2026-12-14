@@ -5,7 +5,7 @@ kalka_domain: loans
 
 ## The hold path
 
-```trace v2
+```trace
 lane desk
 
 step D1: A reader places a hold on a book that is out

@@ -8,16 +8,13 @@ import (
 	"unicode/utf8"
 )
 
-// The kalka language v2 (docs/language.md): one line-oriented syntax for
+// The kalka language (docs/language.md): one line-oriented syntax for
 // every typed block. A block is header lines in column 0 (an item
 // `<keyword> <name>: <text>`, a section `<keyword> <text>`, or a
 // declaration `<keyword> <ref>`) and attribute lines indented by two
 // spaces (`<keyword> <value>`). One line is one value; a list is a
 // repeated keyword. The lexical rules are the S group, shared by all
 // blocks; each block's own rules come after.
-
-// LangVersion is the language version this reader implements.
-const LangVersion = 2
 
 // Types of a keyword's value.
 type kwType int
@@ -216,7 +213,6 @@ func (it *langItem) values(kw string) []string {
 
 var (
 	langIDRe     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
-	langVerRe    = regexp.MustCompile(`^v[1-9][0-9]*$`)
 	keywordishRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*:?$`)
 )
 
@@ -252,29 +248,26 @@ func (p *langParser) fix(code string, line int, raw, repl string, format string,
 	p.errors = append(p.errors, TraceError{Code: code, Line: line, Message: fmt.Sprintf(format, a...), Fix: f})
 }
 
-// version reads the fence: true when the block is read as v2.
-func (p *langParser) version(info string) bool {
+// fence checks the opening fence: it names the block and nothing else
+// (S012). A word after the kind is a warning with a fix that removes it;
+// the block is read all the same.
+func (p *langParser) fence(info, raw string) {
 	words := strings.Fields(info)
-	name := p.lang.info
-	switch {
-	case len(words) < 2:
-		p.warn("S013", "", p.base, "the fence names no version and is read as v2; write ```%s v2", name)
-	case words[1] == "v2":
-	case langVerRe.MatchString(words[1]) && (len(words[1]) > 2 || words[1] > "v2"):
-		p.fail("S012", "", p.base, "%s %s: needs a newer kalka", name, words[1])
-		return false
-	case langVerRe.MatchString(words[1]):
-		p.fail("S012", "", p.base, "this kalka reads only %s v2; write the block in the kalka language v2 (kalka reference export shows the form)", name)
-		return false
-	default:
-		p.fail("S012", "", p.base, "%q after %s is not a version; write ```%s v2", words[1], name, name)
-		return false
+	if len(words) < 2 {
+		return
 	}
-	return true
+	name := p.lang.info
+	msg := fmt.Sprintf("a fence names only its block; write ```%s", name)
+	w := TraceError{Code: "S012", Line: p.base, Message: msg}
+	if i := strings.Index(raw, info); i >= 0 {
+		k := i + strings.Index(info, words[0]) + len(words[0])
+		w.Fix = &Fix{Text: raw[:k], Line: p.base, Column: 1, EndLine: p.base, EndColumn: utf8.RuneCountInString(raw) + 1}
+	}
+	p.warns = append(p.warns, w)
 }
 
 // gherkin are the words of familiar formats a writer may reach for, with
-// what v2 writes instead.
+// what the kalka language writes instead.
 var driftWords = map[string]string{
 	"scenario":   "criterion AC1: <what is accepted>",
 	"feature":    "a heading in the prose, and goal G1: <the outcome>",
@@ -316,7 +309,7 @@ lines:
 			continue
 		}
 		if strings.HasPrefix(body, "- ") || body == "-" {
-			p.drift(line, l, "a YAML list item; v2 has no dashes: write a header line such as %s with its attributes indented below it", p.example())
+			p.drift(line, l, "a YAML list item; the kalka language has no dashes: write a header line such as %s with its attributes indented below it", p.example())
 			if indent == 0 {
 				cur, curHdr, skipping = nil, nil, true
 			}
@@ -454,10 +447,10 @@ func (p *langParser) gherkin(line int, raw, kw, rest string, cur *langItem) bool
 	switch lower {
 	case "given", "when", "then":
 		if kw == lower {
-			return false // the v2 attribute, or one misplaced (S008)
+			return false // the attribute, or one misplaced (S008)
 		}
 		repl := "  " + lower + " " + strings.TrimSpace(rest)
-		p.fix("S010", line, raw, repl, "%s is Gherkin; in v2 the step is an attribute of a criterion, lower case and indented by two spaces: %s", kw, strings.TrimSpace(repl))
+		p.fix("S010", line, raw, repl, "%s is Gherkin; here the step is an attribute of a criterion, lower case and indented by two spaces: %s", kw, strings.TrimSpace(repl))
 		return true
 	case "and", "but":
 		prev := "then"

@@ -13,12 +13,12 @@ import (
 )
 
 const loansDomainDoc = "---\nkalka_kind: domain\nkalka_domain: loans\n---\n# Loans\n\n" +
-	"```glossary v2\nterm loan: One copy lent to one member\n```\n\n" +
-	"```invariants v2\ninvariant L1: A member has at most ten loans\ninvariant L2: A loan is renewed at most twice\ninvariant L3: A copy is on one loan at a time\n```\n"
+	"```glossary\nterm loan: One copy lent to one member\n```\n\n" +
+	"```invariants\ninvariant L1: A member has at most ten loans\ninvariant L2: A loan is renewed at most twice\ninvariant L3: A copy is on one loan at a time\n```\n"
 
 const renewalPlan = "---\nkalka_parent: parcels/loans@v1\n---\n# Online renewals\n\n## Plan\n\nRenew online.\n\n" +
-	"```invariants v2\nfor loans\n\ninvariant N1: Online and desk renewals give the same due date\n  verified-by gh:test/renew_test.py#L10\ninvariant loans#L2: A loan is renewed at most three times\n  verified-by gh:test/renew_test.py#L20\nretires loans#L3\n```\n\n" +
-	"```glossary v2\nfor loans\nterm renewal: Another loan period for a copy already lent\n```\n"
+	"```invariants\nfor loans\n\ninvariant N1: Online and desk renewals give the same due date\n  verified-by gh:test/renew_test.py#L10\ninvariant loans#L2: A loan is renewed at most three times\n  verified-by gh:test/renew_test.py#L20\nretires loans#L3\n```\n\n" +
+	"```glossary\nfor loans\nterm renewal: Another loan period for a copy already lent\n```\n"
 
 func TestAdoption(t *testing.T) {
 	_, ns := teamOfN(t, "depot@parcels.example", "courier@parcels.example")
@@ -130,7 +130,7 @@ func TestAdoption(t *testing.T) {
 	}
 
 	// A direct proposal by a member of the domain's team.
-	pr, err := courier.d.Propose(must(courier.teamFile(did)), "```invariants v2\ninvariant D1: A fine never exceeds the copy's price\n```\n")
+	pr, err := courier.d.Propose(must(courier.teamFile(did)), "```invariants\ninvariant D1: A fine never exceeds the copy's price\n```\n")
 	if err != nil || pr.Items != 1 {
 		t.Fatalf("direct %+v %v", pr, err)
 	}

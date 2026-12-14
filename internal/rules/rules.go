@@ -39,7 +39,7 @@ type Rule struct {
 var Groups = []struct{ Letter, Name string }{
 	{"F", "Frontmatter"},
 	{"B", "Structure and the review log"},
-	{"S", "The kalka language v2"},
+	{"S", "The kalka language"},
 	{"T", "Trace blocks"},
 	{"G", "Glossary"},
 	{"I", "Invariants"},

@@ -55,7 +55,7 @@ func rulesOf(d *Document, prefix string) string {
 }
 
 func TestGlossaryBlocks(t *testing.T) {
-	g := func(body string) string { return "```glossary v2\n" + body + "```\n" }
+	g := func(body string) string { return "```glossary\n" + body + "```\n" }
 	for _, c := range []struct {
 		name, body string
 		terms      int
@@ -80,9 +80,7 @@ func TestGlossaryBlocks(t *testing.T) {
 	// The shared lexical rules report the rest.
 	for _, c := range []struct{ name, body, rules string }{
 		{"missing definition", g("term loan:\n"), "S005"},
-		{"no version", "```glossary\nterm loan: a\n```\n", "S013"},
-		{"newer version", "```glossary v3\nterm loan: a\n```\n", "S012"},
-		{"retired version", "```glossary v1\n- term: \"loan\"\n```\n", "S012"},
+		{"version word", "```glossary v2\nterm loan: a\n```\n", "S012"},
 		{"yaml", g("- term: \"loan\"\n  definition: \"a\"\n"), "S010"},
 		{"unknown keyword", g("term loan: a\n  defintion b\n"), "S020"},
 		{"context is no keyword", g("term loan: a\n  context x\n"), "S020"},
@@ -119,7 +117,7 @@ func TestGlossaryBlocks(t *testing.T) {
 // targets, the frontmatter or the review log; positions are file lines
 // and character columns.
 func TestTermUses(t *testing.T) {
-	src := loansDomain + "```glossary v2\nterm loan: a\n  form loans\n  alias borrowing\n```\n\n" +
+	src := loansDomain + "```glossary\nterm loan: a\n  form loans\n  alias borrowing\n```\n\n" +
 		"## Loans and borrowing\n\nA *loan* ends; see [a borrowing](gh:x#borrowing) and `loan`.\n\n" +
 		"```text\nloan\n```\n\nÜber borrowing.\n\n## Review log\n\n### 2026-11-01T10:00:00Z · c-x · comment · a@b.example\n\nloan\n"
 	d, err := Parse([]byte(src))

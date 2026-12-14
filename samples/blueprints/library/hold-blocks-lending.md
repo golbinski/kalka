@@ -14,7 +14,7 @@ The lending desk in the `loans` module: when a copy on hold is scanned for anoth
 
 ## Acceptance criteria
 
-```goals v2
+```goals
 criterion AC1: The desk refuses a held copy to anyone but the queue head
   realizes parent#G2
   given a copy on hold for member A
@@ -24,13 +24,13 @@ criterion AC1: The desk refuses a held copy to anyone but the queue head
 
 ## Invariants
 
-```invariants v2
+```invariants
 affects library.reservations#R1
 ```
 
 ## Trace
 
-```trace v2
+```trace
 lane business
 
 step B1: The desk scans a copy for a member
@@ -49,9 +49,9 @@ step C1: Check for a hold before opening the loan
 
 ## Review log
 
-### release · olga@example.org · 2026-11-21T14:00:00Z · § · rev:34dafda5 · id:48e6da1095652d65a7ce275bf492a0ad · sig:4aFkuTsTyIax19VlPsSPo6tdJuA5ymiaCQAfs6If2g1lk9op12YQqRYTkgtO5HO9RSHvrv4Bfjadr-KTXyneAg
-v1 · plan:9bf29722e6d04043ccb3ee6c29b0baddfbda99873efc28571197ca148bda7644 · owner:olga@example.org
+### release · olga@example.org · 2026-11-21T14:00:00Z · § · rev:270ff86a · id:c5d1aaa190c8ae6533f0d6d9831f7fa6 · sig:nyi-JDH1znQGyFWqTltHAAcEqXrNxZVfZMV0hfHRiGkuL_hI435za7Cw3HNKwtX4APYg9rMDrHJt_Lq-Xg9jDg
+v1 · plan:f51aafa4f287b5e04b9fc6d282beb79b7b76488c637964f3f1988e4d828732d7 · owner:olga@example.org
 
-### approved · olga@example.org · 2026-11-21T16:00:00Z · § · rev:34dafda5 · id:cd788dba347ce3e8986e160b4af9cf8a · sig:KGDC9myanUrxwYYz_I1iTWx_qWwArZclxdoOqWUAjnGH2CZgoq1Tyf-H9tGzYJgRKnIR18e6TDEFmoFyf0pXDg
-approved: v1 · plan:9bf29722e6d04043ccb3ee6c29b0baddfbda99873efc28571197ca148bda7644
+### approved · olga@example.org · 2026-11-21T16:00:00Z · § · rev:270ff86a · id:7c803bee16e864958a1bacc8d42b0ffa · sig:FQ8EmalLq_C_klI4-vABJ0jYADNN4C29D3M4WiQ__NKTVqQPXHpiuTfI1n7S3iGW5kI9lVJX1crdGwrRwzWFDg
+approved: v1 · plan:f51aafa4f287b5e04b9fc6d282beb79b7b76488c637964f3f1988e4d828732d7
 Reviewed with the desk staff.

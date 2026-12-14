@@ -12,7 +12,7 @@ The shared language of the lending library: the root of the team's domain tree. 
 
 ## Glossary
 
-```glossary v2
+```glossary
 term member: A person registered with the library who may borrow copies
   alias patron
   alias reader
@@ -42,7 +42,7 @@ term branch: One location of the library, with its own shelves and desk
 
 ## Invariants
 
-```invariants v2
+```invariants
 invariant L1: A copy is on at most one loan at a time
   why two members cannot hold the same physical item
   verified-by gh:test/loans_test.py#L10-L44

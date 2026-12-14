@@ -23,8 +23,8 @@ func node(t *testing.T, dir, file, name, parent string, v int, body string) {
 	}
 }
 
-func gloss(body string) string { return "```glossary v2\n" + body + "```\n\n" }
-func invs(body string) string  { return "```invariants v2\n" + body + "```\n\n" }
+func gloss(body string) string { return "```glossary\n" + body + "```\n\n" }
+func invs(body string) string  { return "```invariants\n" + body + "```\n\n" }
 
 const libraryRoot = "term member: A person registered with the library\n  alias patron\nterm loan: One copy lent to one member\n  form loans\nterm copy: One physical item of a title\n  form copies\n"
 

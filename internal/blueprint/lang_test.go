@@ -7,7 +7,7 @@ import (
 
 // The lexical rules are shared by every block (spec 6.10, kalka language v2).
 func TestLanguageLexis(t *testing.T) {
-	g := func(body string) string { return "# Plan\n\n```goals v2\n" + body + "```\n" }
+	g := func(body string) string { return "# Plan\n\n```goals\n" + body + "```\n" }
 	for _, c := range []struct{ name, src, want string }{
 		{"gherkin scenario", g("Scenario: a member returns a copy\n"), "S010"},
 		{"gherkin step", g("criterion AC1: x\n  Given a copy\n"), "S010"},
@@ -50,7 +50,7 @@ func TestLanguageLexis(t *testing.T) {
 		}
 	}
 	// A labelled reference with no label.
-	d, _ = Parse([]byte("# Plan\n\n```trace v2\nlane a\nstep B1: x\n  next B2:\nstep B2: y\nlane b\n```\n"))
+	d, _ = Parse([]byte("# Plan\n\n```trace\nlane a\nstep B1: x\n  next B2:\nstep B2: y\nlane b\n```\n"))
 	if got := rulesOf(d, "S"); got != "S007" {
 		t.Errorf("next B2: %q", got)
 	}
