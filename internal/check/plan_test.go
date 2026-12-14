@@ -171,7 +171,6 @@ func TestGoalsBlock(t *testing.T) {
 		{"criterion AC1: x\n  realizes parent#G1\n  when a\n  given b\n  then c\n", "P002"},
 		{"criterion AC1: x\n  realizes parent#G1\n  given a\n  when b\n", "P003"},
 		{"goal G1: x\n  realizes G2\ngoal G2: y\n", "P004"},
-		{"goal G1: x\ngoal G1: y\n", "P001"},
 		{"criterion AC1: x\n  realizes G7\n  then y\n", "P020"},
 		{"goal G1: x\ncriterion AC1: y\n  realizes G1\n  then z\n", ""},
 	} {

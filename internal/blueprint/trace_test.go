@@ -312,7 +312,7 @@ func TestTraceErrors(t *testing.T) {
 		{"tab", "", two + "step X: t\n\tnext A\n", "S001", "", "tab"},
 		{"capital", "", two + "Step X: t\n", "S002", "", "lower case"},
 		{"colon after keyword", "", two + "step X: t\n  why: because\n", "S003", "", "no colon after the keyword why"},
-		{"third level", "", two + "step X: t\n    next A\n", "S004", "", "indented by 4"},
+		{"third level", "", two + "step X: t\n      next A\n", "S004", "", "indented by 6"},
 		{"no text", "", two + "step X:\n", "S005", "X", "no text"},
 		{"no colon", "", two + "step X t\n", "S005", "", "step <name>: <text>"},
 		{"attribute first", "", "  next A\n" + two, "S006", "", "no item above it"},
@@ -486,15 +486,12 @@ func TestTracePlacementAndNodeAnchors(t *testing.T) {
 	if !d.HasAnchor("first#Y") || d.HasAnchor("first#Q") || d.HasAnchor("second#Y") {
 		t.Fatal("HasAnchor")
 	}
-	// The same id twice under one heading is ambiguous (T120).
-	if got := tcodes(trs[1].Warnings); !reflect.DeepEqual(got, []string{"T120", "T120"}) {
-		t.Fatalf("warnings %v", got)
-	}
+	// Steps of two blocks share the document's names (S033).
 	var ids []string
 	for _, p := range d.Problems() {
 		ids = append(ids, p.Rule)
 	}
-	if all := strings.Join(ids, " "); strings.Count(all, "T120") != 2 {
+	if all := strings.Join(ids, " "); strings.Count(all, "S033") != 2 {
 		t.Fatalf("problems %s", all)
 	}
 

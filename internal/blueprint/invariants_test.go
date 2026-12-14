@@ -20,12 +20,12 @@ func TestInvariantBlocks(t *testing.T) {
 		{"no trace, no I030", inv("invariant I1: a\n"), 1, "I031"},
 		{"retired needs nothing", inv("for loans\ninvariant I1: a\n  verified-by x\nretires loans#I2\n") + "\n" + lendingTrace, 1, ""},
 		{"guard on nothing", inv("invariant I2: a\n  verified-by x\n") + "\n" + lendingTrace, 1, "I020 I030"},
-		{"id twice across blocks", inv("invariant I1: a\n  verified-by x\n") + "\n" + inv("invariant I1: b\n"), 1, "I011"},
+		{"id twice across blocks", inv("invariant I1: a\n  verified-by x\n") + "\n" + inv("invariant I1: b\n"), 1, ""},
 		{"own id in affects", inv("affects I3\ninvariant I1: a\n  verified-by x\n"), 1, "I017"},
 		{"affects alone", inv("affects loans#I3\n"), 0, ""},
 		{"affects the parent", inv("affects parent#E1\n"), 0, ""},
 		{"affected but not guarded", inv("affects loans#I4\n") + "\n" + lendingTrace, 0, "I020 I030"},
-		{"clash with a trace step", inv("invariant B1: a\n  verified-by x\n") + "\n" + strings.Replace(lendingTrace, "guards I1", "guards B1", 1), 1, "I016"},
+		{"clash with a trace step", inv("invariant B1: a\n  verified-by x\n") + "\n" + strings.Replace(lendingTrace, "guards I1", "guards B1", 1), 1, ""},
 	} {
 		d, err := Parse([]byte("# Renewals\n\n## Plan\n\n" + c.body))
 		if err != nil {

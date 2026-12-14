@@ -288,6 +288,9 @@ func (p *langParser) parse(src string) []langItem {
 	var curHdr *header // its header
 	skipping := false  // attributes of an ignored or broken header
 	section := ""
+	// The text value a line indented by four spaces continues: the item's
+	// text (attr -1) or its attribute attr; item -1 when there is none.
+	contItem, contAttr := -1, -1
 	lines := strings.Split(strings.TrimSuffix(src, "\n"), "\n")
 lines:
 	for i, raw := range lines {
@@ -295,6 +298,7 @@ lines:
 		raw = strings.TrimSuffix(raw, "\r")
 		l := strings.TrimRight(raw, " ")
 		if strings.TrimSpace(l) == "" {
+			contItem = -1
 			continue
 		}
 		if strings.Contains(l, "\t") {
@@ -315,6 +319,20 @@ lines:
 			}
 			continue
 		}
+		if indent == 4 {
+			if contItem < 0 {
+				p.fail("S004", "", line, "indented by 4 spaces, which continues the text of the line above; there is no text above to continue (a header starts in column 0, its attributes are indented by two)")
+				continue
+			}
+			it := &out[contItem]
+			if contAttr < 0 {
+				it.Text += " " + body
+			} else {
+				it.Attrs[contAttr].Value += " " + body
+			}
+			continue
+		}
+		contItem = -1
 		word, rest, _ := strings.Cut(body, " ")
 		colon := strings.HasSuffix(word, ":")
 		kw := strings.TrimSuffix(word, ":")
@@ -372,6 +390,7 @@ lines:
 			out = append(out, it)
 			if h.kind == hdrItem {
 				cur, curHdr = &out[len(out)-1], h
+				contItem, contAttr = len(out)-1, -1
 			}
 		case 2:
 			if p.gherkin(line, l, kw, rest, cur) {
@@ -407,9 +426,13 @@ lines:
 			if colon {
 				p.fix("S003", line, l, strings.Replace(l, word, kw, 1), "no colon after the keyword %s; write %s %s", kw, kw, strings.TrimSpace(rest))
 			}
+			n := len(cur.Attrs)
 			p.attrLine(cur, a, line, strings.TrimSpace(rest))
+			if a.typ == kwText && len(cur.Attrs) > n {
+				contItem, contAttr = len(out)-1, n
+			}
 		default:
-			p.fail("S004", "", line, "indented by %d spaces; a header starts in column 0 and its attributes are indented by exactly two, with no third level", indent)
+			p.fail("S004", "", line, "indented by %d spaces; a header starts in column 0, its attributes are indented by exactly two, and four spaces continue the text above", indent)
 		}
 	}
 	return out

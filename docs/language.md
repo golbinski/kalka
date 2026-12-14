@@ -6,7 +6,7 @@ A document names its format once, in the frontmatter: `kalka_format: 1`, coverin
 
 ## 1. Design
 
-- **One line, one value.** A list is a repeated keyword. There is no nesting beyond one indented level, no line continuation, no quoting and no escaping.
+- **One line, one value.** A list is a repeated keyword. There is no nesting beyond one indented level, no quoting and no escaping. A long text may continue on lines indented by four spaces.
 - **Readable as plain text.** A block reads as sentences: `term copy: One physical item of a title that can be lent`.
 - **Hard to drift from.** Keywords are lower case, singular whole words, only at the start of a line. Familiar formats an author or an agent might slip into, Gherkin (`Scenario:`, `Given`) and YAML (`- id:`, `lanes:`), are recognised and reported with the form to write (S010).
 - **Every mistake names its fix.** Each lexical rule says what to write instead, and most carry the replacement line.
@@ -28,13 +28,14 @@ Inside the fence every line is one of:
 
 ```ebnf
 block     = { line } ;
-line      = blank | header , nl | attribute , nl ;
+line      = blank | header , nl | attribute , nl | continued , nl ;
 blank     = { " " } , nl ;
 header    = item | section | decl ;                   (* in column 0 *)
 item      = keyword , " " , name , ": " , text ;       (* step B1: A member returns a copy *)
 section   = keyword , " " , text ;                     (* lane business *)
 decl      = keyword , " " , ref ;                      (* affects library#L1 *)
 attribute = "  " , keyword , " " , value ;             (* exactly two spaces *)
+continued = "    " , text ;                             (* four spaces: more of the text above *)
 value     = text | ref | ref , ": " , label | term ;
 keyword   = lower , { lower | "-" } ;
 name      = id | term ;
@@ -45,6 +46,7 @@ text      = any characters, not empty ;
 ```
 
 - A header line starts in column 0; an attribute line is indented by exactly two spaces and belongs to the item above it. There is no third level (S004), and an attribute with no item above it is S006.
+- A line indented by four spaces continues the text just above it: an item's text, or an attribute's free text (`why`). It is joined to it with one space; line breaks are not kept, since a value is a sentence and paragraphs belong in the prose. A reference, a declaration and a section cannot be continued, and a blank line ends the text (S004).
 - The keyword is the first word. Never put a colon after it: `why because`, not `why: because` (S003). Capitals are S002.
 - The value is the rest of the line. Free text may hold commas, colons, quotes and `#`; leading and trailing spaces are dropped. An empty value is S007.
 - A reference has no spaces (S009). A labelled reference (`next C3: queue not empty`) is a reference, `: `, and a free-text label.
@@ -96,9 +98,13 @@ text      = any characters, not empty ;
 
 `parent` is reserved: no domain may be named so (F012). A domain name is a path of lower-case segments joined by dots, `library.reservations`; a subdomain's name starts with its parent's (D001).
 
-## 6. Ids and anchors
+## 6. Names and anchors
 
-An id starts with a letter and uses letters, digits, `-` and `_`, at most 32 characters (S030). Goal, criterion and invariant ids are unique across the document: two goals or criteria, or a goal and an invariant, with one id are P001, two invariants I011; step ids are unique within their trace block (T031), and should be unique under one heading (T120). Ids are permanent: reviewers' comments are anchored to `§<heading slug>#<id>`, so keep an id when its text changes, and never give a removed item's id to another.
+An id starts with a letter and uses letters, digits, `-` and `_`, at most 32 characters (S030).
+
+**One set of names.** Goals, invariants, trace steps and terms share one set of names in a document, so a reference names one thing: the same name twice is S033, a term clashing with an id regardless of case (terms match regardless of case), and two steps of one trace block are T031. Names of other documents are reached by qualified references (section 5) and never clash.
+
+**Names, not numbers.** kalka gives no meaning to `G1` or `N1` and keeps no numbering: an id is a name like a term's. Reviewers' comments are anchored to `§<heading slug>#<id>`, so a comment stays with the name. A later release that gives the name another meaning marks the comment as written on an earlier version (B016), and a reference into a domain resolves at the version it pins, so a name the domain later reuses is read as a change of that item.
 
 ## 7. The blocks
 

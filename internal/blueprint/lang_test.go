@@ -61,3 +61,37 @@ func TestLanguageLexis(t *testing.T) {
 		}
 	}
 }
+
+// A value continues on lines indented by four spaces; names are unique in
+// a document across goals, invariants, steps and terms (S033).
+func TestContinuationAndNames(t *testing.T) {
+	d, err := Parse([]byte("# Plan\n\n## Words\n\n```glossary\nterm hold: A copy set aside\n    for one member\n  see member\nterm member: A person\n```\n\n```invariants\ninvariant N1: A copy on hold\n    is never shelved\n  why the queue head\n    would lose it\n  verified-by x\n```\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := d.Glossary()[0]; g.Definition != "A copy set aside for one member" || len(g.See) != 1 {
+		t.Errorf("term %+v", g)
+	}
+	if v := d.Invariant("N1"); v == nil || v.Statement != "A copy on hold is never shelved" || v.Why != "the queue head would lose it" {
+		t.Errorf("invariant %+v", v)
+	}
+	for _, c := range []struct{ name, body, want string }{
+		{"nothing to continue", "```invariants\n    invariant N1: a\n```\n", "S004"},
+		{"after a reference", "```goals\ngoal G1: a\n  realizes parent#G2\n    more\n```\n", "S004"},
+		{"goal and invariant", "```goals\ngoal N1: a\n```\n\n```invariants\ninvariant N1: b\n  verified-by x\n```\n", "S033"},
+		{"two goals", "```goals\ngoal G1: a\ngoal G1: b\n```\n", "S033"},
+		{"term and id", "```glossary\nterm hold: a\n```\n\n```invariants\ninvariant Hold: b\n  verified-by x\n```\n", "S033"},
+		{"steps of two blocks", "## A\n\n```trace\nlane a\nstep X: a\nlane b\nstep Y: b\n  realizes X\n```\n\n```trace\nlane a\nstep X: a\nlane b\nstep Z: b\n  realizes X\n```\n", "S033"},
+	} {
+		d, _ := Parse([]byte("# Plan\n\n" + c.body))
+		var got []string
+		for _, p := range d.Problems() {
+			if p.Rule == c.want {
+				got = append(got, p.Rule)
+			}
+		}
+		if len(got) != 1 {
+			t.Errorf("%s: %v", c.name, d.Problems())
+		}
+	}
+}

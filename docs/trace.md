@@ -108,7 +108,7 @@ Edges cannot be marked. An edge is taken to exist after the plan when both its e
 
 **`covers`.** Names an acceptance criterion (main specification 6.18) of the same document that the step demonstrates, usually on a business step. A name that is not a criterion of the document is P022. `covers` takes no part in divergences; it closes the chain from a goal through a criterion to the code.
 
-**Identity.** A node id names the node for comments: a review-log entry is anchored to `§<slug>#<id>`, where `<slug>` is the slug of the nearest heading above the block. Ids are scoped to the block, and should be unique among all blocks under the same heading (T120). An id is a permanent name: section 9 says how to keep it stable.
+**Identity.** A node id names the node for comments: a review-log entry is anchored to `§<slug>#<id>`, where `<slug>` is the slug of the nearest heading above the block. Step ids share the document's one set of names with goals, invariants, terms and the steps of other blocks (S033, language.md section 6). An id is a name: a comment stays with it, and section 9 says how to keep names stable.
 
 ## 4. Validation
 
@@ -162,7 +162,6 @@ Warnings about the block's place in the document, raised by the document validat
 
 | Id | Condition |
 |---|---|
-| T120 | Two trace blocks under the same heading both have a step with this id. Comments on it are ambiguous. |
 | T121 | The block has no heading above it, so its steps cannot be commented on. |
 
 ### 4.3 Messages
@@ -605,14 +604,14 @@ step C2: Email the first open reservation
 - When the trace describes a plan, mark what the plan does: `change new`, `change modified` or `change removed`. Leave unchanged steps unmarked. Keep removed steps in the flow where they are today.
 - Aim for 20 steps or fewer in a block; 40 is the limit. For a larger process, put an overview block under one heading and one block per phase under its own heading, and repeat the last step of a phase as the first step of the next.
 
-**Ids are permanent**
+**Keep names stable**
 
-Reviewers' comments are attached to step ids. When you change an existing trace:
+Reviewers' comments are attached to step ids, and a comment stays with its name. When you change an existing trace:
 
 - read the existing block first and keep the id of every step that is still the same step, even if its text changes or it moves;
-- give a new step an id that was never used in that block; do not renumber the others to make room;
-- never give a deleted step's id to a different step;
-- use a different prefix per lane and per block under the same heading (`B1…`, `C1…`), so that two blocks never share an id.
+- give a new step a new id; do not renumber the others to make room;
+- do not give a deleted step's id to a different step, or the comments on the old step will read as if written about the new one;
+- use a different prefix per lane and per block (`B1…`, `C1…`): every name in the document is unique (S033).
 
 **Check**
 

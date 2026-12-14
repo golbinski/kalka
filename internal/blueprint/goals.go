@@ -120,12 +120,8 @@ func (d *Document) buildGoals(fences []fence) {
 						p.fail("P004", g.ID, g.RealizesLine(r), "a goal realizes a goal of the parent plan node: write realizes parent#%s", r)
 					}
 				}
-				if i := slices.IndexFunc(d.invariants, func(v Invariant) bool { return v.ID == g.ID }); i >= 0 {
-					p.fail("P001", g.ID, g.Line, "the id is used by an invariant (line %d); goals, criteria and invariants share one set of ids, so give this %s a new id", d.invariants[i].Line, g.Kind)
-					continue
-				}
 				if first, dup := byID[g.ID]; dup {
-					p.fail("P001", g.ID, g.Line, "the id is used twice (first at line %d); give this %s a new id", first, g.Kind)
+					p.fail("S033", g.ID, g.Line, "%s", nameTwice(g.ID, first))
 					continue
 				}
 				byID[g.ID] = g.Line

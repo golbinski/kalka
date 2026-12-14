@@ -286,6 +286,7 @@ func Parse(data []byte) (*Document, error) {
 	d.buildGlossary(fences)
 	d.buildInvariants(fences)
 	d.buildGoals(fences)
+	d.nameProblems()
 
 	if !d.hasLog && !logAppendable(d.pre) {
 		d.problem("B001", 0, "the body ends inside an unclosed code fence or HTML block, so a review log cannot be added after it")
@@ -752,3 +753,63 @@ func toEOL(lines []string, eol string) []string {
 
 // Reparse returns the document parsed again from its rendered bytes.
 func (d *Document) Reparse() (*Document, error) { return Parse(d.Bytes()) }
+
+// nameTwice is the message of a name used a second time (S033).
+func nameTwice(name string, first int) string {
+	return fmt.Sprintf("%s is already a name in this document (line %d); goals, invariants, trace steps and terms share one set of names, so a reference names one thing: give this one another name", name, first)
+}
+
+// nameProblems reports a name used by two kinds of item, or by steps of
+// two trace blocks (S033): goals, invariants, steps and terms share one
+// set of names in a document. Twice within one kind is reported where the
+// block is read (and within one trace block by T031). A term clashes with
+// an id regardless of case, as terms match.
+func (d *Document) nameProblems() {
+	type use struct {
+		name, kind  string
+		block, line int
+	}
+	var uses []use
+	for _, g := range d.goals {
+		uses = append(uses, use{g.ID, "goal", -1, g.Line})
+	}
+	for _, v := range d.invariants {
+		uses = append(uses, use{v.ID, "invariant", -1, v.Line})
+	}
+	for _, t := range d.traces {
+		for _, n := range t.Nodes {
+			uses = append(uses, use{n.ID, "step", t.Index, n.Line})
+		}
+	}
+	for _, t := range d.glossary {
+		uses = append(uses, use{t.Term, "term", -1, t.Line})
+	}
+	sort.SliceStable(uses, func(i, j int) bool { return uses[i].line < uses[j].line })
+	ids, terms := map[string]use{}, map[string]use{}
+	for _, u := range uses {
+		first, dup := ids[u.name]
+		if t, ok := terms[strings.ToLower(u.name)]; ok && (!dup || t.line < first.line) {
+			first, dup = t, true
+		}
+		if u.kind == "term" {
+			for k, v := range ids {
+				if strings.EqualFold(k, u.name) && (!dup || v.line < first.line) {
+					first, dup = v, true
+				}
+			}
+		}
+		if dup && (first.kind != u.kind || u.kind == "step" && first.block != u.block) {
+			pr := NewProblem("S033", u.line, nameTwice(u.name, first.line))
+			pr.Node = u.name
+			d.problems = append(d.problems, pr)
+			continue
+		}
+		if u.kind == "term" {
+			if _, ok := terms[strings.ToLower(u.name)]; !ok {
+				terms[strings.ToLower(u.name)] = u
+			}
+		} else if !dup {
+			ids[u.name] = u
+		}
+	}
+}

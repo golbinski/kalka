@@ -47,7 +47,7 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 | `S001` | error | **Tab in a block.** A line of a typed block holds a tab. The fix replaces each tab with two spaces. |
 | `S002` | error | **Keyword not in lower case.** A keyword is written with capitals. The fix writes it in lower case. |
 | `S003` | error | **Colon after a keyword.** A keyword is followed by a colon, as in YAML. The fix removes the colon. |
-| `S004` | error | **Wrong indentation.** A line is indented by something other than nothing (a header) or exactly two spaces (an attribute). There is no third level. |
+| `S004` | error | **Wrong indentation.** A line is indented by something other than nothing (a header), two spaces (an attribute) or four spaces (the text above, continued). Four spaces with no text above to continue, after a reference for instance, is this error too. |
 | `S005` | error | **Header line incomplete.** A header is not `<keyword> <name>: <text>` (an item) or `<keyword> <text>` (a section): the name, the colon or the text is missing. |
 | `S006` | error | **Attribute with no item.** An indented attribute line comes before any item it could belong to. |
 | `S007` | error | **Empty value.** A keyword has no value after it, or a label after `: ` is empty. |
@@ -62,6 +62,7 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 | `S030` | error | **Not an id.** The name of an invariant, goal, criterion or step is not an id: a letter, then letters, digits, `-` and `_`, at most 32 characters. An invariant in a `for` block may instead be named by the domain item it changes, `library.loans#L3`. |
 | `S031` | error | **Empty block.** A typed block has no items. |
 | `S032` | error | **for misplaced.** `for` is not the first line of its block, or a block has two; the line is ignored. |
+| `S033` | error | **Name used twice.** Two items of the document have one name: goals, invariants, trace steps and terms share one set of names, so a reference names one thing. A term clashes with an id regardless of case. Two steps of one trace block are T031. |
 
 ## Trace blocks (T)
 
@@ -89,7 +90,6 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 | `T111` | warning | **Ids differ only in case.** Two ids differ only in letter case. |
 | `T112` | warning | **ref is not scheme:payload.** `ref` is not of the form `scheme:payload`. |
 | `T113` | warning | **Some branches unlabelled.** A step has several `next` edges and only some have a label. |
-| `T120` | warning | **Step id shared under one heading.** Two trace blocks under the same heading both have a step with this id. |
 | `T121` | warning | **Trace without a heading.** The block has no heading above it, so its steps cannot be commented on. |
 
 ## Glossary (G)
@@ -110,10 +110,8 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 | Rule | Severity | What it means |
 |---|---|---|
 | `I008` | warning | **Blueprint-only keyword in a domain document.** A domain document's invariants block uses `affects`, `for`, `retires`, or an invariant named by a domain item, which are for blueprints; they are ignored. |
-| `I011` | error | **Invariant id used twice.** Two invariants of the document have the same id. |
 | `I014` | warning | **Too many invariants.** The document has more than 100 invariants; the rest are not read. |
 | `I015` | warning | **Statement too long.** An invariant's statement is longer than 300 characters. |
-| `I016` | warning | **Invariant id is also a trace step id.** An invariant and a trace step under the same heading share an id, so the anchor `§slug#id` names both. |
 | `I017` | error | **affects names an own invariant.** `affects` names an id without a document: the document's own invariants are written as invariant lines. |
 | `I018` | error | **Domain change outside a for block.** An invariant named by a domain item (a change of it), or a `retires` line, is in a block without `for`; it is ignored. |
 | `I020` | error | **Invariant reference does not resolve.** A `guards` or `affects` line names an invariant that does not exist: an unknown id, `parent#<id>` with no parent or not among its invariants, or a domain that is not on the path from the pinned domain node to the root. |
@@ -125,7 +123,6 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 
 | Rule | Severity | What it means |
 |---|---|---|
-| `P001` | error | **Goal id used twice.** Two goals or criteria of the document have the same id, or a goal or criterion has the id of an invariant of the document. |
 | `P002` | error | **Criterion steps out of order.** A criterion's `given`, `when` and `then` lines are not in that order. |
 | `P003` | warning | **Criterion without then.** A criterion has no `then` line. |
 | `P004` | error | **realizes is not parent#<id>.** A goal's `realizes` does not name a goal of the parent plan node as `parent#<id>`, or a criterion's names neither that nor a goal of its own document. |

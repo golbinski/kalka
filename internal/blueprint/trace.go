@@ -244,22 +244,6 @@ func (d *Document) buildTraces(fences []fence) {
 		}
 		d.traces = append(d.traces, t)
 	}
-	// Node anchors are §slug#id: the same id in two blocks under one
-	// heading makes them ambiguous.
-	seen := map[string]int{}
-	for i := range d.traces {
-		t := &d.traces[i]
-		for _, n := range t.Nodes {
-			k := t.Section + "#" + n.ID
-			if first, dup := seen[k]; dup && first != t.Index {
-				t.Warnings = append(t.Warnings, TraceError{Code: "T120", Node: n.ID, Line: n.Line,
-					Message: fmt.Sprintf("trace %d under the same heading also has a step %s, so comments on it are ambiguous; use another id prefix in this block", first+1, n.ID)})
-			}
-			if _, ok := seen[k]; !ok {
-				seen[k] = t.Index
-			}
-		}
-	}
 	for _, t := range d.traces {
 		where := t.where()
 		for _, e := range append(append([]TraceError(nil), t.Errors...), t.Warnings...) {

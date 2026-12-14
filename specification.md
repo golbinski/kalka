@@ -480,8 +480,9 @@ It also describes plan nodes, goals and acceptance criteria (6.18), the domain t
 
 **The kalka language.** The typed blocks share one line-oriented language, defined in full in [`docs/language.md`](docs/language.md) (lexis, EBNF, the keyword table, references, ids and anchors):
 
-- A header line starts in column 0: an item `<keyword> <name>: <text>`, a section `<keyword> <text>`, or a declaration `<keyword> <ref>`. An attribute line is indented by exactly two spaces, `<keyword> <value>`, and belongs to the item above. There is no third level.
-- One line is one value; a list is a repeated keyword. No line continuation, no quoting, no escaping: free text may hold commas, colons and quotes.
+- A header line starts in column 0: an item `<keyword> <name>: <text>`, a section `<keyword> <text>`, or a declaration `<keyword> <ref>`. An attribute line is indented by exactly two spaces, `<keyword> <value>`, and belongs to the item above. There is no third level; a line indented by four spaces continues the text above it, joined with one space.
+- One line is one value; a list is a repeated keyword. No quoting, no escaping: free text may hold commas, colons and quotes.
+- Goals, invariants, trace steps and terms share one set of names in a document (`S033`); an id is a name, and a comment anchored to it stays with it.
 - Keywords are lower case, singular, whole words, only at the start of a line, never followed by a colon. No tabs and no comments.
 - References are `<id>` within the document, `parent#<id>` for the parent plan node (6.18) and `<domain>#<id>` for a domain node (6.12).
 - A keyword starting with `x-` belongs to the author and is ignored silently; another unknown keyword is ignored with a warning naming the nearest known one.
@@ -616,7 +617,7 @@ Plans form a tree: a *plan node* (an epic, say) holds goals and invariants; the 
     then the queue head gets one email
   ```
 
-  A goal at a middle level realizes goals of its own parent, `realizes parent#G1` (`P004` for any other form); a criterion realizes a goal of its parent or of its own document. A criterion's steps are given, then when, then then (`P002`); one with no `then` is `P003`. An id twice is `P001`. A goal of the grandparent, named as if it were the parent's, is `P020`, and the message names the goal of the parent to realize instead.
+  A goal at a middle level realizes goals of its own parent, `realizes parent#G1` (`P004` for any other form); a criterion realizes a goal of its parent or of its own document. A criterion's steps are given, then when, then then (`P002`); one with no `then` is `P003`. A name used twice in the document is `S033`. A goal of the grandparent, named as if it were the parent's, is `P020`, and the message names the goal of the parent to realize instead.
 - **States are computed, never written.** A goal is *unclaimed* when nothing realizes it, and *claimed* when a child goal or a criterion does. Criteria carry no state of their own: kalka does not record whether anything is implemented.
 - **Coverage.** An unclaimed goal is a warning (`P030`), whether its document is a draft or approved. Warnings never block, so a deliberate gap costs nothing beyond the visible line. The hierarchy comes from `kalka_parent` alone; no key says how the children came about.
 - **Inherited invariants.** The invariants of every plan node above a document hold in it. It may add its own; it may not loosen or remove an inherited one, so reusing an inherited id for an invariant of its own is `P023`. It names an inherited invariant with `affects parent#<id>` and `guards parent#<id>`, which resolve on the whole plan path (`I020` when none has it).
@@ -1467,7 +1468,7 @@ Decisions taken where the design left a choice, with the reason.
 4. **One "can't check" per document.** When the referenced domain version is not held, a single information diagnostic (`R001`) names the version and the rules not run, instead of one per reference.
 5. **Snapshots first, then a live file.** A domain version is read from its snapshot (6.19); the live domain document is used when it holds that release's plan, or, with no release entries at all, when its `kalka_version:` matches, so a repository holding only the live file can be checked in CI (12.4).
 6. **No check of a term's context against the Scope section.** Reading the Scope section would mean interpreting prose, which 6.14 rules out. A later version may add a typed `scope` key.
-7. **Invariant ids are free-form** like trace node ids, with `I1`, `I2`… advised, so a team can keep ids it already uses. They share the comment-anchor space of trace nodes under the same heading, so a clash is a warning (`I016`).
+7. **Invariant ids are free-form** like trace node ids, with `I1`, `I2`… advised, so a team can keep ids it already uses. They share one set of names with the document's goals, trace steps and terms, so a clash is an error (`S033`).
 8. **The verification plan hint** (`H003`) is satisfied by an invariants block or by a "Verification plan" heading.
 9. **Glossary matching in the browser.** The app links terms in the rendered page with its own matcher; `kalka check` uses the Go matcher. Both are run over the same corpus (`testdata/glossary/corpus.json`) in the Go and the web tests, which must give the same matches.
 10. **Doctor exit codes** follow `check`: 0 ok, 2 warnings only, 1 a failure.

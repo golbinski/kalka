@@ -162,7 +162,7 @@ func (d *Document) buildInvariants(fences []fence) {
 		}
 		for _, v := range invs {
 			if first, dup := byID[v.ID]; dup {
-				p.fail("I011", v.ID, v.Line, "the id is used twice (first at line %d); give this invariant a new id", first)
+				p.fail("S033", v.ID, v.Line, "%s", nameTwice(v.ID, first))
 				continue
 			}
 			byID[v.ID] = v.Line
@@ -257,9 +257,6 @@ func (d *Document) invariantChecks() {
 		}
 	}
 	for _, v := range d.invariants {
-		if v.Section != "" && d.HasNode(v.Section, v.ID) {
-			d.invProblem("I016", v, "a trace step under the same heading has the id %s, so comments on either are ambiguous; give the invariant another id", v.ID)
-		}
 		if hasTrace && !guarded[v.ID] {
 			d.invProblem("I030", v, "no trace step guards it; add guards %s to the steps that keep it true, or say in the text why none does", v.ID)
 		}
