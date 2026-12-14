@@ -134,7 +134,7 @@ A plan answers for its own invariants, for the invariants its trace steps `guard
 
 ### 7.3 What a plan does to its domains
 
-A blueprint's own invariants and terms are the plan's: they hold for its work and sit below its domain path, never replacing a word or rule there (D010). What the plan does to a domain node is said in a block whose first line is `for <node>` (S032), naming a node on the blueprint's domain path or a new child of one (D040). In it items are named plainly, as the node names its own: an item with a name the node has at the pinned version changes that item, and any other is new to the node; `retires <name>` removes one, an invariant by its id, a term by its name (D042 when the node has no such item). Change and new are not written; the checker labels each item with what it does (D043): new, changes it with the text it has now, or retires it with the text it removes. `retires` outside a `for` block is I018. Domain documents use none of these (I008, G009): their history is their versions.
+A blueprint's own invariants and terms are the plan's: they hold for its work and sit below its domain path, never replacing a word or rule there (D010). What the plan does to a domain node is said in a block whose first line is `for <node>` (S032), naming a node on the blueprint's domain path or a new child of one (D040). In it items are named plainly, as the node names its own: an item with a name the node has at the pinned version changes that item, and any other is new to the node; `retires <name>` removes one, an invariant by its id, a term by its name (D042 when the node has no such item). Change and new are not written; the checker labels each item with what it does (D043): new, changes it with the text it has now, or retires it with the text it removes. `retires` outside a `for` block is I018. Domain documents use none of these (I008, G009): their history is their versions. Nor do they point at code: a step's `ref` in a domain document is D050.
 
 ```invariants
 for library.loans
@@ -157,7 +157,7 @@ What the domain makes of the items is the domain owner's decision, recorded outs
 
 ### 7.4 glossary
 
-The shared words of a domain, or of a plan (specification 6.16). A plan's own terms are linked together with its domain path's.
+The shared words of a domain, or of a plan (specification 6.16). Text is linked against the whole path it rests on: a domain document against its own terms and those of every node above it, a blueprint against its domain path's and its own.
 
 ```glossary
 term queue head: The member whose reservation is first in the queue
@@ -166,7 +166,17 @@ term queue head: The member whose reservation is first in the queue
   see member
 ```
 
-A term's name may hold spaces and ends at the first `: `. A word names one entry: the same term, form or alias in two entries is G012.
+A term's name may hold spaces and ends at the first `: `. A word names one entry: the same term, form or alias in two entries is G012. A definition may continue on lines indented four spaces.
+
+**Renaming a term.** There is no rename keyword. In a `for` block, write the new term, give the old word as an `alias` if people should stop using it (the checker then points it out, G020), and `retires` the old term:
+
+```glossary
+for library
+
+term borrowing: One copy lent to one member
+  alias loan
+retires loan
+```
 
 ### 7.5 trace
 

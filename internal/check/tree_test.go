@@ -184,3 +184,25 @@ func TestNewerVersionTouched(t *testing.T) {
 		}
 	}
 }
+
+// A domain document points at no code (D050).
+func TestDomainCodeRefs(t *testing.T) {
+	d, _ := bp.Parse([]byte("---\nkalka_kind: domain\nkalka_domain: loans\n---\n# Loans\n\n## Flow\n\n```trace\nlane business\nstep B1: A member returns a copy\n  ref gh:src/loans.py\n```\n"))
+	if got := ruleList(Document(d, Options{}).Problems, "D"); got != "D050" {
+		t.Errorf("domain ref: %q", got)
+	}
+}
+
+// A subdomain writes in its parent's words: its text is linked against
+// its whole path, aliases and all.
+func TestDomainLinksItsPath(t *testing.T) {
+	f := lendingFolder(t)
+	d, _ := bp.Parse([]byte("---\nkalka_kind: domain\nkalka_domain: loans.renewals\nkalka_team: lending\nkalka_parent: lending/loans@v2\nkalka_version: 1\n---\n# Renewals\n\nA member renews a borrowing.\n\n```glossary\nterm renewal: Another period\n```\n"))
+	r := Document(d, Options{Domains: f})
+	if got := ruleList(r.Problems, "G"); got != "G020" {
+		t.Errorf("rules %q", got)
+	}
+	if g := r.Glossary; g.State != GlossaryHeld || len(g.Terms) != 3 {
+		t.Errorf("glossary %+v", g)
+	}
+}

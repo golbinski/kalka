@@ -2,8 +2,6 @@
 kalka_kind: domain
 kalka_domain: release
 kalka_version: 1
-repo: golbinski/kalka-blueprint-sharing
-base_sha: 54b089f5733189be0b75fb1704efc8236109de74
 ---
 
 # Release packaging

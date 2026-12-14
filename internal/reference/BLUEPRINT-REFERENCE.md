@@ -460,6 +460,7 @@ The exit code is 0 when there is nothing to fix, 1 for errors, 2 for warnings on
 | `D040` | error | **for names a node off the path.** A `for` block names a domain node that is neither on the blueprint's domain path nor a new child of a node on it. |
 | `D042` | error | **retires names nothing.** `retires` names an item the node of its `for` block does not have at the pinned version: an invariant by its id, a term by its name. |
 | `D043` | info | **What a for item does.** Each item of a `for` block, labelled by what it does to the node at the pinned version: new (a name the node does not have), changes (a name it has, with the text it has now), or retires (with the text it removes). |
+| `D050` | warning | **Code reference in a domain document.** A trace step of a domain document has a `ref`. |
 
 #### Adoption (A)
 

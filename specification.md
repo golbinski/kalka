@@ -424,7 +424,7 @@ The parent's frontmatter and body are not touched. The backlink reaches the pare
 
 A *domain document* holds a team's shared language for one domain: glossary, bounded contexts, invariants, domain events. Agents read it as context when they work on blueprints. A team may have several domains.
 
-`kalka` interprets only its typed blocks: `glossary` (6.16) and `invariants` (6.15). Its prose, however it is organised, is for people (6.14). The review view of a domain document lists its invariants with the held blueprints that reference each one.
+`kalka` interprets only its typed blocks: `glossary` (6.16) and `invariants` (6.15). Its prose, however it is organised, is for people (6.14). It points at no code: it says what holds, in the domain's words, and outlives any commit, so it carries no `repo` or `base_sha`, and a trace step's `ref` in it is `D050`. Code references belong to blueprints, which pin the commit they were written against. The review view of a domain document lists its invariants with the held blueprints that reference each one.
 
 - File name: `<team>-<domain>-domain.md`, created by its author. `kalka` finds domain documents by frontmatter, never by file name.
 - Frontmatter: `kalka_kind: domain`, `kalka_domain`, `kalka_team`, `kalka_owner`, `kalka_version`, and for a subdomain `kalka_parent`. Published, it is a team document (20.1); a draft may wait in Personal (6.20).
@@ -553,7 +553,7 @@ term delivery attempt: One visit by a courier to hand a parcel over
 
 The block is a list of 1 to 500 entries. Several glossary blocks in one document are read as one glossary; the same term twice, or a term, form or alias that names two entries, is an error. A blueprint's own term, form or alias outside a `for` block that the domain path already defines is an error (`D010`): its own words only add.
 
-**Linking.** A blueprint's text is linked against the glossary of **the domain version it references**, read from that version's snapshot, together with the glossaries of every node above it on its domain path at their pinned versions (6.12). When that version is not kept here the view says "glossary v3 not kept here" and nothing is linked or checked; another version is never used instead. A blueprint's own words are linked together with the path's. A domain document links its text against its own glossary.
+**Linking.** A blueprint's text is linked against the glossary of **the domain version it references**, read from that version's snapshot, together with the glossaries of every node above it on its domain path at their pinned versions (6.12). When that version is not kept here the view says "glossary v3 not kept here" and nothing is linked or checked; another version is never used instead. A blueprint's own words are linked together with the path's. A domain document links its text the same way, against its own glossary and those of every node above it on its path, at the versions it pins: a subdomain writes in its parent's words.
 
 - Matching is case-insensitive (Unicode lower case), on whole words (the characters on either side are not letters or digits), against each entry's term, forms and aliases. A space in a term matches any run of white space, line breaks included.
 - Text is matched within one run of text: body paragraphs, headings, list items, table cells and link text, a trace step's text, an invariant's statement, and a goal's text. A term interrupted by markup (`par*cel*`) does not match.

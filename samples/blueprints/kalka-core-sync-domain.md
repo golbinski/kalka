@@ -2,8 +2,6 @@
 kalka_kind: domain
 kalka_domain: sync
 kalka_version: 1
-repo: golbinski/kalka-blueprint-sharing
-base_sha: 618f7edcaba5b7419069a76c039151fd26366718
 ---
 
 # Sync domain

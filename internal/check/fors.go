@@ -173,6 +173,26 @@ func ItemKind(v bp.Invariant, c DomainContext) string {
 	return bp.ItemKind(v.For, nodeInvariant(node, v.ID) != nil)
 }
 
+// domainCodeRefs: a domain document says what holds, in the domain's
+// words; it points at no code (D050). Code references belong to
+// blueprints, which pin the commit they were written against.
+func domainCodeRefs(doc *bp.Document) []bp.Problem {
+	if !doc.IsDomain() {
+		return nil
+	}
+	var out []bp.Problem
+	for _, t := range doc.Traces() {
+		for _, n := range t.Nodes {
+			if n.Ref != "" {
+				p := bp.NewProblem("D050", n.Line, fmt.Sprintf("trace %d, step %s: ref %s points at code; a domain document says what holds, not where, so leave the ref to the blueprints that change it", t.Index+1, n.ID, n.Ref))
+				p.Node = n.ID
+				out = append(out, p)
+			}
+		}
+	}
+	return out
+}
+
 func pathList(c DomainContext) string {
 	var s []string
 	for _, p := range c.Paths {

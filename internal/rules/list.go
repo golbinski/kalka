@@ -401,6 +401,10 @@ var all = []Rule{
 		Meaning: "Each item of a `for` block, labelled by what it does to the node at the pinned version: new (a name the node does not have), changes (a name it has, with the text it has now), or retires (with the text it removes).",
 		Why:     "Change and new are not written: the name decides, so the label says which it is, and a reused name is visible as a change.",
 		Wrong:   "(none: it is information)", Right: "for library\ninvariant L3: A loan is renewed at most three times   → changes library#L3, which says: …"},
+	{ID: "D050", Severity: Warning, Title: "Code reference in a domain document",
+		Meaning: "A trace step of a domain document has a `ref`.",
+		Why:     "A domain document says what holds, in the domain's words, and outlives any commit; code references belong to blueprints, which pin the commit they were written against.",
+		Wrong:   "step B1: A member returns a copy\n  ref gh:src/loans/return.py#L18", Right: "step B1: A member returns a copy"},
 
 	// A: adoption of what blueprints do to domains (spec 6.21).
 	{ID: "A001", Severity: Info, Title: "Adopted and released",
