@@ -68,7 +68,7 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 
 | Rule | Severity | What it means |
 |---|---|---|
-| `T011` | error | **Wrong number of lanes.** Fewer than 2 or more than 5 lanes. |
+| `T011` | error | **Wrong number of lanes.** More than 5 lanes. A trace has 1 to 5, most abstract first; with one lane it tells a process once and has nothing to compare. |
 | `T012` | error | **Bad lane name.** A lane name is longer than 40 characters, or a lane is opened twice. |
 | `T020` | error | **No steps.** The block has lanes and no steps. |
 | `T022` | error | **Too many steps.** More than 40 steps. |

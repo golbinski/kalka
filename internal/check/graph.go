@@ -152,7 +152,7 @@ type GraphOptions struct {
 	Options
 	// Where says where a document is held, for links; nil leaves it empty.
 	Where func(*bp.Document) Where
-	// Divergences adds the reader-dependent divergences (unverified and
+	// Divergences adds the reader-dependent divergences (unresolved and
 	// stale references) of a document's trace blocks, by trace index. They
 	// are markers on the steps, not open items.
 	Divergences func(*bp.Document) map[int][]bp.Divergence
@@ -657,7 +657,7 @@ func (b *graphBuilder) links(d *bp.Document) {
 }
 
 // openItems lists what needs a person, card by card, and counts it on
-// each card. Reader-dependent divergences (unverified and stale
+// each card. Reader-dependent divergences (unresolved and stale
 // references) are markers only: they depend on the reader's plugins.
 func (b *graphBuilder) openItems(docs []*bp.Document) {
 	for _, d := range docs {

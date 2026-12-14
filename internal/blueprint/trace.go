@@ -17,7 +17,7 @@ const TraceInfo = "trace"
 const (
 	MaxTraceNodes     = 40
 	AdvisedTraceNodes = 20
-	MinTraceLanes     = 2
+	MinTraceLanes     = 1
 	MaxTraceLanes     = 5
 	maxLaneName       = 40
 	maxNodeID         = 32
@@ -35,7 +35,7 @@ const (
 )
 
 // Divergence classes (spec 6.10). The library computes the graph classes;
-// Unverified and Stale depend on the reader's plugins and are added by the
+// Unresolved and Stale depend on the reader's plugins and are added by the
 // daemon.
 const (
 	DivImplementationOnly = "implementation-only"
@@ -45,7 +45,7 @@ const (
 	DivScattered          = "scattered"
 	DivReordered          = "reordered"
 	DivSkipped            = "skipped"
-	DivUnverified         = "unverified"
+	DivUnresolved         = "unresolved"
 	DivStale              = "stale"
 )
 
@@ -120,7 +120,7 @@ type Divergence struct {
 	Node  string   `json:"node"`
 	Nodes []string `json:"nodes,omitempty"`
 	Lane  string   `json:"lane,omitempty"`
-	// Detail is set by the daemon for Unverified and Stale.
+	// Detail is set by the daemon for Unresolved and Stale.
 	Detail string `json:"detail,omitempty"`
 }
 

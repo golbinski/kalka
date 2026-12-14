@@ -170,7 +170,7 @@ A term's name may hold spaces and ends at the first `: `. A word names one entry
 
 ### 7.5 trace
 
-One process at two or more levels, most abstract first, and the links between them. Defined in full in [`trace.md`](trace.md).
+One process at one or more levels, most abstract first, and the links between them. Defined in full in [`trace.md`](trace.md).
 
 ```trace
 lane business

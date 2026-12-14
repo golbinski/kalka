@@ -4,7 +4,7 @@ This is the full definition of the trace block that `specification.md` section 6
 
 ## 1. Purpose and scope
 
-A trace block describes one process at two or more levels of abstraction (for example business steps and the code that carries them out) and links the levels. kalka computes from it where the levels stop lining up, so that a reviewer can check each claim quickly.
+A trace block describes one process at one or more levels of abstraction (for example business steps and the code that carries them out) and links the levels. kalka computes from it where the levels stop lining up, so that a reviewer can check each claim quickly. A trace of one lane tells the process once: it has nothing to compare and no divergences, and its steps may still realize goals and guard invariants.
 
 - Traces are written by agents and read by people. kalka renders them and never edits them.
 - A trace block is part of a blueprint's Markdown body. It is owned by the document owner and replicated with the file.
@@ -48,7 +48,7 @@ A `lane` line in column 0 opens a lane; the steps under it, until the next `lane
 
 | Keyword | Level | How many | Value | Meaning in brief |
 |---|---|---|---|---|
-| `lane` | section | 2 to 5, distinct | a name | Opens a level; lanes come most abstract first. |
+| `lane` | section | 1 to 5, distinct | a name | Opens a level; lanes come most abstract first. |
 | `step` | item | 1 to 40 | `<id>: <text>` | One step of the current lane. |
 | `next` | attribute | any | `edge` | A step of the same lane that follows this one. |
 | `back` | attribute | any | `edge` | A step of the same lane the flow returns to (a loop or retry). |
@@ -125,7 +125,7 @@ The lexical errors every typed block shares (S001 to S031: tabs, capitals, a col
 
 | Id | Stage | Condition |
 |---|---|---|
-| T011 | 2 | Fewer than 2 or more than 5 lanes. |
+| T011 | 2 | More than 5 lanes. |
 | T012 | 2 | A lane name is longer than 40 characters, or a lane is opened twice. |
 | T020 | 2 | The block has no steps. |
 | T022 | 2 | More than 40 steps. |
@@ -225,7 +225,7 @@ Condition 2 means realizers that interleave (A1 ≺ B1 ≺ A2) are not reordered
 
 These depend on the reader's plugins and may differ between two people looking at the same file. They are listed after the graph classes.
 
-**unverified.** A live node whose `change` is not `new`, and either (a) it is in the last lane and has no `ref`, or (b) it has a `ref`, in any lane, that no plugin resolves or that fails to resolve. Record: `node`, with the reason as detail.
+**unresolved.** A live node whose `change` is not `new`, and either (a) it is in the last lane of a trace with two or more lanes and has no `ref`, or (b) it has a `ref`, in any lane, that no plugin resolves or that fails to resolve. Record: `node`, with the reason as detail.
 
 **stale.** A live node whose `ref` resolved with a warning from the plugin (for example: the lines changed since the commit the blueprint names). Record: `node`, with the warning as detail.
 
@@ -289,13 +289,13 @@ These keywords are reserved for later versions and must not be given another mea
 - The language grows by adding: a later kalka may add optional keywords, only where a reader that ignores the keyword still reads a correct, less detailed trace and computes the same graph divergences for it. Such a keyword shows as S020 on an older reader.
 - A later kalka may add warnings. It may not add errors that reject blocks valid under this document, nor change the definitions of section 5.2, without raising the format.
 - Tools that read divergence lists must accept class names they do not know.
-- Validity and divergences are computed on each reader's machine and stored nowhere, so two peers on different kalka versions may see different warnings for the same block. This is the same situation as unverified and stale.
+- Validity and divergences are computed on each reader's machine and stored nowhere, so two peers on different kalka versions may see different warnings for the same block. This is the same situation as unresolved and stale.
 
 ## 7. Limits
 
 | Limit | Value | Past the limit |
 |---|---|---|
-| Lanes per block | 2 to 5 | T011 |
+| Lanes per block | 1 to 5 | T011 |
 | Steps per block | 1 to 40 | T020, T022 |
 | Steps per block, advised | 20 | T108 |
 | Id length | 32 characters | S030 |
@@ -308,7 +308,7 @@ A block is self-contained: no construct names a step of another block. A process
 
 ## 8. Examples
 
-Each example lists the graph divergences a validator must report, in the notation `class:node[nodes]@lane`. Unverified and stale are left out because they depend on the reader; on a machine with no plugin, every live step with a `ref`, and every live last-lane step without one, is also unverified unless it is `new`.
+Each example lists the graph divergences a validator must report, in the notation `class:node[nodes]@lane`. Unresolved and stale are left out because they depend on the reader; on a machine with no plugin, every live step with a `ref`, and every live last-lane step without one, is also unresolved unless it is `new`.
 
 ### 8.1 Minimal: two lanes
 
@@ -544,7 +544,7 @@ Divergences:
 
 - `unrealized:B5` (the plan deletes the only step that realizes B5 and adds nothing in its place; the reviewer should ask where reminders go)
 
-`C4` and `C6` are removed, so they are not reported, and `C3` precedes `C5` through `C4`. `C3` is new, so it is not unverified although it has no `ref`.
+`C4` and `C6` are removed, so they are not reported, and `C3` precedes `C5` through `C4`. `C3` is new, so it is not unresolved although it has no `ref`.
 
 ## 9. How to write a good trace (for agents)
 
@@ -552,7 +552,7 @@ The same guidance is in `BLUEPRINT-REFERENCE.md`, the guide agents are given.
 
 ### Trace blocks
 
-A trace block shows one process at two or more levels (lanes), most abstract first, and links the levels. kalka draws it and lists where the levels differ. Write one when a plan describes a pipeline or algorithm in words and the reader needs to find it in the code.
+A trace block shows one process at one or more levels (lanes), most abstract first, and links the levels. kalka draws it and lists where the levels differ. Write one when a plan describes a pipeline or algorithm in words and the reader needs to find it in the code.
 
 *Why agents benefit:* the next agent finds the code for each step of the plan without searching, and the reviewer sees at once which code steps the plan never mentioned.
 

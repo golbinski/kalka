@@ -81,7 +81,7 @@ func (d *Node) graphWhere(doc *bp.Document) check.Where {
 	return w
 }
 
-// readerDivergences are a document's unverified and stale references, by
+// readerDivergences are a document's unresolved and stale references, by
 // trace index: what the reader's plugins say.
 func (d *Node) readerDivergences(doc *bp.Document) map[int][]bp.Divergence {
 	out := map[int][]bp.Divergence{}

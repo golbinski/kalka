@@ -84,7 +84,7 @@ func TestNodeCommentRoundTrip(t *testing.T) {
 	}
 }
 
-// Unverified and Stale depend on the reader's plugins; the library's graph
+// Unresolved and Stale depend on the reader's plugins; the library's graph
 // divergences come first.
 func TestTraceViewReferences(t *testing.T) {
 	w := newWorld(t)
@@ -92,7 +92,7 @@ func TestTraceViewReferences(t *testing.T) {
 	alice.write("plan.md", tracePlan)
 	ctx := context.Background()
 
-	// No plugins: every code step is unverified, each with its reason.
+	// No plugins: every code step is unresolved, each with its reason.
 	v, err := alice.d.Document(ctx, "plan.md")
 	if err != nil {
 		t.Fatal(err)
@@ -104,9 +104,9 @@ func TestTraceViewReferences(t *testing.T) {
 	}
 	want := []string{
 		"implementation-only:C2:",
-		"unverified:C1:no plugin installed for gh:",
-		"unverified:C2:not a plugin reference",
-		"unverified:C3:no plugin installed for gh:",
+		"unresolved:C1:no plugin installed for gh:",
+		"unresolved:C2:not a plugin reference",
+		"unresolved:C3:no plugin installed for gh:",
 	}
 	if strings.Join(got, "|") != strings.Join(want, "|") || tv.Graph != 1 {
 		t.Fatalf("divergences\n got %q\nwant %q (graph %d)", got, want, tv.Graph)
@@ -143,7 +143,7 @@ func TestTraceViewReferences(t *testing.T) {
 	}
 	want = []string{
 		"implementation-only:C2:",
-		"unverified:C2:not a plugin reference",
+		"unresolved:C2:not a plugin reference",
 		"stale:C3:File changed in 3 commits since base_sha",
 	}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
@@ -163,7 +163,7 @@ func TestTraceViewReferences(t *testing.T) {
 	}
 }
 
-// A ref that does not resolve is unverified in any lane; a new step needs
+// A ref that does not resolve is unresolved in any lane; a new step needs
 // no ref, and a removed step takes no part.
 func TestTraceViewChange(t *testing.T) {
 	w := newWorld(t)
@@ -190,8 +190,22 @@ step C2: Old renewal form
 	for _, d := range v.Traces[0].Divergences {
 		got = append(got, d.Class+":"+d.Node+":"+d.Detail)
 	}
-	if want := "unverified:B1:not a plugin reference"; strings.Join(got, "|") != want {
+	if want := "unresolved:B1:not a plugin reference"; strings.Join(got, "|") != want {
 		t.Fatalf("divergences %q, want %q", got, want)
+	}
+}
+
+// One lane compares nothing: a step without a ref is no divergence.
+func TestTraceViewOneLane(t *testing.T) {
+	w := newWorld(t)
+	alice := w.node("alice@library.example")
+	alice.write("plan.md", "# Renewals\n\n## Plan\n\n```trace\nlane business\nstep B1: A member renews a loan\n  next B2\nstep B2: The due date moves\n```\n")
+	v, err := alice.d.Document(context.Background(), "plan.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := v.Traces[0].Divergences; len(d) != 0 {
+		t.Fatalf("divergences %+v", d)
 	}
 }
 

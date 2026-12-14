@@ -11,7 +11,7 @@ import { RefBox, RefLayer } from './refs'
 import { CARD_W, layout, type Layout } from './traceLayout'
 import { plural, traceHref } from './util'
 
-const NEUTRAL = new Set(['unverified', 'stale'])
+const NEUTRAL = new Set(['unresolved', 'stale'])
 
 // graphDivs are the divergences that make a node orange.
 function graphDivs(t: Trace, id: string): Divergence[] {
@@ -46,7 +46,7 @@ export function badgeText(d: Divergence, t?: Trace): string {
       return `skips ${d.lane}`
     case 'stale':
       return 'link changed'
-    case 'unverified':
+    case 'unresolved':
       return d.detail === 'resolving…' ? 'resolving…' : 'link not opened'
     default:
       return d.class
@@ -334,23 +334,29 @@ function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: stri
   const last = lanes[lanes.length - 1]
   const shown = t.divergences.filter((d) => !NEUTRAL.has(d.class))
   const links = t.divergences.filter((d) => d.class === 'stale')
-  const unverified = t.divergences.filter((d) => d.class === 'unverified')
+  const unresolved = t.divergences.filter((d) => d.class === 'unresolved')
   // Steps expected to point at code: live steps of the last lane, except
   // new ones.
   const lastNodes = (t.nodes ?? []).filter((n) => n.lane === last && n.change !== 'removed' && n.change !== 'new')
   const reasons = new Map<string, string[]>()
-  for (const d of unverified) reasons.set(d.detail ?? '', [...(reasons.get(d.detail ?? '') ?? []), d.node])
+  for (const d of unresolved) reasons.set(d.detail ?? '', [...(reasons.get(d.detail ?? '') ?? []), d.node])
   const by = [...new Set(Object.values(doc.refs).filter((r) => r.ok && r.plugin).map((r) => r.plugin))]
+  // One lane tells a process once: there is nothing to compare.
+  const one = lanes.length === 1
   return (
     <>
       <div>
         <div className="panel-title">
-          {shown.length === 0
-            ? `${cap(lanes.slice(0, -1).join(', '))} and ${last} line up`
-            : `${plural(shown.length, 'place')} where ${lanes.slice(0, -1).join(', ')} and ${last} differ`}
+          {one
+            ? `One lane: ${first}, told once`
+            : shown.length === 0
+              ? `${cap(lanes.slice(0, -1).join(', '))} and ${last} line up`
+              : `${plural(shown.length, 'place')} where ${lanes.slice(0, -1).join(', ')} and ${last} differ`}
         </div>
         <div className="muted small">
-          kalka worked these out from the arrows; the author did not write them. They are questions for review, not errors. Click one for the step.
+          {one
+            ? 'With one lane there is nothing to compare, so kalka works out no differences. Add a lane below it to compare it with the code.'
+            : 'kalka worked these out from the arrows; the author did not write them. They are questions for review, not errors. Click one for the step.'}
         </div>
       </div>
       <TraceWarnings t={t} />
@@ -364,7 +370,7 @@ function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: stri
           </button>
         )
       })}
-      {(links.length > 0 || unverified.length > 0) && <div className="group-title">Links</div>}
+      {(links.length > 0 || unresolved.length > 0) && <div className="group-title">Links</div>}
       {links.map((d, i) => {
         const c = divCard(t, d)
         return (
@@ -375,9 +381,9 @@ function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: stri
           </button>
         )
       })}
-      {unverified.length > 0 && (
+      {unresolved.length > 0 && (
         <div className="divcard neutral static">
-          <span className="divcard-head">The link could not be opened · {unverified.map((d) => d.node).join(', ')}</span>
+          <span className="divcard-head">The link could not be opened · {unresolved.map((d) => d.node).join(', ')}</span>
           {[...reasons].map(([why, ids]) => (
             <span key={why} className="divcard-text">
               {ids.join(', ')}: {why}
@@ -387,10 +393,12 @@ function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: stri
       )}
       <div className="hr" />
       <dl className="summary">
-        <div>
-          <dt>{cap(last)} references resolved</dt>
+        {!one && (
+          <>
+            <div>
+              <dt>{cap(last)} references resolved</dt>
           <dd>
-            {lastNodes.filter((n) => !unverified.some((d) => d.node === n.id)).length} of {lastNodes.length}
+            {lastNodes.filter((n) => !unresolved.some((d) => d.node === n.id)).length} of {lastNodes.length}
           </dd>
         </div>
         <div>
@@ -403,6 +411,8 @@ function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: stri
           <dt>Steps out of order</dt>
           <dd>{t.divergences.filter((d) => d.class === 'reordered').length}</dd>
         </div>
+          </>
+        )}
         <div>
           <dt>Comments on this trace</dt>
           <dd>{nodeEntries(doc, t).length}</dd>

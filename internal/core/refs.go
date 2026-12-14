@@ -189,11 +189,11 @@ func (c *refCache) lookup(doc *bp.Document, refs []string, done func()) map[stri
 }
 
 // TraceView is a trace block with the divergences that depend on the
-// reader's plugins added: Unverified and Stale (spec 6.10).
+// reader's plugins added: Unresolved and Stale (spec 6.10).
 type TraceView struct {
 	bp.Trace
 	// Graph counts the divergences computed from the graph alone; the rest
-	// of Divergences are Unverified and Stale.
+	// of Divergences are Unresolved and Stale.
 	Graph int `json:"graph"`
 }
 
@@ -221,10 +221,12 @@ func (d *Node) refViews(doc *bp.Document, done func()) ([]TraceView, map[string]
 				}
 				switch {
 				case n.Change == bp.ChangeNew:
-				case n.Lane == last && n.Ref == "":
-					tv.Divergences = append(tv.Divergences, bp.Divergence{Class: bp.DivUnverified, Node: n.ID, Detail: "no reference"})
+				case n.Lane == last && n.Ref == "" && len(t.Lanes) > 1:
+					// With one lane there is nothing to compare: the
+					// trace is a process told once, code or not.
+					tv.Divergences = append(tv.Divergences, bp.Divergence{Class: bp.DivUnresolved, Node: n.ID, Detail: "no reference"})
 				case n.Ref != "" && !r.OK:
-					tv.Divergences = append(tv.Divergences, bp.Divergence{Class: bp.DivUnverified, Node: n.ID, Detail: r.Error})
+					tv.Divergences = append(tv.Divergences, bp.Divergence{Class: bp.DivUnresolved, Node: n.ID, Detail: r.Error})
 				}
 				if r.OK && len(r.Warnings) > 0 {
 					tv.Divergences = append(tv.Divergences, bp.Divergence{Class: bp.DivStale, Node: n.ID, Detail: r.Warnings[0].Text})

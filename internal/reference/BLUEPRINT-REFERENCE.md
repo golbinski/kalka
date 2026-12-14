@@ -175,7 +175,7 @@ Why it helps: the issue holds the request and the discussion the plan answers. L
 
 ## Trace blocks
 
-A trace block shows one process at two or more levels (lanes), most abstract first, and links the levels. kalka draws it and lists where the levels differ. Write one when a plan describes a pipeline or algorithm in words and the reader needs to find it in the code.
+A trace block shows one process at one or more levels (lanes), most abstract first, and links the levels. kalka draws it and lists where the levels differ. Write one when a plan describes a pipeline or algorithm in words and the reader needs to find it in the code.
 
 *Why agents benefit:* the next agent finds the code for each step of the plan without searching, and the reviewer sees at once which code steps the plan never mentioned.
 
@@ -378,7 +378,7 @@ The exit code is 0 when there is nothing to fix, 1 for errors, 2 for warnings on
 
 | Rule | Severity | What it means |
 |---|---|---|
-| `T011` | error | **Wrong number of lanes.** Fewer than 2 or more than 5 lanes. |
+| `T011` | error | **Wrong number of lanes.** More than 5 lanes. A trace has 1 to 5, most abstract first; with one lane it tells a process once and has nothing to compare. |
 | `T012` | error | **Bad lane name.** A lane name is longer than 40 characters, or a lane is opened twice. |
 | `T020` | error | **No steps.** The block has lanes and no steps. |
 | `T022` | error | **Too many steps.** More than 40 steps. |

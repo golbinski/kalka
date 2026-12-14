@@ -423,7 +423,7 @@ export type DivClass =
   | 'scattered'
   | 'reordered'
   | 'skipped'
-  | 'unverified'
+  | 'unresolved'
   | 'stale'
 
 export interface Divergence {

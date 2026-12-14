@@ -325,7 +325,6 @@ func TestTraceErrors(t *testing.T) {
 		{"why twice", "", two + node("X", "why a\nwhy b"), "S021", "X", "once per step"},
 		{"change", "", two + node("X", "change added"), "S022", "X", "new, modified or removed"},
 		{"bad id", "", two + node("1x", ""), "S030", "1x", "starts with a letter"},
-		{"one lane", "", "lane a\n" + node("X", ""), "T011", "", "1 lanes"},
 		{"six lanes", "", "lane a\nlane b\nlane c\nlane d\nlane e\nlane f\n" + node("X", ""), "T011", "", "6 lanes"},
 		{"lane twice", "", "lane a\nlane a\n" + node("X", ""), "T012", "", "opened twice"},
 		{"no steps", "", "lane a\nlane b\n", "T020", "", "no steps"},
@@ -526,3 +525,16 @@ var specTrace = block(ty("business, code",
 	`I2 code Skip files larger than 20 MB | ref: "gh:src/import/size_guard.py#L12-L48" | why: "the parser runs out of memory" | next: [I3]`,
 	`I3 code Extract and classify in one pass | realizes: [D2, D3] | ref: "gh:src/import/parse.py#L200-L310" | next: [I4]`,
 	`I4 code Batch notifications | realizes: [D4] | ref: "gh:src/notify/batch.py#L15-L90"`))
+
+// A trace may have one lane: a process told once, with nothing to
+// compare, so no divergences.
+func TestOneLane(t *testing.T) {
+	d, _ := Parse([]byte("# Plan\n\n## Goals\n\n```goals\ngoal G1: x\n```\n\n## Flow\n\n```trace\nlane business\nstep B1: A member returns a copy\n  next B2\nstep B2: The queue head is told\n  realizes G1\n```\n"))
+	tr := d.Traces()[0]
+	if !tr.Valid() || len(tr.Divergences) != 0 || len(tr.Node("B2").Goals) != 1 {
+		t.Errorf("one lane %+v", tr)
+	}
+	if got := rulesOf(d, "TPS"); got != "" {
+		t.Errorf("rules %q", got)
+	}
+}
