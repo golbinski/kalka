@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-const forPlan = "# Renewals\n\n## Plan\n\n```invariants\nfor library.loans\n\ninvariant N1: Online and desk renewals give the same due date\n  verified-by gh:test/renew_test.py#L10\ninvariant library.loans#L3: A loan is renewed at most three times\nretires library.loans#L5\n```\n\n```glossary\nfor library.loans\nterm renewal: Another loan period for a copy already lent\nterm loan: One copy lent for three weeks\n```\n"
+const forPlan = "# Renewals\n\n## Plan\n\n```invariants\nfor library.loans\n\ninvariant N1: Online and desk renewals give the same due date\ninvariant library.loans#L3: A loan is renewed at most three times\nretires library.loans#L5\n```\n\n```glossary\nfor library.loans\nterm renewal: Another loan period for a copy already lent\nterm loan: One copy lent for three weeks\n```\n"
 
 const loansNode = "---\nkalka_kind: domain\nkalka_id: 7c1f0c2e8a7d4e3b9f510d2c4a6e8b13\nkalka_domain: library.loans\nkalka_team: lending\nkalka_owner: dana@example.org\nkalka_version: 4\n---\n# Loans\n\n```glossary\nterm loan: One copy lent\n```\n"
 
@@ -21,7 +21,7 @@ func TestProposalItemsAndBodies(t *testing.T) {
 	if strings.Join(got, "|") != "invariant N1 new|invariant library.loans#L3 change|term renewal new|term loan change|invariant library.loans#L5 retire" {
 		t.Fatalf("items %q", got)
 	}
-	if items[1].Base != 4 || items[0].Base != 0 || items[0].Text != "invariant N1: Online and desk renewals give the same due date\n  verified-by gh:test/renew_test.py#L10" {
+	if items[1].Base != 4 || items[0].Base != 0 || items[0].Text != "invariant N1: Online and desk renewals give the same due date" {
 		t.Errorf("items %+v", items[:2])
 	}
 	p := Proposal{Target: "library.loans", SourceTeam: "lending", SourceID: "4be1c0ffee0100000000000000000000", SourceVersion: 3, SourcePlan: strings.Repeat("a", 64), Re: strings.Repeat("b", 32), Items: items}

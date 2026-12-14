@@ -104,16 +104,13 @@ func TestFocusedContextOfTheSample(t *testing.T) {
 	if !slices.Equal(c.TermsLeftOut, []string{"branch"}) || strings.Contains(md, "One location of the library") || !strings.Contains(md, "Terms left out: branch.") {
 		t.Errorf("left out %v", c.TermsLeftOut)
 	}
-	if !strings.Contains(md, "  - library.reservations#R2 refines loan: A loan of a copy") {
-		t.Errorf("the narrowing of loan:\n%s", md)
-	}
 	// L1, R1, R2 and E1, one line each, R1 and E1 marked.
 	for _, ref := range []string{"library#L1", "library.reservations#R1", "library.reservations#R2", "parent#E1"} {
 		if invariantLine(c, ref) == nil {
 			t.Errorf("no invariant %s", ref)
 		}
 	}
-	if r1, e1 := invariantLine(c, "library.reservations#R1"), invariantLine(c, "parent#E1"); r1 == nil || !r1.Affects || !slices.Equal(r1.GuardedBy, []string{"C3"}) || e1 == nil || !e1.Affects || !slices.Equal(e1.GuardedBy, []string{"C4"}) {
+	if r1, e1 := invariantLine(c, "library.reservations#R1"), invariantLine(c, "parent#E1"); r1 == nil || !slices.Equal(r1.GuardedBy, []string{"C3"}) || e1 == nil || !slices.Equal(e1.GuardedBy, []string{"C4"}) {
 		t.Errorf("marks %+v %+v", r1, e1)
 	}
 	if strings.Contains(md, "why ") || strings.Contains(md, "verified-by") {
@@ -341,17 +338,18 @@ func TestContextPlanNodeAndDomain(t *testing.T) {
 	}
 }
 
-// --term prints one term with its narrowings; an unknown one is an error.
+// --term prints one term with the rules on the path that mention it; an
+// unknown one is an error.
 func TestTermContext(t *testing.T) {
 	lib := filepath.Join(samplesDir, "library")
 	f := NewFolder(lib)
 	d := parseFile(t, filepath.Join(lib, "return-creates-hold.md"))
 	o := Options{Domains: f.Tree(), Docs: f}
 	tc, err := TermContext(d, o, "checkout")
-	if err != nil || tc.Ref != "library#loan" || len(tc.Refined) != 1 || tc.Refined[0].ID != "R2" {
+	if err != nil || tc.Ref != "library#loan" || len(tc.Rules) != 2 || tc.Rules[0].ID != "L1" || tc.Rules[1].ID != "R2" {
 		t.Fatalf("%v %+v", err, tc)
 	}
-	if md := TermMarkdown(tc); !strings.Contains(md, "- library.reservations#R2 refines loan: A loan of a copy") || !strings.Contains(md, "- forms: loans") {
+	if md := TermMarkdown(tc); !strings.Contains(md, "- rules that mention it:\n  - library#L1: A copy is on at most one loan at a time\n  - library.reservations#R2: A loan of a copy") || !strings.Contains(md, "- forms: loans") {
 		t.Errorf("term:\n%s", md)
 	}
 	if tc, err := TermContext(d, o, "library.reservations#held"); err != nil || tc.Ref != "library.reservations#hold" {

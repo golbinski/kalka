@@ -295,26 +295,25 @@ func termsOf(p DomainPath) []bp.Term {
 			out = append(out, t)
 		}
 	}
-	return refined(out, p.Nodes)
+	return termRules(out, p.Nodes)
 }
 
-// refined fills each term's narrowings: the invariants of the nodes that
-// name it with refines.
-func refined(terms []bp.Term, nodes []*bp.Document) []bp.Term {
+// termRules fills each term's rules: the invariants of the nodes whose
+// statements mention it, by its name or a form, as the text is linked.
+func termRules(terms []bp.Term, nodes []*bp.Document) []bp.Term {
 	for i := range terms {
-		t := &terms[i]
-		t.Refined = nil
-		keys := map[string]bool{bp.PhraseKey(t.Term): true}
-		for _, f := range t.Forms {
-			keys[bp.PhraseKey(f)] = true
-		}
-		for _, n := range nodes {
-			for _, v := range n.Invariants() {
-				for _, r := range v.Refines {
-					if keys[bp.PhraseKey(r)] {
-						t.Refined = append(t.Refined, bp.Refinement{Domain: n.DomainName(), ID: v.ID, Statement: v.Statement})
-					}
+		terms[i].Rules = nil
+	}
+	m := bp.NewMatcher(terms)
+	for _, n := range nodes {
+		for _, v := range n.Invariants() {
+			seen := map[int]bool{}
+			for _, x := range m.Match(v.Statement) {
+				if x.Alias || seen[x.Term] {
+					continue
 				}
+				seen[x.Term] = true
+				terms[x.Term].Rules = append(terms[x.Term].Rules, bp.TermRule{Domain: n.DomainName(), ID: v.ID, Statement: v.Statement})
 			}
 		}
 	}
@@ -347,7 +346,7 @@ func treeProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Problem {
 }
 
 // nodeProblems are the rules of one domain node against its ancestors and
-// siblings: D010 to D012, D030, D031.
+// siblings: D010, D030, D031, G016.
 func nodeProblems(doc *bp.Document, p DomainPath, ds Domains) []bp.Problem {
 	var out []bp.Problem
 	name := doc.DomainName()
@@ -373,14 +372,14 @@ func nodeProblems(doc *bp.Document, p DomainPath, ds Domains) []bp.Problem {
 	for _, t := range doc.Glossary() {
 		for _, ph := range append(append([]string{t.Term}, t.Forms...), t.Aliases...) {
 			if where, ok := defined[bp.PhraseKey(ph)]; ok {
-				pr := bp.NewProblem("D010", t.Line, fmt.Sprintf("glossary, %s: %q is already defined above, as %s; a subdomain only adds words: drop it here, use another word, or narrow the inherited one with an invariant that refines it", t.Term, ph, where))
+				pr := bp.NewProblem("D010", t.Line, fmt.Sprintf("glossary, %s: %q is already defined above, as %s; a subdomain only adds words: drop it here, use another word, or narrow the inherited one with an invariant that mentions it", t.Term, ph, where))
 				pr.Node = t.Term
 				out = append(out, pr)
 				break
 			}
 		}
 	}
-	// Terms on the path, for see, refines and D011.
+	// Terms on the path, for see.
 	pathKeys := map[string]bool{}
 	for _, t := range append(slices.Clone(ancTerms), doc.Glossary()...) {
 		pathKeys[bp.PhraseKey(t.Term)] = true
@@ -397,32 +396,6 @@ func nodeProblems(doc *bp.Document, p DomainPath, ds Domains) []bp.Problem {
 					out = append(out, pr)
 				}
 			}
-		}
-	}
-	ancM, ownM := bp.NewMatcher(ancTerms), bp.NewMatcher(doc.Glossary())
-	for _, v := range doc.Invariants() {
-		for _, r := range v.Refines {
-			if !pathKeys[bp.PhraseKey(r)] {
-				pr := bp.NewProblem("D012", v.Line, fmt.Sprintf("invariant %s: refines %q, which is not a term on the path %s; name a term this domain inherits", v.ID, r, p.String()))
-				pr.Node = v.ID
-				out = append(out, pr)
-			}
-		}
-		if len(anc) == 0 || len(v.Refines) > 0 {
-			continue
-		}
-		inherited := ancM.Match(v.Statement)
-		if len(inherited) > 0 && len(ownM.Match(v.Statement)) == 0 {
-			var words []string
-			for _, m := range inherited {
-				w := ancTerms[m.Term].Term
-				if !slices.Contains(words, w) {
-					words = append(words, w)
-				}
-			}
-			pr := bp.NewProblem("D011", v.Line, fmt.Sprintf("invariant %s speaks only of inherited terms (%s), so it narrows them; say which with refines %s", v.ID, strings.Join(words, ", "), words[0]))
-			pr.Node = v.ID
-			out = append(out, pr)
 		}
 	}
 	// The parent is newer than the pin (D030).

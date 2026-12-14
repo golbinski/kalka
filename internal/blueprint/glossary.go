@@ -35,14 +35,14 @@ type Term struct {
 	// Domain is the domain node that defines the term, set where a
 	// glossary is put together from a domain path (spec 6.16).
 	Domain string `json:"domain,omitempty"`
-	// Refined are the invariants of domain nodes on the path that narrow
-	// the term (refines).
-	Refined []Refinement `json:"refined,omitempty"`
+	// Rules are the invariants of domain nodes on the path whose
+	// statements mention the term.
+	Rules []TermRule `json:"rules,omitempty"`
 }
 
-// Refinement is an invariant that narrows a term: its domain, id and
+// TermRule is an invariant that mentions a term: its domain, id and
 // statement.
-type Refinement struct {
+type TermRule struct {
 	Domain    string `json:"domain"`
 	ID        string `json:"id"`
 	Statement string `json:"statement"`

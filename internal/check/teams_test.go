@@ -83,7 +83,7 @@ func TestDomainNameCollision(t *testing.T) {
 	})
 	r := teamPlan(t, f, "kalka_parent: [app-a/library.desk@v1, app-a/library@v1]\n",
 		"```trace\nlane business\nstep B1: Shelve\n  guards library#L1\n  guards platform/library#L1\n  guards app-a/library#L1\nlane code\n```\n\n"+
-			"```invariants\nfor library\ninvariant N1: a\n  verified-by x\n```\n")
+			"```invariants\nfor library\ninvariant N1: a\n```\n")
 	got := ruleList(r.Problems, "D")
 	if strings.Count(got, "D022") != 2 {
 		t.Errorf("rules %q", got)

@@ -51,7 +51,7 @@ type ProposalItem struct {
 //	re: <32 hex>
 //	item · invariant · N1 · new · hash:<16 hex>
 //	    invariant N1: Online and desk renewals give the same due date
-//	      verified-by gh:test/renew_test.py#L10
+//	      why members renew where they are
 //
 // A direct proposal says source:direct and has no plan.
 type Proposal struct {
@@ -275,12 +275,6 @@ func invariantText(v Invariant) string {
 	fmt.Fprintf(&b, "invariant %s: %s", v.ID, v.Statement)
 	if v.Why != "" {
 		b.WriteString("\n  why " + v.Why)
-	}
-	for _, x := range v.VerifiedBy {
-		b.WriteString("\n  verified-by " + x)
-	}
-	for _, x := range v.Refines {
-		b.WriteString("\n  refines " + x)
 	}
 	return b.String()
 }

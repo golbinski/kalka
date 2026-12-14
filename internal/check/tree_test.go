@@ -3,6 +3,7 @@ package check
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,7 +39,7 @@ func library(t *testing.T, extra func(dir string)) *Folder {
 	node(t, dir, "lending-library-domain.md", "library", "", 2, gloss(libraryRoot)+invs("invariant L1: A member has at most ten loans\n"))
 	node(t, dir, "lending-library.reservations-domain.md", "library.reservations", "lending/library@v2", 1,
 		gloss("term hold: A copy kept at the desk for the member first in the queue\nterm queue: The reservations of one title, in order\n  see member\n")+
-			invs("invariant R1: A hold waits seven days\ninvariant R2: A loan of a copy whose title has a queue cannot be renewed\n  refines loan\n"))
+			invs("invariant R1: A hold waits seven days\ninvariant R2: A loan of a copy whose title has a queue cannot be renewed\n"))
 	node(t, dir, "lending-library.fines-domain.md", "library.fines", "lending/library@v1", 1,
 		gloss("term hold: A block on a member's card until a fine is paid\n"))
 	if extra != nil {
@@ -87,10 +88,10 @@ func TestDomainTree(t *testing.T) {
 	if strings.Join(names, " ") != "library#member library#loan library#copy library.reservations#hold library.reservations#queue" {
 		t.Errorf("terms %v", names)
 	}
-	// R2 narrows the inherited loan: shown on the term.
+	// R2 mentions the inherited loan: shown on the term.
 	for _, x := range r.Glossary.Terms {
-		if x.Term == "loan" && (len(x.Refined) != 1 || x.Refined[0].ID != "R2" || x.Refined[0].Domain != "library.reservations") {
-			t.Errorf("loan refined %+v", x.Refined)
+		if x.Term == "loan" && !slices.ContainsFunc(x.Rules, func(r bp.TermRule) bool { return r.ID == "R2" && r.Domain == "library.reservations" }) {
+			t.Errorf("loan rules %+v", x.Rules)
 		}
 	}
 	// fines pins library@v1 while v2 is out: parent newer, information.
@@ -105,9 +106,7 @@ func TestDomainTreeRules(t *testing.T) {
 	}{
 		{"redefines an inherited term", "a.md", "library.desk", "lending/library@v2", gloss("term loan: Something else\n"), "D010"},
 		{"an inherited alias as a term", "a.md", "library.desk", "lending/library@v2", gloss("term patron: A sponsor\n"), "D010"},
-		{"narrows without refines", "a.md", "library.desk", "lending/library@v2", invs("invariant K1: A loan lasts at most three weeks\n"), "D011"},
-		{"own term, no refines needed", "a.md", "library.desk", "lending/library@v2", gloss("term desk: Where loans start\n") + invs("invariant K1: A loan starts at a desk\n"), ""},
-		{"refines nothing on the path", "a.md", "library.desk", "lending/library@v2", invs("invariant K1: A loan lasts at most three weeks\n  refines fine\n"), "D012"},
+		{"an invariant on inherited terms", "a.md", "library.desk", "lending/library@v2", invs("invariant K1: A loan lasts at most three weeks\n"), ""},
 		{"see an inherited term", "a.md", "library.desk", "lending/library@v2", gloss("term desk: Where a member is served\n  see member\n"), ""},
 		{"see nothing", "a.md", "library.desk", "lending/library@v2", gloss("term desk: Where a member is served\n  see fine\n"), "G016"},
 		{"not under its parent", "a.md", "desk", "lending/library@v2", gloss("term desk: x\n"), "D001"},
@@ -143,12 +142,12 @@ func blueprintIn(t *testing.T, fm, body string) *bp.Document {
 func TestPlanOnTheTree(t *testing.T) {
 	f := library(t, nil)
 	o := Options{Domains: f.Tree(), Docs: f}
-	d := blueprintIn(t, "kalka_parent: lending/library.reservations@v1", "A patron's hold.\n\n"+invs("affects library#L1\naffects library.reservations#R1\n"))
+	d := blueprintIn(t, "kalka_parent: lending/library.reservations@v1", "A patron's hold.\n\n")
 	if got := ruleList(Document(d, o).Problems, "GIDR"); got != "G020" {
 		t.Errorf("one branch: %q", got)
 	}
 	// An invariant of a domain off the path.
-	d = blueprintIn(t, "kalka_parent: lending/library.reservations@v1", invs("affects library.fines#F1\n"))
+	d = blueprintIn(t, "kalka_parent: lending/library.reservations@v1", "```trace\nlane business\nstep B1: x\n  guards library.fines#F1\nlane code\nstep C1: y\n  realizes B1\n  ref gh:a.go\n```\n")
 	if got := ruleList(Document(d, o).Problems, "I"); got != "I020" {
 		t.Errorf("off the path: %q", got)
 	}

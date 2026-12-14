@@ -117,10 +117,7 @@ var (
 	invariantsLang = &blockLang{info: InvariantsInfo, headers: []header{
 		{name: "invariant", kind: hdrItem, refName: true, attrs: []keyword{
 			{name: "why", typ: kwText},
-			{name: "verified-by", typ: kwText, many: true},
-			{name: "refines", typ: kwTerm, many: true},
 		}},
-		{name: "affects", kind: hdrDecl, declTyp: kwRef},
 		{name: "for", kind: hdrDecl, declTyp: kwRef},
 		{name: "retires", kind: hdrDecl, declTyp: kwRef},
 	}}

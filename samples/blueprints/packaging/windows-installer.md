@@ -54,11 +54,7 @@ step C3: A hyphen in the tag adds --prerelease
 ## Verification plan
 
 ```invariants
-affects release#I1
-affects release#I3
-
 invariant W1: A tagged run publishes an installer for each Windows architecture, or fails
-  verified-by Reviewer: the tagged run's log has a wrote line for both installers
 ```
 
 - A local run of the release tool for `windows/amd64` with version `0.1.0-rc1` writes `kalka_0.1.0-rc1_windows_amd64_setup.exe`.

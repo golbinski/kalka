@@ -49,18 +49,12 @@ term installer: A per-user Windows setup executable built with NSIS, for one arc
 ```invariants
 invariant I1: The checksum file lists every artifact of a release, and only those
   why a user verifies a download against it; a missing line reads as a bad download
-  verified-by gh:tools/release/release_test.go#L217-L277
 
 invariant I2: kalka.exe is a console program and kalka-desktop.exe a GUI one
   why a mix-up opens a console at every logon, or makes the command line print nothing
-  verified-by gh:tools/release/release_test.go#L86-L127
-  verified-by gh:tools/release/pe.go#L33-L49
 
 invariant I3: A tag with a hyphen is published as a pre-release, and a tag without one is not
-  verified-by gh:.github/workflows/ci.yml#L137-L141
-  verified-by Reviewer: push a tag ending in -rc1 to a fork and read the release page
 
 invariant I4: A release never publishes a desktop executable without the app icon
   why a user sees the default icon on the taskbar and takes the app for a leftover
-  verified-by gh:tools/release/pe.go#L50-L58
 ```

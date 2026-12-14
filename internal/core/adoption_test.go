@@ -17,7 +17,7 @@ const loansDomainDoc = "---\nkalka_kind: domain\nkalka_domain: loans\n---\n# Loa
 	"```invariants\ninvariant L1: A member has at most ten loans\ninvariant L2: A loan is renewed at most twice\ninvariant L3: A copy is on one loan at a time\n```\n"
 
 const renewalPlan = "---\nkalka_parent: parcels/loans@v1\n---\n# Online renewals\n\n## Plan\n\nRenew online.\n\n" +
-	"```invariants\nfor loans\n\ninvariant N1: Online and desk renewals give the same due date\n  verified-by gh:test/renew_test.py#L10\ninvariant loans#L2: A loan is renewed at most three times\n  verified-by gh:test/renew_test.py#L20\nretires loans#L3\n```\n\n" +
+	"```invariants\nfor loans\n\ninvariant N1: Online and desk renewals give the same due date\ninvariant loans#L2: A loan is renewed at most three times\nretires loans#L3\n```\n\n" +
 	"```glossary\nfor loans\nterm renewal: Another loan period for a copy already lent\n```\n"
 
 func TestAdoption(t *testing.T) {

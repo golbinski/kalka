@@ -24,5 +24,4 @@ term reader: Someone with a library card
 
 ```invariants
 invariant I1: An item is on at most one loan at a time
-  verified-by Test: lending an item already on loan is refused
 ```

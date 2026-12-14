@@ -40,12 +40,9 @@ func ParseNode(s string) (team, domain string, ok bool) {
 
 // Invariant is one invariant of a document.
 type Invariant struct {
-	ID         string   `json:"id"`
-	Statement  string   `json:"statement"`
-	Why        string   `json:"why,omitempty"`
-	VerifiedBy []string `json:"verified_by,omitempty"`
-	// Refines are the ancestor domains' terms the invariant narrows.
-	Refines []string `json:"refines,omitempty"`
+	ID        string `json:"id"`
+	Statement string `json:"statement"`
+	Why       string `json:"why,omitempty"`
 	// For is the domain node its block is for, "" for a plan-local
 	// invariant; an ID that is a domain item (<domain>#<id>) changes it.
 	For string `json:"for,omitempty"`
@@ -118,8 +115,9 @@ func ParseInvRef(s string) (InvRef, bool) {
 	return InvRef{Team: m[1], Domain: m[2], ID: m[3]}, true
 }
 
-// Affect is one domain invariant a blueprint declares it touches.
-type Affect struct {
+// InvUse is a reference to another document's invariant, in a trace
+// step's guards.
+type InvUse struct {
 	Ref  InvRef `json:"-"`
 	Text string `json:"ref"`
 	Line int    `json:"line"`
@@ -128,9 +126,6 @@ type Affect struct {
 // Invariants returns the invariants of the document's valid blocks, in
 // order.
 func (d *Document) Invariants() []Invariant { return d.invariants }
-
-// Affects returns the domain invariants the document declares it touches.
-func (d *Document) Affects() []Affect { return d.affects }
 
 // Invariant returns the document's invariant with this id, or nil.
 func (d *Document) Invariant(id string) *Invariant {
@@ -144,7 +139,7 @@ func (d *Document) Invariant(id string) *Invariant {
 
 // buildInvariants reads the invariants blocks and checks what needs no
 // other document (spec 6.15): ids, guards of the document's own
-// invariants, unguarded and unverified invariants.
+// invariants, unguarded invariants.
 func (d *Document) buildInvariants(fences []fence) {
 	n := 0
 	byID := map[string]int{} // id → file line of its first definition
@@ -155,7 +150,7 @@ func (d *Document) buildInvariants(fences []fence) {
 		n++
 		what := fmt.Sprintf("invariants %d", n)
 		p := &langParser{lang: invariantsLang, base: f.line}
-		invs, affects := d.invariantBlock(p, f)
+		invs := d.invariantBlock(p, f)
 		section := ""
 		if h := d.sectionHeading(f.line); h != nil {
 			section = h.Slug
@@ -169,7 +164,6 @@ func (d *Document) buildInvariants(fences []fence) {
 			v.Section = section
 			d.invariants = append(d.invariants, v)
 		}
-		d.affects = append(d.affects, affects...)
 		d.blockProblems(what, "invariant ", p.errors, p.warns)
 	}
 	if len(d.invariants) > MaxInvariants {
@@ -179,40 +173,18 @@ func (d *Document) buildInvariants(fences []fence) {
 	d.invariantChecks()
 }
 
-// invariantBlock reads one block: invariant lines and, in a blueprint,
-// affects lines.
-func (d *Document) invariantBlock(p *langParser, f fence) ([]Invariant, []Affect) {
+// invariantBlock reads one block's invariant lines.
+func (d *Document) invariantBlock(p *langParser, f fence) []Invariant {
 	p.fence(f.info, f.raw)
 	items := p.parse(f.source)
 	if len(items) == 0 && len(p.errors) == 0 {
-		p.fail("S031", "", f.line, "the block is empty; write invariant I1: <what must hold>, or affects <domain>#<id>")
-		return nil, nil
+		p.fail("S031", "", f.line, "the block is empty; write invariant I1: <what must hold>")
+		return nil
 	}
 	var out []Invariant
-	var affects []Affect
 	forNode, items := d.forDecls(p, items, InvariantsInfo, "I008")
 	for _, it := range items {
-		if it.Keyword == "affects" {
-			if d.IsDomain() {
-				p.warn("I008", "", it.Line, "affects is for blueprints; a domain document's invariants are its own, so it is ignored")
-				continue
-			}
-			r, ok := ParseInvRef(it.Text)
-			switch {
-			case !ok:
-				p.fail("S009", "", it.Line, "affects names an invariant as parent#<id> or <domain>#<id>, such as library#L1, not %q", it.Text)
-				continue
-			case r.Domain == "":
-				p.fail("I017", "", it.Line, "affects names another document's invariant, parent#%s or <domain>#%s; the document's own invariants are written as invariant lines", r.ID, r.ID)
-				continue
-			}
-			if !slices.ContainsFunc(affects, func(a Affect) bool { return a.Text == it.Text }) {
-				affects = append(affects, Affect{Ref: r, Text: it.Text, Line: it.Line})
-			}
-			continue
-		}
-		v := Invariant{ID: it.Name, Statement: it.Text, Line: it.Line, Why: it.one("why"),
-			VerifiedBy: it.values("verified-by"), Refines: it.values("refines"), For: forNode}
+		v := Invariant{ID: it.Name, Statement: it.Text, Line: it.Line, Why: it.one("why"), For: forNode}
 		if _, changed := v.Changes(); changed && (forNode == "" || d.IsDomain()) {
 			if d.IsDomain() {
 				p.warn("I008", v.ID, it.Line, "an invariant named by a domain item changes it, which is for blueprints; a domain document names its own invariants by id, so it is ignored")
@@ -226,12 +198,12 @@ func (d *Document) invariantBlock(p *langParser, f fence) ([]Invariant, []Affect
 		}
 		out = append(out, v)
 	}
-	return out, affects
+	return out
 }
 
 // invariantChecks are the checks of spec 6.15 that need no other
-// document: guards naming the document's own invariants (I020), anchors
-// shared with trace steps (I016), unguarded (I030) and unverified (I031).
+// document: guards naming the document's own invariants (I020), and its
+// own invariants no step guards where there is a trace (I030).
 func (d *Document) invariantChecks() {
 	own := d.DomainName() // a domain document may name itself
 	guarded := map[string]bool{}
@@ -260,18 +232,6 @@ func (d *Document) invariantChecks() {
 		if hasTrace && !guarded[v.ID] {
 			d.invProblem("I030", v, "no trace step guards it; add guards %s to the steps that keep it true, or say in the text why none does", v.ID)
 		}
-		if len(v.VerifiedBy) == 0 {
-			d.invProblem("I031", v, "nothing says how it is verified; add verified-by with a test reference or a check a reviewer makes")
-		}
-	}
-	if hasTrace {
-		for _, a := range d.affects {
-			if !guarded[a.Text] {
-				p := NewProblem("I030", a.Line, fmt.Sprintf("the plan affects %s, and no trace step guards it; add guards %s to the steps that keep it true", a.Text, a.Text))
-				p.Node = a.Text
-				d.problems = append(d.problems, p)
-			}
-		}
 	}
 }
 
@@ -281,33 +241,30 @@ func (d *Document) invProblem(rule string, v Invariant, format string, a ...any)
 	d.problems = append(d.problems, p)
 }
 
-// DomainRefs are the references to domain invariants in affects and in
-// trace guards, each once, with the line of its first use.
-func (d *Document) DomainRefs() []Affect {
+// DomainRefs are the references to domain invariants in trace guards,
+// each once, with the line of its first use.
+func (d *Document) DomainRefs() []InvUse {
 	return d.invRefs(func(r InvRef) bool {
 		return r.Domain != "" && !r.IsParent() && !(d.IsDomain() && r.Domain == d.DomainName() && (r.Team == "" || r.Team == d.Team()))
 	})
 }
 
-// ParentRefs are the references to the parent plan node's invariants,
-// parent#<id>, in affects and in trace guards.
-func (d *Document) ParentRefs() []Affect {
+// ParentRefs are the references to the invariants of plan nodes above,
+// parent#<id>, in trace guards.
+func (d *Document) ParentRefs() []InvUse {
 	return d.invRefs(InvRef.IsParent)
 }
 
-func (d *Document) invRefs(keep func(InvRef) bool) []Affect {
-	var out []Affect
+func (d *Document) invRefs(keep func(InvRef) bool) []InvUse {
+	var out []InvUse
 	add := func(s string, line int) {
 		r, ok := ParseInvRef(s)
 		if !ok || !keep(r) {
 			return
 		}
-		if !slices.ContainsFunc(out, func(a Affect) bool { return a.Text == s }) {
-			out = append(out, Affect{Ref: r, Text: s, Line: line})
+		if !slices.ContainsFunc(out, func(a InvUse) bool { return a.Text == s }) {
+			out = append(out, InvUse{Ref: r, Text: s, Line: line})
 		}
-	}
-	for _, a := range d.affects {
-		add(a.Text, a.Line)
 	}
 	for _, t := range d.traces {
 		for _, n := range t.Nodes {

@@ -97,16 +97,16 @@ describe('the kalka language blocks', () => {
     expect([g.line, g.end]).toEqual([12, 14])
     expect(plainText(src)).toBe('Intro [goals] After')
   })
-  it('says where a term is defined and what narrows it', async () => {
+  it('says where a term is defined and which rules mention it', async () => {
     const { termDef } = await import('./markdown')
     const def = termDef({
       term: 'loan',
       definition: 'One copy lent to one member',
       line: 3,
       domain: 'library',
-      refined: [{ domain: 'library.reservations', id: 'R2', statement: 'A loan with a queue cannot be renewed' }],
+      rules: [{ domain: 'library.reservations', id: 'R2', statement: 'A loan with a queue cannot be renewed' }],
     })
-    expect(def).toBe('One copy lent to one member — library\nNarrowed by library.reservations#R2: A loan with a queue cannot be renewed')
+    expect(def).toBe('One copy lent to one member — library\nRules that mention it:\nlibrary.reservations#R2: A loan with a queue cannot be renewed')
   })
 })
 

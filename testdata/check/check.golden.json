@@ -151,13 +151,6 @@
           "severity": "warning",
           "message": "invariant N1: no trace step guards it; add guards N1 to the steps that keep it true, or say in the text why none does",
           "node": "N1"
-        },
-        {
-          "line": 26,
-          "rule": "I031",
-          "severity": "warning",
-          "message": "invariant N1: nothing says how it is verified; add verified-by with a test reference or a check a reviewer makes",
-          "node": "N1"
         }
       ],
       "traces": [
@@ -229,7 +222,7 @@
   ],
   "summary": {
     "errors": 2,
-    "warnings": 5,
+    "warnings": 4,
     "info": 14
   }
 }

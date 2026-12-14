@@ -115,7 +115,7 @@ func TestPlanRules(t *testing.T) {
 		}, ""},
 		{"parent not here", "leaf.md", func(d string) { leaf(d, otherID, "", goals(leafGoal)) }, "P010"},
 		{"parent with no kalka_parent", "leaf.md", func(d string) {
-			leaf(d, "", "", goals(strings.Replace(leafGoal, "parent#G1", "G1", 1)+"goal G1: x\n")+invs("affects parent#E1\n"))
+			leaf(d, "", "", goals(leafGoal))
 		}, "P021"},
 		{"no such goal on the parent", "leaf.md", func(d string) {
 			epic(d, "", goals("goal G1: x\n"))
@@ -123,15 +123,15 @@ func TestPlanRules(t *testing.T) {
 		}, "P020"},
 		{"inherited invariant reused", "leaf.md", func(d string) {
 			epic(d, "", goals("goal G1: x\n")+invs("invariant E1: A hold is never lent\n"))
-			leaf(d, epicID, "", goals(leafGoal)+invs("invariant E1: Something looser\n  verified-by x\n"))
+			leaf(d, epicID, "", goals(leafGoal)+invs("invariant E1: Something looser\n"))
 		}, "P023"},
 		{"inherited invariant guarded", "leaf.md", func(d string) {
 			epic(d, "", goals("goal G1: x\n")+invs("invariant E1: A hold is never lent\n"))
-			leaf(d, epicID, "", goals(leafGoal)+invs("affects parent#E1\n")+"```trace\nlane business\nstep B1: Return\n  realizes AC1\n  guards parent#E1\nlane code\nstep C1: x\n  realizes B1\n  ref gh:a.go\n```\n")
+			leaf(d, epicID, "", goals(leafGoal)+"```trace\nlane business\nstep B1: Return\n  realizes AC1\n  guards parent#E1\nlane code\nstep C1: x\n  realizes B1\n  ref gh:a.go\n```\n")
 		}, ""},
 		{"no such inherited invariant", "leaf.md", func(d string) {
 			epic(d, "", goals("goal G1: x\n"))
-			leaf(d, epicID, "", goals(leafGoal)+invs("affects parent#E7\n"))
+			leaf(d, epicID, "", goals(leafGoal)+"```trace\nlane business\nstep B1: Return\n  realizes AC1\n  guards parent#E7\nlane code\nstep C1: x\n  realizes B1\n  ref gh:a.go\n```\n")
 		}, "I020"},
 		{"cycle", "leaf.md", func(d string) {
 			planDoc(t, d, "a.md", epicID, leafID, "", "A", "")
@@ -234,7 +234,7 @@ func TestAgentContext(t *testing.T) {
 		t.Fatalf("domains %+v", ctx.Invariants.Domains)
 	}
 	md := ctx.Markdown()
-	for _, want := range []string{"### DEV-100 Holds (parent)", "- goal G1: The queue head learns", "- parent#E1: A hold is never lent", "## Focus: Hold record", "### Domain path lending/library.reservations@v1", "library.reservations#R2 refines loan"} {
+	for _, want := range []string{"### DEV-100 Holds (parent)", "- goal G1: The queue head learns", "- parent#E1: A hold is never lent", "## Focus: Hold record", "### Domain path lending/library.reservations@v1"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("markdown lacks %q:\n%s", want, md)
 		}
@@ -251,7 +251,7 @@ func TestPlanNotHere(t *testing.T) {
 	const rootID = "2c7e4a19-5d3b-4f80-a6e1-9b0d8c3f7a25"
 	c := plans(t, func(d string) {
 		planDoc(t, d, "epic.md", epicID, rootID, "", "Epic", goals("goal G1: x\n"))
-		planDoc(t, d, "leaf.md", leafID, epicID, "", "Hold record", goals(leafGoal)+invs("affects parent#R1\n"))
+		planDoc(t, d, "leaf.md", leafID, epicID, "", "Hold record", goals(leafGoal))
 	})
 	got, r := c.check(t, "leaf.md", "PI")
 	if got != "P010" || !strings.Contains(r.Problems[len(r.Problems)-1].Message, `"Epic", a plan node above`) {

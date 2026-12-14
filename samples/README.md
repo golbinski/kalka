@@ -35,7 +35,7 @@ and the decision.
 
 | File | What it exercises |
 |---|---|
-| `kalka-core-sync-domain.md` | A domain document (`kalka_kind: domain`, `kalka_domain: sync`): a glossary block (terms, forms, aliases, `see`) and an invariants block (`why`, `verified-by` linking to tests with `gh:`), plus the team log's operations. Pinned by `repo` and `base_sha`. |
+| `kalka-core-sync-domain.md` | A domain document (`kalka_kind: domain`, `kalka_domain: sync`): a glossary block (terms, forms, aliases, `see`) and an invariants block (`why`), plus the team log's operations. Pinned by `repo` and `base_sha`. |
 | `push-during-round.md` | A full blueprint opted into the reference (`kalka_reference: kalka-blueprint@v2`) on `kalka-core/sync@v1`: every section, so no hints; a Mermaid flowchart; `gh:` links in the text; a two-lane trace with `ref`, `why` and `guards` (a domain invariant, `sync#I5`, and the plan's own); an invariants block that `affects` a domain invariant; one divergence to review (C4, implementation-only); a critical section. |
 | `retry-first-release.md` | A short opted-in plan with `gh:` links and a trace of a planned change: `change removed`, `new` and `modified`, a labelled branch and a `back` loop (retry). Hints for no verification plan, no critical sections and no operations. |
 | `join-flow-trace.md` | Trace blocks over kalka's join flow, every code node linked to its lines: two and three lanes, a labelled branch, a node that loops back to itself, an author's `x-` keyword, and the divergence classes implementation-only, merged and expanded. A Mermaid sequence diagram. No domain, so a glossary of its own under `## Words`. |
@@ -58,8 +58,8 @@ team…*, *Move to another team…*).
 
 | File | What it exercises |
 |---|---|
-| `packaging/packaging-release-domain.md` | A second team's domain document: glossary with aliases ("release candidate", "build output", "setup program") and four invariants verified by tests, a workflow and the release tool, all linked with `gh:`. |
-| `packaging/windows-installer.md` | An opted-in plan on `packaging/release@v1`, with the pass-through keys `ticket` and `labels`; a trace with `change new` and `guards`; an invariants block that `affects` two domain invariants; `gh:` links; a hint for no critical sections. |
+| `packaging/packaging-release-domain.md` | A second team's domain document: glossary with aliases ("release candidate", "build output", "setup program") and four invariants with the reasons they hold. |
+| `packaging/windows-installer.md` | An opted-in plan on `packaging/release@v1`, with the pass-through keys `ticket` and `labels`; a trace with `change new` whose steps `guards` two domain invariants; `gh:` links; a hint for no critical sections. |
 | `packaging/windows-app-icon.md` | A plan spanning two repositories: kalka by default, and Wails under `repos:` as `wails`, in the text and in a trace (`gh:wails:<path>`, pinned by its own `base_sha`; both repositories are public); the divergences implementation-only and merged; an invariants block that `affects` `release#I4`; a critical section. |
 
 ## lending
@@ -75,8 +75,8 @@ kalka invariants --domain samples/blueprints/lending/loans-domain.md samples/blu
 | File | What it exercises |
 |---|---|
 | `lending/loans-domain.md` | A domain document with a glossary (terms, forms, aliases, `see`) and seven invariants, at version 2. Its review log shows an adoption: release 1; the `proposal` that approving `online-renewals.md` wrote for its `for loans` block; Dana's `decision` adopting N1 as I7; release 2, which incorporates the decision and so stamps I7. Version 1 is kept as a snapshot, so the plans pinning `lending/loans@v1` read it. |
-| `lending/online-renewals.md` | An opted-in plan on `lending/loans@v1`, released and approved: a `for loans` block proposing N1 to the domain, which `kalka check --verbose` reports as adopted (`A001`: "N1: adopted as loans#I7 in v2; reference it instead"); a trace whose steps declare `guards`; an invariants block that `affects` two domain invariants; and two gaps on purpose: N2 is guarded by no step (`I030`), N3 has no `verified-by` (`I031`). One divergence: B1 is unrealized. |
-| `lending/overdue-reminders.md` | A clean opted-in plan: a three-lane trace (business, service, store) of a planned change with `change new` and `removed`, a `back` loop and the divergences merged, expanded and skipped; an invariants block with `affects`, and own invariants with `status changed`, `new` and `removed`; a critical section and operations. |
+| `lending/online-renewals.md` | An opted-in plan on `lending/loans@v1`, released and approved: a `for loans` block proposing N1 to the domain, which `kalka check --verbose` reports as adopted (`A001`: "N1: adopted as loans#I7 in v2; reference it instead"); a trace whose steps `guards` two domain invariants and its own; and one gap on purpose: N2 is guarded by no step (`I030`). One divergence: B1 is unrealized. |
+| `lending/overdue-reminders.md` | A clean opted-in plan: a three-lane trace (business, service, store) of a planned change with `change new` and `removed`, a `back` loop and the divergences merged, expanded and skipped; own invariants; a critical section and operations. |
 | `lending/hold-notices.md` | A short plan that uses two aliases, "reservation" and "patron": a `G020` warning for each, with the term to write instead. |
 
 ## library
@@ -98,13 +98,13 @@ kalka graph --domain samples/blueprints/library samples/blueprints/library/retur
 | File | What it exercises |
 |---|---|
 | `library/team-lending-library-domain.md` | The root domain node `library` (version 2): terms with aliases, and invariants every subdomain inherits. `branch` is used by no plan: the context names it as left out. |
-| `library/team-lending-library.reservations-domain.md` | A subdomain, `library.reservations`, pinning `kalka_parent: team-lending/library@v2`: terms of its own with `see` to inherited ones, and an invariant that narrows the inherited `loan` with `refines`. |
+| `library/team-lending-library.reservations-domain.md` | A subdomain, `library.reservations`, pinning `kalka_parent: team-lending/library@v2`: terms of its own with `see` to inherited ones, and an invariant that mentions the inherited `loan`, listed on that term's hover. |
 | `library/holds-on-return.md` | An epic (`kalka_issue: jira:DEV-100`): a goals block with three goals, and an invariants block whose invariants hold in every child. G3 is claimed by nothing on purpose: a `P030` warning. |
-| `library/return-creates-hold.md` | A leaf (`jira:DEV-123`) whose `kalka_parent` names the epic: goals at the acceptance level that realize the epic's goals, each said as the outcome of one case; `affects parent#E1`; a trace whose business steps `realizes` those goals and whose code steps `guards` inherited and domain invariants. Released and approved as v1. Its context selects G1 and G2 of the epic, not G3, eight of the nine domain terms, and names DEV-124 as also claiming G2. |
+| `library/return-creates-hold.md` | A leaf (`jira:DEV-123`) whose `kalka_parent` names the epic: goals at the acceptance level that realize the epic's goals, each said as the outcome of one case; a trace whose business steps `realizes` those goals and whose code steps `guards` inherited and domain invariants. Released and approved as v1. Its context selects G1 and G2 of the epic, not G3, eight of the nine domain terms, and names DEV-124 as also claiming G2. |
 | `library/hold-blocks-lending.md` | A sibling story (`jira:DEV-124`) under the same epic, claiming `parent#G2` too; released and approved as v1. |
 
-The warnings the samples show on purpose are exactly these: `I030` and
-`I031` in `online-renewals.md`, two `G020` in `hold-notices.md`, and
+The warnings the samples show on purpose are exactly these: `I030` in
+`online-renewals.md`, two `G020` in `hold-notices.md`, and
 `P030` in `holds-on-return.md`. The
 hints (`H003`, `H004`, `H005` in `retry-first-release.md`, `H004` in
 `windows-installer.md`) are information, never errors.

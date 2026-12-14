@@ -26,15 +26,6 @@ goal AC2: A copy on hold for one member is refused to any other member,
   realizes parent#G2
 ```
 
-## Invariants
-
-The plan adds no invariants of its own; it declares which domain and epic invariants it touches.
-
-```invariants
-affects library.reservations#R1
-affects parent#E1
-```
-
 ## Trace
 
 ```trace
@@ -79,9 +70,9 @@ One chain runs from the epic to the code: `parent#G1` ← `AC1` ← `B3` ← `C4
 
 ## Review log
 
-### release · marek@example.org · 2026-11-20T09:30:00Z · § · rev:9adc0a1c · id:16e836d13dabb4fcd49434a9e3aba014 · sig:NLnYHyyUk9k67SmC5M3AFoBQoPhu9HVFv8k_boIPA47tZGf_bBhfvGJMcpNvl7-fjHIYW4-eVRZLImy3Z7lABA
-v1 · plan:de638775cef446921316aa2650a75966f07c0910c2f06de710deb497bebf2903 · owner:marek@example.org
+### release · marek@example.org · 2026-11-20T09:30:00Z · § · rev:a0cbecdb · id:6a75b20bb8948869158ac34ebdee8cd7 · sig:IgBM_97ts4jDBa71V0jHD7wBk24apcj_WyXFsisQPGDvHv2DHsAEQiHRbhGlE9RQFLHzJFmdROj1tGLziMPhCw
+v1 · plan:c150e9e94a811efcfa81e92e121bbc2f77f5bff97e921f5b0c72f4a8349cc034 · owner:marek@example.org
 
-### approved · marek@example.org · 2026-11-20T11:30:00Z · § · rev:9adc0a1c · id:285665ac5c639837586e15b3d43592ca · sig:rk1GNmcFnfFFyG2xfIxGAg04Rto-vwPpckZ5RcbAhgdC-H8Jx5rk3tl1fRtAxGM_v7cM0GR-d7sV497TQnBiDQ
-approved: v1 · plan:de638775cef446921316aa2650a75966f07c0910c2f06de710deb497bebf2903
+### approved · marek@example.org · 2026-11-20T11:30:00Z · § · rev:a0cbecdb · id:e622fa56650a90b61fa8973c2dfcf3ac · sig:hR3enZ6NnQA094bZzBeavl0SbsmrtUeJo337ydOJmI5t5TBS_E6o81kwBqZElQJhWiE6DGn5e8SNf0Xv4jaCAw
+approved: v1 · plan:c150e9e94a811efcfa81e92e121bbc2f77f5bff97e921f5b0c72f4a8349cc034
 Reviewed with the desk staff.

@@ -109,14 +109,12 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 
 | Rule | Severity | What it means |
 |---|---|---|
-| `I008` | warning | **Blueprint-only keyword in a domain document.** A domain document's invariants block uses `affects`, `for`, `retires`, or an invariant named by a domain item, which are for blueprints; they are ignored. |
+| `I008` | warning | **Blueprint-only keyword in a domain document.** A domain document's invariants block uses `for`, `retires`, or an invariant named by a domain item, which are for blueprints; they are ignored. |
 | `I014` | warning | **Too many invariants.** The document has more than 100 invariants; the rest are not read. |
 | `I015` | warning | **Statement too long.** An invariant's statement is longer than 300 characters. |
-| `I017` | error | **affects names an own invariant.** `affects` names an id without a document: the document's own invariants are written as invariant lines. |
 | `I018` | error | **Domain change outside a for block.** An invariant named by a domain item (a change of it), or a `retires` line, is in a block without `for`; it is ignored. |
-| `I020` | error | **Invariant reference does not resolve.** A `guards` or `affects` line names an invariant that does not exist: an unknown id, `parent#<id>` with no parent or not among its invariants, or a domain that is not on the path from the pinned domain node to the root. |
-| `I030` | warning | **No trace step guards the invariant.** The document has a trace, and no step lists the invariant (one it introduces or affects) under `guards`. |
-| `I031` | warning | **Invariant not verified.** An invariant has no `verified-by`. |
+| `I020` | error | **Invariant reference does not resolve.** A `guards` line names an invariant that does not exist: an unknown id, `parent#<id>` that no plan node above has, or a domain that is not on the path from the pinned domain node to the root. |
+| `I030` | warning | **No trace step guards the invariant.** The document has a trace, and no step lists one of its own invariants under `guards`. Another document's invariant is the plan's concern only where a step guards it. |
 | `I040` | info | **Referenced invariant removed in a newer domain version.** A blueprint references a domain invariant that a newer version of the domain no longer has. Also shown to the domain owner releasing that version, listing the held blueprints concerned. |
 
 ## Plan graph and goals (P)
@@ -143,8 +141,6 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 | `D002` | info | **Domain path not here, can't check.** A version on the path from a domain node to the root is not available, so the rules that need it were not run. |
 | `D003` | error | **Domain parent cycle.** Following the domain nodes' `kalka_parent:` pins leads back to the node. |
 | `D010` | error | **Subdomain redefines a term.** A subdomain, or a blueprint's own glossary outside a `for` block, defines a term, form or alias that a domain on its path already defines. |
-| `D011` | error | **Narrowing without refines.** A subdomain's invariant speaks only of terms its ancestors define, and none of its own, without saying which it narrows with `refines`. |
-| `D012` | error | **refines names no ancestor term.** `refines` names a word that is not a term on the path from this domain to the root. |
 | `D013` | info | **Term repeated as is.** A blueprint's own glossary defines a term the same way the domain path or a plan node above already does. |
 | `D020` | error | **Word needs qualifying.** The document names several domain nodes, two of them define the same word differently, and the text uses it without saying which: `library.reservations#hold`. |
 | `D021` | warning | **Inconsistent ancestor versions.** Two domain nodes the document names pin different versions of a common ancestor; the message shows both paths. |
@@ -172,7 +168,7 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 | `R002` | warning | **Malformed domain reference.** A domain pin in a blueprint's `kalka_parent:` is not `<team>/<domain>@v<N>`. |
 | `R003` | info | **Newer domain version.** A newer version of the referenced domain node is available, and it changes a term or an invariant the document uses. A newer version that changes nothing the document uses is not reported. |
 | `R004` | info | **Domain moved.** A pin names a domain whose document moved to another team; the old versions keep resolving where they are kept. The fix repins to the first version in the new team. |
-| `R010` | warning | **Reference does not resolve.** With --with-plugins: a trace `ref` or an invariant's `verified-by` reference has no plugin or does not resolve. |
+| `R010` | warning | **Reference does not resolve.** With --with-plugins: a trace `ref` has no plugin or does not resolve. |
 | `R011` | warning | **Referenced lines changed.** With --with-plugins: a plugin warns about a reference, for example that its lines changed since the plan was written. |
 
 ## Hints (H)

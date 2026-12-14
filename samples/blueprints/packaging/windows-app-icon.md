@@ -54,11 +54,8 @@ step C3: Refuse a release without the icon
 ## Verification plan
 
 ```invariants
-affects release#I4
-
 invariant A1: The icon group with the lowest id in kalka-desktop.exe is the app icon
   why Explorer takes icon index 0 to be the lowest id
-  verified-by gh:internal/winres/winres_test.go#L14-L62
 ```
 
 - [TestLinkedIcon](gh:internal/winres/winres_test.go#L14-L62) links the object into Windows programs for amd64 and arm64 and reads both groups back.

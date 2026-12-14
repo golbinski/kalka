@@ -62,29 +62,22 @@ term notice: A message the library sends a member about a loan or a hold
 ```invariants
 invariant I1: A copy is on at most one loan at a time
   why the barcode names the copy; two loans of one copy mean one of them is wrong
-  verified-by Test: the desk refuses to lend a copy already on loan
 
 invariant I2: A loan is renewed at most twice
   why other members wait for popular titles; two renewals keep a loan under nine weeks
-  verified-by Test: the third renewal is refused
 
 invariant I3: A loan is not renewed while another member has a hold on its title
   why a hold is a promise to the next member
-  verified-by Test: renewal with a waiting hold is refused
 
 invariant I4: A member has at most ten loans
-  verified-by Reviewer: the desk report lists no member over ten
 
 invariant I5: A member with an overdue loan cannot borrow another copy
   why the copy that is out is waiting for someone else
-  verified-by Test: lending to a member with an overdue loan is refused
 
 invariant I6: A member gets at most one notice a day about the same loan
   why a daily stream of messages is read as noise and the next one is ignored
-  verified-by Test: two runs of the reminder job on one day send one notice
 
 invariant I7: An online renewal and a desk renewal of the same loan give the same due date
-  verified-by Test: renew from the account page and at the desk, compare
 ```
 
 ## Parts
@@ -95,20 +88,19 @@ invariant I7: An online renewal and a desk renewal of the same loan give the sam
 
 ## Review log
 
-### release · dana@example.org · 2026-11-10T09:00:00Z · § · rev:7ea6b398 · id:d6de70e6c3b86c2f07876246525dfaa6 · sig:psgB1zUTKPOAmjODVpuW0T1EwWyjAE2adzrE_WjwaWpkHZAzyZLsS9B73uTuz9fCXxud17QPqx5317-hilL3Cg
-v1 · plan:0887cdf583b6b4e9cfdd9d75b2cd87499c6cdacdfb0a75cc950aa3ce165250e4 · owner:dana@example.org
+### release · dana@example.org · 2026-11-10T09:00:00Z · § · rev:b787da9d · id:e5bb486064b640f9b0b8411f9e33c6d4 · sig:oZgQwa-rTHJwo1FdYqIlJ7coSK0ZEmFmwPbGzVQhrzPn-G-BkG34fd0CCPokDwxz3qcy1kTXWHeZcmNQ3vW6CQ
+v1 · plan:ebf918c0b0b48d704a9b52a96fac9ecb20f98f9ef71c2f031d68b9f5a5f2e683 · owner:dana@example.org
 
-### proposal · olga@example.org · 2026-11-13T15:00:01Z · § · rev:7ea6b398 · id:83d92d9c6bab38679bc2c58d204fc524 · sig:31kNBqiYVThc0IdJVY3TDH6REz3skcTGKkoFcnnQcql6wGR85pGnvFP3Qb0YjW0UAo7QeLc04JGjugXwVQBeBg
-proposal · target:loans · source:lending/a62e0f14-9b3c-4d71-8f25-1c0e7b94d6a8@v1 · plan:23d15d4c83b26363e364522e6bc7432dff095d4d7d5e660f7069615ac8b3c4db
-item · invariant · N1 · new · hash:d028feb2b1af2d12
+### proposal · olga@example.org · 2026-11-13T15:00:01Z · § · rev:b787da9d · id:c138dc3e141763af03f7d6ad85b82ad2 · sig:4wfEVo2vKgP8rglKaM7tONYRM8YF89f0lx9gIpJAFNjOSFPu0D1ib7FfDb6ICvvy2IksjHX9pCteCSRYoEs8Bg
+proposal · target:loans · source:lending/a62e0f14-9b3c-4d71-8f25-1c0e7b94d6a8@v1 · plan:d55bcf05c2934b4eda08a91d7538efb80c9b265d7c43d444612b7a6dd2ad307b
+item · invariant · N1 · new · hash:f64f03686db357ff
     invariant N1: An online renewal and a desk renewal of the same loan give the same due date
-      verified-by Test: renew from the account page and at the desk, compare
 
-### decision · dana@example.org · 2026-11-14T11:00:00Z · § · rev:7ea6b398 · id:cfce07c223f38c28e5b5971267f02c12 · sig:WOBOMhCetcAN6N2VU91gCNbXs3FAH3QwyY_mtiB67ql8Bz0OCqPqA2_0qc3BfX8H5xRKoWnnO0SRAKfdtbBbBg
-decision · re:83d92d9c6bab38679bc2c58d204fc524 · on:v1
+### decision · dana@example.org · 2026-11-14T11:00:00Z · § · rev:b787da9d · id:cbaf1e99a7c19937c7ca5050d1de8c6a · sig:U5prRGQHcIONhzHxT6sOVnfQdz7YfJxwIi0sJ9eQ-lHKppdWc4Y54CyGnQv_65cWhF3MEF0vXnz-EMT7glMpCQ
+decision · re:c138dc3e141763af03f7d6ad85b82ad2 · on:v1
 adopted · N1 · as:I7
 
-### release · dana@example.org · 2026-11-14T16:00:00Z · § · rev:e6b8a472 · id:d14c34fda2fb2507ca4bb29d33e1fd7e · sig:XMTkD9Ssa0UQDh8BW7_eCibTS3yGIjQ-oH_7OyiCFi0HfXATreqw3aa_7TvpvNp-ZnKc-AU4YbL3lAQTS8ZyCw
-v2 · plan:3c5cff4900fc3be46e478f5592a95038114b6c179ebbf8997b3aa9df981ea921 · owner:dana@example.org
-incorporates: cfce07c223f38c28e5b5971267f02c12
+### release · dana@example.org · 2026-11-14T16:00:00Z · § · rev:d95c4720 · id:927414a06671730b8d792b0beb6bc0ab · sig:NNdQOiAYlMAjZP9PAusEfrln-uUhdZrr1jIKDUmzvAnwL7gExZgszZU3SSHUPdFBmVktXcUkj2WuFvex4qpOAQ
+v2 · plan:5ec944c0a8cd04fea370103a92ba43e68d6fd0af5ecb17a0049c94528482603c · owner:dana@example.org
+incorporates: cbaf1e99a7c19937c7ca5050d1de8c6a
 Adopted the online renewals rule as I7.

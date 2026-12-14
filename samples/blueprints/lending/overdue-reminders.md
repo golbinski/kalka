@@ -78,14 +78,10 @@ step D4: Stop the reminders once the loan is returned
 ## Verification plan
 
 ```invariants
-affects loans#I6
-
 invariant N1: A loan 22 or more days overdue gets no notice, only a place on the call list
   why a fourth message adds nothing the desk's call does not
-  verified-by Test: run the job on a loan 22 days overdue and read the call list
 
 invariant N2: A notice names the title, the branch and the due date, in the words of the loans domain
-  verified-by Reviewer: read the notice text for each of the three days
 ```
 
 The plan also ends the desk's practice of phoning a member before a loan is a week overdue: the call list of N1 takes its place.

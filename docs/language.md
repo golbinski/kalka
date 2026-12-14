@@ -33,7 +33,7 @@ blank     = { " " } , nl ;
 header    = item | section | decl ;                   (* in column 0 *)
 item      = keyword , " " , name , ": " , text ;       (* step B1: A member returns a copy *)
 section   = keyword , " " , text ;                     (* lane business *)
-decl      = keyword , " " , ref ;                      (* affects library#L1 *)
+decl      = keyword , " " , ref ;                      (* for library.loans *)
 attribute = "  " , keyword , " " , value ;             (* exactly two spaces *)
 continued = "    " , text ;                             (* four spaces: more of the text above *)
 value     = text | ref | ref , ": " , label | term ;
@@ -61,8 +61,7 @@ text      = any characters, not empty ;
 |---|---|---|---|
 | `goals` | `goal <id>: <text>` | item | `realizes*` |
 | `invariants` | `for <node>` | declaration, first line | none |
-| | `invariant <id>: <statement>`, or `invariant <domain>#<id>: <statement>` in a `for` block | item | `why`, `verified-by*`, `refines*` |
-| | `affects <ref>` | declaration | none |
+| | `invariant <id>: <statement>`, or `invariant <domain>#<id>: <statement>` in a `for` block | item | `why` |
 | | `retires <domain>#<id>` | declaration, in a `for` block | none |
 | `glossary` | `for <node>` | declaration, first line | none |
 | | `term <term>: <definition>` | item | `form*`, `alias*`, `see*` |
@@ -74,8 +73,6 @@ text      = any characters, not empty ;
 |---|---|---|
 | `realizes` | ref | The one upward link. In `goals`: a goal it serves, of its own document (`G1`) or of a plan node above (`parent#G1`). In `trace`: a step in a lane above, or, from a step of the first lane, a goal. |
 | `why` | text | Why it holds, or why the step exists. |
-| `verified-by` | text | How the invariant is checked: a reference (`gh:…`) or a check a person makes, starting `Reviewer:`. |
-| `refines` | term | An inherited term the invariant narrows (specification 6.12). |
 | `form` | text | Another form of the term (a plural). |
 | `alias` | text | A word people also use that the plan should not (G020). |
 | `see` | term | A related term of the same glossary or of a domain above. |
@@ -89,7 +86,7 @@ text      = any characters, not empty ;
 | Form | Names | Example |
 |---|---|---|
 | `<id>` | an item of the same document | `realizes B1`, `realizes G1`, `guards N1` |
-| `parent#<id>` | a goal or invariant of the nearest plan node above that has that name: the parent (`kalka_parent`), else its parent, and so on | `realizes parent#G1`, `affects parent#E1` |
+| `parent#<id>` | a goal or invariant of the nearest plan node above that has that name: the parent (`kalka_parent`), else its parent, and so on | `realizes parent#G1`, `guards parent#E1` |
 | `[<team>/]<domain>#<id>` | an invariant of a domain node on the document's domain path; the team is needed only when nodes of two teams share the name (D022) | `guards library.reservations#R1`, `guards platform/library#L1` |
 | `<domain>#<term>` | a term, qualified, in prose, where two named domain nodes define it differently (D020) | `library.fines#hold` |
 
@@ -129,14 +126,11 @@ States are computed, never written: a goal is claimed when a goal or a step real
 What must hold (specification 6.15).
 
 ```invariants
-affects library#L1
-
 invariant N1: A copy on hold is never put back on the shelf
   why the queue head would lose it
-  verified-by gh:test/holds_test.py#L62-L90
 ```
 
-`affects` names an invariant of another document the plan touches: `<domain>#<id>` or `parent#<id>`. A block may hold only `affects` lines.
+A plan answers for its own invariants, for the invariants its trace steps `guards` (its own, `parent#<id>` or `<domain>#<id>`), and for the items of its `for` blocks (7.3); nothing else counts. Where it has a trace, an own invariant no step guards is I030. How an invariant is tested belongs to the tests, not to the plan: kalka cannot check such a claim, so the language has no keyword for it.
 
 ### 7.3 What a plan does to its domains
 
@@ -146,9 +140,7 @@ A blueprint's own invariants and terms are the plan's: they hold for its work an
 for library.loans
 
 invariant N1: Online and desk renewals give the same due date
-  verified-by gh:test/renew_test.py#L10-L40
 invariant library.loans#L3: A loan is renewed at most three times
-  verified-by gh:test/renew_test.py#L42-L60
 retires library.loans#L5
 ```
 
@@ -205,7 +197,7 @@ step C2: Send the hold email
 | S002 | error | A keyword with capitals. Fix: lower case. |
 | S003 | error | A colon after a keyword. Fix: drop it. |
 | S004 | error | An indentation other than 0 or 2 spaces. |
-| S005 | error | A header line without its parts: `step <id>: <text>`, `lane <name>`, `affects <ref>`. |
+| S005 | error | A header line without its parts: `step <id>: <text>`, `lane <name>`, `for <node>`. |
 | S006 | error | An attribute line with no item above it. |
 | S007 | error | A keyword with no value. |
 | S008 | error | A keyword on the wrong level: an attribute in column 0, a header indented. |
@@ -224,7 +216,7 @@ step C2: Send the hold email
 A document reads its words and invariants from its *knowledge path*: every domain node it rests on, up to the roots, then the plan nodes above it.
 
 - **The domain path.** A top-level blueprint rests on the domain nodes its `kalka_parent` pins; a story rests on its epic's. A node's parent is the version it pins, so a path is the chain from the pinned node to the root, each at the version pinned. Nodes are named `<team>/<domain>`: a tree may span teams.
-- **Inheritance.** A document may use every term and name every invariant of every node on its paths. A subdomain only adds: redefining an inherited word is D010, and narrowing one is an invariant with `refines <term>` (D011, D012).
+- **Inheritance.** A document may use every term and name every invariant of every node on its paths. A subdomain only adds: redefining an inherited word is D010, and narrowing one is an invariant that says it in the inherited words. A term's hover lists the invariants on the path that mention it.
 - **Plan nodes.** An epic's own terms and invariants are on its stories' path. A story redefining one is D010; repeating it unchanged is D013.
 - **The plan's own words.** Terms and invariants in blocks without `for` are the plan's: an implicit subdomain below its path that holds only for its work. They add; they never replace a word of the path (D010).
 - **Names.** A bare domain name resolves through the paths. Where nodes of two teams on them share a name, the reference needs its team, `platform/library#L1` (D022). A node off the paths is I020.

@@ -147,17 +147,14 @@ type ContextInvariants struct {
 }
 
 // InvariantLine is one invariant, as the focus names it, with whether the
-// focus affects it and which of its steps guard it.
+// focus's steps guard it.
 type InvariantLine struct {
 	Ref       string   `json:"ref"`
 	Of        string   `json:"of"`
 	Statement string   `json:"statement"`
-	Refines   []string `json:"refines,omitempty"`
-	Affects   bool     `json:"affects,omitempty"`
 	GuardedBy []string `json:"guarded_by,omitempty"`
 	// Full context only.
-	Why        string   `json:"why,omitempty"`
-	VerifiedBy []string `json:"verified_by,omitempty"`
+	Why string `json:"why,omitempty"`
 	// Kind and For: what a plan's invariant is for the domain (local, new
 	// or changed) and the node it is for.
 	Kind string `json:"kind,omitempty"`
@@ -174,15 +171,16 @@ type DomainPathCtx struct {
 	Invariants []InvariantLine `json:"invariants"`
 }
 
-// ContextTerm is a term of the domain path with its narrowings.
+// ContextTerm is a term of the domain path with the rules that mention
+// it.
 type ContextTerm struct {
-	Ref        string          `json:"ref"`
-	Term       string          `json:"term"`
-	Definition string          `json:"definition"`
-	Aliases    []string        `json:"aliases,omitempty"`
-	Forms      []string        `json:"forms,omitempty"`
-	See        []string        `json:"see,omitempty"`
-	Refined    []bp.Refinement `json:"refined,omitempty"`
+	Ref        string        `json:"ref"`
+	Term       string        `json:"term"`
+	Definition string        `json:"definition"`
+	Aliases    []string      `json:"aliases,omitempty"`
+	Forms      []string      `json:"forms,omitempty"`
+	See        []string      `json:"see,omitempty"`
+	Rules      []bp.TermRule `json:"rules,omitempty"`
 }
 
 // ctx is one context being built.
@@ -557,14 +555,8 @@ func (x *ctx) unclaimed() {
 	x.c.Gaps.Unclaimed = u
 }
 
-// marks say how the focus names an invariant: affects, and the steps
-// that guard it.
+// marks say which steps of the focus guard an invariant.
 func (x *ctx) marks(l *InvariantLine) {
-	for _, a := range x.doc.Affects() {
-		if norm(a.Text) == l.Ref {
-			l.Affects = true
-		}
-	}
 	for _, t := range x.doc.Traces() {
 		for _, n := range t.Nodes {
 			for _, g := range n.Guards {
@@ -584,9 +576,9 @@ func norm(ref string) string {
 }
 
 func (x *ctx) line(ref, of string, v bp.Invariant) InvariantLine {
-	l := InvariantLine{Ref: ref, Of: of, Statement: v.Statement, Refines: v.Refines}
+	l := InvariantLine{Ref: ref, Of: of, Statement: v.Statement}
 	if x.full {
-		l.Why, l.VerifiedBy = v.Why, v.VerifiedBy
+		l.Why = v.Why
 	}
 	x.marks(&l)
 	return l
@@ -725,8 +717,8 @@ func (x *ctx) terms() {
 	}
 	for i, t := range terms {
 		if x.doc.IsDomain() {
-			// Its own narrowings are in its own file.
-			t.Refined = slices.DeleteFunc(slices.Clone(t.Refined), func(r bp.Refinement) bool { return r.Domain == x.doc.DomainName() })
+			// Its own rules are in its own file.
+			t.Rules = slices.DeleteFunc(slices.Clone(t.Rules), func(r bp.TermRule) bool { return r.Domain == x.doc.DomainName() })
 		}
 		if used[i] || x.full {
 			x.c.Terms = append(x.c.Terms, termOf(t))
@@ -746,7 +738,7 @@ func qualifierOf(s string) string {
 }
 
 func termOf(t bp.Term) ContextTerm {
-	return ContextTerm{Ref: t.Domain + "#" + t.Term, Term: t.Term, Definition: t.Definition, Aliases: t.Aliases, Refined: t.Refined}
+	return ContextTerm{Ref: t.Domain + "#" + t.Term, Term: t.Term, Definition: t.Definition, Aliases: t.Aliases, Rules: t.Rules}
 }
 
 // TermContext is one term of doc's domain path, named by the term, a
@@ -806,11 +798,13 @@ func TermMarkdown(t ContextTerm) string {
 	if len(t.See) > 0 {
 		fmt.Fprintf(&b, "- see: %s\n", strings.Join(t.See, ", "))
 	}
-	if len(t.Refined) == 0 {
-		b.WriteString("- no invariant refines it\n")
+	if len(t.Rules) == 0 {
+		b.WriteString("- no invariant on the path mentions it\n")
+	} else {
+		b.WriteString("- rules that mention it:\n")
 	}
-	for _, r := range t.Refined {
-		fmt.Fprintf(&b, "- %s#%s refines %s: %s\n", r.Domain, r.ID, t.Term, r.Statement)
+	for _, r := range t.Rules {
+		fmt.Fprintf(&b, "  - %s#%s: %s\n", r.Domain, r.ID, r.Statement)
 	}
 	return b.String()
 }
@@ -966,9 +960,6 @@ func (c AgentContext) Markdown() string {
 				fmt.Fprintf(&b, " (not: %s)", strings.Join(t.Aliases, ", "))
 			}
 			b.WriteString("\n")
-			for _, r := range t.Refined {
-				fmt.Fprintf(&b, "  - %s#%s refines %s: %s\n", r.Domain, r.ID, t.Term, r.Statement)
-			}
 		}
 		if len(c.Terms) > 0 {
 			b.WriteString("\n")
@@ -988,12 +979,6 @@ func writeInvariant(b *strings.Builder, l InvariantLine, plan bool) {
 	if plan {
 		notes = append(notes, "of "+l.Of)
 	}
-	for _, r := range l.Refines {
-		notes = append(notes, "refines "+r)
-	}
-	if l.Affects {
-		notes = append(notes, "this document affects it")
-	}
 	if len(l.GuardedBy) > 0 {
 		notes = append(notes, strings.Join(l.GuardedBy, ", ")+" guards it")
 	}
@@ -1006,9 +991,6 @@ func writeInvariant(b *strings.Builder, l InvariantLine, plan bool) {
 	b.WriteString("\n")
 	if l.Why != "" {
 		fmt.Fprintf(b, "  - why %s\n", l.Why)
-	}
-	for _, v := range l.VerifiedBy {
-		fmt.Fprintf(b, "  - verified-by %s\n", v)
 	}
 }
 

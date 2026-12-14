@@ -8,7 +8,8 @@ import (
 )
 
 // Row is one line of the invariants matrix (spec 11.1, 12.4): one of the
-// document's own invariants, or a domain invariant it affects or guards.
+// document's own invariants, or another document's invariant one of its
+// trace steps guards.
 type Row struct {
 	// Ref is the id, or <domain>#<id> for a domain invariant.
 	Ref       string `json:"ref"`
@@ -16,9 +17,6 @@ type Row struct {
 	Domain    string `json:"domain,omitempty"`
 	Statement string `json:"statement,omitempty"`
 	Why       string `json:"why,omitempty"`
-	// Refines are the inherited terms the invariant narrows.
-	Refines    []string `json:"refines,omitempty"`
-	VerifiedBy []string `json:"verified_by"`
 	// Kind is what a blueprint's invariant is for the domain: local, new
 	// or changed (docs/language.md); For the domain node its block is for.
 	Kind string `json:"kind,omitempty"`
@@ -31,7 +29,7 @@ type Row struct {
 	// or that the version does not have.
 	Resolved  bool              `json:"resolved"`
 	GuardedBy []bp.TraceRefNode `json:"guarded_by"`
-	// Gaps name what the checks found missing: unguarded, unverified.
+	// Gaps name what the checks found missing: unguarded.
 	Gaps []string `json:"gaps"`
 	// ReferencedBy are, for a domain document, the held blueprints that
 	// name this invariant.
@@ -47,7 +45,7 @@ func Matrix(doc *bp.Document, c DomainContext, docs Docs) []Row {
 	}
 	rows := []Row{}
 	for _, v := range doc.Invariants() {
-		r := Row{Ref: v.ID, ID: v.ID, Statement: v.Statement, Why: v.Why, VerifiedBy: v.VerifiedBy, Refines: v.Refines, For: v.For, Section: v.Section, Line: v.Line, Resolved: true}
+		r := Row{Ref: v.ID, ID: v.ID, Statement: v.Statement, Why: v.Why, For: v.For, Section: v.Section, Line: v.Line, Resolved: true}
 		if !doc.IsDomain() {
 			r.Kind = v.Kind()
 		}
@@ -55,27 +53,17 @@ func Matrix(doc *bp.Document, c DomainContext, docs Docs) []Row {
 		if hasTrace && len(r.GuardedBy) == 0 {
 			r.Gaps = append(r.Gaps, "unguarded")
 		}
-		if len(v.VerifiedBy) == 0 {
-			r.Gaps = append(r.Gaps, "unverified")
-		}
 		rows = append(rows, r.norm())
-	}
-	affects := map[string]bool{}
-	for _, a := range doc.Affects() {
-		affects[a.Text] = true
 	}
 	for _, a := range doc.DomainRefs() {
 		r := Row{Ref: a.Text, ID: a.Ref.ID, Domain: a.Ref.Domain, Line: a.Line}
 		if dom, _ := c.Lookup(a.Ref.Team, a.Ref.Domain); dom != nil {
 			if v := dom.Invariant(a.Ref.ID); v != nil {
 				r.Resolved = true
-				r.Statement, r.Why, r.VerifiedBy, r.Refines = v.Statement, v.Why, v.VerifiedBy, v.Refines
+				r.Statement, r.Why = v.Statement, v.Why
 			}
 		}
 		r.GuardedBy = doc.GuardedBy(a.Text)
-		if hasTrace && affects[a.Text] && len(r.GuardedBy) == 0 {
-			r.Gaps = append(r.Gaps, "unguarded")
-		}
 		rows = append(rows, r.norm())
 	}
 	// Invariants inherited from the plan nodes above, named parent#<id>.
@@ -86,23 +74,17 @@ func Matrix(doc *bp.Document, c DomainContext, docs Docs) []Row {
 			for i := len(path) - 1; i >= 0 && !r.Resolved; i-- {
 				if v := path[i].Invariant(a.Ref.ID); v != nil {
 					r.Resolved = true
-					r.Statement, r.Why, r.VerifiedBy = v.Statement, v.Why, v.VerifiedBy
+					r.Statement, r.Why = v.Statement, v.Why
 				}
 			}
 		}
 		r.GuardedBy = doc.GuardedBy(a.Text)
-		if hasTrace && affects[a.Text] && len(r.GuardedBy) == 0 {
-			r.Gaps = append(r.Gaps, "unguarded")
-		}
 		rows = append(rows, r.norm())
 	}
 	return rows
 }
 
 func (r Row) norm() Row {
-	if r.VerifiedBy == nil {
-		r.VerifiedBy = []string{}
-	}
 	if r.GuardedBy == nil {
 		r.GuardedBy = []bp.TraceRefNode{}
 	}

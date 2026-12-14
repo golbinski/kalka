@@ -49,7 +49,6 @@ function stepTrace(g: Graph, n: GraphNode): Trace {
 
 const MARKER_WORDS: Record<string, string> = {
   unguarded: 'no trace step guards it',
-  unverified: 'nothing says how it is verified',
   deviation: 'a deviation',
   'block-errors': 'a block has errors and was not read',
   ambiguous: 'ambiguous: two documents claim this domain version',
@@ -462,7 +461,7 @@ export function GraphPage({ doc }: { doc: Doc }) {
               <span className="legend-line realizes" /> realizes
             </span>
             <span>
-              <span className="legend-line link" /> affects, guards, refines
+              <span className="legend-line link" /> guards
             </span>
           </div>
         </div>

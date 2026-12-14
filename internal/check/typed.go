@@ -46,7 +46,7 @@ func GlossaryOf(doc *bp.Document, c DomainContext) Glossary {
 		if len(c.Paths) == 1 {
 			terms = termsOf(c.Paths[0])
 		} else {
-			terms = refined(doc.Glossary(), []*bp.Document{doc})
+			terms = termRules(doc.Glossary(), []*bp.Document{doc})
 		}
 		g.Terms = terms
 		if len(terms) > 0 {
@@ -151,7 +151,7 @@ func invariantProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Probl
 		return nil
 	}
 	var out []bp.Problem
-	add := func(rule string, a bp.Affect, format string, args ...any) {
+	add := func(rule string, a bp.InvUse, format string, args ...any) {
 		p := bp.NewProblem(rule, a.Line, a.Text+": "+fmt.Sprintf(format, args...))
 		p.Node = a.Text
 		out = append(out, p)
@@ -206,19 +206,6 @@ func planTerms(doc *bp.Document, c DomainContext, words map[string]bool) []bp.Te
 			if k := bp.PhraseKey(t.Term); !words[k] {
 				words[k] = true
 				out = append(out, t)
-			}
-		}
-	}
-	return out
-}
-
-// verifiedRefs are the plugin references in verified_by (R010, R011).
-func verifiedRefs(doc *bp.Document) []refUse {
-	var out []refUse
-	for _, v := range doc.Invariants() {
-		for _, s := range v.VerifiedBy {
-			if _, _, ok := bp.PluginRef(s); ok {
-				out = append(out, refUse{s, "invariant " + v.ID, v.Line, v.ID})
 			}
 		}
 	}

@@ -126,7 +126,7 @@ func TestInvariantsCommand(t *testing.T) {
 	for _, r := range res.Invariants {
 		rows = append(rows, r.Ref+"/"+strings.Join(r.Gaps, ","))
 	}
-	if got := strings.Join(rows, " "); got != "N1/ N2/unguarded N3/unverified loans#I2/ loans#I3/" || res.Domain != "lending/loans@v1" {
+	if got := strings.Join(rows, " "); got != "N1/ N2/unguarded N3/ loans#I2/ loans#I3/" || res.Domain != "lending/loans@v1" {
 		t.Errorf("rows %s, domain %q", got, res.Domain)
 	}
 	// Without the domain version the references cannot resolve: R001.

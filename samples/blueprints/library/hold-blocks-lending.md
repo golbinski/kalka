@@ -20,12 +20,6 @@ goal AC1: The desk refuses a copy on hold to anyone but the queue head,
   realizes parent#G2
 ```
 
-## Invariants
-
-```invariants
-affects library.reservations#R1
-```
-
 ## Trace
 
 ```trace
@@ -47,9 +41,9 @@ step C1: Check for a hold before opening the loan
 
 ## Review log
 
-### release · olga@example.org · 2026-11-21T14:00:00Z · § · rev:c2afacf6 · id:298db14c245dee7fda0f95d525b9eb6f · sig:5FLcLFzvss8qMcZ0FudF51jA6kr0du8inKiIqg4LEyxLWR54mhXVmNKOT6IptmO4iW3aTy0kVUWaY9b3MSWuCQ
-v1 · plan:f0598b970f02bc7ffc60c7567c843ae80c50ee9a77f60323df70647ab67176b1 · owner:olga@example.org
+### release · olga@example.org · 2026-11-21T14:00:00Z · § · rev:762a0593 · id:29fe2837b1c28bf54942b980259a71a4 · sig:lG1LNZWZSnfgKoD-ciZQRjYRneLFY3kqBnQE8XSkjfozlln3BGdGqfY7Ev7pf_b3UQYTLTbrJlN59Y1UPSaACQ
+v1 · plan:e6100dce0ec5dc725dd1279028d0fc426415607b01d1965166092d1658769144 · owner:olga@example.org
 
-### approved · olga@example.org · 2026-11-21T16:00:00Z · § · rev:c2afacf6 · id:67ec4fe8f66b7628bc2e25296ded745b · sig:_qzYzXd_zHB380RS_o0Elc42ak4CDCNvS9PWx1TfJ37CAIBdCDiF9elDEbOMeOJDq7IIVVb-cni1F0DNcA6NCQ
-approved: v1 · plan:f0598b970f02bc7ffc60c7567c843ae80c50ee9a77f60323df70647ab67176b1
+### approved · olga@example.org · 2026-11-21T16:00:00Z · § · rev:762a0593 · id:6de9559b3e07ec58539b946aba649414 · sig:B0u0Qz5YsZX_ElsruwDz2NO8ryU01bvibqjKrP_fGHyM7rENn7apqQB1IvxPSYQ4VBiiERZYkwy7R-pULVbCCQ
+approved: v1 · plan:e6100dce0ec5dc725dd1279028d0fc426415607b01d1965166092d1658769144
 Reviewed with the desk staff.

@@ -119,7 +119,7 @@ Each domain is a versioned document holding the ubiquitous language from DDD. Do
 - **Invariants · Rules that hold:** for example, "I1: a parcel is delivered at most once". Flagged: one no plan step guards, or one with no test.
 - **Domain tree · Subdomains:** `delivery.redelivery` pins `delivery@v3`: it adds terms and never redefines them. A newer parent version shows as "parent newer".
 
-**Speaker notes:** The domain owner releases new versions like any plan, and members propose changes as comments. A subdomain extends its parent and may narrow an inherited term with `refines`; a plan is linked against the whole path, at the versions it pins. When a newer version exists, the plans and subdomains pinned to an older one say so. Glossary and invariants are typed blocks, so kalka checks them deterministically.
+**Speaker notes:** The domain owner releases new versions like any plan, and members propose changes as comments. A subdomain extends its parent and may narrow an inherited term with an invariant that mentions it; a plan is linked against the whole path, at the versions it pins. When a newer version exists, the plans and subdomains pinned to an older one say so. Glossary and invariants are typed blocks, so kalka checks them deterministically.
 
 ## 9. Plan trees: from an epic's goal down to code, in one chain
 

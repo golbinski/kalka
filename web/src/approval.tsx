@@ -41,14 +41,13 @@ export function ApprovalBadge({ a, small }: { a?: { state: Approval['state']; ve
 
 /** openItems are the document's open structural items, listed before
  * approving as information: goals nothing realizes where something is
- * meant to (P030), unguarded or unverified invariants, and errors. Nothing
+ * meant to (P030), unguarded invariants, and errors. Nothing
  * here blocks an approval, and approving changes none of them. */
 export function openItems(doc: Doc, errors = true): string[] {
   const out: string[] = []
   for (const n of ownNodes(doc)) if (unrealized(doc, n)) out.push(`goal ${n.id}: nothing realizes it yet`)
   for (const r of doc.invariants ?? []) {
     if (r.gaps.includes('unguarded')) out.push(`invariant ${r.ref}: no trace step guards it`)
-    if (r.gaps.includes('unverified')) out.push(`invariant ${r.ref}: nothing says how it is verified`)
   }
   if (errors) for (const p of doc.problems) if (p.severity === 'error') out.push(`${p.rule}: ${p.message}`)
   return out

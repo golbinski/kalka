@@ -44,7 +44,7 @@ Which domain document, and which version of it, the plan was written against. Pu
 kalka_parent: team-lending/library.reservations@v1
 ```
 
-A top-level blueprint names the domains it rests on in `kalka_parent`; a story names only its epic's `kalka_id` there and takes the epic's domains (naming its own is `P013`). One pin is enough: the domain node names its parent's version, so the plan rests on the whole path from the root domain (`library@v2`) to the node. Write the plan in the glossary's terms. Where the domain lists a word as an alias ("book" for "copy"), use the term: `kalka check` warns about each alias it finds, with the term to write instead (`G020`). Name the domain invariants the plan touches with `affects` (see "Verification plan").
+A top-level blueprint names the domains it rests on in `kalka_parent`; a story names only its epic's `kalka_id` there and takes the epic's domains (naming its own is `P013`). One pin is enough: the domain node names its parent's version, so the plan rests on the whole path from the root domain (`library@v2`) to the node. Write the plan in the glossary's terms. Where the domain lists a word as an alias ("book" for "copy"), use the term: `kalka check` warns about each alias it finds, with the term to write instead (`G020`). Name a domain invariant on the trace step that keeps it, with `guards` (see "Trace blocks").
 
 *Why agents benefit:* the domain documents define the team's words (what a "hold" is, when a copy counts as "returned"). An agent that reads the right versions uses the same names and respects the same invariants as the rest of the code. kalka shows when a newer version changes something the plan uses, so the plan's author can decide whether it matters.
 
@@ -58,28 +58,23 @@ The bounded contexts, modules and interfaces the change is expected to touch, an
 
 ### Verification plan
 
-Invariants that must hold, how each is verified, and what a human reviewer must specifically check, as an `invariants` block. Write it while planning, not while reviewing.
+Invariants that must hold, as an `invariants` block, and in prose the edge cases and what a human reviewer must specifically check. Write it while planning, not while reviewing.
 
 ````markdown
 ```invariants
-affects library.reservations#R1
-affects parent#E1
-
 invariant N1: A copy on hold is never put back on the shelf
-  verified-by gh:test/holds_test.py#L62-L90
+  why the queue head would lose it
 
 invariant N2: A member who cancels a reservation while a hold is created gets no email
-  verified-by Reviewer: run the migration on a copy of last week's reservations; it rewrites 2 million rows
 ```
 ````
 
 - `invariant <id>: <statement>`: the statement is one sentence saying what holds, not what the code does.
-- `verified-by`, one line each, says how it is checked: a reference to the test (`gh:…`), or a check a person makes, starting `Reviewer:`. An invariant without one is a gap `kalka check` reports (`I031`).
 - `why` says why it must hold.
 - The plan's own invariants hold for its work. To say what the plan does to a domain, use a block whose first line is `for <domain node>`: an invariant with its own id is new to that node, one named by the node's invariant (`invariant library.loans#L3: …`) changes it, and `retires library.loans#L5` removes one. A change outside a `for` block is an error (`I018`). The domain owner adopts these into the next domain version.
-- `affects` names another document's invariant the plan touches: a domain's as `<domain>#<id>`, the parent plan node's as `parent#<id>`. A block may hold only `affects` lines.
+- The plan answers for its own invariants, the ones its trace steps `guards` (a domain's as `<domain>#<id>`, a plan node's above as `parent#<id>`), and its `for` items. Do not list other invariants it only touches.
 - Inherited invariants (from the plan nodes above) may not be loosened or removed: never reuse an inherited id for an invariant of your own (`P023`).
-- In a trace, the steps that keep an invariant true name it with `guards` (see "Trace blocks"). An invariant no step guards is a gap (`I030`).
+- In a trace, the steps that keep an invariant true name it with `guards` (see "Trace blocks"). An own invariant no step guards is a gap (`I030`). How an invariant is tested belongs in the tests, not in the block.
 
 *Why agents benefit:* an agent cannot know which properties matter most to the team. A verification plan written up front turns them into tests the agent writes first, and tells the reviewer where to spend their attention instead of rereading everything.
 
@@ -159,7 +154,7 @@ Every typed block is written in one line-oriented language, readable as plain te
 - A header line starts in column 0: an item `<keyword> <name>: <text>` (`step B1: A member returns a copy`), or a section `<keyword> <text>` (`lane business`).
 - An attribute line is indented by exactly two spaces: `<keyword> <value>`. There is no third level.
 - One line is one value. A list is a repeated keyword (`alias patron`, then `alias reader`). There is no line continuation and no `and`.
-- Keywords are lower case, singular and whole words (`goal`, `verified-by`), and come only at the start of a line. Never put a colon after a keyword: `why because`, not `why: because`.
+- Keywords are lower case, singular and whole words (`goal`, `realizes`), and come only at the start of a line. Never put a colon after a keyword: `why because`, not `why: because`.
 - Free text may hold commas, colons and quotes; nothing needs escaping or quoting.
 - Ids (`invariant`, `goal`, `step`) start with a letter and use letters, digits, `-` and `_`, at most 32 characters. A `term` name may hold spaces and ends at the first `: `.
 - References: `<id>` within the document, `parent#<id>` for the parent plan node, `<domain>#<id>` for a domain node (`library.reservations#R1`).
@@ -259,17 +254,16 @@ kalka_domain: library.reservations
 kalka_parent: team-lending/library@v2
 ```
 
-A new parent version bumps nothing below it: the subdomain shows "parent newer" (`D030`) until its owner moves the pin. A subdomain only adds words and invariants; redefining an inherited term is an error (`D010`). To narrow an inherited term, write an invariant that says so with `refines`:
+A new parent version bumps nothing below it: the subdomain shows "parent newer" (`D030`) until its owner moves the pin. A subdomain only adds words and invariants; redefining an inherited term is an error (`D010`). To narrow an inherited term, write an invariant that says so in the inherited words; the term's hover lists it:
 
 ````markdown
 ```invariants
 invariant R2: A loan of a copy whose title has open reservations cannot be renewed
-  refines loan
   why renewing would keep the queue waiting indefinitely
 ```
 ````
 
-An invariant that speaks only of inherited terms and does not say which it refines is an error (`D011`). When two branches need different meanings of one word, use two terms, or move the term down into each branch. A top-level blueprint may name several domain nodes, as a list `kalka_parent: [team-lending/library.reservations@v1, team-lending/library.fines@v1]`; where two of them define a word differently, write it qualified, `library.reservations#hold` (`D020`).
+When two branches need different meanings of one word, use two terms, or move the term down into each branch. A top-level blueprint may name several domain nodes, as a list `kalka_parent: [team-lending/library.reservations@v1, team-lending/library.fines@v1]`; where two of them define a word differently, write it qualified, `library.reservations#hold` (`D020`).
 
 **Glossary.** Define the terms in one or more `glossary` blocks:
 
@@ -292,7 +286,7 @@ term queue head: The member whose reservation is first in the queue
 
 **A plan's own words.** A blueprint may define its own words in a `glossary` block, and its own invariants in an `invariants` block. kalka links and checks the plan against them together with its domain path's; they only add, so redefining a word of the path is an error (`D010`). To change or add a domain word, write it in a `for <domain node>` block (`retires library#<term>` removes one). Approving the blueprint proposes those items to the node's owner, who adopts or declines each; `A001`–`A004` say what became of each item. Once an item is adopted and released, reference the domain's id (`A001` names it) rather than copying it. A `for` block may name a new child of a node on the path, `for library.renewals`: approving asks the owners of the team it would live in to found it.
 
-**Invariants.** List them in an `invariants` block, as in a plan but without `affects`, `for` or `retires`. Ids are referenced from blueprints as `<domain>#<id>`; never reuse the id of a removed invariant for a different one. When the owner releases a version that removes an invariant or adds an alias, kalka lists the held blueprints that rely on it.
+**Invariants.** List them in an `invariants` block, as in a plan but without `for` or `retires`. Ids are referenced from blueprints as `<domain>#<id>`; never reuse the id of a removed invariant for a different one. When the owner releases a version that removes an invariant or adds an alias, kalka lists the held blueprints that rely on it.
 
 ## When to split off a seed
 
@@ -425,14 +419,12 @@ The exit code is 0 when there is nothing to fix, 1 for errors, 2 for warnings on
 
 | Rule | Severity | What it means |
 |---|---|---|
-| `I008` | warning | **Blueprint-only keyword in a domain document.** A domain document's invariants block uses `affects`, `for`, `retires`, or an invariant named by a domain item, which are for blueprints; they are ignored. |
+| `I008` | warning | **Blueprint-only keyword in a domain document.** A domain document's invariants block uses `for`, `retires`, or an invariant named by a domain item, which are for blueprints; they are ignored. |
 | `I014` | warning | **Too many invariants.** The document has more than 100 invariants; the rest are not read. |
 | `I015` | warning | **Statement too long.** An invariant's statement is longer than 300 characters. |
-| `I017` | error | **affects names an own invariant.** `affects` names an id without a document: the document's own invariants are written as invariant lines. |
 | `I018` | error | **Domain change outside a for block.** An invariant named by a domain item (a change of it), or a `retires` line, is in a block without `for`; it is ignored. |
-| `I020` | error | **Invariant reference does not resolve.** A `guards` or `affects` line names an invariant that does not exist: an unknown id, `parent#<id>` with no parent or not among its invariants, or a domain that is not on the path from the pinned domain node to the root. |
-| `I030` | warning | **No trace step guards the invariant.** The document has a trace, and no step lists the invariant (one it introduces or affects) under `guards`. |
-| `I031` | warning | **Invariant not verified.** An invariant has no `verified-by`. |
+| `I020` | error | **Invariant reference does not resolve.** A `guards` line names an invariant that does not exist: an unknown id, `parent#<id>` that no plan node above has, or a domain that is not on the path from the pinned domain node to the root. |
+| `I030` | warning | **No trace step guards the invariant.** The document has a trace, and no step lists one of its own invariants under `guards`. Another document's invariant is the plan's concern only where a step guards it. |
 | `I040` | info | **Referenced invariant removed in a newer domain version.** A blueprint references a domain invariant that a newer version of the domain no longer has. Also shown to the domain owner releasing that version, listing the held blueprints concerned. |
 
 #### Plan graph and goals (P)
@@ -459,8 +451,6 @@ The exit code is 0 when there is nothing to fix, 1 for errors, 2 for warnings on
 | `D002` | info | **Domain path not here, can't check.** A version on the path from a domain node to the root is not available, so the rules that need it were not run. |
 | `D003` | error | **Domain parent cycle.** Following the domain nodes' `kalka_parent:` pins leads back to the node. |
 | `D010` | error | **Subdomain redefines a term.** A subdomain, or a blueprint's own glossary outside a `for` block, defines a term, form or alias that a domain on its path already defines. |
-| `D011` | error | **Narrowing without refines.** A subdomain's invariant speaks only of terms its ancestors define, and none of its own, without saying which it narrows with `refines`. |
-| `D012` | error | **refines names no ancestor term.** `refines` names a word that is not a term on the path from this domain to the root. |
 | `D013` | info | **Term repeated as is.** A blueprint's own glossary defines a term the same way the domain path or a plan node above already does. |
 | `D020` | error | **Word needs qualifying.** The document names several domain nodes, two of them define the same word differently, and the text uses it without saying which: `library.reservations#hold`. |
 | `D021` | warning | **Inconsistent ancestor versions.** Two domain nodes the document names pin different versions of a common ancestor; the message shows both paths. |
@@ -488,7 +478,7 @@ The exit code is 0 when there is nothing to fix, 1 for errors, 2 for warnings on
 | `R002` | warning | **Malformed domain reference.** A domain pin in a blueprint's `kalka_parent:` is not `<team>/<domain>@v<N>`. |
 | `R003` | info | **Newer domain version.** A newer version of the referenced domain node is available, and it changes a term or an invariant the document uses. A newer version that changes nothing the document uses is not reported. |
 | `R004` | info | **Domain moved.** A pin names a domain whose document moved to another team; the old versions keep resolving where they are kept. The fix repins to the first version in the new team. |
-| `R010` | warning | **Reference does not resolve.** With --with-plugins: a trace `ref` or an invariant's `verified-by` reference has no plugin or does not resolve. |
+| `R010` | warning | **Reference does not resolve.** With --with-plugins: a trace `ref` has no plugin or does not resolve. |
 | `R011` | warning | **Referenced lines changed.** With --with-plugins: a plugin warns about a reference, for example that its lines changed since the plan was written. |
 
 #### Hints (H)
@@ -530,10 +520,7 @@ goal AC1: …
 ## Verification plan
 
 ```invariants
-affects parent#E1
-
 invariant N1: …
-  verified-by …
 ```
 
 ## Critical sections

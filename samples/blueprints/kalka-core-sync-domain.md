@@ -57,21 +57,16 @@ term seed: A small blueprint for an idea split off from a plan whose scope was g
 ```invariants
 invariant I1: Only a release by the current owner changes the plan other members see
   why a plan edited by anyone else would be two plans with one name
-  verified-by gh:internal/core/ownership_test.go
 
 invariant I2: Every member who replays the same team log gets the same roster
-  verified-by gh:internal/teamlog/replay_test.go
 
 invariant I3: A merge never drops an entry either side holds
   why entries are the review; a lost one is a lost comment
-  verified-by gh:internal/merge/merge_test.go
 
 invariant I4: A team holds at most one document per domain
-  verified-by gh:internal/core/domain_test.go
 
 invariant I5: A push is always followed by a round that starts after it
   why the owner who releases expects online teammates to have it within seconds, not at the next periodic round
-  verified-by gh:internal/core/replicate_test.go#L539-L589
 ```
 
 ## Team log operations

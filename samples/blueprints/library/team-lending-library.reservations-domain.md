@@ -31,16 +31,12 @@ term hold: A copy set aside for the queue head after a return
 
 ## Invariants
 
-`refines` names a term of a domain above this one. Without `refines loan`, R2 would narrow an inherited term without saying so.
+R2 speaks of a loan, a term of the domain above: the term's hover lists it among the rules that mention it.
 
 ```invariants
 invariant R1: A copy on hold is lent only to the member it is held for
   why otherwise the queue head loses the copy they waited for
-  verified-by gh:test/holds_test.py#L5-L60
 
 invariant R2: A loan of a copy whose title has open reservations cannot be renewed
-  refines loan
   why renewing would keep the queue waiting indefinitely
-  verified-by gh:test/renewals_test.py#L12-L38
-  verified-by Reviewer: try renewing with one open reservation, then with none
 ```

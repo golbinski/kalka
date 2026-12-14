@@ -77,8 +77,7 @@ func TestGraphLibrary(t *testing.T) {
 		{focus + "/step:1:B3", focus + "/goal:AC1", EdgeRealizes},
 		{focus + "/step:1:C4", focus + "/step:1:B3", EdgeStep},
 		{focus + "/step:1:C4", epic + "/invariant:E1", EdgeGuards},
-		{focus, "domain:library.reservations@v1/invariant:R1", EdgeAffects},
-		{"domain:library.reservations@v1/invariant:R2", "domain:library@v2/term:loan", EdgeRefines},
+		{focus + "/step:1:C3", "domain:library.reservations@v1/invariant:R1", EdgeGuards},
 	} {
 		if !has(e.from, e.to, e.kind) {
 			t.Errorf("no %s edge %s → %s", e.kind, e.from, e.to)

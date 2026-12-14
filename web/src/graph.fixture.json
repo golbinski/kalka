@@ -347,11 +347,6 @@
       "label": "v1"
     },
     {
-      "from": "domain:library.reservations@v1/invariant:R2",
-      "to": "domain:library@v2/term:loan",
-      "kind": "refines"
-    },
-    {
       "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/goal:AC1",
       "to": "plan:8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11/goal:G1",
       "kind": "realizes"
@@ -370,16 +365,6 @@
       "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/step:1:B3",
       "to": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/goal:AC1",
       "kind": "realizes"
-    },
-    {
-      "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803",
-      "to": "domain:library.reservations@v1/invariant:R1",
-      "kind": "affects"
-    },
-    {
-      "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803",
-      "to": "plan:8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11/invariant:E1",
-      "kind": "affects"
     },
     {
       "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/step:1:C1",

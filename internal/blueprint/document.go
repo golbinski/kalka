@@ -147,7 +147,6 @@ type Document struct {
 	// Typed blocks other than trace (spec 6.15, 6.16).
 	glossary   []Term
 	invariants []Invariant
-	affects    []Affect
 	retires    []Retire
 	fors       []Retire
 	goals      []Goal

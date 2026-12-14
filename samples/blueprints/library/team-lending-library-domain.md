@@ -45,5 +45,4 @@ term branch: One location of the library, with its own shelves and desk
 ```invariants
 invariant L1: A copy is on at most one loan at a time
   why two members cannot hold the same physical item
-  verified-by gh:test/loans_test.py#L10-L44
 ```

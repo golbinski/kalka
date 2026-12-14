@@ -58,11 +58,6 @@ function Gaps({ r }: { r: InvariantRow }) {
           not guarded
         </span>
       )}
-      {r.gaps.includes('unverified') && (
-        <span className="tbadge div" title="It has no verified-by (I031)">
-          not verified
-        </span>
-      )}
       {!r.resolved && (
         <span className="tbadge div" title="The referenced domain version does not have it, or is not here">
           not found
@@ -97,7 +92,6 @@ export function InvariantsPanel({ doc }: { doc: Doc }) {
           <tr>
             <th>Invariant</th>
             <th>Guarded by</th>
-            <th>Verified by</th>
             <th>{doc.domain ? 'Referenced by' : 'Comments'}</th>
           </tr>
         </thead>
@@ -109,11 +103,9 @@ export function InvariantsPanel({ doc }: { doc: Doc }) {
                   {r.ref}
                 </button>{' '}
                 {forBadge(r)} <Gaps r={r} />
-                {(r.refines ?? []).length > 0 && <span className="tbadge outline" title={'Narrows ' + r.refines!.join(', ')}>refines {r.refines!.join(', ')}</span>}
                 <div>{r.statement ? <Linked text={r.statement} /> : <span className="muted">not found in {doc.glossary.ref ?? 'the domain'}</span>}</div>
               </td>
               <td className="mono small">{r.guarded_by.length ? r.guarded_by.map((g) => g.node).join(', ') : <span className="muted">none</span>}</td>
-              <td className="small">{r.verified_by.length ? r.verified_by.join('; ') : <span className="muted">none</span>}</td>
               <td className="small">
                 {doc.domain
                   ? (r.referenced_by ?? []).join(', ') || <span className="muted">none here</span>
@@ -187,23 +179,9 @@ export function InvariantBlock({
   onComment?: (anchor: string) => void
 }) {
   const rows = doc.invariants.filter((r) => !r.domain && r.line > line && r.line < end)
-  const affects = doc.invariants.filter((r) => r.domain && r.line > line && r.line < end)
-  if (rows.length === 0 && affects.length === 0) return <CodeWithNote source={source} />
+  if (rows.length === 0) return <CodeWithNote source={source} />
   return (
     <div className="inv-block">
-      {affects.length > 0 && (
-        <div className="small muted">
-          Affects{' '}
-          {affects.map((r, i) => (
-            <span key={r.ref}>
-              {i > 0 && ', '}
-              <span className="inv-ref mono" tabIndex={0} role="link" data-inv={r.ref} data-def={r.statement || 'not found in the domain version'}>
-                {r.ref}
-              </span>
-            </span>
-          ))}
-        </div>
-      )}
       {rows.map((r) => {
         const anchor = invAnchor(r)
         const n = notesOn(doc.entries, anchor)
@@ -224,19 +202,12 @@ export function InvariantBlock({
             <div className="inv-statement">
               <Linked text={r.statement ?? ''} />
             </div>
-            {(r.refines ?? []).length > 0 && (
-              <div className="small">
-                <span className="tbadge outline" title="It narrows an inherited term">refines</span> {r.refines!.join(', ')}
-              </div>
-            )}
             {r.why && (
               <div className="small">
                 <b>Why:</b> {r.why}
               </div>
             )}
             <div className="small">
-              <b>Verified by:</b> {r.verified_by.length ? r.verified_by.join('; ') : <span className="muted">nothing yet</span>}
-              {' · '}
               <b>Guarded by:</b> {r.guarded_by.length ? r.guarded_by.map((g) => g.node).join(', ') : <span className="muted">no trace step</span>}
             </div>
           </div>
@@ -265,11 +236,19 @@ export function GlossaryBlock({ doc, line, end, source }: { doc: Doc; line: numb
             {t.definition}
             {(t.aliases ?? []).length > 0 && <div className="small muted">Not: {t.aliases!.join(', ')}</div>}
             {(t.see ?? []).length > 0 && <div className="small muted">See: {t.see!.join(', ')}</div>}
-            {(t.refined ?? []).map((r) => (
-              <div key={r.domain + r.id} className="small">
-                <span className="tbadge outline" title="An invariant of a domain node that narrows this term">refined</span> {r.domain}#{r.id}: {r.statement}
+            {(t.rules ?? []).length > 0 && (
+              <div className="small muted">
+                Rules that mention it:{' '}
+                {t.rules!.map((r, i) => (
+                  <span key={r.domain + r.id}>
+                    {i > 0 && ', '}
+                    <span className="mono" title={r.statement}>
+                      {r.domain === doc.domain?.name ? r.id : `${r.domain}#${r.id}`}
+                    </span>
+                  </span>
+                ))}
               </div>
-            ))}
+            )}
           </dd>
         </div>
       ))}

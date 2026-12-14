@@ -72,14 +72,10 @@ step C4: No new round once the daemon is stopping
 ## Verification plan
 
 ```invariants
-affects sync#I5
-
 invariant P1: A release made while a round runs reaches an online teammate before the next periodic round
-  verified-by gh:internal/core/replicate_test.go#L539-L589
 
 invariant P2: Two rounds of one team never run at the same time
   why both would fetch the same documents
-  verified-by Reviewer: read the round's start under repl.mu
 ```
 
 - [TestPushDuringRound](gh:internal/core/replicate_test.go#L539-L589): a release made while a round runs reaches the teammate before the next periodic round could.

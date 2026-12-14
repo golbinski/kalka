@@ -205,7 +205,6 @@ func refProblems(doc *bp.Document, o Options) []bp.Problem {
 			}
 		}
 	}
-	uses = append(uses, verifiedRefs(doc)...)
 	if len(uses) == 0 {
 		return nil
 	}

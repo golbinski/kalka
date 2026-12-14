@@ -254,7 +254,7 @@ func TestOwnGlossary(t *testing.T) {
 
 func TestMatrixAndImpact(t *testing.T) {
 	f := lendingFolder(t)
-	p := plan(t, "v1", "## Plan\n\n```invariants\naffects loans#I3\ninvariant N1: A renewal is logged\n```\n\nThe member returns the borrowing.\n\n"+guardsTrace)
+	p := plan(t, "v1", "## Plan\n\n```invariants\ninvariant N1: A renewal is logged\n```\n\nThe member returns the borrowing.\n\n"+guardsTrace)
 	r := Document(p, Options{Domains: f})
 	rows := Matrix(p, r.Context, nil)
 	_ = r
@@ -262,7 +262,7 @@ func TestMatrixAndImpact(t *testing.T) {
 	for _, row := range rows {
 		got = append(got, row.Ref+"/"+strings.Join(row.Gaps, ",")+"/"+itoa(len(row.GuardedBy))+"/"+row.Statement)
 	}
-	want := "N1/unguarded,unverified/0/A renewal is logged loans#I3//1/A member has at most ten loans loans#I1//1/A loan is renewed at most twice"
+	want := "N1/unguarded/0/A renewal is logged loans#I1//1/A loan is renewed at most twice loans#I3//1/A member has at most ten loans"
 	if strings.Join(got, " ") != want {
 		t.Errorf("matrix %v", got)
 	}

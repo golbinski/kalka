@@ -31,7 +31,7 @@ func TestSamples(t *testing.T) {
 		"packaging/windows-installer.md":                      {"H004"},
 		"packaging/windows-app-icon.md":                       nil,
 		"lending/loans-domain.md":                             nil,
-		"lending/online-renewals.md":                          {"I030", "I031"},
+		"lending/online-renewals.md":                          {"I030"},
 		"lending/hold-notices.md":                             {"G020", "G020"},
 		"lending/overdue-reminders.md":                        nil,
 		"library/team-lending-library-domain.md":              nil,

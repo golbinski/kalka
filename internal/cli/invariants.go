@@ -87,7 +87,6 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 				g = append(g, n.Node)
 			}
 			fmt.Fprintf(stdout, "    guarded by: %s\n", orNone(strings.Join(g, ", ")))
-			fmt.Fprintf(stdout, "    verified by: %s\n", orNone(strings.Join(r.VerifiedBy, "; ")))
 			if len(r.Gaps) > 0 {
 				fmt.Fprintf(stdout, "    gaps: %s\n", strings.Join(r.Gaps, ", "))
 			}

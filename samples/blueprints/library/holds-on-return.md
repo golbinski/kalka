@@ -25,5 +25,4 @@ goal G3: Members can see their queue position
 ```invariants
 invariant E1: A member is notified at most once per hold
   why duplicate emails were the top complaint about the old system
-  verified-by gh:test/notify_test.py#L20-L75
 ```

@@ -30,8 +30,6 @@ const (
 	EdgeDomainParent = "domain-parent" // domain tree: parent → subdomain, Label the pinned version
 	EdgePin          = "pin"           // kalka_domain: plan node → domain node
 	EdgeRealizes     = "realizes"      // goal or first-lane step → the goal it realizes
-	EdgeRefines      = "refines"       // invariant → the ancestor term it narrows
-	EdgeAffects      = "affects"       // document → an invariant it touches
 	EdgeStep         = "step-realizes" // trace step → the step a lane above it realizes
 	EdgeGuards       = "guards"        // trace step → invariant
 )
@@ -39,7 +37,6 @@ const (
 // Markers on nodes and edges.
 const (
 	MarkUnguarded    = "unguarded"    // an invariant no step guards
-	MarkUnverified   = "unverified"   // an invariant with no verified-by
 	MarkParentNewer  = "parent-newer" // D030, on a domain-tree edge
 	MarkInconsistent = "inconsistent" // D021: two versions of one ancestor
 	MarkCycle        = "cycle"        // kalka_parent leads back
@@ -144,7 +141,7 @@ type GraphEdge struct {
 type OpenItem struct {
 	Node string `json:"node"`
 	Card string `json:"card"`
-	// Kind is unclaimed, unguarded, unverified or the class of
+	// Kind is unclaimed, unguarded or the class of
 	// a trace divergence.
 	Kind string `json:"kind"`
 	Text string `json:"text"`
@@ -641,18 +638,6 @@ func (b *graphBuilder) links(d *bp.Document) {
 			}
 		}
 	}
-	for _, v := range d.Invariants() {
-		for _, t := range v.Refines {
-			if to := b.termNode(d, t); to != "" {
-				b.edge(GraphEdge{From: cardID + "/invariant:" + v.ID, To: to, Kind: EdgeRefines})
-			}
-		}
-	}
-	for _, a := range d.Affects() {
-		if to := b.invariantNode(d, a.Text); to != "" {
-			b.edge(GraphEdge{From: cardID, To: to, Kind: EdgeAffects})
-		}
-	}
 	for _, t := range d.Traces() {
 		if !t.Valid() {
 			continue
@@ -669,34 +654,6 @@ func (b *graphBuilder) links(d *bp.Document) {
 			}
 		}
 	}
-}
-
-// termNode finds a term an invariant of d refines: on d's own domain path,
-// nearest first.
-func (b *graphBuilder) termNode(d *bp.Document, term string) string {
-	k := bp.PhraseKey(term)
-	var path []*bp.Document
-	for _, p := range domainContext(d, b.o.Domains, b.o.Docs).Paths {
-		path = append(path, p.Nodes...)
-	}
-	for i := len(path) - 1; i >= 0; i-- {
-		n := path[i]
-		for _, t := range n.Glossary() {
-			if bp.PhraseKey(t.Term) == k || containsKey(t.Forms, k) {
-				return domainKey(n.DomainName(), n.DomainVersion()) + "/term:" + t.Term
-			}
-		}
-	}
-	return ""
-}
-
-func containsKey(forms []string, k string) bool {
-	for _, f := range forms {
-		if bp.PhraseKey(f) == k {
-			return true
-		}
-	}
-	return false
 }
 
 // openItems lists what needs a person, card by card, and counts it on
@@ -736,10 +693,8 @@ func (b *graphBuilder) openItems(docs []*bp.Document) {
 					add = append(add, OpenItem{Kind: "unclaimed", Text: "goal " + n.Item + ": nothing realizes it yet"})
 				}
 			case GraphInvariant:
-				for _, m := range []string{MarkUnguarded, MarkUnverified} {
-					if hasMarker(n.Markers, m) {
-						add = append(add, OpenItem{Kind: m, Text: "invariant " + n.Item + " is " + m})
-					}
+				if hasMarker(n.Markers, MarkUnguarded) {
+					add = append(add, OpenItem{Kind: MarkUnguarded, Text: "invariant " + n.Item + ": no trace step guards it"})
 				}
 			case GraphStep:
 				for _, c := range graphDivs[n.ID] {

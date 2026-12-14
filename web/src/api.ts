@@ -360,8 +360,8 @@ export interface Term {
   line: number
   /** The domain node that defines it, in a glossary put together from a domain path. */
   domain?: string
-  /** Invariants of domain nodes on the path that narrow it (refines). */
-  refined?: { domain: string; id: string; statement: string }[]
+  /** Invariants of domain nodes on the path whose statements mention it. */
+  rules?: { domain: string; id: string; statement: string }[]
 }
 
 /** The glossary a document is linked against. */
@@ -382,9 +382,6 @@ export interface InvariantRow {
   domain?: string
   statement?: string
   why?: string
-  /** The inherited terms it narrows. */
-  refines?: string[]
-  verified_by: string[]
   /** In a blueprint: local (the plan's own), or new to / changing the domain node `for` names. */
   kind?: 'local' | 'new' | 'changed'
   for?: string
@@ -393,7 +390,7 @@ export interface InvariantRow {
   line: number
   resolved: boolean
   guarded_by: { trace: number; node: string; section?: string }[]
-  gaps: ('unguarded' | 'unverified')[]
+  gaps: 'unguarded'[]
   /** For a domain document: the held blueprints naming it. */
   referenced_by?: string[]
 }
@@ -613,7 +610,7 @@ export interface GraphNode {
 export interface GraphEdge {
   from: string
   to: string
-  kind: 'parent' | 'domain-parent' | 'pin' | 'realizes' | 'refines' | 'affects' | 'step-realizes' | 'guards'
+  kind: 'parent' | 'domain-parent' | 'pin' | 'realizes' | 'step-realizes' | 'guards'
   label?: string
   dashed?: boolean
   marker?: string
