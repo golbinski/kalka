@@ -53,13 +53,13 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 | `S007` | error | **Empty value.** A keyword has no value after it, or a label after `: ` is empty. |
 | `S008` | error | **Keyword on the wrong level.** An attribute keyword starts a line in column 0, or a header keyword is indented. |
 | `S009` | error | **Reference with spaces.** A keyword of type reference has a value with spaces, or several references on one line. |
-| `S010` | error | **Familiar format instead of the kalka language.** The block drifts into a familiar format: Gherkin (`Given`, `Scenario:`, `And`) or YAML (`- id:`, `lanes:`). The message, and where it can a fix, shows the form to write. |
+| `S010` | error | **Familiar format instead of the kalka language.** The block drifts into a familiar format: Gherkin (`Scenario:`, `Given`, `When`, `Then`, `And`) or YAML (`- id:`, `lanes:`). The message, and where it can a fix, shows the form to write. A scenario is said as a goal, the outcome that is true when it is done, and its steps are left to the test. |
 | `S011` | error | **Comment in a block.** A line of a typed block starts with `#` or `//`. |
 | `S012` | warning | **Word after the block kind.** The fence names the block and something more, such as a version. The block is read all the same; the fix removes the word. |
 | `S020` | warning | **Unknown keyword.** A line starts with a word that is not a keyword of the block and does not start with `x-`; the line, and for a header its attributes, is ignored. The message names the nearest keyword. |
 | `S021` | error | **Keyword written twice.** A keyword that takes one value (`why`, `ref`, `change`) appears twice under one item; the second is ignored. |
 | `S022` | error | **Value not one of the allowed words.** A trace step's `change` is not `new`, `modified` or `removed`. |
-| `S030` | error | **Not an id.** The name of an invariant, goal, criterion or step is not an id: a letter, then letters, digits, `-` and `_`, at most 32 characters. An invariant in a `for` block may instead be named by the domain item it changes, `library.loans#L3`. |
+| `S030` | error | **Not an id.** The name of an invariant, goal or step is not an id: a letter, then letters, digits, `-` and `_`, at most 32 characters. An invariant in a `for` block may instead be named by the domain item it changes, `library.loans#L3`. |
 | `S031` | error | **Empty block.** A typed block has no items. |
 | `S032` | error | **for misplaced.** `for` is not the first line of its block, or a block has two; the line is ignored. |
 | `S033` | error | **Name used twice.** Two items of the document have one name: goals, invariants, trace steps and terms share one set of names, so a reference names one thing. A term clashes with an id regardless of case. Two steps of one trace block are T031. |
@@ -123,19 +123,17 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 
 | Rule | Severity | What it means |
 |---|---|---|
-| `P002` | error | **Criterion steps out of order.** A criterion's `given`, `when` and `then` lines are not in that order. |
-| `P003` | warning | **Criterion without then.** A criterion has no `then` line. |
-| `P004` | error | **realizes is not parent#<id>.** A goal's `realizes` does not name a goal of the parent plan node as `parent#<id>`, or a criterion's names neither that nor a goal of its own document. |
+| `P004` | error | **realizes names something other than a goal.** A goal's `realizes` names neither a goal of its own document (`G1`) nor one of a plan node above (`parent#G1`). |
+| `P005` | error | **Goals realize each other in a circle.** Following the `realizes` of a document's own goals leads back to the goal it started from. |
 | `P010` | error | **Parent plan node not found.** `kalka_parent:` names a document that is not here, or a plan node further up names one that is not. |
 | `P011` | info | **Plan graph not checked.** Only the files checked were read, with no folder to look plan nodes up in, and a parent, an ancestor or the children the rules need are not among them, so those rules were not run. |
 | `P012` | error | **Parent cycle.** Following `kalka_parent:` from the document leads back to it. |
 | `P013` | error | **Story names domains.** `kalka_parent:` names a parent plan node and domain pins too. A story takes its epic's domains and names none of its own; the pins are ignored. |
 | `P014` | error | **Two parent plan nodes.** `kalka_parent:` names more than one plan node; only the first is followed. |
-| `P020` | error | **realizes names no such goal.** `realizes parent#<id>` names no goal of the direct parent (a goal of a node further up is named through the levels between), or a criterion's `realizes <id>` names no goal of its own document. The parent must be here. |
+| `P020` | error | **realizes names no such goal.** `realizes <id>`, on a goal or a step of the first lane of a trace, names no goal of its own document; or `realizes parent#<id>` names a goal no plan node above has. `parent#<id>` names the nearest plan node above with that goal; the parent must be here. |
 | `P021` | error | **parent# with no parent.** The document writes `parent#<id>` and has no `kalka_parent:`. |
-| `P022` | error | **covers names no such criterion.** A trace step's `covers` names an id that is not a criterion of the document. |
 | `P023` | error | **Inherited invariant redefined.** The document defines an invariant with the id of one it inherits from a plan node above it. |
-| `P030` | warning | **Goal unclaimed.** No child goal and no criterion names the goal with `realizes`. It is reported the same whether the document is a draft or approved. |
+| `P030` | warning | **Goal unclaimed.** Nothing realizes the goal, where something is meant to: the document has documents below it whose goals or steps could name it, or a trace whose first lane could. A document with neither is the acceptance level, and its goals get no warning. Reported the same whether the document is a draft or approved. |
 
 ## Domain tree (D)
 

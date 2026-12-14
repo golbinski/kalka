@@ -21,7 +21,7 @@ const (
 // parent#<id> (spec 6.18); it cannot be a domain name.
 const ParentRef = "parent"
 
-// invRefRe is a reference to an invariant, goal or criterion: an id,
+// invRefRe is a reference to an invariant or a goal: an id,
 // parent#<id> or [<team>/]<domain>#<id>, the domain a dotted path.
 var invRefRe = regexp.MustCompile(`^(?:(?:([a-z0-9][a-z0-9-]*)/)?([a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)*)#)?([A-Za-z][A-Za-z0-9_-]{0,31})$`)
 

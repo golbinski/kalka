@@ -7,7 +7,7 @@ import { act } from './actions'
 import { api, type Approval, type ApproveResult, type Doc } from './api'
 import { ErrorConfirm } from './Diagnostics'
 import { confirmable } from './diag'
-import { ownNodes } from './Goals'
+import { ownNodes, unrealized } from './Goals'
 import { Modal } from './Modal'
 import { plural } from './util'
 
@@ -40,15 +40,12 @@ export function ApprovalBadge({ a, small }: { a?: { state: Approval['state']; ve
 }
 
 /** openItems are the document's open structural items, listed before
- * approving as information: unclaimed goals, criteria no trace step
- * covers, unguarded or unverified invariants, and errors. Nothing here
- * blocks an approval, and approving changes none of them. */
+ * approving as information: goals nothing realizes where something is
+ * meant to (P030), unguarded or unverified invariants, and errors. Nothing
+ * here blocks an approval, and approving changes none of them. */
 export function openItems(doc: Doc, errors = true): string[] {
   const out: string[] = []
-  for (const n of ownNodes(doc)) {
-    if (n.kind === 'goal' && n.state === 'unclaimed') out.push(`goal ${n.id} is unclaimed`)
-    if (n.kind === 'criterion' && (n.covered_by ?? []).length === 0) out.push(`criterion ${n.id}: no trace step covers it`)
-  }
+  for (const n of ownNodes(doc)) if (unrealized(doc, n)) out.push(`goal ${n.id}: nothing realizes it yet`)
   for (const r of doc.invariants ?? []) {
     if (r.gaps.includes('unguarded')) out.push(`invariant ${r.ref}: no trace step guards it`)
     if (r.gaps.includes('unverified')) out.push(`invariant ${r.ref}: nothing says how it is verified`)

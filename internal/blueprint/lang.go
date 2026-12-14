@@ -128,12 +128,6 @@ var (
 		{name: "goal", kind: hdrItem, attrs: []keyword{
 			{name: "realizes", typ: kwRef, many: true},
 		}},
-		{name: "criterion", kind: hdrItem, attrs: []keyword{
-			{name: "realizes", typ: kwRef, many: true},
-			{name: "given", typ: kwText, many: true},
-			{name: "when", typ: kwText, many: true},
-			{name: "then", typ: kwText, many: true},
-		}},
 	}}
 	traceLang = &blockLang{info: TraceInfo, headers: []header{
 		{name: "lane", kind: hdrSection},
@@ -141,7 +135,6 @@ var (
 			{name: "next", typ: kwLabel, many: true},
 			{name: "back", typ: kwLabel, many: true},
 			{name: "realizes", typ: kwRef, many: true},
-			{name: "covers", typ: kwRef, many: true},
 			{name: "ref", typ: kwRef},
 			{name: "guards", typ: kwRef, many: true},
 			{name: "why", typ: kwText},
@@ -269,10 +262,10 @@ func (p *langParser) fence(info, raw string) {
 // gherkin are the words of familiar formats a writer may reach for, with
 // what the kalka language writes instead.
 var driftWords = map[string]string{
-	"scenario":   "criterion AC1: <what is accepted>",
+	"scenario":   "goal G1: <what is true when it is done>",
 	"feature":    "a heading in the prose, and goal G1: <the outcome>",
-	"background": "given lines under each criterion",
-	"examples":   "one criterion per example",
+	"background": "a sentence in the prose above the block",
+	"examples":   "one goal per case",
 	"rule":       "invariant I1: <what must hold>",
 	"lanes":      "lane business, then lane code, each a line of its own",
 	"nodes":      "step B1: <what happens>, under its lane",
@@ -340,9 +333,7 @@ lines:
 		switch indent {
 		case 0:
 			if p.gherkin(line, l, kw, rest, cur) {
-				if lower != "given" && lower != "when" && lower != "then" && lower != "and" && lower != "but" {
-					cur, curHdr, skipping = nil, nil, true
-				}
+				cur, curHdr, skipping = nil, nil, true
 				continue
 			}
 			if d, ok := driftWords[lower]; ok && p.lang.header(kw) == nil && (colon || kw != lower || strings.TrimSpace(rest) == "") {
@@ -456,37 +447,13 @@ func (p *langParser) drift(line int, raw, format string, a ...any) {
 	_ = raw
 }
 
-// gherkin reports Gherkin's capitalised steps and its and/but; it returns
-// true when the line was one of them.
+// gherkin reports Gherkin's steps and its and/but, in any case and at any
+// indentation; it returns true when the line was one of them. A goals
+// block says the outcome; the steps belong to the test.
 func (p *langParser) gherkin(line int, raw, kw, rest string, cur *langItem) bool {
-	lower := strings.ToLower(kw)
-	switch lower {
+	switch strings.ToLower(kw) {
 	case "given", "when", "then", "and", "but":
-		if p.lang.info != GoalsInfo && (kw != lower || lower == "and" || lower == "but") {
-			p.drift(line, raw, "%s is Gherkin; given, when and then are written under a criterion of a goals block", kw)
-			return true
-		}
-	}
-	switch lower {
-	case "given", "when", "then":
-		if kw == lower {
-			return false // the attribute, or one misplaced (S008)
-		}
-		repl := "  " + lower + " " + strings.TrimSpace(rest)
-		p.fix("S010", line, raw, repl, "%s is Gherkin; here the step is an attribute of a criterion, lower case and indented by two spaces: %s", kw, strings.TrimSpace(repl))
-		return true
-	case "and", "but":
-		prev := "then"
-		if cur != nil {
-			for _, a := range slices.Backward(cur.Attrs) {
-				if _, ok := stepOrder[a.Keyword]; ok {
-					prev = a.Keyword
-					break
-				}
-			}
-		}
-		repl := "  " + prev + " " + strings.TrimSpace(rest)
-		p.fix("S010", line, raw, repl, "there is no %s; repeat the keyword: %s", lower, strings.TrimSpace(repl))
+		p.drift(line, raw, "%s is Gherkin; say the outcome as a goal, goal G5: <what is true when it is done>, one goal per case, and leave the steps to the test", kw)
 		return true
 	}
 	return false

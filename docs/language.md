@@ -60,7 +60,6 @@ text      = any characters, not empty ;
 | Block | Header | Kind | Attributes (`*` repeatable) |
 |---|---|---|---|
 | `goals` | `goal <id>: <text>` | item | `realizes*` |
-| | `criterion <id>: <text>` | item | `realizes*`, `given*`, `when*`, `then*` |
 | `invariants` | `for <node>` | declaration, first line | none |
 | | `invariant <id>: <statement>`, or `invariant <domain>#<id>: <statement>` in a `for` block | item | `why`, `verified-by*`, `refines*` |
 | | `affects <ref>` | declaration | none |
@@ -69,12 +68,11 @@ text      = any characters, not empty ;
 | | `term <term>: <definition>` | item | `form*`, `alias*`, `see*` |
 | | `retires <domain>#<term>` | declaration, in a `for` block | none |
 | `trace` | `lane <name>` | section | none |
-| | `step <id>: <text>` | item | `next*`, `back*`, `realizes*`, `covers*`, `ref`, `guards*`, `why`, `change` |
+| | `step <id>: <text>` | item | `next*`, `back*`, `realizes*`, `ref`, `guards*`, `why`, `change` |
 
 | Attribute | Value | Meaning |
 |---|---|---|
-| `realizes` | ref | In `goals`: the goal it serves, `parent#<id>`; a criterion may also name a goal of its own document. In `trace`: a step in a lane above. |
-| `given`, `when`, `then` | text | A criterion's precondition, action and observed outcome, in this order (P002). Repeat a keyword for a second line; there is no `and`. |
+| `realizes` | ref | The one upward link. In `goals`: a goal it serves, of its own document (`G1`) or of a plan node above (`parent#G1`). In `trace`: a step in a lane above, or, from a step of the first lane, a goal. |
 | `why` | text | Why it holds, or why the step exists. |
 | `verified-by` | text | How the invariant is checked: a reference (`gh:…`) or a check a person makes, starting `Reviewer:`. |
 | `refines` | term | An inherited term the invariant narrows (specification 6.12). |
@@ -82,7 +80,6 @@ text      = any characters, not empty ;
 | `alias` | text | A word people also use that the plan should not (G020). |
 | `see` | term | A related term of the same glossary or of a domain above. |
 | `next`, `back` | ref, optional label | A following step, or a step the flow returns to. |
-| `covers` | ref | An acceptance criterion of the document the step demonstrates. |
 | `ref` | ref | `scheme:payload`, resolved by a plugin. |
 | `guards` | ref | An invariant the step keeps true. |
 | `change` | `new`, `modified`, `removed` | What the plan does to the step. |
@@ -91,8 +88,8 @@ text      = any characters, not empty ;
 
 | Form | Names | Example |
 |---|---|---|
-| `<id>` | an item of the same document | `realizes B1`, `guards N1`, `covers AC1` |
-| `parent#<id>` | a goal or invariant of the parent plan node (`kalka_parent`) | `realizes parent#G1`, `affects parent#E1` |
+| `<id>` | an item of the same document | `realizes B1`, `realizes G1`, `guards N1` |
+| `parent#<id>` | a goal or invariant of the nearest plan node above that has that name: the parent (`kalka_parent`), else its parent, and so on | `realizes parent#G1`, `affects parent#E1` |
 | `[<team>/]<domain>#<id>` | an invariant of a domain node on the document's domain path; the team is needed only when nodes of two teams share the name (D022) | `guards library.reservations#R1`, `guards platform/library#L1` |
 | `<domain>#<term>` | a term, qualified, in prose, where two named domain nodes define it differently (D020) | `library.fines#hold` |
 
@@ -110,21 +107,22 @@ An id starts with a letter and uses letters, digits, `-` and `_`, at most 32 cha
 
 ### 7.1 goals
 
-Goals of a plan node, and acceptance criteria of the blueprints below it (specification 6.18).
+The outcomes a plan node wants (specification 6.18). There is one kind of item at every level: an epic's goals, a story's, and the concrete cases at the bottom are all goals.
 
 ```goals
 goal G1: The queue head learns that a copy is waiting for them
 goal G2: A held copy is not lent to anyone else
 
-criterion AC1: The queue head is notified exactly once
+goal AC1: When a copy whose title has two open reservations is returned,
+    the queue head gets one email and the second member gets nothing
   realizes G1
-  given a copy whose title has two open reservations
-  when the copy is returned
-  then the queue head gets one email
-  then the second member gets nothing
 ```
 
-A goal realizes only goals of the parent (P004); a criterion realizes a goal of the parent or of its own document. A criterion without `then` is P003. States are computed, never written: a goal is unclaimed or claimed; a criterion has no state.
+A goal `realizes` a goal of its own document or one of a plan node above, `parent#<id>`; anything else is P004, and a name no such goal has is P020. Own goals that realize each other in a circle are P005. A step of the first lane of a trace may realize a goal too (section 7.5).
+
+The goals nothing else in the document serves are its top; the ones that serve no further goal below are the acceptance level. A concrete case is a goal of its own, said as the outcome that is true when it is done: its steps belong to the test, not to the plan, and Gherkin in a block is S010.
+
+States are computed, never written: a goal is claimed when a goal or a step realizes it, else unclaimed. An unclaimed goal is a warning (P030) only where something is meant to realize it: the document has documents below it, or a trace. kalka says only what is written; it cannot tell whether a goal is met.
 
 ### 7.2 invariants
 
@@ -187,7 +185,7 @@ lane business
 step B1: A member returns a copy
   next B2
 step B2: The queue head is told the copy waits for them
-  covers AC1
+  realizes AC1
 
 lane code
 step C1: Record the return
@@ -212,7 +210,7 @@ step C2: Send the hold email
 | S007 | error | A keyword with no value. |
 | S008 | error | A keyword on the wrong level: an attribute in column 0, a header indented. |
 | S009 | error | A reference with spaces; one reference per line. |
-| S010 | error | Gherkin or YAML: `Scenario:`, `Given`, `And`, `- id:`, `lanes:`. The message says the form to write. |
+| S010 | error | Gherkin or YAML: `Scenario:`, `Given`, `When`, `Then`, `And`, `- id:`, `lanes:`. The message says the form to write: a scenario is a goal. |
 | S011 | error | A comment line. |
 | S012 | warning | A word after the block kind on the fence; the fix removes it. |
 | S020 | warning | An unknown keyword, not starting with `x-`; ignored, with the nearest known one suggested. |

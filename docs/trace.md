@@ -52,8 +52,7 @@ A `lane` line in column 0 opens a lane; the steps under it, until the next `lane
 | `step` | item | 1 to 40 | `<id>: <text>` | One step of the current lane. |
 | `next` | attribute | any | `edge` | A step of the same lane that follows this one. |
 | `back` | attribute | any | `edge` | A step of the same lane the flow returns to (a loop or retry). |
-| `realizes` | attribute | any | `id` | A step in a lane above that this step implements. |
-| `covers` | attribute | any | `id` | An acceptance criterion of the document this step demonstrates (specification 6.18). |
+| `realizes` | attribute | any | `id` | A step in a lane above that this step implements; on a step of the first lane, a goal it reaches (specification 6.18). |
 | `ref` | attribute | one | `scheme:payload` | Link to the code or other source, resolved by a plugin. |
 | `why` | attribute | one | text | Why the step exists or differs from the lanes above. |
 | `change` | attribute | one | `change` | What the plan does to this step. Absent means unchanged. |
@@ -106,7 +105,7 @@ Edges cannot be marked. An edge is taken to exist after the plan when both its e
 
 **`guards`.** Names an invariant (main specification 6.15) the step keeps true: an id of an invariant of the same document, `parent#<id>` for one the document inherits from its parent plan node, or `<domain>#<id>` for an invariant of a domain node on the document's domain path. A reference that does not resolve is reported by the invariant rules (`I020`), not by the trace: it never makes the block invalid. `guards` takes no part in divergences; it decides which invariants count as guarded (`I030`).
 
-**`covers`.** Names an acceptance criterion (main specification 6.18) of the same document that the step demonstrates, usually on a business step. A name that is not a criterion of the document is P022. `covers` takes no part in divergences; it closes the chain from a goal through a criterion to the code.
+**`realizes` a goal.** A step of the first lane may name a goal with `realizes`: a goal of the same document by its id, or one of a plan node above as `parent#<id>`. It says the goal is reached at that step, and it claims the goal (main specification 6.18). A name that is no such goal is P020; from a step of a lower lane, a goal is T040, since a lower lane realizes the lane above it. A goal named this way takes no part in divergences; it closes the chain from a goal through the steps to the code.
 
 **Identity.** A node id names the node for comments: a review-log entry is anchored to `§<slug>#<id>`, where `<slug>` is the slug of the nearest heading above the block. Step ids share the document's one set of names with goals, invariants, terms and the steps of other blocks (S033, language.md section 6). An id is a name: a comment stays with it, and section 9 says how to keep names stable.
 
@@ -581,7 +580,7 @@ step C2: Email the first open reservation
 
 - Fence the block as `trace`.
 - A `lane <name>` line opens each lane, most abstract first; the steps of a lane follow it, in the order things happen.
-- `step <id>: <text>` is one step; its attributes are indented below it: `next`, `back`, `realizes`, `covers`, `ref`, `guards`, `why`, `change`. Do not invent other keywords; one of your own must start with `x-`.
+- `step <id>: <text>` is one step; its attributes are indented below it: `next`, `back`, `realizes`, `ref`, `guards`, `why`, `change`. Do not invent other keywords; one of your own must start with `x-`.
 
 **Content**
 
@@ -599,7 +598,7 @@ step C2: Email the first open reservation
 
 - A loop or retry is a `back` on the step where the flow returns, with a label saying when: `back C1: while pages remain`. `next` must never lead back to an earlier step.
 - `realizes` names steps in lanes above. In three lanes, link each step to the lane directly above where you can; do not also link it to the top lane.
-- `covers` names an acceptance criterion of the document that a business step demonstrates.
+- A step of the top lane that reaches a goal of the document names it with `realizes`: `realizes AC1`, or `realizes parent#G1` for a goal of the plan above.
 - A step that keeps an invariant true names it with `guards`: the document's own by id, the parent plan node's as `parent#<id>`, a domain's as `<domain>#<id>`. Put it on the step where the property is enforced, in the lowest lane that shows it.
 - When the trace describes a plan, mark what the plan does: `change new`, `change modified` or `change removed`. Leave unchanged steps unmarked. Keep removed steps in the flow where they are today.
 - Aim for 20 steps or fewer in a block; 40 is the limit. For a larger process, put an overview block under one heading and one block per phase under its own heading, and repeat the last step of a phase as the first step of the next.

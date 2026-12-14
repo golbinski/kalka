@@ -82,7 +82,7 @@ kalka invariants --domain samples/blueprints/lending/loans-domain.md samples/blu
 ## library
 
 A plan tree on a domain tree: an epic with goals and invariants, two
-stories that realize them with acceptance criteria and traces, and a root
+stories that realize them with goals of their own and traces, and a root
 domain with a subdomain that narrows one of its terms. The files carry
 their `kalka_id`s, since `kalka_parent` names one. Check, read the context
 (the focused one, one term, everything), and see the graph:
@@ -100,7 +100,7 @@ kalka graph --domain samples/blueprints/library samples/blueprints/library/retur
 | `library/team-lending-library-domain.md` | The root domain node `library` (version 2): terms with aliases, and invariants every subdomain inherits. `branch` is used by no plan: the context names it as left out. |
 | `library/team-lending-library.reservations-domain.md` | A subdomain, `library.reservations`, pinning `kalka_parent: team-lending/library@v2`: terms of its own with `see` to inherited ones, and an invariant that narrows the inherited `loan` with `refines`. |
 | `library/holds-on-return.md` | An epic (`kalka_issue: jira:DEV-100`): a goals block with three goals, and an invariants block whose invariants hold in every child. G3 is claimed by nothing on purpose: a `P030` warning. |
-| `library/return-creates-hold.md` | A leaf (`jira:DEV-123`) whose `kalka_parent` names the epic: acceptance criteria that realize the epic's goals with given, when and then; `affects parent#E1`; a trace whose business steps `covers` the criteria and whose code steps `guards` inherited and domain invariants. Released and approved as v1. Its context selects G1 and G2 of the epic, not G3, eight of the nine domain terms, and names DEV-124 as also claiming G2. |
+| `library/return-creates-hold.md` | A leaf (`jira:DEV-123`) whose `kalka_parent` names the epic: goals at the acceptance level that realize the epic's goals, each said as the outcome of one case; `affects parent#E1`; a trace whose business steps `realizes` those goals and whose code steps `guards` inherited and domain invariants. Released and approved as v1. Its context selects G1 and G2 of the epic, not G3, eight of the nine domain terms, and names DEV-124 as also claiming G2. |
 | `library/hold-blocks-lending.md` | A sibling story (`jira:DEV-124`) under the same epic, claiming `parent#G2` too; released and approved as v1. |
 
 The warnings the samples show on purpose are exactly these: `I030` and
@@ -154,8 +154,8 @@ Everything appears in *Blueprints · Personal* within a second. Then:
    (the root first), then `holds-on-return.md`, `return-creates-hold.md`
    and `hold-blocks-lending.md`.
    Open the story: the breadcrumb leads to the epic, the goals block
-   shows the goals as claimed or unclaimed and the criteria that claim
-   them, and *More*, *Context for an agent* shows what an agent would
+   shows each goal with the trace steps and the goals of the stories
+   that realize it, and *More*, *Context for an agent* shows what an agent would
    read (with *Full*, everything on the paths). The *Graph* tab draws the epic, the story and the domain tree as
    one graph, with what needs attention. Approve the story (*Approve v1*
    in its header, or `kalka approve <file>`): the header, the Blueprints

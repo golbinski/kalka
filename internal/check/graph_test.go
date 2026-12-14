@@ -73,8 +73,8 @@ func TestGraphLibrary(t *testing.T) {
 		{"domain:library@v2", "domain:library.reservations@v1", EdgeDomainParent},
 		{epic, focus, EdgeParent},
 		{epic, "domain:library.reservations@v1", EdgePin},
-		{focus + "/criterion:AC1", epic + "/goal:G1", EdgeRealizes},
-		{focus + "/step:1:B3", focus + "/criterion:AC1", EdgeCovers},
+		{focus + "/goal:AC1", epic + "/goal:G1", EdgeRealizes},
+		{focus + "/step:1:B3", focus + "/goal:AC1", EdgeRealizes},
 		{focus + "/step:1:C4", focus + "/step:1:B3", EdgeStep},
 		{focus + "/step:1:C4", epic + "/invariant:E1", EdgeGuards},
 		{focus, "domain:library.reservations@v1/invariant:R1", EdgeAffects},
@@ -173,8 +173,8 @@ func TestGraphAndContextSelectTheSame(t *testing.T) {
 // dashed edge; a cycle is cut, with the edge back marked.
 func TestGraphPlaceholdersAndCycles(t *testing.T) {
 	c := plans(t, func(d string) {
-		planDoc(t, d, "leaf.md", leafID, epicID, "", "Leaf", goals(criterion))
-		planDoc(t, d, "solo.md", storyID, "", "kalka_parent: lending/library.reservations@v9\n", "Solo", goals(criterion))
+		planDoc(t, d, "leaf.md", leafID, epicID, "", "Leaf", goals(leafGoal))
+		planDoc(t, d, "solo.md", storyID, "", "kalka_parent: lending/library.reservations@v9\n", "Solo", goals(leafGoal))
 	})
 	f := library(t, nil)
 	placeholders := func(file string) []string {

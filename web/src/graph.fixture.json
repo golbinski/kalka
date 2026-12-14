@@ -30,6 +30,9 @@
       "title": "Holds and notification on return",
       "issue": "jira:DEV-100",
       "owner": "ewa@example.org",
+      "approval": {
+        "state": "draft"
+      },
       "warnings": 1,
       "open": 1
     },
@@ -41,6 +44,10 @@
       "title": "Return creates a hold and notifies the queue head",
       "issue": "jira:DEV-123",
       "owner": "marek@example.org",
+      "approval": {
+        "state": "approved",
+        "version": 1
+      },
       "focus": true,
       "open": 2
     },
@@ -86,6 +93,13 @@
       "card": "domain:library@v2",
       "item": "return",
       "text": "A member bringing a lent copy back"
+    },
+    {
+      "id": "domain:library@v2/term:branch",
+      "kind": "term",
+      "card": "domain:library@v2",
+      "item": "branch",
+      "text": "One location of the library, with its own shelves and desk"
     },
     {
       "id": "domain:library.reservations@v1/invariant:R1",
@@ -157,24 +171,25 @@
       "card": "plan:8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11",
       "item": "E1",
       "text": "A member is notified at most once per hold",
-      "state": "new",
       "anchor": "invariants#E1"
     },
     {
-      "id": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/criterion:AC1",
-      "kind": "criterion",
+      "id": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/goal:AC1",
+      "kind": "goal",
       "card": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803",
       "item": "AC1",
-      "text": "The queue head is notified exactly once",
-      "anchor": "acceptance-criteria#AC1"
+      "text": "When a copy whose title has two open reservations is returned, the queue head gets one email and the second member gets nothing",
+      "state": "claimed",
+      "anchor": "goals#AC1"
     },
     {
-      "id": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/criterion:AC2",
-      "kind": "criterion",
+      "id": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/goal:AC2",
+      "kind": "goal",
       "card": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803",
       "item": "AC2",
-      "text": "A held copy is refused to other members",
-      "anchor": "acceptance-criteria#AC2"
+      "text": "A copy on hold for one member is refused to any other member, and stays on hold",
+      "state": "claimed",
+      "anchor": "goals#AC2"
     },
     {
       "id": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/step:1:B1",
@@ -332,24 +347,28 @@
       "label": "v1"
     },
     {
-      "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803",
-      "to": "domain:library.reservations@v1",
-      "kind": "pin",
-      "label": "v1"
-    },
-    {
       "from": "domain:library.reservations@v1/invariant:R2",
       "to": "domain:library@v2/term:loan",
       "kind": "refines"
     },
     {
-      "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/criterion:AC1",
+      "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/goal:AC1",
       "to": "plan:8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11/goal:G1",
       "kind": "realizes"
     },
     {
-      "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/criterion:AC2",
+      "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/goal:AC2",
       "to": "plan:8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11/goal:G2",
+      "kind": "realizes"
+    },
+    {
+      "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/step:1:B2",
+      "to": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/goal:AC2",
+      "kind": "realizes"
+    },
+    {
+      "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/step:1:B3",
+      "to": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/goal:AC1",
       "kind": "realizes"
     },
     {
@@ -361,16 +380,6 @@
       "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803",
       "to": "plan:8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11/invariant:E1",
       "kind": "affects"
-    },
-    {
-      "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/step:1:B2",
-      "to": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/criterion:AC2",
-      "kind": "covers"
-    },
-    {
-      "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/step:1:B3",
-      "to": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/criterion:AC1",
-      "kind": "covers"
     },
     {
       "from": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/step:1:C1",
@@ -408,7 +417,7 @@
       "node": "plan:8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11/goal:G3",
       "card": "plan:8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11",
       "kind": "unclaimed",
-      "text": "goal G3 is unclaimed"
+      "text": "goal G3: nothing realizes it yet"
     },
     {
       "node": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/step:1:C2",

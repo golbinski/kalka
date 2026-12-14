@@ -111,7 +111,7 @@ describe('the kalka language blocks', () => {
 })
 
 describe('ownNodes', () => {
-  it('lists the document’s own goals and criteria, not other documents’', async () => {
+  it('lists the document’s own goals, not other documents’ nor steps', async () => {
     const { ownNodes } = await import('./Goals')
     const doc = {
       plan: {
@@ -125,8 +125,9 @@ describe('ownNodes', () => {
             state: 'claimed',
             own: true,
             claimants: [
-              { kind: 'criterion', id: 'AC1', text: 'b', state: 'open', own: true },
-              { kind: 'criterion', id: 'AC9', text: 'c', state: 'open' },
+              { kind: 'goal', id: 'AC1', text: 'b', state: 'unclaimed', own: true },
+              { kind: 'goal', id: 'AC9', text: 'c', state: 'unclaimed' },
+              { kind: 'step', id: 'B1', text: 'd', own: true },
             ],
           },
         ],
@@ -134,9 +135,9 @@ describe('ownNodes', () => {
     } as unknown as import('./api').Doc
     expect(ownNodes(doc).map((n) => n.id)).toEqual(['G1', 'AC1'])
   })
-  it('lists a criterion realizing two own goals once', async () => {
+  it('lists a goal realizing two own goals once', async () => {
     const { ownNodes } = await import('./Goals')
-    const ac = { kind: 'criterion', id: 'AC1', text: 'b', state: 'open', own: true }
+    const ac = { kind: 'goal', id: 'AC1', text: 'b', state: 'unclaimed', own: true }
     const doc = {
       plan: {
         path: [],

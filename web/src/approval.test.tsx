@@ -46,7 +46,7 @@ const doc = (more: Partial<Doc> = {}, team: Partial<NonNullable<Doc['team']>> = 
     sections: [],
     headings: [],
     entries: [],
-    problems: [],
+    problems: [{ rule: 'P030', severity: 'warning', message: 'goal G1', node: 'G1' }],
     invariants: [],
     glossary: { state: 'none', terms: [] },
     scope: 'parcels',
@@ -58,7 +58,7 @@ const doc = (more: Partial<Doc> = {}, team: Partial<NonNullable<Doc['team']>> = 
       children: [],
       goals: [
         { kind: 'goal', id: 'G1', text: 'A second attempt', state: 'unclaimed', own: true },
-        { kind: 'criterion', id: 'AC1', text: 'One more attempt', own: true },
+        { kind: 'goal', id: 'AC1', text: 'One more attempt', state: 'unclaimed', own: true },
       ],
     },
     team: { team: 'parcels', held: true, version: 1, releaser: 'ewa@parcels.example', can_act: true, ...team },
@@ -74,7 +74,7 @@ describe('the approval state', () => {
     expect(approvalText({ state: 'changed', version: 1 })).toBe('changed since approved v1')
   })
   it('lists open items as information', () => {
-    expect(openItems(doc())).toEqual(['goal G1 is unclaimed', 'criterion AC1: no trace step covers it'])
+    expect(openItems(doc())).toEqual(['goal G1: nothing realizes it yet'])
   })
   it('is for the owner, and only when there is something to approve', () => {
     expect(approveRole(doc())).toBe('owner')
@@ -119,7 +119,7 @@ describe('the approve dialog', () => {
     const exp = vi.spyOn(api, 'exportDoc').mockResolvedValue({ path: '/f/parcels/redelivery.md', issue: 'jira:DEV-123', version: 1, approved: true })
     const done = vi.fn()
     await render(<ApproveDialog doc={withIssue(true)} takeOver={false} onClose={() => {}} onDone={done} />)
-    expect(document.body.textContent).toContain('goal G1 is unclaimed')
+    expect(document.body.textContent).toContain('goal G1: nothing realizes it yet')
     expect(document.body.textContent).toContain('they do not stop the approval')
     await click('Approve v1')
     expect(approve).toHaveBeenCalledWith('parcels/redelivery.md', '', [], false)

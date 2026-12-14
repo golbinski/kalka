@@ -84,13 +84,12 @@ type TraceNode struct {
 	// Guards are the invariants the step keeps true (spec 6.15): ids of the
 	// document's own, or <domain>#<id>. The invariant rules resolve them.
 	Guards []string `json:"guards,omitempty"`
-	// Covers are the acceptance criteria the step demonstrates: ids of the
-	// document's criteria (goals blocks).
-	Covers []string `json:"covers,omitempty"`
+	// Goals are the goals a step of the first lane realizes (spec 6.18):
+	// a goal of the document by id, or parent#<id> for one of a plan node
+	// above. The plan rules resolve them.
+	Goals []string `json:"goals,omitempty"`
 	// Line is the file line where the node starts.
 	Line int `json:"line"`
-	// coversAt is the line of each covers, for diagnostics.
-	coversAt map[string]int
 }
 
 // Live reports whether the step exists after the plan.
@@ -325,8 +324,6 @@ func parseTrace(src string, fenceLine int, info, raw string) Trace {
 				n.Back = p.edge(n.Back, "back", n.ID, a)
 			}
 			n.Realizes = p.ids(it, "realizes")
-			n.Covers = p.ids(it, "covers")
-			n.coversAt = it.lines("covers")
 			for _, g := range p.ids(it, "guards") {
 				if _, ok := ParseInvRef(g); !ok {
 					p.fail("S009", n.ID, it.Line, "guards names an invariant by id (I1), as parent#<id> or as <domain>#<id> (library#L1), not %q", g)
@@ -392,15 +389,27 @@ func parseTrace(src string, fenceLine int, info, raw string) Trace {
 				p.fail("T041", n.ID, n.Line, "back names %s in lane %s; back stays within one lane", e.To, m.Lane)
 			}
 		}
+		var steps []string
 		for _, r := range n.Realizes {
 			m := byID[r]
+			if m == nil {
+				// A goal: named by a step of the first lane only.
+				if ref, ok := ParseInvRef(r); ok && (ref.Domain == "" || ref.IsParent()) && laneOf[n.Lane] == 0 {
+					n.Goals = append(n.Goals, r)
+					continue
+				}
+			}
+			steps = append(steps, r)
 			switch {
+			case m == nil && strings.HasPrefix(r, ParentRef+"#"):
+				p.fail("T045", n.ID, n.Line, "realizes %s, a goal; only a step of the first lane realizes a goal, the others realize steps above them", r)
 			case m == nil:
-				p.fail("T040", n.ID, n.Line, "realizes %s, which is not a step of this block", r)
+				p.fail("T040", n.ID, n.Line, "realizes %s, which is not a step of this block, nor a goal (only a step of the first lane names goals)", r)
 			case laneOf[m.Lane] >= laneOf[n.Lane]:
 				p.fail("T045", n.ID, n.Line, "realizes %s in lane %s, which is not above %s; realizes names steps of more abstract lanes", r, m.Lane, n.Lane)
 			}
 		}
+		n.Realizes = steps
 	}
 	if len(t.Errors) > 0 {
 		return t

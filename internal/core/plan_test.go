@@ -8,7 +8,7 @@ import (
 
 const (
 	planEpic = "---\nkalka_id: 8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11\nkalka_owner: alice@library.example\nkalka_issue: jira:DEV-100\n---\n# Holds\n\n```goals\ngoal G1: The queue head learns that a copy waits\n```\n"
-	planLeaf = "---\nkalka_id: 6a4c2e18-7b3d-4f91-8c05-d2e9a1b7f430\nkalka_owner: alice@library.example\nkalka_parent: 8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11\n---\n# Hold record\n\n```goals\ncriterion AC1: The queue head is notified once\n  realizes parent#G1\n  given a returned copy\n  when it is checked in\n  then one email goes out\n```\n"
+	planLeaf = "---\nkalka_id: 6a4c2e18-7b3d-4f91-8c05-d2e9a1b7f430\nkalka_owner: alice@library.example\nkalka_parent: 8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11\n---\n# Hold record\n\n```goals\ngoal AC1: The queue head is notified once\n  realizes parent#G1\n```\n"
 )
 
 // The document view shows the plan path, the children and the goal tree
@@ -32,7 +32,7 @@ func TestPlanView(t *testing.T) {
 		t.Fatalf("a Personal document has an approval state: %+v", leaf.Approval)
 	}
 	epic, _ := alice.d.Document(ctx, "epic.md")
-	if p := epic.Plan; p == nil || len(p.Children) != 1 || len(p.Goals) != 1 || p.Goals[0].State != "claimed" || p.Goals[0].Claimants[0].State != "" || epic.IssueKey != "DEV-100" {
+	if p := epic.Plan; p == nil || len(p.Children) != 1 || len(p.Goals) != 1 || p.Goals[0].State != "claimed" || p.Goals[0].Claimants[0].State != "unclaimed" || epic.IssueKey != "DEV-100" {
 		t.Fatalf("epic plan %+v issue %q", epic.Plan, epic.IssueKey)
 	}
 
@@ -101,8 +101,8 @@ func TestGraphView(t *testing.T) {
 	if strings.Join(cards, ", ") != "epic.md personal, leaf.md personal" {
 		t.Errorf("cards %q", cards)
 	}
-	// The leaf has no trace, so nothing covers its criterion.
-	if len(g.Open) != 1 || g.Open[0].Kind != "uncovered" {
+	// The leaf is the acceptance level: no trace, nothing below, nothing open.
+	if len(g.Open) != 0 {
 		t.Errorf("open %+v", g.Open)
 	}
 	sc, _ := alice.d.ResolveScope(ScopePersonal)

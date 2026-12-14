@@ -54,8 +54,8 @@ read yet.
 Beyond review: **seeds** (ideas split off a growing plan into the team's
 pre-backlog), **domain documents** (a team's shared vocabulary, versioned,
 referenced from blueprints, and arranged in a tree of subdomains),
-**plan trees** (an epic's goals realized by its stories' acceptance
-criteria, with states kalka works out), **trace blocks** (a process at
+**plan trees** (an epic's goals realized by its stories' goals and their
+traces, with states kalka works out), **trace blocks** (a process at
 business level and in code side by side, with kalka pointing out where
 they diverge), **transfers** of documents between teams. Every typed block
 is written in one small line-oriented language, the
@@ -134,7 +134,7 @@ kalka works in four layers, each with one home:
 | 1. Rendezvous protocol | How installations find each other, prove their keys, and what the server can and cannot learn | [docs/protocol-rendezvous.md](docs/protocol-rendezvous.md) |
 | 2. Peer-to-peer protocol | What members exchange: the team log, sessions, inventories, the release chain, what a receiver refuses | [docs/peer-protocol.md](docs/peer-protocol.md), [docs/teamlog.md](docs/teamlog.md), [docs/peerjs.md](docs/peerjs.md) |
 | 3. Documents | The `kalka_` keys, kinds, the one parent relation, the lifecycle, the review log's entries, the files on disk | [docs/documents.md](docs/documents.md) |
-| 4. Business language | Terms, invariants, goals, criteria, traces, `for` blocks, knowledge paths, and the rules | [docs/language.md](docs/language.md), [docs/trace.md](docs/trace.md), [docs/rules.md](docs/rules.md) |
+| 4. Business language | Terms, invariants, goals, traces, `for` blocks, knowledge paths, and the rules | [docs/language.md](docs/language.md), [docs/trace.md](docs/trace.md), [docs/rules.md](docs/rules.md) |
 
 The specification holds the principles, the architecture, the app, the CLI and the threat model, and points to these homes.
 
@@ -161,7 +161,7 @@ The specification holds the principles, the architecture, the app, the CLI and t
 - `kalka reference export` writes the **blueprint reference**: a short
   guide, in the form of an agent skill, to writing blueprints agents can
   act on safely (scope, verification plan, critical sections, operations,
-  the deviation log, plan nodes and acceptance criteria). A blueprint
+  the deviation log, plan nodes and goals). A blueprint
   opts in with `kalka_reference: kalka-blueprint@v2` and then gets soft
   hints such as "no verification plan".
 - `kalka context <file>` prints what an agent needs before working on a

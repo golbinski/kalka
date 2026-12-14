@@ -1489,7 +1489,7 @@ button.icon {
   min-height: 0;
   overflow: hidden;
 }
-.gitem.kind-criterion[aria-expanded='true'] {
+.gitem.kind-goal[aria-expanded='true'] {
   border-color: var(--accent);
 }
 .gitem.attention,
@@ -3002,7 +3002,7 @@ details.terms {
   color: inherit;
 }
 
-/* The plan graph (spec 6.18): goals and criteria with their states. */
+/* The plan graph (spec 6.18): goals with their states. */
 .tbadge.ok {
   background: var(--ok-soft);
   color: var(--ok);
@@ -3021,16 +3021,8 @@ details.terms {
   display: grid;
   gap: 4px;
 }
-.goal-card.criterion {
-  border-left-color: var(--accent);
-}
 .goal-text {
   font-weight: 500;
-}
-.goal-steps li b {
-  display: inline-block;
-  min-width: 3.5em;
-  color: var(--text-2);
 }
 .goal-claimants {
   margin: 2px 0 0 0;

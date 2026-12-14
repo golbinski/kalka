@@ -12,24 +12,18 @@ kalka_parent: 8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11
 
 Returning a copy in the `loans` module, and a new `holds` module. Queue position (G3 of the epic) is out of scope.
 
-## Acceptance criteria
+## Goals
 
-Each criterion names the goal of the epic it realizes, `parent#<id>`.
+The acceptance level: each goal names the goal of the epic it realizes, `parent#<id>`, and the tests make it concrete.
 
 ```goals
-criterion AC1: The queue head is notified exactly once
+goal AC1: When a copy whose title has two open reservations is returned,
+    the queue head gets one email and the second member gets nothing
   realizes parent#G1
-  given a copy whose title has two open reservations
-  when the copy is returned
-  then the queue head gets one email
-  then the second member gets nothing
 
-criterion AC2: A held copy is refused to other members
+goal AC2: A copy on hold for one member is refused to any other member,
+    and stays on hold
   realizes parent#G2
-  given a copy on hold for member A
-  when member B tries to borrow it
-  then the loan is refused
-  then the copy stays on hold
 ```
 
 ## Invariants
@@ -49,10 +43,10 @@ lane business
 step B1: A member returns a copy
   next B2
 step B2: The copy is held for the queue head
-  covers AC2
+  realizes AC2
   next B3
 step B3: The queue head is told
-  covers AC1
+  realizes AC1
 
 lane code
 
@@ -85,9 +79,9 @@ One chain runs from the epic to the code: `parent#G1` ← `AC1` ← `B3` ← `C4
 
 ## Review log
 
-### release · marek@example.org · 2026-11-20T09:30:00Z · § · rev:07b2048d · id:2e428a925615ef7f99b61e4e09c95ce2 · sig:yxxQm6YBRgGrktYwRCSFzjGbXS18zzhrx12fP1T_ahaXmd3E3gsUPRs8BizQTvXfVaSi2hFTdM7kBWMZj-UfDw
-v1 · plan:89dc86f49cae496b11cc11bdb68e9984c9cc9e74fb0745f866ca6a592c62547d · owner:marek@example.org
+### release · marek@example.org · 2026-11-20T09:30:00Z · § · rev:9adc0a1c · id:16e836d13dabb4fcd49434a9e3aba014 · sig:NLnYHyyUk9k67SmC5M3AFoBQoPhu9HVFv8k_boIPA47tZGf_bBhfvGJMcpNvl7-fjHIYW4-eVRZLImy3Z7lABA
+v1 · plan:de638775cef446921316aa2650a75966f07c0910c2f06de710deb497bebf2903 · owner:marek@example.org
 
-### approved · marek@example.org · 2026-11-20T11:30:00Z · § · rev:07b2048d · id:b06d3f943d1fb4a68cd8562940899246 · sig:qImNTA3CQvWVP4xBu2bWLMuKA9EPrIQqSjgGF4GLVh1dwDnGwsTYKQscP9JfHmnuQLPLE_Ktn1nt7uqpjmdPCg
-approved: v1 · plan:89dc86f49cae496b11cc11bdb68e9984c9cc9e74fb0745f866ca6a592c62547d
+### approved · marek@example.org · 2026-11-20T11:30:00Z · § · rev:9adc0a1c · id:285665ac5c639837586e15b3d43592ca · sig:rk1GNmcFnfFFyG2xfIxGAg04Rto-vwPpckZ5RcbAhgdC-H8Jx5rk3tl1fRtAxGM_v7cM0GR-d7sV497TQnBiDQ
+approved: v1 · plan:de638775cef446921316aa2650a75966f07c0910c2f06de710deb497bebf2903
 Reviewed with the desk staff.

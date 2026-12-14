@@ -68,14 +68,15 @@ describe('graph layout', () => {
     expect(focus.x).toBeGreaterThan(lib.x + lib.w)
     expect(JSON.stringify(layoutGraph(g, exp))).toBe(JSON.stringify(a))
   })
-  it('opens a criterion into the steps that cover it, down to the code', () => {
-    expect(stepsUnder(g, FOCUS + '/criterion:AC1').map((s) => s.item)).toEqual(['B3', 'C4'])
-    const l = layoutGraph(g, { ...emptyExpansion(), cards: [FOCUS], criteria: [FOCUS + '/criterion:AC1'] })
+  it('opens a goal into the steps that realize it, down to the code', () => {
+    expect(stepsUnder(g, FOCUS + '/goal:AC1').map((s) => s.item)).toEqual(['B3', 'C4'])
+    const l = layoutGraph(g, { ...emptyExpansion(), cards: [FOCUS], goals: [FOCUS + '/goal:AC1'] })
     const focus = l.cards.find((c) => c.id === FOCUS)!
+    expect(focus.items.find((i) => i.node.item === 'AC1')!.opens).toBe(true)
     expect(focus.steps.map((s) => s.node.item)).toEqual(['B3', 'C4'])
-    // B1, C1, C2 and C5 are under no criterion: offered apart.
+    // B1, C1, C2 and C5 are under no goal: offered apart.
     expect(focus.otherSteps).toBe(4)
-    expect(l.wires.some((w) => w.edge.kind === 'covers')).toBe(true)
+    expect(l.wires.some((w) => w.edge.kind === 'realizes' && w.edge.from === FOCUS + '/step:1:B3')).toBe(true)
   })
   it('shows the first nodes of a large level and a "+N more" row', () => {
     const big: Graph = {
@@ -133,7 +134,7 @@ describe('the graph page', () => {
     const panel = host.querySelector('[aria-labelledby="gopen-title"]')!
     expect(panel.querySelector('h2')!.textContent).toContain('3 places need attention')
     expect(panel.querySelector('h2')!.getAttribute('aria-live')).toBe('polite')
-    expect([...panel.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['goal G3 is unclaimed', 'step C2: code only', 'step C5: code only'])
+    expect([...panel.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['goal G3: nothing realizes it yet', 'step C2: code only', 'step C5: code only'])
   })
   it('opens AC1 into B3 and C4, and C4 into the Trace view', async () => {
     await render(<GraphPage doc={doc} />)
@@ -158,7 +159,7 @@ describe('the graph page', () => {
     expect(host.querySelectorAll<HTMLButtonElement>('.gcard-head')[2].getAttribute('aria-expanded')).toBe('true')
     expect(button('G3')).toBeTruthy()
   })
-  it('reveals an open item: the step under no criterion is shown and selected', async () => {
+  it('reveals an open item: the step under no goal is shown and selected', async () => {
     await render(<GraphPage doc={doc} />)
     await act(async () => button('step C5').click())
     expect([...host.querySelectorAll('.gstep .mono')].map((s) => s.textContent)).toContain('C5')

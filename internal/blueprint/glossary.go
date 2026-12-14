@@ -360,7 +360,7 @@ type TermUse struct {
 	// library.reservations in library.reservations#hold, or "".
 	Qualifier string `json:"qualifier,omitempty"`
 	// Where: body, trace (a step's text), invariant (a statement) or goal
-	// (a goal's or criterion's text and steps).
+	// (a goal's text).
 	Where     string `json:"where"`
 	Node      string `json:"node,omitempty"`
 	Line      int    `json:"line"`
@@ -406,9 +406,6 @@ func (d *Document) TermUses(m *Matcher) []TermUse {
 	}
 	for _, g := range d.goals {
 		add("goal", g.ID, g.Text, g.Line)
-		for _, s := range g.Steps {
-			add("goal", g.ID, s.Text, s.Line)
-		}
 	}
 	return out
 }

@@ -34,7 +34,7 @@ func goals(body string) string { return "```goals\n" + body + "```\n\n" }
 
 const epicGoals = "goal G1: The queue head learns that a copy waits\ngoal G2: A held copy is not lent to anyone else\n"
 
-const criterion = "criterion AC1: The queue head is notified once\n  realizes parent#G1\n  given a copy with two reservations\n  when it is returned\n  then the queue head gets one email\n"
+const leafGoal = "goal AC1: The queue head is notified once\n  realizes parent#G1\n"
 
 type planCase struct {
 	dir string
@@ -77,20 +77,20 @@ func states(ns []GoalNode) string {
 }
 
 // Goal states are computed: unclaimed or claimed, through any depth
-// (spec 6.18). Criteria carry no state, and kalka_status: closed is an
-// ordinary label that changes nothing.
+// (spec 6.18); kalka_status: closed is an ordinary label that changes
+// nothing.
 func TestGoalStates(t *testing.T) {
 	tree := func(status string) string {
 		c := plans(t, func(dir string) {
 			planDoc(t, dir, "epic.md", epicID, "", status, "Holds", goals(epicGoals))
 			planDoc(t, dir, "story.md", storyID, epicID, status, "Return creates a hold", goals("goal S1: A return creates a hold\n  realizes parent#G1\n"))
-			planDoc(t, dir, "leaf.md", leafID, storyID, status, "Hold record", goals(strings.Replace(criterion, "parent#G1", "parent#S1", 1)))
+			planDoc(t, dir, "leaf.md", leafID, storyID, status, "Hold record", goals(strings.Replace(leafGoal, "parent#G1", "parent#S1", 1)))
 		})
 		raw, _ := os.ReadFile(filepath.Join(c.dir, "epic.md"))
 		d, _ := bp.Parse(raw)
 		return states(GoalTree(d, c.f))
 	}
-	want := "goal G1=claimed[goal S1=claimed[criterion AC1]] goal G2=unclaimed"
+	want := "goal G1=claimed[goal S1=claimed[goal AC1=unclaimed]] goal G2=unclaimed"
 	for _, status := range []string{"", "kalka_status: closed\n"} {
 		if got := tree(status); got != want {
 			t.Errorf("status %q:\n got %s\nwant %s", status, got, want)
@@ -108,30 +108,30 @@ func TestPlanRules(t *testing.T) {
 		write      func(dir string)
 		want       string
 	}{
-		{"open epic, unclaimed goal", "epic.md", func(d string) { epic(d, "", goals(epicGoals)); leaf(d, epicID, "", goals(criterion)) }, "P030"},
+		{"open epic, unclaimed goal", "epic.md", func(d string) { epic(d, "", goals(epicGoals)); leaf(d, epicID, "", goals(leafGoal)) }, "P030"},
 		{"claimed goal", "epic.md", func(d string) {
 			epic(d, "", goals("goal G1: x\n"))
-			leaf(d, epicID, "", goals(criterion))
+			leaf(d, epicID, "", goals(leafGoal))
 		}, ""},
-		{"parent not here", "leaf.md", func(d string) { leaf(d, otherID, "", goals(criterion)) }, "P010"},
+		{"parent not here", "leaf.md", func(d string) { leaf(d, otherID, "", goals(leafGoal)) }, "P010"},
 		{"parent with no kalka_parent", "leaf.md", func(d string) {
-			leaf(d, "", "", goals(strings.Replace(criterion, "parent#G1", "G1", 1)+"goal G1: x\n")+invs("affects parent#E1\n"))
+			leaf(d, "", "", goals(strings.Replace(leafGoal, "parent#G1", "G1", 1)+"goal G1: x\n")+invs("affects parent#E1\n"))
 		}, "P021"},
 		{"no such goal on the parent", "leaf.md", func(d string) {
 			epic(d, "", goals("goal G1: x\n"))
-			leaf(d, epicID, "", goals(strings.Replace(criterion, "G1", "G9", 1)))
+			leaf(d, epicID, "", goals(strings.Replace(leafGoal, "G1", "G9", 1)))
 		}, "P020"},
 		{"inherited invariant reused", "leaf.md", func(d string) {
 			epic(d, "", goals("goal G1: x\n")+invs("invariant E1: A hold is never lent\n"))
-			leaf(d, epicID, "", goals(criterion)+invs("invariant E1: Something looser\n  verified-by x\n"))
+			leaf(d, epicID, "", goals(leafGoal)+invs("invariant E1: Something looser\n  verified-by x\n"))
 		}, "P023"},
 		{"inherited invariant guarded", "leaf.md", func(d string) {
 			epic(d, "", goals("goal G1: x\n")+invs("invariant E1: A hold is never lent\n"))
-			leaf(d, epicID, "", goals(criterion)+invs("affects parent#E1\n")+"```trace\nlane business\nstep B1: Return\n  covers AC1\n  guards parent#E1\nlane code\nstep C1: x\n  realizes B1\n  ref gh:a.go\n```\n")
+			leaf(d, epicID, "", goals(leafGoal)+invs("affects parent#E1\n")+"```trace\nlane business\nstep B1: Return\n  realizes AC1\n  guards parent#E1\nlane code\nstep C1: x\n  realizes B1\n  ref gh:a.go\n```\n")
 		}, ""},
 		{"no such inherited invariant", "leaf.md", func(d string) {
 			epic(d, "", goals("goal G1: x\n"))
-			leaf(d, epicID, "", goals(criterion)+invs("affects parent#E7\n"))
+			leaf(d, epicID, "", goals(leafGoal)+invs("affects parent#E7\n"))
 		}, "I020"},
 		{"cycle", "leaf.md", func(d string) {
 			planDoc(t, d, "a.md", epicID, leafID, "", "A", "")
@@ -146,47 +146,71 @@ func TestPlanRules(t *testing.T) {
 			}
 		}
 	}
-	// A goal of the grandparent: the message names the level to realize.
+	// parent#<id> names the nearest plan node above with that goal: the
+	// grandparent's when the parent has none, and it claims it there.
 	c := plans(t, func(d string) {
 		planDoc(t, d, "epic.md", epicID, "", "", "Holds", goals("goal G1: x\n"))
 		planDoc(t, d, "story.md", storyID, epicID, "", "Story", goals("goal S1: y\n  realizes parent#G1\n"))
-		leaf(d, storyID, "", goals(criterion))
+		leaf(d, storyID, "", goals(leafGoal))
 	})
-	_, r := c.check(t, "leaf.md", "P")
-	if len(r.Problems) == 0 || !strings.Contains(r.Problems[len(r.Problems)-1].Message, `a goal of "Holds", which is not the direct parent`) {
-		t.Errorf("grandparent: %+v", r.Problems)
+	if got, r := c.check(t, "leaf.md", "P"); got != "" {
+		t.Errorf("grandparent: %q %+v", got, r.Problems)
+	}
+	raw, _ := os.ReadFile(filepath.Join(c.dir, "epic.md"))
+	ed, _ := bp.Parse(raw)
+	if got := states(GoalTree(ed, c.f)); got != "goal G1=claimed[goal S1=unclaimed goal AC1=unclaimed]" {
+		t.Errorf("grandparent tree %s", got)
+	}
+	// The parent's own G1 shadows the grandparent's.
+	c = plans(t, func(d string) {
+		planDoc(t, d, "epic.md", epicID, "", "", "Holds", goals("goal G1: x\n"))
+		planDoc(t, d, "story.md", storyID, epicID, "", "Story", goals("goal G1: y\n  realizes parent#G1\n"))
+		leaf(d, storyID, "", goals(leafGoal))
+	})
+	raw, _ = os.ReadFile(filepath.Join(c.dir, "epic.md"))
+	ed, _ = bp.Parse(raw)
+	if got := states(GoalTree(ed, c.f)); got != "goal G1=claimed[goal G1=claimed[goal AC1=unclaimed]]" {
+		t.Errorf("shadowed tree %s", got)
 	}
 	// Not looked up at all: P011, nothing else.
-	raw, _ := os.ReadFile(filepath.Join(c.dir, "leaf.md"))
+	raw, _ = os.ReadFile(filepath.Join(c.dir, "leaf.md"))
 	d, _ := bp.Parse(raw)
 	if got := ruleList(Document(d, Options{}).Problems, "P"); got != "P011" {
 		t.Errorf("no docs: %q", got)
 	}
 }
 
-// The goals block's own rules.
+// The goals block's own rules: the form of realizes, own goals named,
+// circles; and the acceptance level gets no P030.
 func TestGoalsBlock(t *testing.T) {
 	for _, c := range []struct{ body, want string }{
-		{criterion, ""},
-		{"criterion AC1: x\n  realizes parent#G1\n  when a\n  given b\n  then c\n", "P002"},
-		{"criterion AC1: x\n  realizes parent#G1\n  given a\n  when b\n", "P003"},
-		{"goal G1: x\n  realizes G2\ngoal G2: y\n", "P004"},
-		{"criterion AC1: x\n  realizes G7\n  then y\n", "P020"},
-		{"goal G1: x\ncriterion AC1: y\n  realizes G1\n  then z\n", ""},
+		{leafGoal, ""},
+		{"goal G1: x\n  realizes library#G2\n", "P004"},
+		{"goal G1: x\n  realizes G7\n", "P020"},
+		{"goal G1: x\ngoal G2: y\n  realizes G1\n", ""},
+		{"goal G1: x\n  realizes G2\ngoal G2: y\n  realizes G1\n", "P005"},
 	} {
 		d, _ := bp.Parse([]byte("# Plan\n\n" + goals(c.body)))
 		if got := ruleList(d.Problems(), "P"); got != c.want {
 			t.Errorf("%q: %q, want %q", c.body, got, c.want)
 		}
 	}
-	// Steps keep their keywords and order; covers on a missing criterion.
-	d, _ := bp.Parse([]byte("# Plan\n\n" + goals(criterion+"  then the second member gets nothing\n") + "```trace\nlane a\nstep B1: x\n  covers AC9\nlane b\n```\n"))
-	g := d.Goal("AC1")
-	if g == nil || len(g.Steps) != 4 || g.Steps[3].Keyword != "then" || g.Steps[3].Text != "the second member gets nothing" {
-		t.Errorf("criterion %+v", g)
+	// A step of the first lane realizes a goal; one below does not, and a
+	// trace makes an unrealized goal a warning.
+	trace := "```trace\nlane a\nstep B1: x\n  realizes G1\nlane b\nstep C1: y\n  realizes B1\n```\n"
+	d, _ := bp.Parse([]byte("# Plan\n\n## Goals\n\n" + goals("goal G1: x\ngoal G2: y\n") + strings.Replace(trace, "  realizes B1\n", "  realizes B1\n  realizes G2\n", 1)))
+	if got := ruleList(d.Problems(), "T"); got != "T040" {
+		t.Errorf("goal below the first lane: %q", got)
 	}
-	if got := ruleList(d.Problems(), "P"); got != "P022" {
-		t.Errorf("covers: %q", got)
+	d, _ = bp.Parse([]byte("# Plan\n\n## Goals\n\n" + goals("goal G1: x\ngoal G2: y\n") + trace))
+	if n := d.Traces()[0].Node("B1"); n == nil || len(n.Goals) != 1 || n.Goals[0] != "G1" {
+		t.Errorf("step goals %+v", n)
+	}
+	if got := ruleList(Document(d, Options{}).Problems, "P"); got != "P030" {
+		t.Errorf("unrealized with a trace: %q", got)
+	}
+	if got := states(GoalTree(d, nil)); got != "goal G1=claimed[step B1] goal G2=unclaimed" {
+		t.Errorf("tree %s", got)
 	}
 }
 
@@ -196,8 +220,8 @@ func TestGoalsBlock(t *testing.T) {
 func TestAgentContext(t *testing.T) {
 	c := plans(t, func(d string) {
 		planDoc(t, d, "epic.md", epicID, "", "kalka_issue: jira:DEV-100\nkalka_parent: lending/library.reservations@v1\n", "Holds", goals(epicGoals)+invs("invariant E1: A hold is never lent\n"))
-		planDoc(t, d, "leaf.md", leafID, epicID, "", "Hold record", goals(criterion))
-		planDoc(t, d, "sibling.md", storyID, epicID, "", "Sibling", goals("criterion AC7: secret\n  realizes parent#G2\n  then x\n"))
+		planDoc(t, d, "leaf.md", leafID, epicID, "", "Hold record", goals(leafGoal))
+		planDoc(t, d, "sibling.md", storyID, epicID, "", "Sibling", goals("goal AC7: secret\n  realizes parent#G2\n"))
 	})
 	f := library(t, nil)
 	raw, _ := os.ReadFile(filepath.Join(c.dir, "leaf.md"))
@@ -227,7 +251,7 @@ func TestPlanNotHere(t *testing.T) {
 	const rootID = "2c7e4a19-5d3b-4f80-a6e1-9b0d8c3f7a25"
 	c := plans(t, func(d string) {
 		planDoc(t, d, "epic.md", epicID, rootID, "", "Epic", goals("goal G1: x\n"))
-		planDoc(t, d, "leaf.md", leafID, epicID, "", "Hold record", goals(criterion)+invs("affects parent#R1\n"))
+		planDoc(t, d, "leaf.md", leafID, epicID, "", "Hold record", goals(leafGoal)+invs("affects parent#R1\n"))
 	})
 	got, r := c.check(t, "leaf.md", "PI")
 	if got != "P010" || !strings.Contains(r.Problems[len(r.Problems)-1].Message, `"Epic", a plan node above`) {
@@ -236,7 +260,7 @@ func TestPlanNotHere(t *testing.T) {
 
 	dir := t.TempDir()
 	planDoc(t, dir, "epic.md", epicID, "", "kalka_status: closed\n", "Holds", goals(epicGoals))
-	planDoc(t, dir, "leaf.md", leafID, epicID, "", "Hold record", goals(criterion))
+	planDoc(t, dir, "leaf.md", leafID, epicID, "", "Hold record", goals(leafGoal))
 	only := func(files ...string) *Folder {
 		f := NewFolder()
 		for _, x := range files {
@@ -262,16 +286,16 @@ func TestPlanNotHere(t *testing.T) {
 	}
 }
 
-// A criterion realizing two own goals claims both; one naming an own goal
-// that does not exist is still in the tree, on its own (P020).
-func TestOwnCriteria(t *testing.T) {
-	d, _ := bp.Parse([]byte("# Plan\n\n" + goals("goal G1: x\ngoal G2: y\ncriterion AC1: z\n  realizes G1\n  realizes G2\n  then w\ncriterion AC2: v\n  realizes G9\n  then u\n")))
-	if got := states(GoalTree(d, nil)); got != "goal G1=claimed[criterion AC1] goal G2=claimed[criterion AC1] criterion AC2" {
+// A goal realizing two own goals claims both and is drawn under them; one
+// naming an own goal that does not exist is a root of its own (P020).
+func TestOwnGoals(t *testing.T) {
+	d, _ := bp.Parse([]byte("# Plan\n\n" + goals("goal G1: x\ngoal G2: y\ngoal AC1: z\n  realizes G1\n  realizes G2\ngoal AC2: v\n  realizes G9\n")))
+	if got := states(GoalTree(d, nil)); got != "goal G1=claimed[goal AC1=unclaimed] goal G2=claimed[goal AC1=unclaimed] goal AC2=unclaimed" {
 		t.Errorf("tree %s", got)
 	}
 	for _, p := range d.Problems() {
-		if p.Rule == "P020" && p.Line != 11 {
-			t.Errorf("P020 at line %d, want the realizes line 11", p.Line)
+		if p.Rule == "P020" && p.Line != 10 {
+			t.Errorf("P020 at line %d, want the realizes line 10", p.Line)
 		}
 	}
 }

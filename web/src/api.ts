@@ -343,8 +343,8 @@ export interface TraceNode {
   change?: 'new' | 'modified' | 'removed'
   /** Invariants the step keeps true: an id, parent#<id> or <domain>#<id> (spec 6.15). */
   guards?: string[]
-  /** Acceptance criteria of the document the step demonstrates (spec 6.18). */
-  covers?: string[]
+  /** Goals of the document a step of the first lane realizes (spec 6.18). */
+  goals?: string[]
   line: number
 }
 
@@ -537,18 +537,13 @@ export interface Crumb {
   issue?: string
 }
 
-/** Goals are unclaimed or claimed; criteria carry no state (spec 6.18). */
+/** Goals are unclaimed or claimed (spec 6.18). */
 export type GoalState = 'unclaimed' | 'claimed'
 
-export interface GoalStep {
-  keyword: 'given' | 'when' | 'then'
-  text: string
-  line: number
-}
-
-/** A goal or an acceptance criterion in the goal tree, with what claims it. */
+/** A goal in the goal tree, with what claims it: goals, or trace steps of
+ * the first lane. */
 export interface GoalNode {
-  kind: 'goal' | 'criterion'
+  kind: 'goal' | 'step'
   id: string
   text: string
   state?: GoalState
@@ -559,8 +554,8 @@ export interface GoalNode {
   section?: string
   line?: number
   realizes?: string[]
-  steps?: GoalStep[]
-  covered_by?: { trace: number; node: string; section?: string }[]
+  /** The trace of a step. */
+  trace?: number
   claimants?: GoalNode[]
 }
 
@@ -575,7 +570,7 @@ export interface PlanView {
 /** A card or an item of the graph canvas (spec 6.18, 11.1; kalka graph). */
 export interface GraphNode {
   id: string
-  kind: 'domain' | 'plan' | 'goal' | 'criterion' | 'invariant' | 'term' | 'step'
+  kind: 'domain' | 'plan' | 'goal' | 'invariant' | 'term' | 'step'
   /** The card an item belongs to; absent for a card. */
   card?: string
   band?: 'domain' | 'plan'
@@ -618,7 +613,7 @@ export interface GraphNode {
 export interface GraphEdge {
   from: string
   to: string
-  kind: 'parent' | 'domain-parent' | 'pin' | 'realizes' | 'refines' | 'affects' | 'covers' | 'step-realizes' | 'guards'
+  kind: 'parent' | 'domain-parent' | 'pin' | 'realizes' | 'refines' | 'affects' | 'step-realizes' | 'guards'
   label?: string
   dashed?: boolean
   marker?: string

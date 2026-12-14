@@ -9,7 +9,7 @@ import (
 
 // The graph canvas (spec 6.18, 11.1): the lens drawn instead of printed.
 // Graph is what the canvas draws and kalka graph --json prints: the
-// documents of the lens as cards, their goals, criteria, invariants, terms
+// documents of the lens as cards, their goals, invariants, terms
 // and trace steps as items, the edges between them, and the states and
 // open items the rules already compute. Nothing here is new information;
 // nothing about layout is in it.
@@ -19,7 +19,6 @@ const (
 	GraphDomain    = "domain"    // a domain node
 	GraphPlan      = "plan"      // a plan node, leaf or not
 	GraphGoal      = "goal"      // items of a card …
-	GraphCriterion = "criterion" //
 	GraphInvariant = "invariant" //
 	GraphTerm      = "term"      //
 	GraphStep      = "step"      // … and a trace step
@@ -30,17 +29,15 @@ const (
 	EdgeParent       = "parent"        // plan tree: parent → child
 	EdgeDomainParent = "domain-parent" // domain tree: parent → subdomain, Label the pinned version
 	EdgePin          = "pin"           // kalka_domain: plan node → domain node
-	EdgeRealizes     = "realizes"      // criterion or child goal → the goal it realizes
+	EdgeRealizes     = "realizes"      // goal or first-lane step → the goal it realizes
 	EdgeRefines      = "refines"       // invariant → the ancestor term it narrows
 	EdgeAffects      = "affects"       // document → an invariant it touches
-	EdgeCovers       = "covers"        // trace step → criterion
 	EdgeStep         = "step-realizes" // trace step → the step a lane above it realizes
 	EdgeGuards       = "guards"        // trace step → invariant
 )
 
 // Markers on nodes and edges.
 const (
-	MarkUncovered    = "uncovered"    // a criterion no trace step covers
 	MarkUnguarded    = "unguarded"    // an invariant no step guards
 	MarkUnverified   = "unverified"   // an invariant with no verified-by
 	MarkParentNewer  = "parent-newer" // D030, on a domain-tree edge
@@ -51,7 +48,7 @@ const (
 	MarkDivergence   = "divergence:"  // prefix: a trace divergence, by class
 	MarkNotHere      = "not-here"     // a placeholder
 	MarkArchived     = "archived"     //
-	MarkGoalPrefix   = "state:"       // prefix: a goal or criterion state
+	MarkGoalPrefix   = "state:"       // prefix: a goal state
 	MarkDeviation    = "deviation"    // a deviation entry on the item
 	MarkUnseenPrefix = "new:"         // prefix: entries not seen yet (app only)
 )
@@ -147,7 +144,7 @@ type GraphEdge struct {
 type OpenItem struct {
 	Node string `json:"node"`
 	Card string `json:"card"`
-	// Kind is unclaimed, uncovered, unguarded, unverified or the class of
+	// Kind is unclaimed, unguarded, unverified or the class of
 	// a trace divergence.
 	Kind string `json:"kind"`
 	Text string `json:"text"`
@@ -503,7 +500,7 @@ func (b *graphBuilder) reviewOf(d *bp.Document, anchors map[string]bool) review 
 	return r
 }
 
-// items adds the goals, criteria, invariants, terms and trace steps of a
+// items adds the goals, invariants, terms and trace steps of a
 // document's card.
 func (b *graphBuilder) items(d *bp.Document) {
 	cardID := b.cards[d]
@@ -532,11 +529,7 @@ func (b *graphBuilder) items(d *bp.Document) {
 		walk(GoalTree(d, b.o.Docs))
 	}
 	for _, g := range d.Goals() {
-		n := GraphNode{ID: cardID + "/" + g.Kind + ":" + g.ID, Kind: g.Kind, Card: cardID, Item: g.ID, Text: g.Text, State: states[g.Kind+":"+g.ID], Anchor: anchor(g.Section, g.ID)}
-		if g.Kind == bp.KindCriterion && len(d.CoveredBy(g.ID)) == 0 {
-			n.Markers = append(n.Markers, MarkUncovered)
-		}
-		add = append(add, n)
+		add = append(add, GraphNode{ID: cardID + "/goal:" + g.ID, Kind: GraphGoal, Card: cardID, Item: g.ID, Text: g.Text, State: states[NodeGoal+":"+g.ID], Anchor: anchor(g.Section, g.ID)})
 	}
 	gaps := map[string][]string{}
 	if len(d.Invariants()) > 0 {
@@ -628,20 +621,23 @@ func (b *graphBuilder) links(d *bp.Document) {
 	if n := b.node(cardID); n == nil || n.Placeholder {
 		return
 	}
-	var parent *bp.Document
-	if up := b.up[d]; len(up) > 0 {
-		parent = up[0]
-	}
-	for _, g := range d.Goals() {
-		from := cardID + "/" + g.Kind + ":" + g.ID
-		for _, r := range g.Realizes {
-			ref, ok := bp.ParseInvRef(r)
-			switch {
-			case !ok:
-			case ref.Domain == "":
-				b.edge(GraphEdge{From: from, To: cardID + "/goal:" + ref.ID, Kind: EdgeRealizes})
-			case ref.IsParent() && parent != nil:
-				b.edge(GraphEdge{From: from, To: b.cards[parent] + "/goal:" + ref.ID, Kind: EdgeRealizes})
+	for _, c := range d.GoalClaims() {
+		from := cardID + "/goal:" + c.ID
+		if c.Step {
+			from = stepKey(cardID, c.Trace, c.ID)
+		}
+		ref, ok := bp.ParseInvRef(c.Ref)
+		switch {
+		case !ok:
+		case ref.Domain == "":
+			b.edge(GraphEdge{From: from, To: cardID + "/goal:" + ref.ID, Kind: EdgeRealizes})
+		case ref.IsParent():
+			// The nearest plan node above that has the goal.
+			for _, a := range b.up[d] {
+				if a.Goal(ref.ID) != nil {
+					b.edge(GraphEdge{From: from, To: b.cards[a] + "/goal:" + ref.ID, Kind: EdgeRealizes})
+					break
+				}
 			}
 		}
 	}
@@ -663,9 +659,6 @@ func (b *graphBuilder) links(d *bp.Document) {
 		}
 		for _, s := range t.Nodes {
 			from := stepKey(cardID, t.Index, s.ID)
-			for _, c := range s.Covers {
-				b.edge(GraphEdge{From: from, To: cardID + "/criterion:" + c, Kind: EdgeCovers})
-			}
 			for _, r := range s.Realizes {
 				b.edge(GraphEdge{From: from, To: stepKey(cardID, t.Index, r), Kind: EdgeStep})
 			}
@@ -739,12 +732,8 @@ func (b *graphBuilder) openItems(docs []*bp.Document) {
 			var add []OpenItem
 			switch n.Kind {
 			case GraphGoal:
-				if n.State == GoalUnclaimed {
-					add = append(add, OpenItem{Kind: "unclaimed", Text: "goal " + n.Item + " is unclaimed"})
-				}
-			case GraphCriterion:
-				if hasMarker(n.Markers, MarkUncovered) {
-					add = append(add, OpenItem{Kind: MarkUncovered, Text: "criterion " + n.Item + ": no trace step covers it"})
+				if n.State == GoalUnclaimed && GoalsExpected(d, b.o.Docs) {
+					add = append(add, OpenItem{Kind: "unclaimed", Text: "goal " + n.Item + ": nothing realizes it yet"})
 				}
 			case GraphInvariant:
 				for _, m := range []string{MarkUnguarded, MarkUnverified} {

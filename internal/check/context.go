@@ -127,18 +127,16 @@ type UnclaimedGoals struct {
 type GoalLevel struct {
 	Doc   ContextDoc    `json:"doc"`
 	Goals []ContextGoal `json:"goals"`
-	// LeftOut are the ids of its other goals and criteria.
+	// LeftOut are the ids of its other goals.
 	LeftOut []string `json:"left_out"`
 }
 
 // ContextGoal is a goal of the chain and what below realizes it.
 type ContextGoal struct {
-	Kind       string        `json:"kind"`
-	ID         string        `json:"id"`
-	Text       string        `json:"text"`
-	Realizes   []string      `json:"realizes,omitempty"`
-	RealizedBy []string      `json:"realized_by,omitempty"`
-	Steps      []bp.GoalStep `json:"steps,omitempty"`
+	ID         string   `json:"id"`
+	Text       string   `json:"text"`
+	Realizes   []string `json:"realizes,omitempty"`
+	RealizedBy []string `json:"realized_by,omitempty"`
 }
 
 // ContextInvariants are the invariants that bind the focus: the plan
@@ -338,15 +336,10 @@ func (x *ctx) notHere() {
 		return
 	}
 	// parent#<id> realized, affected or guarded that does not resolve.
-	parent := x.parent()
-	if parent != nil {
-		for _, g := range x.doc.Goals() {
-			for _, r := range g.Realizes {
-				if ref, ok := bp.ParseInvRef(r); ok && ref.IsParent() {
-					if pg := parent.Goal(ref.ID); pg == nil || pg.Kind != bp.KindGoal {
-						x.gap("%s, which %s realizes, is not a goal of %s", r, g.ID, x.docOf(parent).Ref())
-					}
-				}
+	if parent := x.parent(); parent != nil && l.Missing == "" && !l.Cycle {
+		for _, c := range x.doc.GoalClaims() {
+			if ref, ok := bp.ParseInvRef(c.Ref); ok && ref.IsParent() && GoalAbove(l.Plan, ref.ID) == nil {
+				x.gap("%s, which %s realizes, is not a goal of %s or a plan node above it", c.Ref, c.ID, x.docOf(parent).Ref())
 			}
 		}
 	}
@@ -393,13 +386,22 @@ func (x *ctx) goals() map[string][]string {
 		want[i] = map[string][]string{}
 	}
 	top := len(path) - 1
+	// above is the level parent#<id> resolves to from below level i.
+	above := func(i int, id string) int {
+		for k := i - 1; k >= 0; k-- {
+			if path[k].Goal(id) != nil {
+				return k
+			}
+		}
+		return -1
+	}
 	here := map[string][]string{}
-	for _, g := range x.doc.Goals() {
-		for _, r := range g.Realizes {
-			if ref, ok := bp.ParseInvRef(r); ok && ref.IsParent() {
-				if pg := path[top].Goal(ref.ID); pg != nil && pg.Kind == bp.KindGoal {
-					want[top][ref.ID] = append(want[top][ref.ID], g.ID+" realizes "+r)
-					here[ref.ID] = append(here[ref.ID], g.ID)
+	for _, c := range x.doc.GoalClaims() {
+		if ref, ok := bp.ParseInvRef(c.Ref); ok && ref.IsParent() {
+			if k := above(top+1, ref.ID); k >= 0 {
+				want[k][ref.ID] = append(want[k][ref.ID], c.ID+" realizes "+c.Ref)
+				if k == top {
+					here[ref.ID] = append(here[ref.ID], c.ID)
 				}
 			}
 		}
@@ -407,27 +409,44 @@ func (x *ctx) goals() map[string][]string {
 	for i := top; i >= 0; i-- {
 		d := path[i]
 		lv := GoalLevel{Doc: x.docOf(d), Goals: []ContextGoal{}, LeftOut: []string{}}
+		// A selected goal selects the goals it realizes: of its own
+		// document, until nothing is added, and parent#<id> above.
+		for grown := true; grown; {
+			grown = false
+			for _, g := range d.Goals() {
+				if _, ok := want[i][g.ID]; !ok && !x.full {
+					continue
+				}
+				for _, r := range g.Realizes {
+					ref, ok := bp.ParseInvRef(r)
+					if !ok {
+						continue
+					}
+					switch {
+					case ref.Domain == "" && d.Goal(ref.ID) != nil:
+						if _, had := want[i][ref.ID]; !had {
+							grown = true
+						}
+						if by := lv.Doc.Ref() + " " + g.ID + " realizes " + r; !slices.Contains(want[i][ref.ID], by) {
+							want[i][ref.ID] = append(want[i][ref.ID], by)
+						}
+					case ref.IsParent():
+						if k := above(i, ref.ID); k >= 0 {
+							if by := lv.Doc.Ref() + " " + g.ID + " realizes " + r; !slices.Contains(want[k][ref.ID], by) {
+								want[k][ref.ID] = append(want[k][ref.ID], by)
+							}
+						}
+					}
+				}
+			}
+		}
 		for _, g := range d.Goals() {
 			by, ok := want[i][g.ID]
 			if !ok && !x.full {
 				lv.LeftOut = append(lv.LeftOut, g.ID)
 				continue
 			}
-			cg := ContextGoal{Kind: g.Kind, ID: g.ID, Text: g.Text, Realizes: g.Realizes, RealizedBy: by}
-			if x.full {
-				cg.Steps = g.Steps
-			}
-			lv.Goals = append(lv.Goals, cg)
-			if i == 0 || !ok && !x.full {
-				continue
-			}
-			for _, r := range g.Realizes {
-				if ref, ok := bp.ParseInvRef(r); ok && ref.IsParent() {
-					if pg := path[i-1].Goal(ref.ID); pg != nil && pg.Kind == bp.KindGoal {
-						want[i-1][ref.ID] = append(want[i-1][ref.ID], lv.Doc.Ref()+" "+g.ID+" realizes "+r)
-					}
-				}
-			}
+			lv.Goals = append(lv.Goals, ContextGoal{ID: g.ID, Text: g.Text, Realizes: g.Realizes, RealizedBy: by})
 		}
 		x.c.Goals = append(x.c.Goals, lv)
 	}
@@ -463,12 +482,9 @@ func (x *ctx) claims(here map[string][]string) {
 		}
 		grp := ClaimGroup{Of: x.c.Focus.ContextDoc, Goals: []GoalClaims{}, Looked: looked}
 		for _, g := range x.doc.Goals() {
-			if g.Kind != bp.KindGoal {
-				continue
-			}
 			var own []string
-			for _, c := range x.doc.Goals() {
-				if c.Kind == bp.KindCriterion && slices.Contains(c.Realizes, g.ID) {
+			for _, c := range x.doc.GoalClaims() {
+				if c.Ref == g.ID {
 					own = append(own, c.ID)
 				}
 			}
@@ -501,8 +517,8 @@ func (x *ctx) goalClaims(grp *ClaimGroup, name, id string, here []string, kids [
 	gc := GoalClaims{Goal: name, Here: here, Also: []Claim{}}
 	for _, k := range kids {
 		var items []string
-		for _, c := range k.Goals() {
-			if slices.Contains(c.Realizes, bp.ParentRef+"#"+id) {
+		for _, c := range k.GoalClaims() {
+			if c.Ref == bp.ParentRef+"#"+id && !slices.Contains(items, c.ID) {
 				items = append(items, c.ID)
 			}
 		}
@@ -533,7 +549,7 @@ func (x *ctx) unclaimed() {
 	default:
 		u.Of, u.LookedFor = x.docOf(parent).Ref(), true
 		for _, n := range GoalTree(parent, x.o.Docs) {
-			if n.Kind == bp.KindGoal && n.State == GoalUnclaimed {
+			if n.State == GoalUnclaimed {
 				u.Goals = append(u.Goals, bp.ParentRef+"#"+n.ID)
 			}
 		}
@@ -697,9 +713,6 @@ func (x *ctx) terms() {
 	for _, lv := range x.c.Goals {
 		for _, g := range lv.Goals {
 			match(g.Text)
-			for _, s := range g.Steps {
-				match(s.Text)
-			}
 		}
 	}
 	for _, l := range x.c.Invariants.Plan {
@@ -847,7 +860,7 @@ func (c AgentContext) Markdown() string {
 			if len(gc.Here) > 0 {
 				who := "this document"
 				if !g.Parent {
-					who = "its own criteria"
+					who = "its own goals and steps"
 				}
 				parts = append(parts, fmt.Sprintf("claimed by %s (%s)", who, strings.Join(gc.Here, ", ")))
 			}
@@ -899,7 +912,7 @@ func (c AgentContext) Markdown() string {
 			}
 			fmt.Fprintf(&b, "### %s (%s)\n\n%s.\n\n", l.Doc.Name(), rel, capital(l.Doc.Currency()))
 			for _, g := range l.Goals {
-				fmt.Fprintf(&b, "- %s %s: %s", g.Kind, g.ID, g.Text)
+				fmt.Fprintf(&b, "- goal %s: %s", g.ID, g.Text)
 				var rs []string
 				for _, r := range g.Realizes {
 					rs = append(rs, "realizes "+r)
@@ -909,9 +922,6 @@ func (c AgentContext) Markdown() string {
 					fmt.Fprintf(&b, " (%s)", strings.Join(rs, "; "))
 				}
 				b.WriteString("\n")
-				for _, s := range g.Steps {
-					fmt.Fprintf(&b, "  - %s %s\n", s.Keyword, s.Text)
-				}
 			}
 			if len(l.LeftOut) > 0 {
 				fmt.Fprintf(&b, "- Left out: %s.\n", strings.Join(l.LeftOut, ", "))

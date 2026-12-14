@@ -16,7 +16,6 @@ import { attestedText } from './scope'
 import { TransferDialog } from './Transfer'
 import { archiveRole } from './Issue'
 import { ApprovalBadge, ApproveDialog, approveRole, approveVersion } from './approval'
-import { ownNodes } from './Goals'
 import { Foundings, ProposeDialog, Proposals } from './Proposals'
 import { KeyEditsNote, PropertiesDialog, TrackDialog, canEditProperties, untracked } from './Properties'
 import { docHref, plural, warningOf } from './util'
@@ -333,14 +332,12 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
 function planLine(doc: Doc): string {
   const p = doc.plan!
   const goals = p.goals.filter((g) => g.kind === 'goal')
-  const criteria = ownNodes(doc).filter((g) => g.kind === 'criterion')
   const parts: string[] = []
   if (goals.length > 0) {
     const n = (s: string) => goals.filter((g) => g.state === s).length
     const by = ['unclaimed', 'claimed'].filter((s) => n(s) > 0).map((s) => `${n(s)} ${s}`)
     parts.push(`${plural(goals.length, 'goal')}: ${by.join(', ')}`)
   }
-  if (criteria.length > 0) parts.push(plural(criteria.length, 'acceptance criterion', 'acceptance criteria'))
   if (p.children.length > 0) parts.push(plural(p.children.length, 'child', 'children'))
   return parts.join(' · ') || 'Part of a plan.'
 }

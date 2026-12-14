@@ -9,7 +9,7 @@ import { api, type Doc, type Graph, type GraphNode, type GoalState, type IssueVi
 import { ApprovalBadge } from './approval'
 import { STATUS_LABEL } from './groups'
 import { StateBadge } from './Goals'
-import { CARD_W, criteriaLeadingTo, emptyExpansion, layoutGraph, type CardBox, type Expansion, type ItemBox } from './graphLayout'
+import { CARD_W, emptyExpansion, goalsLeadingTo, layoutGraph, type CardBox, type Expansion, type ItemBox } from './graphLayout'
 import { badgeText } from './Trace'
 import { atHref, docHref, graphHref, localTime, plural, traceHref } from './util'
 
@@ -48,7 +48,6 @@ function stepTrace(g: Graph, n: GraphNode): Trace {
 }
 
 const MARKER_WORDS: Record<string, string> = {
-  uncovered: 'no trace step covers it',
   unguarded: 'no trace step guards it',
   unverified: 'nothing says how it is verified',
   deviation: 'a deviation',
@@ -99,7 +98,7 @@ function cardHref(n: GraphNode): string {
 function itemHref(card: GraphNode | undefined, n: GraphNode): { href: string; label: string } | null {
   if (!card?.rel) return null
   if (n.kind === 'step' && n.trace) return { href: traceHref(card.rel, n.trace - 1) + '?node=' + encodeURIComponent(n.item ?? ''), label: 'Open in Trace' }
-  const at = n.kind === 'goal' || n.kind === 'criterion' ? 'goal-' + n.item : n.kind === 'invariant' ? invElementId(n.item ?? '') : ''
+  const at = n.kind === 'goal' ? 'goal-' + n.item : n.kind === 'invariant' ? invElementId(n.item ?? '') : ''
   const version = card.kept ? card.version : undefined
   return { href: at ? atHref(card.rel, at, version) : docHref(card.rel, version), label: 'Open in Document' }
 }
@@ -182,7 +181,7 @@ function Card({
       )}
       {c.expanded && c.otherSteps > 0 && (
         <button type="button" className="link small gother" style={{ top: c.otherY }} aria-expanded={exp.steps.includes(n.id)} onClick={() => onExpand({ ...exp, steps: toggle(exp.steps, n.id) })}>
-          {exp.steps.includes(n.id) ? 'Hide' : 'Show'} {plural(c.otherSteps, 'step')} under no criterion
+          {exp.steps.includes(n.id) ? 'Hide' : 'Show'} {plural(c.otherSteps, 'step')} under no goal
         </button>
       )}
     </div>
@@ -203,19 +202,20 @@ function Item({
   onExpand: (e: Expansion) => void
 }) {
   const n = it.node
-  const criterion = n.kind === 'criterion'
-  const open = criterion && exp.criteria.includes(n.id)
+  // A goal a trace step realizes opens into those steps.
+  const goal = !!it.opens
+  const open = goal && exp.goals.includes(n.id)
   return (
     <button
       type="button"
       id={domId(n.id)}
       className={'gitem kind-' + n.kind + (loud(n) || n.state === 'unclaimed' ? ' attention' : '') + (selected === n.id ? ' selected' : '')}
       style={{ top: it.y, left: it.x, width: it.w, height: it.h }}
-      aria-expanded={criterion ? open : undefined}
+      aria-expanded={goal ? open : undefined}
       title={n.text}
       onClick={() => {
         onSelect(n.id)
-        if (criterion) onExpand({ ...exp, criteria: toggle(exp.criteria, n.id) })
+        if (goal) onExpand({ ...exp, goals: toggle(exp.goals, n.id) })
       }}
     >
       <span className="mono b">{n.kind === 'term' ? '' : n.item}</span>
@@ -302,7 +302,7 @@ function Detail({ g, doc, id, onFocus }: { g: Graph; doc: Doc; id: string; onFoc
         {n.kind === 'term' ? n.item : n.text}
       </h3>
       {n.kind === 'term' && <p>{n.text}</p>}
-      {(n.kind === 'goal' || n.kind === 'criterion') && n.state && (
+      {n.kind === 'goal' && n.state && (
         <div>
           <StateBadge state={n.state as GoalState} />
         </div>
@@ -370,7 +370,7 @@ function OpenList({ g, onReveal }: { g: Graph; onReveal: (o: OpenItem) => void }
 }
 
 function wireClass(kind: string, dashed?: boolean, marker?: string): string {
-  const base = kind === 'parent' || kind === 'domain-parent' || kind === 'pin' ? 'gw-struct' : kind === 'realizes' || kind === 'covers' || kind === 'step-realizes' ? 'gw-realizes' : 'gw-link'
+  const base = kind === 'parent' || kind === 'domain-parent' || kind === 'pin' ? 'gw-struct' : kind === 'realizes' || kind === 'step-realizes' ? 'gw-realizes' : 'gw-link'
   return [base, 'gw-' + kind, dashed && 'gw-dashed', marker && 'gw-' + marker].filter(Boolean).join(' ')
 }
 
@@ -429,8 +429,8 @@ export function GraphPage({ doc }: { doc: Doc }) {
     const n = g.nodes.find((x) => x.id === o.node)
     const next = { ...exp, cards: exp.cards.includes(o.card) ? exp.cards : [...exp.cards, o.card] }
     if (n?.kind === 'step') {
-      const crit = criteriaLeadingTo(g, n.id)
-      if (crit.length > 0) next.criteria = exp.criteria.includes(crit[0]) ? exp.criteria : [...exp.criteria, crit[0]]
+      const goals = goalsLeadingTo(g, n.id)
+      if (goals.length > 0) next.goals = exp.goals.includes(goals[0]) ? exp.goals : [...exp.goals, goals[0]]
       else if (!next.steps.includes(o.card)) next.steps = [...next.steps, o.card]
     }
     update(next)
@@ -451,7 +451,7 @@ export function GraphPage({ doc }: { doc: Doc }) {
             <div className="muted small">
               {g.alone
                 ? 'This document is not part of a graph: it has no parent, no domain, no goals and no children.'
-                : 'The plan and domain paths of this document and its children. Select a card to open it; a criterion opens the trace steps that cover it.'}
+                : 'The plan and domain paths of this document and its children. Select a card to open it; a goal opens the trace steps that realize it.'}
             </div>
           </div>
           <div className="legend">
@@ -459,7 +459,7 @@ export function GraphPage({ doc }: { doc: Doc }) {
               <span className="legend-line struct" /> tree and pins
             </span>
             <span>
-              <span className="legend-line realizes" /> realizes and covers
+              <span className="legend-line realizes" /> realizes
             </span>
             <span>
               <span className="legend-line link" /> affects, guards, refines

@@ -19,7 +19,7 @@ import (
 func TestApprovalInGraphAndContext(t *testing.T) {
 	dir := t.TempDir()
 	planDoc(t, dir, "epic.md", epicID, "", "kalka_owner: ewa@example.org\nkalka_team: parcels\n", "Holds", goals(epicGoals))
-	planDoc(t, dir, "leaf.md", leafID, epicID, "kalka_owner: ewa@example.org\nkalka_team: parcels\n", "Hold record", goals(criterion))
+	planDoc(t, dir, "leaf.md", leafID, epicID, "kalka_owner: ewa@example.org\nkalka_team: parcels\n", "Hold record", goals(leafGoal))
 	// Release and approve the epic, as its owner.
 	seed := sha256.Sum256([]byte("ewa"))
 	key := ed25519.NewKeyFromSeed(seed[:])

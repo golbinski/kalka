@@ -1,6 +1,6 @@
 ---
 name: kalka-blueprint
-description: How to write a blueprint (a Markdown implementation plan reviewed with kalka) that agents can act on safely, in the kalka language v2, with plan nodes, goals, acceptance criteria and domain trees. Use when writing, extending or implementing a blueprint or a plan node, or when recording where an implementation departed from one.
+description: How to write a blueprint (a Markdown implementation plan reviewed with kalka) that agents can act on safely, in the kalka language v2, with plan nodes, goals and domain trees. Use when writing, extending or implementing a blueprint or a plan node, or when recording where an implementation departed from one.
 kalka_reference: kalka-blueprint@v2
 ---
 
@@ -27,7 +27,7 @@ kalka then shows soft hints, such as "no verification plan" (rules `H001` to `H0
 - **Leave unknown frontmatter alone.** Keys you do not understand belong to someone's pipeline.
 - **Stay inside the scope.** Work that does not fit becomes a seed, not a larger change (see "When to split off a seed").
 - **Do not "clean up" critical sections.** They look wrong on purpose. Read their reasoning first and ask a human.
-- **Ids are permanent.** Comments attach to the ids of steps, invariants, goals and criteria; keep them when you change a block.
+- **Ids are permanent.** Comments attach to the ids of steps, invariants and goals; keep them when you change a block.
 - **Start from the context.** `kalka context <file>` prints what the document's work needs: the parent goals it realizes and the goals above them, every invariant that binds it, the domain terms it uses, how current each document is, and what is missing ("not here", who else claims a goal, which goals nothing claims). It leaves out the document's own text: read the document itself. Terms and other goals it left out are named on one line.
 - **Ask, do not guess.** For a term the context names but does not define, run `kalka context <file> --term <name>`; `--full` prints everything on the paths. A gap the context names ("not here", "not looked for") is a gap: do not fill it with an assumption.
 - **When the code and the context disagree,** do not quietly follow either. Domain terms and invariants are binding at the pinned versions; an approved blueprint describes the intended change as of its approval, and the code may have moved since. Record a deviation (`kalka comment <file> --kind deviation --anchor <slug> -m "<what differs>"`) or ask a human.
@@ -113,9 +113,9 @@ kalka comment plan.md --anchor scope --kind deviation \
 
 *Why agents benefit:* the plan stays the agreed reference, and the log says what changed and why. The next agent, or the reviewer, sees both, instead of a plan silently rewritten to match the code.
 
-## Plan nodes, goals and acceptance criteria
+## Plan nodes and goals
 
-Plans can form a tree. A *plan node* (an epic, say) holds goals and invariants; the blueprints below it hold acceptance criteria and are what gets implemented. kalka has no level names: one edge, `kalka_parent`, any depth. All of it is optional, and a single blueprint may hold goals, criteria, invariants and a trace together.
+Plans can form a tree. A *plan node* (an epic, say) holds goals and invariants; the blueprints below it hold goals of their own and are what gets implemented. kalka has no level names: one edge, `kalka_parent`, any depth, and one kind of goal at every level. All of it is optional, and a single blueprint may hold goals, invariants and a trace together.
 
 A child names its parent by the parent's `kalka_id`:
 
@@ -123,7 +123,7 @@ A child names its parent by the parent's `kalka_id`:
 kalka_parent: 8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11
 ```
 
-In the text the parent is always `parent`: `parent#G1` is goal G1 of the parent plan node, `parent#E1` its invariant E1.
+In the text a plan node above is always `parent`: `parent#G1` is goal G1 of the nearest plan node above that has one, the parent first, `parent#E1` its invariant E1.
 
 A plan node declares its goals in the domain's business language:
 
@@ -134,26 +134,23 @@ goal G2: A held copy is not lent to anyone else
 ```
 ````
 
-A leaf holds acceptance criteria in the same block. Each realizes a goal of its direct parent, and says given, when and then, one line each, in that order; repeat a keyword instead of writing `and`:
+A story holds goals in the same block, each naming the goal it serves with `realizes`. At the bottom, each concrete case is a goal of its own, said as the outcome that is true when it is done; leave the steps (given, when, then) to the test:
 
 ````markdown
 ```goals
-criterion AC1: The queue head is notified exactly once
+goal AC1: When a copy whose title has two open reservations is returned,
+    the queue head gets one email and the second member gets nothing
   realizes parent#G1
-  given a copy whose title has two open reservations
-  when the copy is returned
-  then the queue head gets one email
-  then the second member gets nothing
 ```
 ````
 
-- A goal at a middle level realizes a goal of its own parent: `goal G4: …` with `realizes parent#G1`. It may name several goals of the same parent.
-- A goal's state is computed, never written: *unclaimed* (nothing realizes it) or *claimed*. Criteria carry no state: kalka does not record whether anything is implemented; the tracker, git and CI do.
+- A goal realizes a goal of its own document (`realizes G1`) or of a plan node above (`realizes parent#G1`). It may name several.
+- A goal's state is computed, never written: *claimed* (a goal or a trace step realizes it) or *unclaimed*. kalka does not record whether anything is implemented; the tracker, git and CI do.
 - A team document also has an approval state, computed from its review log: *draft*, *approved vN* or *changed since approved vN*. The owner approves with `kalka approve <file>`; never write it by hand. `kalka context` names each level's state: it says where the review stands, not whether the work is done.
-- An unclaimed goal is a warning (`P030`), on a draft or an approved document alike. Warnings never block: a deliberate gap is fine, the line just shows it.
-- In a trace, a business step names the criterion it demonstrates with `covers AC1`. One chain then runs from the epic's goal through the criterion and the business steps to code with a `ref`.
+- An unclaimed goal is a warning (`P030`) where something is meant to realize it: the document has documents below it, or a trace. Warnings never block: a deliberate gap is fine, the line just shows it.
+- In a trace, a step of the first lane names the goal it reaches with `realizes AC1`. One chain then runs from the epic's goal through the goals below it and the steps to code with a `ref`.
 
-*Why agents benefit:* the goals above a blueprint say why it exists and what it must not break, and the criteria say when it is done. An agent that reads `kalka context` before starting works toward the epic's goals instead of only the words of one story, sees which sibling story already claims a goal, and a reviewer sees at once which goal nothing serves yet.
+*Why agents benefit:* the goals above a blueprint say why it exists and what it must not break, and its own goals say when it is done. An agent that reads `kalka context` before starting works toward the epic's goals instead of only the words of one story, sees which sibling story already claims a goal, and a reviewer sees at once which goal nothing serves yet.
 
 ## The kalka language
 
@@ -162,9 +159,9 @@ Every typed block is written in one line-oriented language, readable as plain te
 - A header line starts in column 0: an item `<keyword> <name>: <text>` (`step B1: A member returns a copy`), or a section `<keyword> <text>` (`lane business`).
 - An attribute line is indented by exactly two spaces: `<keyword> <value>`. There is no third level.
 - One line is one value. A list is a repeated keyword (`alias patron`, then `alias reader`). There is no line continuation and no `and`.
-- Keywords are lower case, singular and whole words (`criterion`, `verified-by`), and come only at the start of a line. Never put a colon after a keyword: `why because`, not `why: because`.
+- Keywords are lower case, singular and whole words (`goal`, `verified-by`), and come only at the start of a line. Never put a colon after a keyword: `why because`, not `why: because`.
 - Free text may hold commas, colons and quotes; nothing needs escaping or quoting.
-- Ids (`invariant`, `goal`, `criterion`, `step`) start with a letter and use letters, digits, `-` and `_`, at most 32 characters. A `term` name may hold spaces and ends at the first `: `.
+- Ids (`invariant`, `goal`, `step`) start with a letter and use letters, digits, `-` and `_`, at most 32 characters. A `term` name may hold spaces and ends at the first `: `.
 - References: `<id>` within the document, `parent#<id>` for the parent plan node, `<domain>#<id>` for a domain node (`library.reservations#R1`).
 - No tabs and no comments: say it in the prose around the block. A keyword of your own starts with `x-` and is ignored.
 - Do not drift into familiar formats: no `Scenario:` or `Given` (Gherkin), no `- id:` or `lanes:` (YAML). `kalka check` reports them with the v2 form to write (`S010`).
@@ -194,7 +191,7 @@ lane business
 step B1: A member returns a copy at the desk
   next B2
 step B2: The queue head is told the copy waits for them
-  covers AC1
+  realizes AC1
 
 lane code
 
@@ -212,7 +209,7 @@ step C2: Send the hold email
 
 - Fence the block as `trace`.
 - A `lane <name>` line opens each lane, most abstract first; the steps of a lane follow it, in the order things happen.
-- `step <id>: <text>` is one step; its attributes are indented below it: `next`, `back`, `realizes`, `covers`, `ref`, `guards`, `why`, `change`. Do not invent other keywords; one of your own must start with `x-`.
+- `step <id>: <text>` is one step; its attributes are indented below it: `next`, `back`, `realizes`, `ref`, `guards`, `why`, `change`. Do not invent other keywords; one of your own must start with `x-`.
 
 **Content**
 
@@ -230,7 +227,7 @@ step C2: Send the hold email
 
 - A loop or retry is a `back` on the step where the flow returns, with a label saying when: `back C1: while pages remain`. `next` must never lead back to an earlier step.
 - `realizes` names steps in lanes above. In three lanes, link each step to the lane directly above where you can; do not also link it to the top lane.
-- `covers` names an acceptance criterion of the document that a business step demonstrates.
+- A step of the top lane that reaches a goal of the document names it with `realizes`.
 - A step that keeps an invariant true names it with `guards`: the document's own by id, the parent plan node's as `parent#<id>`, a domain's as `<domain>#<id>`. Put it on the step where the property is enforced, in the lowest lane that shows it.
 - When the trace describes a plan, mark what the plan does: `change new`, `change modified` or `change removed`. Leave unchanged steps unmarked. Keep removed steps in the flow where they are today.
 - Aim for 20 steps or fewer in a block; 40 is the limit. For a larger process, put an overview block under one heading and one block per phase under its own heading, and repeat the last step of a phase as the first step of the next.
@@ -372,13 +369,13 @@ The exit code is 0 when there is nothing to fix, 1 for errors, 2 for warnings on
 | `S007` | error | **Empty value.** A keyword has no value after it, or a label after `: ` is empty. |
 | `S008` | error | **Keyword on the wrong level.** An attribute keyword starts a line in column 0, or a header keyword is indented. |
 | `S009` | error | **Reference with spaces.** A keyword of type reference has a value with spaces, or several references on one line. |
-| `S010` | error | **Familiar format instead of the kalka language.** The block drifts into a familiar format: Gherkin (`Given`, `Scenario:`, `And`) or YAML (`- id:`, `lanes:`). The message, and where it can a fix, shows the form to write. |
+| `S010` | error | **Familiar format instead of the kalka language.** The block drifts into a familiar format: Gherkin (`Scenario:`, `Given`, `When`, `Then`, `And`) or YAML (`- id:`, `lanes:`). The message, and where it can a fix, shows the form to write. A scenario is said as a goal, the outcome that is true when it is done, and its steps are left to the test. |
 | `S011` | error | **Comment in a block.** A line of a typed block starts with `#` or `//`. |
 | `S012` | warning | **Word after the block kind.** The fence names the block and something more, such as a version. The block is read all the same; the fix removes the word. |
 | `S020` | warning | **Unknown keyword.** A line starts with a word that is not a keyword of the block and does not start with `x-`; the line, and for a header its attributes, is ignored. The message names the nearest keyword. |
 | `S021` | error | **Keyword written twice.** A keyword that takes one value (`why`, `ref`, `change`) appears twice under one item; the second is ignored. |
 | `S022` | error | **Value not one of the allowed words.** A trace step's `change` is not `new`, `modified` or `removed`. |
-| `S030` | error | **Not an id.** The name of an invariant, goal, criterion or step is not an id: a letter, then letters, digits, `-` and `_`, at most 32 characters. An invariant in a `for` block may instead be named by the domain item it changes, `library.loans#L3`. |
+| `S030` | error | **Not an id.** The name of an invariant, goal or step is not an id: a letter, then letters, digits, `-` and `_`, at most 32 characters. An invariant in a `for` block may instead be named by the domain item it changes, `library.loans#L3`. |
 | `S031` | error | **Empty block.** A typed block has no items. |
 | `S032` | error | **for misplaced.** `for` is not the first line of its block, or a block has two; the line is ignored. |
 | `S033` | error | **Name used twice.** Two items of the document have one name: goals, invariants, trace steps and terms share one set of names, so a reference names one thing. A term clashes with an id regardless of case. Two steps of one trace block are T031. |
@@ -442,19 +439,17 @@ The exit code is 0 when there is nothing to fix, 1 for errors, 2 for warnings on
 
 | Rule | Severity | What it means |
 |---|---|---|
-| `P002` | error | **Criterion steps out of order.** A criterion's `given`, `when` and `then` lines are not in that order. |
-| `P003` | warning | **Criterion without then.** A criterion has no `then` line. |
-| `P004` | error | **realizes is not parent#<id>.** A goal's `realizes` does not name a goal of the parent plan node as `parent#<id>`, or a criterion's names neither that nor a goal of its own document. |
+| `P004` | error | **realizes names something other than a goal.** A goal's `realizes` names neither a goal of its own document (`G1`) nor one of a plan node above (`parent#G1`). |
+| `P005` | error | **Goals realize each other in a circle.** Following the `realizes` of a document's own goals leads back to the goal it started from. |
 | `P010` | error | **Parent plan node not found.** `kalka_parent:` names a document that is not here, or a plan node further up names one that is not. |
 | `P011` | info | **Plan graph not checked.** Only the files checked were read, with no folder to look plan nodes up in, and a parent, an ancestor or the children the rules need are not among them, so those rules were not run. |
 | `P012` | error | **Parent cycle.** Following `kalka_parent:` from the document leads back to it. |
 | `P013` | error | **Story names domains.** `kalka_parent:` names a parent plan node and domain pins too. A story takes its epic's domains and names none of its own; the pins are ignored. |
 | `P014` | error | **Two parent plan nodes.** `kalka_parent:` names more than one plan node; only the first is followed. |
-| `P020` | error | **realizes names no such goal.** `realizes parent#<id>` names no goal of the direct parent (a goal of a node further up is named through the levels between), or a criterion's `realizes <id>` names no goal of its own document. The parent must be here. |
+| `P020` | error | **realizes names no such goal.** `realizes <id>`, on a goal or a step of the first lane of a trace, names no goal of its own document; or `realizes parent#<id>` names a goal no plan node above has. `parent#<id>` names the nearest plan node above with that goal; the parent must be here. |
 | `P021` | error | **parent# with no parent.** The document writes `parent#<id>` and has no `kalka_parent:`. |
-| `P022` | error | **covers names no such criterion.** A trace step's `covers` names an id that is not a criterion of the document. |
 | `P023` | error | **Inherited invariant redefined.** The document defines an invariant with the id of one it inherits from a plan node above it. |
-| `P030` | warning | **Goal unclaimed.** No child goal and no criterion names the goal with `realizes`. It is reported the same whether the document is a draft or approved. |
+| `P030` | warning | **Goal unclaimed.** Nothing realizes the goal, where something is meant to: the document has documents below it whose goals or steps could name it, or a trace whose first lane could. A document with neither is the acceptance level, and its goals get no warning. Reported the same whether the document is a draft or approved. |
 
 #### Domain tree (D)
 
@@ -524,14 +519,11 @@ kalka_issue: jira:DEV-123
 
 ## Context
 ## Scope
-## Acceptance criteria
+## Goals
 
 ```goals
-criterion AC1: …
+goal AC1: …
   realizes parent#G1
-  given …
-  when …
-  then …
 ```
 
 ## Plan

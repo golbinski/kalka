@@ -2,8 +2,8 @@
 // expansion state every time, never saved. The same input gives the same
 // picture. Two bands: the domain tree on the left, the plan tree to its
 // right, each a layered tree with the root at the top. An expanded card
-// lists its items; an expanded criterion shows, beside the card, the trace
-// steps that cover it and the steps that realize those, down to the code
+// lists its items; an expanded goal shows, beside the card, the trace
+// steps that realize it and the steps that realize those, down to the code
 // lane.
 import type { Graph, GraphEdge, GraphNode } from './api'
 
@@ -20,16 +20,16 @@ export const STEP_GAP = 14
 /** An expanded level shows this many nodes, then "+N more". */
 export const MORE_LIMIT = 40
 
-/** What is open: cards at level 2, criteria at level 3, the steps of a
- * card not under any criterion, and cards showing all their items. */
+/** What is open: cards at level 2, goals at level 3, the steps of a
+ * card not under any goal, and cards showing all their items. */
 export interface Expansion {
   cards: string[]
-  criteria: string[]
+  goals: string[]
   steps: string[]
   more: string[]
 }
 
-export const emptyExpansion = (): Expansion => ({ cards: [], criteria: [], steps: [], more: [] })
+export const emptyExpansion = (): Expansion => ({ cards: [], goals: [], steps: [], more: [] })
 
 export interface Box {
   id: string
@@ -41,10 +41,12 @@ export interface Box {
 
 export interface ItemBox extends Box {
   node: GraphNode
+  /** A goal some trace step realizes: it opens into those steps. */
+  opens?: boolean
 }
 
 export interface StepGroup {
-  /** The criterion the steps are under; '' for the other steps. */
+  /** The goal the steps are under; '' for the other steps. */
   under: string
   label: string
   y: number
@@ -62,7 +64,7 @@ export interface CardBox extends Box {
   more: number
   steps: ItemBox[]
   groups: StepGroup[]
-  /** Steps of the card under no criterion, offered as "Other steps", and
+  /** Steps of the card under no goal, offered apart, and
    * where that row is. */
   otherSteps: number
   otherY: number
@@ -89,21 +91,21 @@ export interface Layout {
 
 const has = (xs: string[], x: string) => xs.includes(x)
 
-/** The items a card lists at level 2: goals, criteria and invariants of a
+/** The items a card lists at level 2: goals and invariants of a
  * plan node; terms and invariants of a domain node. */
 export function cardItems(g: Graph, card: GraphNode): GraphNode[] {
-  const kinds = card.kind === 'domain' ? ['term', 'invariant'] : ['goal', 'criterion', 'invariant']
+  const kinds = card.kind === 'domain' ? ['term', 'invariant'] : ['goal', 'invariant']
   const items = g.nodes.filter((n) => n.card === card.id && kinds.includes(n.kind))
   // Terms after invariants read as the domain's vocabulary closing the card.
   return [...items.filter((n) => n.kind !== 'term'), ...items.filter((n) => n.kind === 'term')]
 }
 
-/** stepsUnder are the steps a criterion opens: those that cover it, then
- * those that realize them, lane by lane, down to the code. */
-export function stepsUnder(g: Graph, criterion: string): GraphNode[] {
+/** stepsUnder are the steps a goal opens: the first-lane steps that
+ * realize it, then those that realize them, lane by lane, down to the code. */
+export function stepsUnder(g: Graph, goal: string): GraphNode[] {
   const byId = new Map(g.nodes.map((n) => [n.id, n]))
   const out: string[] = []
-  let frontier = g.edges.filter((e) => e.kind === 'covers' && e.to === criterion).map((e) => e.from)
+  let frontier = g.edges.filter((e) => e.kind === 'realizes' && e.to === goal && byId.get(e.from)?.kind === 'step').map((e) => e.from)
   while (frontier.length > 0) {
     const next: string[] = []
     for (const id of frontier) {
@@ -121,9 +123,9 @@ export function stepsUnder(g: Graph, criterion: string): GraphNode[] {
     .sort((a, b) => rank(a) - rank(b) || order.get(a.id)! - order.get(b.id)!)
 }
 
-/** criteriaLeadingTo are the criteria whose steps include step. */
-export function criteriaLeadingTo(g: Graph, step: string): string[] {
-  return g.nodes.filter((n) => n.kind === 'criterion' && stepsUnder(g, n.id).some((s) => s.id === step)).map((n) => n.id)
+/** goalsLeadingTo are the goals whose steps include step. */
+export function goalsLeadingTo(g: Graph, step: string): string[] {
+  return g.nodes.filter((n) => n.kind === 'goal' && stepsUnder(g, n.id).some((s) => s.id === step)).map((n) => n.id)
 }
 
 function placeSteps(steps: GraphNode[], x0: number, y0: number, placed: Map<string, ItemBox>): { boxes: ItemBox[]; h: number; w: number } {
@@ -157,12 +159,12 @@ function cardBox(g: Graph, n: GraphNode, exp: Expansion): CardBox {
   }
   let y = HEAD_H
   for (const it of all) {
-    c.items.push({ id: it.id, node: it, x: PAD, y, w: CARD_W - 2 * PAD, h: ITEM_H - 4 })
+    c.items.push({ id: it.id, node: it, x: PAD, y, w: CARD_W - 2 * PAD, h: ITEM_H - 4, opens: it.kind === 'goal' && stepsUnder(g, it.id).length > 0 })
     y += ITEM_H
   }
   if (c.more > 0) y += ITEM_H
   const stepsOf = g.nodes.filter((s) => s.card === n.id && s.kind === 'step')
-  const rest = stepsOf.filter((s) => !g.nodes.some((cr) => cr.card === n.id && cr.kind === 'criterion' && stepsUnder(g, cr.id).some((x) => x.id === s.id)))
+  const rest = stepsOf.filter((s) => !g.nodes.some((cr) => cr.card === n.id && cr.kind === 'goal' && stepsUnder(g, cr.id).some((x) => x.id === s.id)))
   c.otherSteps = rest.length
   if (rest.length > 0) {
     c.otherY = y
@@ -177,14 +179,14 @@ function cardBox(g: Graph, n: GraphNode, exp: Expansion): CardBox {
   let width = 0
   let shown = 0
   for (const it of c.items) {
-    if (it.node.kind !== 'criterion' || !has(exp.criteria, it.id)) continue
+    if (!it.opens || !has(exp.goals, it.id)) continue
     const top = Math.max(sy, it.y)
     const steps = stepsUnder(g, it.id)
     const r = placeSteps(steps.slice(0, MORE_LIMIT - shown), sx, top + 20, placed)
     shown += r.boxes.length
     c.steps.push(...r.boxes)
     const h = 20 + Math.max(r.h, STEP_H)
-    c.groups.push({ under: it.id, label: steps.length > 0 ? `${it.node.item}: covered by` : `${it.node.item}: no trace step covers it`, y: top, h })
+    c.groups.push({ under: it.id, label: steps.length > 0 ? `${it.node.item}: realized by` : `${it.node.item}: no trace step realizes it`, y: top, h })
     sy = top + h + STEP_GAP
     width = Math.max(width, r.w)
   }
@@ -192,7 +194,7 @@ function cardBox(g: Graph, n: GraphNode, exp: Expansion): CardBox {
     const r = placeSteps(rest.slice(0, Math.max(0, MORE_LIMIT - shown)), sx, sy + 20, placed)
     c.steps.push(...r.boxes)
     const h = 20 + Math.max(r.h, STEP_H)
-    c.groups.push({ under: '', label: 'Steps under no criterion', y: sy, h })
+    c.groups.push({ under: '', label: 'Steps under no goal', y: sy, h })
     sy += h + STEP_GAP
     width = Math.max(width, r.w)
   }

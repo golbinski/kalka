@@ -9,8 +9,8 @@ import (
 )
 
 // The plan graph (spec 6.18): a document names its parent plan node with
-// kalka_parent; goals are claimed by child goals and acceptance criteria,
-// and their states are computed, never written.
+// kalka_parent; goals are claimed by the goals and trace steps that
+// realize them, and their states are computed, never written.
 
 // Searcher is a Docs that may hold only the files checked: Searched is
 // false then, and a plan node not found was not given rather than missing.
@@ -24,11 +24,11 @@ type Docs interface {
 	Children(id string) []*bp.Document
 }
 
-// States of goals (spec 6.18). Criteria carry no state of their own:
-// kalka does not track implementation progress.
+// States of goals (spec 6.18). They say what is written, never whether
+// anything is done: kalka does not track implementation.
 const (
 	GoalUnclaimed = "unclaimed" // nothing realizes it
-	GoalClaimed   = "claimed"   // a child goal or a criterion realizes it
+	GoalClaimed   = "claimed"   // a goal or a trace step realizes it
 )
 
 // PlanPath is the chain of plan nodes from the root to doc's parent, root
@@ -59,7 +59,8 @@ func PlanPath(doc *bp.Document, docs Docs) (path []*bp.Document, missing string,
 	return path, "", true
 }
 
-// GoalNode is a goal or a criterion in the goal tree, with what claims it.
+// GoalNode is a goal in the goal tree, with what realizes it, or a trace
+// step that realizes one (Kind says which).
 type GoalNode struct {
 	Kind  string `json:"kind"`
 	ID    string `json:"id"`
@@ -72,96 +73,115 @@ type GoalNode struct {
 	Issue string `json:"issue,omitempty"`
 	Own   bool   `json:"own,omitempty"`
 	// Section is the heading above its block: an own item's comment
-	// anchor is §<section>#<id>.
+	// anchor is §<section>#<id>. Trace is a step's block.
 	Section string `json:"section,omitempty"`
+	Trace   int    `json:"trace,omitempty"`
 	Line    int    `json:"line,omitempty"`
-	// Realizes are what it names; Steps a criterion's given/when/then.
-	Realizes []string      `json:"realizes,omitempty"`
-	Steps    []bp.GoalStep `json:"steps,omitempty"`
-	// CoveredBy are the trace steps that cover a criterion.
-	CoveredBy []bp.TraceRefNode `json:"covered_by,omitempty"`
-	Claimants []GoalNode        `json:"claimants,omitempty"`
+	// Realizes are the goals a goal names.
+	Realizes  []string   `json:"realizes,omitempty"`
+	Claimants []GoalNode `json:"claimants,omitempty"`
 }
 
-// GoalTree is doc's goals, each with the child goals and criteria that
-// claim it, recursively, and the computed states (spec 6.18). Criteria
-// that realize a goal of the parent are listed on their own.
+// Kinds of goal tree nodes.
+const (
+	NodeGoal = "goal"
+	NodeStep = "step"
+)
+
+// GoalTree is doc's goals that serve no other goal of the document, each
+// with what realizes it, recursively: its own goals and trace steps, and
+// the goals and steps of the documents below whose parent#<id> resolves
+// to it (spec 6.18). States are computed.
 func GoalTree(doc *bp.Document, docs Docs) []GoalNode {
 	out := []GoalNode{}
-	seen := map[string]bool{doc.KalkaID(): true}
 	for _, g := range doc.Goals() {
-		if g.Kind == bp.KindGoal {
-			out = append(out, goalNode(doc, g, docs, seen, 0, true))
-		}
-	}
-	for _, g := range doc.Goals() {
-		if g.Kind == bp.KindCriterion && !realizesOwn(doc, g) {
-			out = append(out, criterionNode(doc, g, true))
+		if !realizesOwn(doc, g) {
+			out = append(out, goalNode(doc, g, docs, map[string]bool{}, 0, true))
 		}
 	}
 	return out
 }
 
-// realizesOwn reports whether a criterion realizes a goal of its own
-// document, so that it is drawn under that goal; one naming an own goal
-// that does not exist (P020) is drawn on its own.
+// realizesOwn reports whether a goal serves a goal of its own document,
+// so that it is drawn under that goal.
 func realizesOwn(doc *bp.Document, g bp.Goal) bool {
 	for _, r := range g.Realizes {
-		if ref, ok := bp.ParseInvRef(r); ok && ref.Domain == "" {
-			if o := doc.Goal(ref.ID); o != nil && o.Kind == bp.KindGoal {
-				return true
-			}
+		if ref, ok := bp.ParseInvRef(r); ok && ref.Domain == "" && ref.ID != g.ID && doc.Goal(ref.ID) != nil {
+			return true
 		}
 	}
 	return false
 }
 
-func criterionNode(doc *bp.Document, g bp.Goal, own bool) GoalNode {
-	n := GoalNode{Kind: g.Kind, ID: g.ID, Text: g.Text, Doc: doc.KalkaID(), Title: doc.Title(), Own: own, Section: g.Section, Line: g.Line,
-		Realizes: g.Realizes, Steps: g.Steps}
+func nodeOf(doc *bp.Document, own bool) GoalNode {
+	n := GoalNode{Doc: doc.KalkaID(), Title: doc.Title(), Own: own}
 	if r, ok := doc.Issue(); ok {
 		n.Issue = r.String()
 	}
-	n.CoveredBy = doc.CoveredBy(g.ID)
 	return n
 }
 
+// goalNode is g with its claimants. seen holds the goals on the way down
+// (doc id and goal id), so goals that realize each other (P005) end.
 func goalNode(doc *bp.Document, g bp.Goal, docs Docs, seen map[string]bool, depth int, own bool) GoalNode {
-	n := GoalNode{Kind: g.Kind, ID: g.ID, Text: g.Text, Doc: doc.KalkaID(), Title: doc.Title(), Own: own, Section: g.Section, Line: g.Line, Realizes: g.Realizes}
-	if r, ok := doc.Issue(); ok {
-		n.Issue = r.String()
-	}
-	// Own criteria realizing it.
-	for _, c := range doc.Goals() {
-		if c.Kind == bp.KindCriterion && slices.Contains(c.Realizes, g.ID) {
-			n.Claimants = append(n.Claimants, criterionNode(doc, c, own))
-		}
-	}
-	// Children's goals and criteria realizing parent#<id>.
-	if docs != nil && doc.KalkaID() != "" && depth < maxDepth {
-		for _, ch := range children(docs, doc.KalkaID()) {
-			if seen[ch.KalkaID()] {
+	n := nodeOf(doc, own)
+	n.Kind, n.ID, n.Text, n.Section, n.Line, n.Realizes = NodeGoal, g.ID, g.Text, g.Section, g.Line, g.Realizes
+	key := doc.KalkaID() + "#" + g.ID
+	seen[key] = true
+	defer delete(seen, key)
+	claims := func(d *bp.Document, ref string, own bool) {
+		for _, c := range d.GoalClaims() {
+			if c.Ref != ref {
 				continue
 			}
-			for _, c := range ch.Goals() {
-				if !slices.Contains(c.Realizes, bp.ParentRef+"#"+g.ID) {
-					continue
-				}
-				if c.Kind == bp.KindGoal {
-					seen[ch.KalkaID()] = true
-					n.Claimants = append(n.Claimants, goalNode(ch, c, docs, seen, depth+1, false))
-					delete(seen, ch.KalkaID())
-				} else {
-					n.Claimants = append(n.Claimants, criterionNode(ch, c, false))
-				}
+			if c.Step {
+				s := nodeOf(d, own)
+				s.Kind, s.ID, s.Text, s.Section, s.Trace, s.Line = NodeStep, c.ID, c.Text, c.Section, c.Trace, c.Line
+				n.Claimants = append(n.Claimants, s)
+				continue
+			}
+			if cg := d.Goal(c.ID); cg != nil && !seen[d.KalkaID()+"#"+cg.ID] && depth < maxDepth {
+				n.Claimants = append(n.Claimants, goalNode(d, *cg, docs, seen, depth+1, own))
 			}
 		}
+	}
+	claims(doc, g.ID, own)
+	if docs != nil && doc.KalkaID() != "" && depth < maxDepth {
+		// The documents below whose parent#<id> resolves here: no plan
+		// node between them and doc has a goal of that id.
+		var walk func(id string, level int)
+		walk = func(id string, level int) {
+			for _, ch := range children(docs, id) {
+				if seen[ch.KalkaID()] || level > maxDepth {
+					continue
+				}
+				seen[ch.KalkaID()] = true
+				claims(ch, bp.ParentRef+"#"+g.ID, false)
+				if ch.Goal(g.ID) == nil && ch.KalkaID() != "" {
+					walk(ch.KalkaID(), level+1)
+				}
+				delete(seen, ch.KalkaID())
+			}
+		}
+		walk(doc.KalkaID(), 0)
 	}
 	n.State = GoalClaimed
 	if len(n.Claimants) == 0 {
 		n.State = GoalUnclaimed
 	}
 	return n
+}
+
+// ownGoals are the nodes of doc's own goals in a tree, at any depth.
+func ownGoals(ns []GoalNode) []GoalNode {
+	var out []GoalNode
+	for _, n := range ns {
+		if n.Kind == NodeGoal && n.Own {
+			out = append(out, n)
+			out = append(out, ownGoals(n.Claimants)...)
+		}
+	}
+	return out
 }
 
 // children are a document's children in a stable order: by title, then id.
@@ -205,30 +225,26 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 	if len(path) > 0 && !cycle && path[len(path)-1].KalkaID() == doc.PlanParent() {
 		parent = path[len(path)-1]
 	}
-	// parent#<id> with no parent (P021), goals of the parent (P020).
+	// parent#<id> with no parent (P021); a goal parent#<id> names resolves
+	// to the nearest plan node above that has it (P020 when none does).
 	usesParent := len(doc.ParentRefs()) > 0
-	for _, g := range doc.Goals() {
-		for _, r := range g.Realizes {
-			ref, ok := bp.ParseInvRef(r)
-			if !ok || !ref.IsParent() {
-				continue
+	for _, c := range doc.GoalClaims() {
+		ref, ok := bp.ParseInvRef(c.Ref)
+		if !ok || !ref.IsParent() {
+			continue
+		}
+		usesParent = true
+		if parent == nil || missing != "" {
+			continue
+		}
+		if GoalAbove(path, ref.ID) == nil {
+			what := "goal"
+			if c.Step {
+				what = fmt.Sprintf("trace %d, step", c.Trace+1)
 			}
-			usesParent = true
-			if parent == nil {
-				continue
-			}
-			if pg := parent.Goal(ref.ID); pg == nil || pg.Kind != bp.KindGoal {
-				msg := fmt.Sprintf("%s %s: realizes %s, and %q has no goal %s", g.Kind, g.ID, r, parent.Title(), ref.ID)
-				for i := len(path) - 2; i >= 0; i-- {
-					if ag := path[i].Goal(ref.ID); ag != nil && ag.Kind == bp.KindGoal {
-						msg = fmt.Sprintf("%s %s: realizes %s, a goal of %q, which is not the direct parent; realize a goal of %q that serves it", g.Kind, g.ID, r, path[i].Title(), parent.Title())
-						break
-					}
-				}
-				p := bp.NewProblem("P020", g.RealizesLine(r), msg)
-				p.Node = g.ID
-				out = append(out, p)
-			}
+			p := bp.NewProblem("P020", c.Line, fmt.Sprintf("%s %s: realizes %s, and no plan node above, from %q up, has a goal %s", what, c.ID, c.Ref, parent.Title(), ref.ID))
+			p.Node = c.ID
+			out = append(out, p)
 		}
 	}
 	if usesParent && !hasParent {
@@ -238,7 +254,7 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 	// invariant may not reuse an inherited id (P023).
 	if !cycle && len(path) > 0 {
 		inherited := map[string]*bp.Document{}
-		for _, a := range path {
+		for _, a := range slices.Backward(path) {
 			for _, v := range a.Invariants() {
 				if _, ok := inherited[v.ID]; !ok {
 					inherited[v.ID] = a
@@ -247,7 +263,7 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 		}
 		for _, v := range doc.Invariants() {
 			if a, ok := inherited[v.ID]; ok {
-				p := bp.NewProblem("P023", v.Line, fmt.Sprintf("invariant %s: %q already has an invariant %s, which this document inherits and may not loosen or remove; name it with affects parent#%s, and give a new invariant a new id", v.ID, a.Title(), v.ID, v.ID))
+				p := bp.NewProblem("P023", v.Line, fmt.Sprintf("invariant %s: %q already has an invariant %s, which this document inherits and may not loosen or remove; name it as parent#%s, and give a new invariant a new id", v.ID, a.Title(), v.ID, v.ID))
 				p.Node = v.ID
 				out = append(out, p)
 			}
@@ -262,31 +278,66 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 			}
 		}
 	}
-	// Goal coverage: an unclaimed goal is a warning, approved or not.
-	if !searched && doc.KalkaID() != "" && (docs == nil || len(docs.Children(doc.KalkaID())) == 0) {
-		if hasGoal(doc) && (missing == "" || !hasParent) {
-			out = append(out, bp.NewProblem("P011", 1, "the plan nodes below were not looked up, only the files checked, so goal coverage was not checked; check with --domain <folder>"))
+	// Goal coverage. With only the files checked, the documents below were
+	// not looked up: a root plan node with no trace says so (P011), and a
+	// trace is still checked on its own.
+	if !searched && doc.KalkaID() != "" && !goalsBelow(doc, docs) {
+		if len(doc.Traces()) == 0 {
+			if hasGoal(doc) && !hasParent {
+				out = append(out, bp.NewProblem("P011", 1, "the plan nodes below were not looked up, only the files checked, so whether anything realizes the goals was not checked; check with --domain <folder>"))
+			}
+			return out
 		}
+	}
+	// A goal nothing realizes is a warning only where something is meant
+	// to: the document has documents below it, or a trace. A document with
+	// neither is the acceptance level.
+	below, traced := goalsBelow(doc, docs), len(doc.Traces()) > 0
+	if !below && !traced {
 		return out
 	}
-	for _, n := range GoalTree(doc, docs) {
-		if n.Kind != bp.KindGoal || n.State != GoalUnclaimed {
+	for _, n := range ownGoals(GoalTree(doc, docs)) {
+		if n.State != GoalUnclaimed {
 			continue
 		}
-		p := bp.NewProblem("P030", n.Line, fmt.Sprintf("goal %s: no child goal and no criterion claims it yet (realizes parent#%s)", n.ID, n.ID))
+		var msg string
+		switch {
+		case below && traced:
+			msg = fmt.Sprintf("goal %s: nothing realizes it yet; no goal of the documents below and no step of the trace names it", n.ID)
+		case below:
+			msg = fmt.Sprintf("goal %s: nothing realizes it yet; no goal of the documents below names it (realizes parent#%s)", n.ID, n.ID)
+		default:
+			msg = fmt.Sprintf("goal %s: no step of the trace realizes it; name it with realizes %s on the step of the first lane where it is reached", n.ID, n.ID)
+		}
+		p := bp.NewProblem("P030", n.Line, msg)
 		p.Node = n.ID
 		out = append(out, p)
 	}
 	return out
 }
 
-func hasGoal(doc *bp.Document) bool {
-	for _, g := range doc.Goals() {
-		if g.Kind == bp.KindGoal {
-			return true
+func hasGoal(doc *bp.Document) bool { return len(doc.Goals()) > 0 }
+
+func goalsBelow(doc *bp.Document, docs Docs) bool {
+	return docs != nil && doc.KalkaID() != "" && len(docs.Children(doc.KalkaID())) > 0
+}
+
+// GoalsExpected reports whether something is meant to realize doc's goals:
+// it has documents below it, or a trace (P030). A document with neither
+// is the acceptance level.
+func GoalsExpected(doc *bp.Document, docs Docs) bool {
+	return goalsBelow(doc, docs) || len(doc.Traces()) > 0
+}
+
+// GoalAbove is the nearest plan node on path (root first) with a goal of
+// this id: the one parent#<id> names. Nil when none has it.
+func GoalAbove(path []*bp.Document, id string) *bp.Document {
+	for _, a := range slices.Backward(path) {
+		if a.Goal(id) != nil {
+			return a
 		}
 	}
-	return false
+	return nil
 }
 
 // cycleMessage says where following kalka_parent loops: back to doc, or

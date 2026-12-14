@@ -124,15 +124,15 @@ Each domain is a versioned document holding the ubiquitous language from DDD. Do
 ## 9. Plan trees: from an epic's goal down to code, in one chain
 
 1. **Epic · Goal G1:** the recipient learns a parcel is waiting.
-2. **Story · Criterion AC1:** realizes `parent#G1`, with given, when and then.
-3. **Trace · Business step:** covers AC1, and is realized by code steps.
+2. **Story · Goal AC1:** realizes `parent#G1`: the outcome of one case, its steps left to the test.
+3. **Trace · Business step:** realizes AC1, and is realized by code steps.
 4. **Code · `ref gh:…`:** the lines that do it, shown beside the plan.
 
 - States are computed: a goal is unclaimed or claimed.
 - Review ends when the owner approves a version: draft, approved vN, changed since approved vN.
 - An epic's invariants hold in every plan below it.
 
-**Speaker notes:** Plans form a tree through one key, `kalka_parent`. There are no level names and any depth works; a single blueprint can hold goals, criteria and a trace together. Nothing about state is written by hand: kalka works out which goals nothing claims yet, and flags them.
+**Speaker notes:** Plans form a tree through one key, `kalka_parent`. There are no level names and any depth works; a single blueprint can hold goals and a trace together, and every link is a `realizes`. Nothing about state is written by hand: kalka works out which goals nothing claims yet, and flags them.
 
 ## 10. Trace blocks: the same process at two levels, checked
 
@@ -155,10 +155,10 @@ kalka computes the mismatches:
 |---|---|
 | library · v2 | Epic · Holds on return |
 | library.reservations · v1 (the story rests on it) | **Story · Return creates a hold** (in focus) |
-| | AC2 · no trace step covers it (flagged) |
+| | G3 · nothing realizes it yet (flagged) |
 
-- **Zoom by level:** cards open into goals, criteria, invariants and terms, then into trace steps and code.
-- **What needs attention:** unclaimed goals, uncovered criteria, unguarded invariants, divergences, a newer parent domain.
+- **Zoom by level:** cards open into goals, invariants and terms, then into trace steps and code.
+- **What needs attention:** unclaimed goals, unguarded invariants, divergences, a newer parent domain.
 - **The same every time:** laid out alike for everyone, never saved. `kalka graph` prints it for agents.
 
 **Speaker notes:** The Graph tab sits beside Document and Trace. It draws the document's lens: the plan path above it, the domain path at the versions it pins, and its children, never its siblings. It is read-only: comments and review happen in the document, and every item opens there. `kalka context` gives an agent the same selection as text, and `kalka graph --json` the same graph.

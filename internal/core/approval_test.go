@@ -188,7 +188,8 @@ func TestApproveScope(t *testing.T) {
 	_, ns := teamOfN(t, "depot@parcels.example", "courier@parcels.example")
 	courier := ns[1]
 	courier.write("personal/draft.md", issueDoc)
-	courier.write("epic.md", strings.ReplaceAll(planEpic, "alice@library.example", courier.email))
+	// A trace whose first lane names no goal: G1 is unclaimed (P030).
+	courier.write("epic.md", strings.ReplaceAll(planEpic, "alice@library.example", courier.email)+"\n## Flow\n\n```trace\nlane a\nstep B1: x\nlane b\nstep C1: y\n  realizes B1\n```\n")
 	waitIndexed(t, courier, 2)
 	if _, err := courier.d.Approve(courier.path("personal/draft.md"), "", nil); KindOf(err) != KindInPersonal {
 		t.Fatalf("personal: %v", err)

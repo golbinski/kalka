@@ -239,7 +239,7 @@ func TestContextGoalChain(t *testing.T) {
 	c := plans(t, func(d string) {
 		planDoc(t, d, "root.md", rootID, "", "kalka_issue: jira:DEV-1\n", "Root", goals("goal G1: Members wait less\ngoal G2: Staff work less\n"))
 		planDoc(t, d, "epic.md", epicID, rootID, "kalka_issue: jira:DEV-10\n", "Epic", goals("goal G4: Holds are kept\n  realizes parent#G1\ngoal G5: Copies are counted\n"))
-		planDoc(t, d, "leaf.md", leafID, epicID, "", "Leaf", goals("criterion AC1: A hold is kept\n  realizes parent#G4\n  then it waits\n"))
+		planDoc(t, d, "leaf.md", leafID, epicID, "", "Leaf", goals("goal AC1: A hold is kept\n  realizes parent#G4\n"))
 	})
 	ctx := Context("leaf.md", parseFile(t, filepath.Join(c.dir, "leaf.md")), Options{Docs: c.f}, false)
 	md := ctx.Markdown()
@@ -271,9 +271,9 @@ func TestContextSiblings(t *testing.T) {
 	c := plans(t, func(d string) {
 		dir = d
 		planDoc(t, d, "epic.md", epicID, "", team+"kalka_issue: jira:DEV-100\n", "Epic", goals(epicGoals))
-		planDoc(t, d, "leaf.md", leafID, epicID, team+"kalka_issue: jira:DEV-123\n", "Leaf", goals(criterion+"criterion AC2: A held copy is refused\n  realizes parent#G2\n  then refused\n"))
-		planDoc(t, d, "sib.md", sibID, epicID, team+"kalka_issue: jira:DEV-124\n", "Sibling", "Some prose.\n\n"+goals("criterion AC1: Refused at the desk\n  realizes parent#G2\n  then refused\n"))
-		planDoc(t, d, "mine.md", personalID, epicID, "kalka_issue: jira:DEV-999\n", "Mine", goals("criterion AC1: Mine\n  realizes parent#G1\n  then mine\n"))
+		planDoc(t, d, "leaf.md", leafID, epicID, team+"kalka_issue: jira:DEV-123\n", "Leaf", goals(leafGoal+"goal AC2: A held copy is refused\n  realizes parent#G2\n"))
+		planDoc(t, d, "sib.md", sibID, epicID, team+"kalka_issue: jira:DEV-124\n", "Sibling", "Some prose.\n\n"+goals("goal AC1: Refused at the desk\n  realizes parent#G2\n"))
+		planDoc(t, d, "mine.md", personalID, epicID, "kalka_issue: jira:DEV-999\n", "Mine", goals("goal AC1: Mine\n  realizes parent#G1\n"))
 	})
 	run := func() string {
 		f := NewFolder(dir)
@@ -283,11 +283,11 @@ func TestContextSiblings(t *testing.T) {
 	if strings.Contains(before, "DEV-999") || !strings.Contains(before, "  - parent#G2: claimed by this document (AC2); also claimed by DEV-124 AC1 (draft).\n  - No other children of DEV-100.") {
 		t.Errorf("siblings:\n%s", before)
 	}
-	planDoc(t, dir, "sib.md", sibID, epicID, team+"kalka_issue: jira:DEV-124\n", "Sibling", "Other prose, rewritten.\n\n"+goals("criterion AC1: Refused at the desk\n  realizes parent#G2\n  then refused\n"))
+	planDoc(t, dir, "sib.md", sibID, epicID, team+"kalka_issue: jira:DEV-124\n", "Sibling", "Other prose, rewritten.\n\n"+goals("goal AC1: Refused at the desk\n  realizes parent#G2\n"))
 	if after := run(); after != before {
 		t.Errorf("a sibling's body changed the context:\n%s", after)
 	}
-	planDoc(t, dir, "sib.md", sibID, epicID, team+"kalka_issue: jira:DEV-124\n", "Sibling", "Other prose, rewritten.\n\n"+goals("criterion AC1: Refused at the desk\n  realizes parent#G2\n  realizes parent#G1\n  then refused\n"))
+	planDoc(t, dir, "sib.md", sibID, epicID, team+"kalka_issue: jira:DEV-124\n", "Sibling", "Other prose, rewritten.\n\n"+goals("goal AC1: Refused at the desk\n  realizes parent#G2\n  realizes parent#G1\n"))
 	after := run()
 	var diff []string
 	bl, al := strings.Split(before, "\n"), strings.Split(after, "\n")
@@ -317,7 +317,7 @@ func TestContextPlanNodeAndDomain(t *testing.T) {
 	md := contextIn(t, lib, "holds-on-return.md", false).Markdown()
 	for _, s := range []string{
 		"- Claims on this document's goals:\n  - G1: claimed by DEV-123 AC1 (approved v1).\n  - G2: claimed by DEV-123 AC2 (approved v1); also claimed by DEV-124 AC1 (approved v1).\n  - No other children of this document.",
-		"Open items:\n\n- goal G3 is unclaimed",
+		"Open items:\n\n- goal G3: nothing realizes it yet",
 	} {
 		if !strings.Contains(md, s) {
 			t.Errorf("lacks %q:\n%s", s, md)
