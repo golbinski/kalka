@@ -18,7 +18,7 @@ info = kind ;
 kind = "goals" | "invariants" | "glossary" | "trace" ;
 ```
 
-- The fence names the block and nothing else. A word after the kind, such as an old `v2`, is warning S012, whose fix removes it; the block is read all the same.
+- The fence names the block and nothing else. A word after the kind, such as a version, is warning S012, whose fix removes it; the block is read all the same.
 - A block inside a list item or a quote is not a typed block: it stays code.
 - The language grows by adding: a keyword a reader does not know is ignored with a warning (S020), so a document written for a newer kalka still reads, less the new lines. A change that cannot be read that way raises `kalka_format`.
 
@@ -119,7 +119,7 @@ goal AC1: When a copy whose title has two open reservations is returned,
 
 A goal `realizes` a goal of its own document or one of a plan node above, `parent#<id>`; anything else is P004, and a name no such goal has is P020. Own goals that realize each other in a circle are P005. A step of the first lane of a trace may realize a goal too (section 7.5).
 
-The goals nothing else in the document serves are its top; the ones that serve no further goal below are the acceptance level. A concrete case is a goal of its own, said as the outcome that is true when it is done: its steps belong to the test, not to the plan, and Gherkin in a block is S010.
+The goals that realize no other goal of the document are its top; the leaf goals, those nothing below realizes, are the acceptance level. A concrete case is a goal of its own, said as the outcome that is true when it is done: its steps belong to the test, not to the plan, and Gherkin in a block is S010.
 
 States are computed, never written: a goal is claimed when a goal or a step realizes it, else unclaimed. An unclaimed goal is a warning (P030) only where something is meant to realize it: the document has documents below it, or a trace. kalka says only what is written; it cannot tell whether a goal is met.
 
