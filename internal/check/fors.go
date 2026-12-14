@@ -11,9 +11,6 @@ import (
 	bp "github.com/golbinski/kalka/internal/blueprint"
 )
 
-// termSlug is how retires names a term: lower case, dashes for spaces.
-func termSlug(term string) string { return strings.ReplaceAll(bp.PhraseKey(term), " ", "-") }
-
 // defined is where a word of the knowledge path is defined, and how.
 type defined struct {
 	where string // node#term, or the plan node's title
@@ -49,8 +46,8 @@ func pathWords(c DomainContext) map[string]defined {
 	return out
 }
 
-// forProblems are D010 for the plan's own words and D040 to D042, run
-// when every node on the paths is here.
+// forProblems are D010 for the plan's own words, D040 and D042, and the
+// D043 label of each for item, run when every node on the paths is here.
 func forProblems(doc *bp.Document, c DomainContext) []bp.Problem {
 	if doc.IsDomain() {
 		return nil
@@ -101,46 +98,79 @@ func forProblems(doc *bp.Document, c DomainContext) []bp.Problem {
 		}
 		add("D040", f.Line, f.Ref, "for %s: no node of that name is on the domain path %s, nor is it a new child of one; add its domain to the top-level blueprint's kalka_parent", f.Ref, pathList(c))
 	}
-	for _, v := range doc.Invariants() {
-		r, changed := v.Changes()
-		if !changed {
-			continue
+	// Each for item, labelled with what it does to the node (D043), and
+	// retires naming nothing (D042).
+	for _, f := range doc.ForNodes() {
+		node, _ := c.LookupNode(f.Ref)
+		_, name, _ := bp.ParseNode(f.Ref)
+		for _, v := range doc.Invariants() {
+			if v.For != f.Ref {
+				continue
+			}
+			if o := nodeInvariant(node, v.ID); o != nil {
+				add("D043", v.Line, v.ID, "invariant %s changes %s#%s, which says: %s", v.ID, name, v.ID, o.Statement)
+			} else {
+				add("D043", v.Line, v.ID, "invariant %s is new in %s", v.ID, name)
+			}
 		}
-		ft, fn, _ := bp.ParseNode(v.For)
-		n, _ := c.Lookup(r.Team, r.Domain)
-		switch fnode, _ := c.Lookup(ft, fn); {
-		case fn != r.Domain || (n != nil && fnode != nil && n != fnode):
-			add("D041", v.Line, v.ID, "invariant %s changes an item of %s in a block for %s; write it in a block for %s", v.ID, r.Node(), v.For, r.Node())
-		case n == nil || n.Invariant(r.ID) == nil:
-			add("D041", v.Line, v.ID, "invariant %s changes %s, which %s does not have at the version on the path; give a new invariant its own id", v.ID, v.ID, r.Domain)
+		for _, t := range doc.Glossary() {
+			if t.For != f.Ref {
+				continue
+			}
+			if o := nodeTerm(node, t.Term); o != nil {
+				add("D043", t.Line, t.Term, "term %s changes %s#%s, which says: %s", t.Term, name, o.Term, o.Definition)
+			} else {
+				add("D043", t.Line, t.Term, "term %s is new in %s", t.Term, name)
+			}
 		}
-	}
-	for _, x := range doc.Retires() {
-		r, ok := bp.ParseInvRef(x.Ref)
-		n, amb := c.Lookup(r.Team, r.Domain)
-		switch {
-		case !ok || r.Domain == "" || r.IsParent():
-			add("D042", x.Line, x.Ref, "retires %s: name a domain item as <domain>#<id>, or <domain>#<term> for a term", x.Ref)
-		case amb != nil:
-			add("D022", x.Line, x.Ref, "%s", ambiguous("retires "+x.Ref, amb, r.ID))
-		case n == nil:
-			add("D042", x.Line, x.Ref, "retires %s: %s is not on the domain path %s", x.Ref, r.Node(), pathList(c))
-		case x.Block == bp.InvariantsInfo && n.Invariant(r.ID) == nil:
-			add("D042", x.Line, x.Ref, "retires %s: %s has no invariant %s at the version on the path", x.Ref, r.Domain, r.ID)
-		case x.Block == bp.GlossaryInfo && !hasTermSlug(n, r.ID):
-			add("D042", x.Line, x.Ref, "retires %s: %s has no term %s at the version on the path", x.Ref, r.Domain, r.ID)
+		for _, x := range doc.Retires() {
+			if x.For != f.Ref {
+				continue
+			}
+			switch {
+			case node == nil:
+				add("D042", x.Line, x.Ref, "retires %s: %s is not on the domain path %s, so it has nothing to remove", x.Ref, f.Ref, pathList(c))
+			case x.Block == bp.InvariantsInfo && node.Invariant(x.Ref) == nil:
+				add("D042", x.Line, x.Ref, "retires %s: %s has no invariant %s at the version on the path", x.Ref, name, x.Ref)
+			case x.Block == bp.InvariantsInfo:
+				add("D043", x.Line, x.Ref, "retires %s#%s, which says: %s", name, x.Ref, node.Invariant(x.Ref).Statement)
+			case nodeTerm(node, x.Ref) == nil:
+				add("D042", x.Line, x.Ref, "retires %s: %s has no term %s at the version on the path", x.Ref, name, x.Ref)
+			default:
+				t := nodeTerm(node, x.Ref)
+				add("D043", x.Line, x.Ref, "retires %s#%s, which says: %s", name, t.Term, t.Definition)
+			}
 		}
 	}
 	return out
 }
 
-func hasTermSlug(n *bp.Document, slug string) bool {
-	for _, t := range n.Glossary() {
-		if termSlug(t.Term) == strings.ToLower(slug) {
-			return true
+// nodeInvariant is node's invariant id, or nil; node may be nil.
+func nodeInvariant(node *bp.Document, id string) *bp.Invariant {
+	if node == nil {
+		return nil
+	}
+	return node.Invariant(id)
+}
+
+// nodeTerm is node's term named term, or nil; node may be nil.
+func nodeTerm(node *bp.Document, term string) *bp.Term {
+	if node == nil {
+		return nil
+	}
+	for _, t := range node.Glossary() {
+		if bp.PhraseKey(t.Term) == bp.PhraseKey(term) {
+			return &t
 		}
 	}
-	return false
+	return nil
+}
+
+// ItemKind is what a blueprint's invariant does to the node its block is
+// for, read against the domain path: local, new or changed.
+func ItemKind(v bp.Invariant, c DomainContext) string {
+	node, _ := c.LookupNode(v.For)
+	return bp.ItemKind(v.For, nodeInvariant(node, v.ID) != nil)
 }
 
 func pathList(c DomainContext) string {
@@ -241,9 +271,9 @@ func adoptionProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Proble
 					add("A003", "%s: declined by %s", it.Name, s.DecidedBy)
 				}
 			case s.Stamped == 0:
-				add("A002", "%s: adopted as %s, not released yet", it.Name, adoptedAs(node.DomainName(), it, s.Decision.Item(name).As))
+				add("A002", "%s: adopted as %s, not released yet", it.Name, adoptedAs(node.DomainName(), s.Decision.Item(name).As))
 			default:
-				add("A001", "%s: adopted as %s in v%d; reference it instead", it.Name, adoptedAs(node.DomainName(), it, s.Decision.Item(name).As), s.Stamped)
+				add("A001", "%s: adopted as %s in v%d; reference it instead", it.Name, adoptedAs(node.DomainName(), s.Decision.Item(name).As), s.Stamped)
 			}
 		}
 	}
@@ -265,7 +295,7 @@ func latestFor(states []bp.ProposalState, source, name, node string) (*bp.Propos
 				found, cur = &states[i], it.Name
 				if s.Decision != nil && s.Decision.Item(it.Name).Adopted && it.Kind == bp.ItemInvariant && it.Case == bp.CaseNew {
 					// Proposed again later, it is a change of what it became.
-					cur = node + "#" + s.Decision.Item(it.Name).As
+					cur = s.Decision.Item(it.Name).As
 				}
 				break
 			}
@@ -281,12 +311,7 @@ func latestFor(states []bp.ProposalState, source, name, node string) (*bp.Propos
 	return found, name
 }
 
-func adoptedAs(node string, it bp.ProposalItem, as string) string {
-	if it.Kind == bp.ItemTerm {
-		return node + "#" + termSlug(as)
-	}
-	return node + "#" + as
-}
+func adoptedAs(node string, as string) string { return node + "#" + as }
 
 // itemLine is the line of a for block item in doc.
 func itemLine(doc *bp.Document, it bp.ProposalItem) int {

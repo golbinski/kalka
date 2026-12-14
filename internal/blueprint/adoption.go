@@ -317,7 +317,7 @@ func (d *Document) ProposalItems(forRef string, target *Document) []ProposalItem
 			continue
 		}
 		c := CaseNew
-		if v.Kind() == ItemChanged {
+		if target != nil && target.Invariant(v.ID) != nil {
 			c = CaseChange
 		}
 		add(ProposalItem{Kind: ItemInvariant, Name: v.ID, Case: c, Base: base, Text: invariantText(v)})

@@ -91,7 +91,7 @@ func printProposed(w io.Writer, lines []core.ProposeLine) {
 // [--decline <name>[=<reason>]]… [--all] [--json]`, or `kalka adopt
 // <domain> --from <blueprint>`: the domain owner's decision (spec 6.21).
 // Items named in neither list are declined; --all adopts every item not
-// declined, with the next free ids.
+// declined, each under the name the plan gave it unless one is asked.
 func cmdAdopt(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("adopt", flag.ContinueOnError)
 	fs.SetOutput(stderr)

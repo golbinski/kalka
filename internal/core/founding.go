@@ -210,12 +210,6 @@ func (d *Node) createFounded(th *held, st *bp.ProposalState, node string, ids ma
 		if err != nil {
 			return "", "", nil, err
 		}
-		if it.Kind == bp.ItemInvariant && ids[it.Name] == "" {
-			as = it.Name // a new node keeps the plan's ids
-			if used[as] {
-				as = NextID(empty, used)
-			}
-		}
 		used[as] = true
 		items = append(items, bp.DecisionItem{Name: it.Name, Adopted: true, As: as})
 		it.Name = as

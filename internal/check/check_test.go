@@ -182,8 +182,18 @@ func TestDomainInvariantsAndTerms(t *testing.T) {
 	f := lendingFolder(t)
 	body := "A member renews a Borrowing.\n\n" + guardsTrace
 	r := Document(plan(t, "v1", body), Options{Domains: f})
-	if got := ruleList(r.Problems, "GIR"); got != "R003 G020 G020 I040" {
+	if got := ruleList(r.Problems, "GIR"); got != "R003 R003 G020 G020 I040" {
 		t.Errorf("v1: %q", got)
+	}
+	// R003 says, item by item, what the newer version does to it.
+	var r003 []string
+	for _, p := range r.Problems {
+		if p.Rule == "R003" {
+			r003 = append(r003, p.Message)
+		}
+	}
+	if len(r003) != 2 || !strings.Contains(r003[0]+r003[1], "which said: ") {
+		t.Errorf("R003 %q", r003)
 	}
 	var fix *bp.Fix
 	for _, p := range r.Problems {

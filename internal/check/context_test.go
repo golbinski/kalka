@@ -224,7 +224,7 @@ func TestContextTermSelection(t *testing.T) {
 	newer := strings.Replace(strings.Replace(string(raw), "kalka_version: 1", "kalka_version: 2", 1), "A copy set aside for the queue head after a return", "A copy kept for the queue head for seven days", 1)
 	write("team-lending-library.reservations-domain@v2.md", newer)
 	md := contextIn(t, dir, "return-creates-hold.md", false).Markdown()
-	if !strings.Contains(md, "Newer version available: v2 of team-lending/library.reservations changes term hold, which the plan uses.") {
+	if !strings.Contains(md, "Newer version available: v2 of team-lending/library.reservations changes term hold, which said: A copy set aside for the queue head after a return (forms: holds, held); it now says: A copy kept for the queue head for seven days (forms: holds, held); the plan uses it.") {
 		t.Errorf("newer version:\n%s", md)
 	}
 }

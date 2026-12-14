@@ -71,7 +71,7 @@ invariant N2: A member who cancels a reservation while a hold is created gets no
 
 - `invariant <id>: <statement>`: the statement is one sentence saying what holds, not what the code does.
 - `why` says why it must hold.
-- The plan's own invariants hold for its work. To say what the plan does to a domain, use a block whose first line is `for <domain node>`: an invariant with its own id is new to that node, one named by the node's invariant (`invariant library.loans#L3: …`) changes it, and `retires library.loans#L5` removes one. A change outside a `for` block is an error (`I018`). The domain owner adopts these into the next domain version.
+- The plan's own invariants hold for its work. To say what the plan does to a domain, use a block whose first line is `for <domain node>`: items are named as the node names its own: an invariant with a name the node has changes it (`invariant L3: …`), any other is new, and `retires L5` removes one. `kalka check` labels each item new, changed or retired (`D043`); `retires` outside a `for` block is an error (`I018`). The domain owner adopts these into the next domain version.
 - The plan answers for its own invariants, the ones its trace steps `guards` (a domain's as `<domain>#<id>`, a plan node's above as `parent#<id>`), and its `for` items. Do not list other invariants it only touches.
 - Inherited invariants (from the plan nodes above) may not be loosened or removed: never reuse an inherited id for an invariant of your own (`P023`).
 - In a trace, the steps that keep an invariant true name it with `guards` (see "Trace blocks"). An own invariant no step guards is a gap (`I030`). How an invariant is tested belongs in the tests, not in the block.
@@ -284,7 +284,7 @@ term queue head: The member whose reservation is first in the queue
 - A word names one entry: the same term, form or alias in two entries is an error.
 - Matching ignores case and works on whole words; a term interrupted by markup does not match. Code, link targets and the frontmatter are never matched.
 
-**A plan's own words.** A blueprint may define its own words in a `glossary` block, and its own invariants in an `invariants` block. kalka links and checks the plan against them together with its domain path's; they only add, so redefining a word of the path is an error (`D010`). To change or add a domain word, write it in a `for <domain node>` block (`retires library#<term>` removes one). Approving the blueprint proposes those items to the node's owner, who adopts or declines each; `A001`–`A004` say what became of each item. Once an item is adopted and released, reference the domain's id (`A001` names it) rather than copying it. A `for` block may name a new child of a node on the path, `for library.renewals`: approving asks the owners of the team it would live in to found it.
+**A plan's own words.** A blueprint may define its own words in a `glossary` block, and its own invariants in an `invariants` block. kalka links and checks the plan against them together with its domain path's; they only add, so redefining a word of the path is an error (`D010`). To change or add a domain word, write it in a `for <domain node>` block (`retires <term>` removes one, by its name). Approving the blueprint proposes those items to the node's owner, who adopts or declines each; `A001`–`A004` say what became of each item. Once an item is adopted and released, reference it in the domain (`A001` names it) rather than copying it. A `for` block may name a new child of a node on the path, `for library.renewals`: approving asks the owners of the team it would live in to found it.
 
 **Invariants.** List them in an `invariants` block, as in a plan but without `for` or `retires`. Ids are referenced from blueprints as `<domain>#<id>`; never reuse the id of a removed invariant for a different one. When the owner releases a version that removes an invariant or adds an alias, kalka lists the held blueprints that rely on it.
 
@@ -422,7 +422,7 @@ The exit code is 0 when there is nothing to fix, 1 for errors, 2 for warnings on
 | `I008` | warning | **Blueprint-only keyword in a domain document.** A domain document's invariants block uses `for`, `retires`, or an invariant named by a domain item, which are for blueprints; they are ignored. |
 | `I014` | warning | **Too many invariants.** The document has more than 100 invariants; the rest are not read. |
 | `I015` | warning | **Statement too long.** An invariant's statement is longer than 300 characters. |
-| `I018` | error | **Domain change outside a for block.** An invariant named by a domain item (a change of it), or a `retires` line, is in a block without `for`; it is ignored. |
+| `I018` | error | **retires outside a for block.** A `retires` line is in a block without `for`; it is ignored. |
 | `I020` | error | **Invariant reference does not resolve.** A `guards` line names an invariant that does not exist: an unknown id, `parent#<id>` that no plan node above has, or a domain that is not on the path from the pinned domain node to the root. |
 | `I030` | warning | **No trace step guards the invariant.** The document has a trace, and no step lists one of its own invariants under `guards`. Another document's invariant is the plan's concern only where a step guards it. |
 | `I040` | info | **Referenced invariant removed in a newer domain version.** A blueprint references a domain invariant that a newer version of the domain no longer has. Also shown to the domain owner releasing that version, listing the held blueprints concerned. |
@@ -458,8 +458,8 @@ The exit code is 0 when there is nothing to fix, 1 for errors, 2 for warnings on
 | `D030` | info | **Parent domain newer.** A domain node pins an older version of its parent than the newest held. |
 | `D031` | info | **Siblings share a term.** Two subdomains with the same parent define the same term the same way. |
 | `D040` | error | **for names a node off the path.** A `for` block names a domain node that is neither on the blueprint's domain path nor a new child of a node on it. |
-| `D041` | error | **Changed item not found.** An invariant named by a domain item changes one the node does not have at the version on the path, or is in a block for another node. |
-| `D042` | error | **retires names nothing.** `retires` names a domain item that is not on the path: no such node, invariant or term at the pinned version. |
+| `D042` | error | **retires names nothing.** `retires` names an item the node of its `for` block does not have at the pinned version: an invariant by its id, a term by its name. |
+| `D043` | info | **What a for item does.** Each item of a `for` block, labelled by what it does to the node at the pinned version: new (a name the node does not have), changes (a name it has, with the text it has now), or retires (with the text it removes). |
 
 #### Adoption (A)
 

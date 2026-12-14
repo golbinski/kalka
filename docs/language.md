@@ -61,11 +61,11 @@ text      = any characters, not empty ;
 |---|---|---|---|
 | `goals` | `goal <id>: <text>` | item | `realizes*` |
 | `invariants` | `for <node>` | declaration, first line | none |
-| | `invariant <id>: <statement>`, or `invariant <domain>#<id>: <statement>` in a `for` block | item | `why` |
-| | `retires <domain>#<id>` | declaration, in a `for` block | none |
+| | `invariant <id>: <statement>` | item | `why` |
+| | `retires <id>` | declaration, in a `for` block | none |
 | `glossary` | `for <node>` | declaration, first line | none |
 | | `term <term>: <definition>` | item | `form*`, `alias*`, `see*` |
-| | `retires <domain>#<term>` | declaration, in a `for` block | none |
+| | `retires <term>` | declaration, in a `for` block | none |
 | `trace` | `lane <name>` | section | none |
 | | `step <id>: <text>` | item | `next*`, `back*`, `realizes*`, `ref`, `guards*`, `why`, `change` |
 
@@ -98,7 +98,7 @@ An id starts with a letter and uses letters, digits, `-` and `_`, at most 32 cha
 
 **One set of names.** Goals, invariants, trace steps and terms share one set of names in a document, so a reference names one thing: the same name twice is S033, a term clashing with an id regardless of case (terms match regardless of case), and two steps of one trace block are T031. Names of other documents are reached by qualified references (section 5) and never clash.
 
-**Names, not numbers.** kalka gives no meaning to `G1` or `N1` and keeps no numbering: an id is a name like a term's. Reviewers' comments are anchored to `§<heading slug>#<id>`, so a comment stays with the name. A later release that gives the name another meaning marks the comment as written on an earlier version (B016), and a reference into a domain resolves at the version it pins, so a name the domain later reuses is read as a change of that item.
+**Names, not numbers.** kalka gives no meaning to `G1` or `N1` and keeps no numbering: an id is a name like a term's. Reviewers' comments are anchored to `§<heading slug>#<id>`, so a comment stays with the name. A later release that gives the name another meaning marks the comment as written on an earlier version (B016), and a reference into a domain resolves at the version it pins, so a name the domain later reuses is read as a change of that item. When a newer version of a pinned domain changes or retires an item the plan uses, the checker lists each with the text before and after (R003).
 
 ## 7. The blocks
 
@@ -134,26 +134,26 @@ A plan answers for its own invariants, for the invariants its trace steps `guard
 
 ### 7.3 What a plan does to its domains
 
-A blueprint's own invariants and terms are the plan's: they hold for its work and sit below its domain path, never replacing a word or rule there (D010). What the plan does to a domain node is said in a block whose first line is `for <node>` (S032), naming a node on the blueprint's domain path or a new child of one (D040). In it an item with its own id is new to that node; an item named by the node's item, `<domain>#<id>`, changes it (D041); `retires` removes one (D042). A change or `retires` outside a `for` block is I018. Domain documents use none of these (I008, G009): their history is their versions.
+A blueprint's own invariants and terms are the plan's: they hold for its work and sit below its domain path, never replacing a word or rule there (D010). What the plan does to a domain node is said in a block whose first line is `for <node>` (S032), naming a node on the blueprint's domain path or a new child of one (D040). In it items are named plainly, as the node names its own: an item with a name the node has at the pinned version changes that item, and any other is new to the node; `retires <name>` removes one, an invariant by its id, a term by its name (D042 when the node has no such item). Change and new are not written; the checker labels each item with what it does (D043): new, changes it with the text it has now, or retires it with the text it removes. `retires` outside a `for` block is I018. Domain documents use none of these (I008, G009): their history is their versions.
 
 ```invariants
 for library.loans
 
 invariant N1: Online and desk renewals give the same due date
-invariant library.loans#L3: A loan is renewed at most three times
-retires library.loans#L5
+invariant L3: A loan is renewed at most three times
+retires L5
 ```
 
 ```glossary
 for library
 
 term renewal: Another loan period for a copy already lent
-retires library#overdue-slip
+retires overdue slip
 ```
 
-A term is named by its slug in `retires`: lower case, spaces as dashes. A `for` may also name a new child of a node on the path, `for library.renewals`: the items are then the first content of a subdomain to found. Bare, the new node is in the blueprint's own team; `platform/library.renewals` puts it in platform.
+Here `L3` is a name library.loans has, so the plan changes it; `N1` and `renewal` are new. To rename a term, write the new term with the old word as an `alias` if people should stop using it, and `retires` the old one. A `for` may also name a new child of a node on the path, `for library.renewals`: the items are then the first content of a subdomain to found. Bare, the new node is in the blueprint's own team; `platform/library.renewals` puts it in platform.
 
-What the domain makes of the items is the domain owner's decision, recorded outside the language ([documents.md](documents.md), section 3). The checker says per item what became of it: adopted and released with its id there (A001), adopted (A002), declined with the reason (A003), or still open (A004). Once an item is adopted and released, later plans reference the domain's id instead of repeating it.
+What the domain makes of the items is the domain owner's decision, recorded outside the language ([documents.md](documents.md), section 3). The checker says per item what became of it: adopted and released with its name there (A001), adopted (A002), declined with the reason (A003), or still open (A004). An adopted item keeps the plan's name unless the owner gives another. Once it is released, later plans reference it in the domain instead of repeating it.
 
 ### 7.4 glossary
 

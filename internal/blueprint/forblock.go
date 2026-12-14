@@ -2,9 +2,10 @@ package blueprint
 
 // `for` and `retires` (docs/language.md): what a blueprint does to the
 // domain. A block with `for <node>` is meant for that domain node: an
-// item with its own id is new there, an item named by a domain reference
-// changes that item, and `retires <ref>` removes one. Items in a block
-// without `for` are plan-local and end with the plan.
+// item with a name the node has changes that item, any other is new
+// there, and `retires <name>` removes one, an invariant by its id or a
+// term by its name. Items in a block without `for` are plan-local and
+// end with the plan.
 
 // Retire is one `retires` line: the domain item a plan removes.
 type Retire struct {
@@ -48,7 +49,11 @@ func (d *Document) forDecls(p *langParser, items []langItem, block, code string)
 			}
 			if it.Keyword == "retires" {
 				if forNode == "" {
-					p.fail("I018", "", it.Line, "retires %s removes a domain item; write it in a block that starts with for <domain node>", it.Text)
+					p.fail("I018", "", it.Line, "retires %s removes an item of a domain node; write it in a block that starts with for <domain node>", it.Text)
+					continue
+				}
+				if block == InvariantsInfo && !langIDRe.MatchString(it.Text) {
+					p.fail("S030", "", it.Line, "retires names an invariant of the node by its id, such as retires L5, not %q", it.Text)
 					continue
 				}
 				d.retires = append(d.retires, Retire{Ref: it.Text, For: forNode, Line: it.Line, Block: block})

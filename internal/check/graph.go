@@ -537,7 +537,7 @@ func (b *graphBuilder) items(d *bp.Document) {
 		}
 	}
 	for _, v := range d.Invariants() {
-		n := GraphNode{ID: cardID + "/invariant:" + v.ID, Kind: GraphInvariant, Card: cardID, Item: v.ID, Text: v.Statement, State: graphItemState(d, v), Anchor: anchor(v.Section, v.ID)}
+		n := GraphNode{ID: cardID + "/invariant:" + v.ID, Kind: GraphInvariant, Card: cardID, Item: v.ID, Text: v.Statement, State: b.itemState(d, v), Anchor: anchor(v.Section, v.ID)}
 		n.Markers = append(n.Markers, gaps[v.ID]...)
 		add = append(add, n)
 	}
@@ -711,12 +711,12 @@ func (b *graphBuilder) openItems(docs []*bp.Document) {
 	}
 }
 
-// graphItemState is what a blueprint's invariant does to the domain, as
+// itemState is what a blueprint's invariant does to the domain, as
 // the canvas marks it: new or changed; "" for a plan-local one and for a
 // domain's own.
-func graphItemState(d *bp.Document, v bp.Invariant) string {
-	if d.IsDomain() || v.Kind() == bp.ItemLocal {
+func (b *graphBuilder) itemState(d *bp.Document, v bp.Invariant) string {
+	if d.IsDomain() || v.For == "" {
 		return ""
 	}
-	return v.Kind()
+	return ItemKind(v, domainContext(d, b.o.Domains, b.o.Docs))
 }

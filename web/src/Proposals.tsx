@@ -126,7 +126,7 @@ export function DecideDialog({ doc, p, onClose, onDone }: { doc: Doc; p: Proposa
               <input type="radio" checked={!!adopt[it.name]} onChange={() => setAdopt({ ...adopt, [it.name]: true })} /> Adopt
             </label>
             {adopt[it.name] && it.kind === 'invariant' && it.case === 'new' && (
-              <input placeholder="id (next free when empty)" aria-label={`Id for ${it.name}`} value={ids[it.name] ?? ''} onChange={(e) => setIds({ ...ids, [it.name]: e.target.value })} />
+              <input placeholder="name (as proposed when empty)" aria-label={`Name for ${it.name}`} value={ids[it.name] ?? ''} onChange={(e) => setIds({ ...ids, [it.name]: e.target.value })} />
             )}
             <label>
               <input type="radio" checked={!adopt[it.name]} onChange={() => setAdopt({ ...adopt, [it.name]: false })} /> Decline
@@ -173,7 +173,7 @@ export function ProposeDialog({ doc, onClose, onDone }: { doc: Doc; onClose: () 
     <Modal title={`Propose a change to ${name}`} busy={busy} wide onClose={onClose}>
       <form onSubmit={submit}>
         <p className="small muted">
-          New items, changes written with the domain's id (invariant {name}#L3: …), and retires lines. Its owner adopts or declines each item. A remark without items is a comment.
+          Items named as the domain names them: a name it has changes that item, any other is new; retires L5 removes one. Its owner adopts or declines each item. A remark without items is a comment.
         </p>
         <textarea rows={10} className="mono" aria-label="Items" value={text} onChange={(e) => setText(e.target.value)} />
         {err && <p className="error-text">{err}</p>}

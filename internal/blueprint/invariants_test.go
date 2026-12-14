@@ -18,7 +18,7 @@ func TestInvariantBlocks(t *testing.T) {
 		{"guarded", inv("invariant I1: A loan is renewed at most twice\n") + "\n" + lendingTrace, 1, ""},
 		{"unguarded", inv("invariant I1: a\ninvariant I2: b\n") + "\n" + lendingTrace, 2, "I030"},
 		{"no trace, no I030", inv("invariant I1: a\n"), 1, ""},
-		{"retired needs nothing", inv("for loans\ninvariant I1: a\nretires loans#I2\n") + "\n" + lendingTrace, 1, ""},
+		{"retired needs nothing", inv("for loans\ninvariant I1: a\nretires I2\n") + "\n" + lendingTrace, 1, ""},
 		{"guard on nothing", inv("invariant I2: a\n") + "\n" + lendingTrace, 1, "I020 I030"},
 		{"id twice across blocks", inv("invariant I1: a\n") + "\n" + inv("invariant I1: b\n"), 1, ""},
 		{"another document's invariant, guarded, needs no line", lendingTrace, 0, "I020"},
@@ -55,17 +55,18 @@ func TestInvariantBlocks(t *testing.T) {
 	}
 	// The parts of an invariant.
 	d, _ := Parse([]byte("# R\n\n## Plan\n\n" + inv("invariant R2: A loan cannot be renewed: ever\n  why the queue waits\n")))
-	if v := d.Invariants()[0]; v.ID != "R2" || v.Statement != "A loan cannot be renewed: ever" || v.Why != "the queue waits" || v.Kind() != ItemLocal || v.Section != "plan" {
+	if v := d.Invariants()[0]; v.ID != "R2" || v.Statement != "A loan cannot be renewed: ever" || v.Why != "the queue waits" || v.For != "" || v.Section != "plan" {
 		t.Errorf("invariant %+v", v)
 	}
 }
 
-// A for block says what the plan does to a domain node: an item with
-// its own id is new there, one named by a domain item changes it,
-// retires removes one; outside a for block a change is I018.
+// A for block says what the plan does to a domain node: its items are
+// named plainly, and the node decides between new and changed (check
+// labels them, D043); retires names an item; outside a for block,
+// retires is I018.
 func TestForBlocks(t *testing.T) {
 	inv := func(s string) string { return "```invariants\n" + s + "```\n" }
-	d, _ := Parse([]byte("# R\n\n## Plan\n\n" + inv("for library.loans\n\ninvariant N1: Online and desk renewals give the same due date\ninvariant library.loans#L3: A loan is renewed at most three times\nretires library.loans#L5\n")))
+	d, _ := Parse([]byte("# R\n\n## Plan\n\n" + inv("for library.loans\n\ninvariant N1: Online and desk renewals give the same due date\ninvariant L3: A loan is renewed at most three times\nretires L5\n")))
 	if got := rulesOf(d, "S") + rulesOf(d, "I"); got != "" {
 		t.Errorf("rules %q", got)
 		for _, p := range d.Problems() {
@@ -73,20 +74,30 @@ func TestForBlocks(t *testing.T) {
 		}
 	}
 	vs := d.Invariants()
-	if len(vs) != 2 || vs[0].Kind() != ItemNew || vs[1].Kind() != ItemChanged || vs[1].For != "library.loans" {
+	if len(vs) != 2 || vs[0].For != "library.loans" || vs[1].ID != "L3" || vs[1].For != "library.loans" {
 		t.Fatalf("invariants %+v", vs)
 	}
-	if r := d.Retires(); len(r) != 1 || r[0].Ref != "library.loans#L5" || r[0].For != "library.loans" || r[0].Block != InvariantsInfo {
+	if r := d.Retires(); len(r) != 1 || r[0].Ref != "L5" || r[0].For != "library.loans" || r[0].Block != InvariantsInfo {
 		t.Errorf("retires %+v", r)
 	}
 	if f := d.ForNodes(); len(f) != 1 || f[0].Ref != "library.loans" {
 		t.Errorf("for %+v", f)
 	}
-	d, _ = Parse([]byte("# R\n\n" + inv("invariant library#L3: a\nretires library#L5\n")))
-	if got := rulesOf(d, "I"); got != "I018 I018" {
+	d, _ = Parse([]byte("# R\n\n" + inv("invariant L3: a\nretires L5\n")))
+	if got := rulesOf(d, "I"); got != "I018" || len(d.Invariants()) != 1 {
 		t.Errorf("outside a for block: %q", got)
 	}
-	g, _ := Parse([]byte("# R\n\n```glossary\nfor library\nterm renewal: Another loan period\nretires library#fine\n```\n"))
+	// A qualified name is no name; a term retires by its name, spaces
+	// and all.
+	d, _ = Parse([]byte("# R\n\n" + inv("for library\ninvariant library#L3: a\nretires library#L5\n")))
+	if got := rulesOf(d, "S"); got != "S030 S030" {
+		t.Errorf("qualified: %q", got)
+	}
+	g0, _ := Parse([]byte("# R\n\n```glossary\nfor library\nretires overdue slip\n```\n"))
+	if r := g0.Retires(); len(r) != 1 || r[0].Ref != "overdue slip" {
+		t.Errorf("term retires %+v", r)
+	}
+	g, _ := Parse([]byte("# R\n\n```glossary\nfor library\nterm renewal: Another loan period\nretires fine\n```\n"))
 	if ts := g.Glossary(); len(ts) != 1 || ts[0].For != "library" || len(g.Retires()) != 1 {
 		t.Errorf("glossary for: %+v %+v", ts, g.Retires())
 	}
@@ -120,7 +131,7 @@ func TestInvariantAnchorsAndGuards(t *testing.T) {
 }
 
 func TestDomainBlueprintKeywords(t *testing.T) {
-	d, _ := Parse([]byte(loansDomain + "```invariants\nfor loans\ninvariant I1: a\nretires loans#I2\n```\n"))
+	d, _ := Parse([]byte(loansDomain + "```invariants\nfor loans\ninvariant I1: a\nretires I2\n```\n"))
 	if got := rulesOf(d, "I"); got != "I008 I008" || len(d.Retires()) != 0 {
 		t.Errorf("domain: %q", got)
 	}

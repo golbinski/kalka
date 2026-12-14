@@ -47,7 +47,7 @@ func Matrix(doc *bp.Document, c DomainContext, docs Docs) []Row {
 	for _, v := range doc.Invariants() {
 		r := Row{Ref: v.ID, ID: v.ID, Statement: v.Statement, Why: v.Why, For: v.For, Section: v.Section, Line: v.Line, Resolved: true}
 		if !doc.IsDomain() {
-			r.Kind = v.Kind()
+			r.Kind = ItemKind(v, c)
 		}
 		r.GuardedBy = doc.GuardedBy(v.ID)
 		if hasTrace && len(r.GuardedBy) == 0 {

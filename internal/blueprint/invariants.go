@@ -44,7 +44,8 @@ type Invariant struct {
 	Statement string `json:"statement"`
 	Why       string `json:"why,omitempty"`
 	// For is the domain node its block is for, "" for a plan-local
-	// invariant; an ID that is a domain item (<domain>#<id>) changes it.
+	// invariant. In a for block, a name the node has changes that item;
+	// any other is new to the node.
 	For string `json:"for,omitempty"`
 	// Section is the slug of the heading above its block: its comment
 	// anchor is §<section>#<id>.
@@ -52,28 +53,25 @@ type Invariant struct {
 	Line    int    `json:"line"`
 }
 
-// What a blueprint's invariant is for the domain (docs/language.md).
+// What a blueprint's item is for the domain (docs/language.md): the
+// node its block is for decides between new and changed.
 const (
 	ItemLocal   = "local"   // no for: the plan's own, ending with it
-	ItemNew     = "new"     // in a for block, with its own id
-	ItemChanged = "changed" // named by the domain item it changes
+	ItemNew     = "new"     // in a for block, a name the node does not have
+	ItemChanged = "changed" // in a for block, a name the node has
 )
 
-// Changes is the domain item an invariant named <domain>#<id> changes.
-func (v *Invariant) Changes() (InvRef, bool) {
-	r, ok := ParseInvRef(v.ID)
-	return r, ok && r.Domain != "" && !r.IsParent()
-}
-
-// Kind is local, new or changed.
-func (v *Invariant) Kind() string {
-	switch _, changed := v.Changes(); {
-	case changed:
+// ItemKind is what an item named name, in a block for node, does to the
+// node's document target at the version on the path (nil when the node
+// is new or not here): local, new or changed.
+func ItemKind(forNode string, has bool) string {
+	switch {
+	case forNode == "":
+		return ItemLocal
+	case has:
 		return ItemChanged
-	case v.For != "":
-		return ItemNew
 	}
-	return ItemLocal
+	return ItemNew
 }
 
 // InvRef is a parsed reference: Domain is "" for the document's own,
@@ -185,14 +183,6 @@ func (d *Document) invariantBlock(p *langParser, f fence) []Invariant {
 	forNode, items := d.forDecls(p, items, InvariantsInfo, "I008")
 	for _, it := range items {
 		v := Invariant{ID: it.Name, Statement: it.Text, Line: it.Line, Why: it.one("why"), For: forNode}
-		if _, changed := v.Changes(); changed && (forNode == "" || d.IsDomain()) {
-			if d.IsDomain() {
-				p.warn("I008", v.ID, it.Line, "an invariant named by a domain item changes it, which is for blueprints; a domain document names its own invariants by id, so it is ignored")
-			} else {
-				p.fail("I018", v.ID, it.Line, "invariant %s changes a domain item; write it in a block that starts with for <domain node>", v.ID)
-			}
-			continue
-		}
 		if utf8.RuneCountInString(v.Statement) > advisedStatement {
 			p.warn("I015", v.ID, it.Line, "the statement has %d characters; keep it under %d and put the rest in why", utf8.RuneCountInString(v.Statement), advisedStatement)
 		}

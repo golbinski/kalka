@@ -38,7 +38,7 @@ const open: ProposalView = {
     source_version: 2,
     items: [
       { kind: 'invariant', name: 'N1', case: 'new', hash: '1', text: 'invariant N1: Online and desk renewals give the same due date' },
-      { kind: 'invariant', name: 'loans#L3', case: 'retire', hash: '2', text: 'retires loans#L3' },
+      { kind: 'invariant', name: 'loans#L3', case: 'retire', hash: '2', text: 'retires L3' },
     ],
   },
   outcome: '',

@@ -140,22 +140,28 @@ func domainRefProblems(doc *bp.Document, c DomainContext, g Glossary, ds Domains
 			if ds != nil {
 				newer = ds.Version(ref.Team, ref.Domain, latest)
 			}
-			if what := touched(doc, node, newer, g); what != "" {
-				out = append(out, bp.NewProblem("R003", line, fmt.Sprintf("v%d of %s/%s changes %s, which the plan uses; the plan is written against v%d", latest, ref.Team, ref.Domain, what, ref.Version)))
+			for _, what := range touched(doc, node, newer, g) {
+				out = append(out, bp.NewProblem("R003", line, fmt.Sprintf("v%d of %s/%s %s; the plan uses it and is written against v%d", latest, ref.Team, ref.Domain, what, ref.Version)))
 			}
 		}
 	}
 	return out
 }
 
-// touched says which terms and invariants of node the document uses that
-// newer changes, or "" for none; when either version is not available it
-// cannot tell and says "the domain".
-func touched(doc, node, newer *bp.Document, g Glossary) string {
+// touched says, item by item, which terms and invariants of node the
+// document uses that newer changes or retires, with the text before and
+// after; when either version is not available it cannot tell and says
+// so once.
+func touched(doc, node, newer *bp.Document, g Glossary) []string {
 	if node == nil || newer == nil {
-		return "the domain"
+		return []string{"changes the domain"}
 	}
 	var out []string
+	add := func(w string) {
+		if !slices.Contains(out, w) {
+			out = append(out, w)
+		}
+	}
 	name := node.DomainName()
 	nt := map[string]bp.Term{}
 	for _, t := range newer.Glossary() {
@@ -168,11 +174,11 @@ func touched(doc, node, newer *bp.Document, g Glossary) string {
 			if t.Domain != name {
 				continue
 			}
-			n, ok := nt[bp.PhraseKey(t.Term)]
-			if !ok || !sameTerm(t, n) {
-				if w := "term " + t.Term; !slices.Contains(out, w) {
-					out = append(out, w)
-				}
+			switch n, ok := nt[bp.PhraseKey(t.Term)]; {
+			case !ok:
+				add(fmt.Sprintf("retires term %s, which said: %s", t.Term, t.Definition))
+			case !sameTerm(t, n):
+				add(fmt.Sprintf("changes term %s, which said: %s; it now says: %s", t.Term, termLine(t), termLine(n)))
 			}
 		}
 	}
@@ -181,13 +187,27 @@ func touched(doc, node, newer *bp.Document, g Glossary) string {
 			continue
 		}
 		o, n := node.Invariant(a.Ref.ID), newer.Invariant(a.Ref.ID)
-		if o != nil && (n == nil || bp.PhraseKey(o.Statement) != bp.PhraseKey(n.Statement)) {
-			if w := "invariant " + a.Ref.ID; !slices.Contains(out, w) {
-				out = append(out, w)
-			}
+		switch {
+		case o == nil:
+		case n == nil:
+			add(fmt.Sprintf("retires invariant %s, which said: %s", a.Ref.ID, o.Statement))
+		case bp.PhraseKey(o.Statement) != bp.PhraseKey(n.Statement):
+			add(fmt.Sprintf("changes invariant %s, which said: %s; it now says: %s", a.Ref.ID, o.Statement, n.Statement))
 		}
 	}
-	return strings.Join(out, ", ")
+	return out
+}
+
+// termLine is a term's definition with its forms and aliases.
+func termLine(t bp.Term) string {
+	s := t.Definition
+	if len(t.Forms) > 0 {
+		s += " (forms: " + strings.Join(t.Forms, ", ") + ")"
+	}
+	if len(t.Aliases) > 0 {
+		s += " (not: " + strings.Join(t.Aliases, ", ") + ")"
+	}
+	return s
 }
 
 func sameTerm(a, b bp.Term) bool {

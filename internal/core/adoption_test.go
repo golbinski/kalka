@@ -17,7 +17,7 @@ const loansDomainDoc = "---\nkalka_kind: domain\nkalka_domain: loans\n---\n# Loa
 	"```invariants\ninvariant L1: A member has at most ten loans\ninvariant L2: A loan is renewed at most twice\ninvariant L3: A copy is on one loan at a time\n```\n"
 
 const renewalPlan = "---\nkalka_parent: parcels/loans@v1\n---\n# Online renewals\n\n## Plan\n\nRenew online.\n\n" +
-	"```invariants\nfor loans\n\ninvariant N1: Online and desk renewals give the same due date\ninvariant loans#L2: A loan is renewed at most three times\nretires loans#L3\n```\n\n" +
+	"```invariants\nfor loans\n\ninvariant N1: Online and desk renewals give the same due date\ninvariant L2: A loan is renewed at most three times\nretires L3\n```\n\n" +
 	"```glossary\nfor loans\nterm renewal: Another loan period for a copy already lent\n```\n"
 
 func TestAdoption(t *testing.T) {
@@ -69,15 +69,15 @@ func TestAdoption(t *testing.T) {
 	if _, err := depot.d.Adopt(AdoptRequest{Path: dpath, Proposal: first, All: true}); KindOf(err) != KindAlreadyDecided {
 		t.Fatalf("decided a superseded proposal: %v", err)
 	}
-	res, err := depot.d.Adopt(AdoptRequest{Path: dpath, Proposal: second, All: true, Decline: map[string]string{"loans#L3": "the desk still uses it"}})
+	res, err := depot.d.Adopt(AdoptRequest{Path: dpath, Proposal: second, All: true, Decline: map[string]string{"L3": "the desk still uses it"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Outcome != "partial" || res.Adopted["N1"] != "L4" || res.Adopted["loans#L2"] != "L2" || res.Adopted["renewal"] != "renewal" {
+	if res.Outcome != "partial" || res.Adopted["N1"] != "N1" || res.Adopted["L2"] != "L2" || res.Adopted["renewal"] != "renewal" {
 		t.Fatalf("adopt %+v", res)
 	}
 	raw := depot.read(filepath.Join(team, "loans-domain.md"))
-	for _, want := range []string{"invariant L4: Online and desk renewals give the same due date and time", "invariant L2: A loan is renewed at most three times", "invariant L3: A copy", "term renewal: Another loan period"} {
+	for _, want := range []string{"invariant N1: Online and desk renewals give the same due date and time", "invariant L2: A loan is renewed at most three times", "invariant L3: A copy", "term renewal: Another loan period"} {
 		if !strings.Contains(raw, want) {
 			t.Errorf("body lacks %q:\n%s", want, raw)
 		}
@@ -110,11 +110,11 @@ func TestAdoption(t *testing.T) {
 			lines[p.Node] = p.Rule + " " + p.Message
 		}
 	}
-	if !strings.HasPrefix(lines["N1"], "A001 N1: adopted as loans#L4 in v2") || !strings.HasPrefix(lines["loans#L3"], "A003") ||
-		!strings.Contains(lines["loans#L3"], "the desk still uses it") || !strings.HasPrefix(lines["renewal"], "A001") {
+	if !strings.HasPrefix(lines["N1"], "A001 N1: adopted as loans#N1 in v2") || !strings.HasPrefix(lines["L3"], "A003") ||
+		!strings.Contains(lines["L3"], "the desk still uses it") || !strings.HasPrefix(lines["renewal"], "A001") {
 		t.Fatalf("lines %q", lines)
 	}
-	// Approved again with N1 changed: a change of L4, based on that version.
+	// Approved again with N1 changed: a change of N1, based on that version.
 	editFile(t, courier, path, "same due date and time", "same due date, time and branch")
 	courier.publish("renewals.md")
 	r, err = courier.d.Approve(path, "", nil)
@@ -125,7 +125,7 @@ func TestAdoption(t *testing.T) {
 	f, _ = depot.d.Store.Load(dpath)
 	ps := f.Doc.FileProposals()
 	last := ps[len(ps)-1].Proposal.Items
-	if len(last) != 1 || last[0].Name != "loans#L4" || last[0].Case != bp.CaseChange || last[0].Base != rel.Version {
+	if len(last) != 1 || last[0].Name != "N1" || last[0].Case != bp.CaseChange || last[0].Base != rel.Version {
 		t.Fatalf("change item %+v", last)
 	}
 

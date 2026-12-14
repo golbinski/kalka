@@ -591,8 +591,8 @@ func (x *ctx) planInvariants() {
 	for _, d := range x.lens.Plan {
 		for _, v := range d.Invariants() {
 			l := x.line(bp.ParentRef+"#"+v.ID, x.docOf(d).Ref(), v)
-			if x.full && v.Kind() != bp.ItemLocal {
-				l.Kind, l.For = v.Kind(), v.For
+			if x.full && v.For != "" {
+				l.Kind, l.For = ItemKind(v, domainContext(d, x.o.Domains, x.o.Docs)), v.For
 			}
 			x.c.Invariants.Plan = append(x.c.Invariants.Plan, l)
 		}
@@ -628,8 +628,8 @@ func (x *ctx) domainInvariants() {
 		if !x.doc.IsDomain() && x.o.Domains != nil {
 			if latest := x.o.Domains.Latest(p.Ref.Team, p.Ref.Domain); latest > p.Ref.Version {
 				newer := x.o.Domains.Version(p.Ref.Team, p.Ref.Domain, latest)
-				if what := touched(x.doc, x.lens.Domains.node(i), newer, g); what != "" {
-					dp.Newer = fmt.Sprintf("newer version available: v%d of %s/%s changes %s, which the plan uses", latest, p.Ref.Team, p.Ref.Domain, what)
+				if what := touched(x.doc, x.lens.Domains.node(i), newer, g); len(what) > 0 {
+					dp.Newer = fmt.Sprintf("newer version available: v%d of %s/%s %s; the plan uses it", latest, p.Ref.Team, p.Ref.Domain, strings.Join(what, "; it also "))
 				}
 			}
 		}

@@ -289,10 +289,9 @@ func newItems(items []bp.ProposalItem, states []bp.ProposalState, source, target
 		case ok && c.hash == it.Hash:
 			continue
 		case ok && c.adopted.Adopted && c.stamped > 0 && it.Kind == bp.ItemInvariant && it.Case == bp.CaseNew:
-			// Adopted as node#As in vN: now a change of it.
-			ref := node + "#" + c.adopted.As
-			it.Text = strings.Replace(it.Text, "invariant "+it.Name+":", "invariant "+ref+":", 1)
-			it.Name, it.Case, it.Base, it.Hash = ref, bp.CaseChange, c.stamped, bp.ItemHash(it.Text)
+			// Adopted as As in vN: now a change of it.
+			it.Text = strings.Replace(it.Text, "invariant "+it.Name+":", "invariant "+c.adopted.As+":", 1)
+			it.Name, it.Case, it.Base, it.Hash = c.adopted.As, bp.CaseChange, c.stamped, bp.ItemHash(it.Text)
 		case ok && c.adopted.Adopted && c.stamped > 0 && it.Kind == bp.ItemTerm:
 			it.Case, it.Base = bp.CaseChange, c.stamped
 		}
@@ -387,8 +386,8 @@ func (d *Node) Propose(path, text string) (ProposeResult, error) {
 }
 
 // AdoptRequest is the owner's answer to a proposal: the items adopted,
-// each with the id it gets (empty: the next free one; a term keeps its
-// name), and those declined with an optional reason. Items named in
+// each with the name it gets (empty: the name proposed, or NextID when the
+// domain uses it; a term keeps its name), and those declined with an optional reason. Items named in
 // neither are declined. All adopts every item not declined.
 type AdoptRequest struct {
 	Path     string            `json:"path"`
@@ -565,9 +564,10 @@ func (d *Node) ResolveDomain(arg string) (string, error) {
 
 var idPatternRe = regexp.MustCompile(`^([A-Za-z_-]*?)([0-9]+)$`)
 
-// adoptedID is the id an adopted item gets: a term keeps its name; a
-// changed or retired invariant keeps the domain's id; a new invariant
-// gets the one asked, or the next free one in the domain's pattern.
+// adoptedID is the name an adopted item gets: a term keeps its name; a
+// changed or retired invariant keeps the domain's; a new invariant gets
+// the one asked, else the plan's when the domain does not use it, else
+// NextID, a suggestion only.
 func adoptedID(dom *bp.Document, it bp.ProposalItem, asked string, used map[string]bool) (string, error) {
 	if it.Kind == bp.ItemTerm {
 		if it.Case == bp.CaseNew {
@@ -580,26 +580,26 @@ func adoptedID(dom *bp.Document, it bp.ProposalItem, asked string, used map[stri
 		return it.Name, nil
 	}
 	if it.Case != bp.CaseNew {
-		r, ok := bp.ParseInvRef(it.Name)
-		if !ok || r.Domain != dom.DomainName() {
-			return "", fmt.Errorf("%s names no item of %s", it.Name, dom.DomainName())
+		if dom.Invariant(it.Name) == nil {
+			return "", &Error{Kind: KindAdoptConflict, Msg: fmt.Sprintf("%s has no invariant %s any more", dom.DomainName(), it.Name)}
 		}
-		if dom.Invariant(r.ID) == nil {
-			return "", &Error{Kind: KindAdoptConflict, Msg: fmt.Sprintf("%s has no invariant %s any more", dom.DomainName(), r.ID)}
-		}
-		return r.ID, nil
+		return it.Name, nil
 	}
 	if asked != "" {
 		if used[asked] {
-			return "", &Error{Kind: KindAdoptConflict, Msg: fmt.Sprintf("%s already has an invariant %s; give another id", dom.DomainName(), asked)}
+			return "", &Error{Kind: KindAdoptConflict, Msg: fmt.Sprintf("%s already has an invariant %s; give another name", dom.DomainName(), asked)}
 		}
 		return asked, nil
+	}
+	if !used[it.Name] {
+		return it.Name, nil
 	}
 	return NextID(dom, used), nil
 }
 
-// NextID is the next free invariant id in the domain's pattern: the
-// prefix most of its ids share, one past the highest number.
+// NextID suggests a free invariant name in the domain's pattern: the
+// prefix most of its names share, one past the highest number. Names
+// carry no numbering rule; this is only a suggestion.
 func NextID(dom *bp.Document, used map[string]bool) string {
 	count := map[string]int{}
 	high := map[string]int{}

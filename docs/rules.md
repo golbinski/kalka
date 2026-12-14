@@ -112,7 +112,7 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 | `I008` | warning | **Blueprint-only keyword in a domain document.** A domain document's invariants block uses `for`, `retires`, or an invariant named by a domain item, which are for blueprints; they are ignored. |
 | `I014` | warning | **Too many invariants.** The document has more than 100 invariants; the rest are not read. |
 | `I015` | warning | **Statement too long.** An invariant's statement is longer than 300 characters. |
-| `I018` | error | **Domain change outside a for block.** An invariant named by a domain item (a change of it), or a `retires` line, is in a block without `for`; it is ignored. |
+| `I018` | error | **retires outside a for block.** A `retires` line is in a block without `for`; it is ignored. |
 | `I020` | error | **Invariant reference does not resolve.** A `guards` line names an invariant that does not exist: an unknown id, `parent#<id>` that no plan node above has, or a domain that is not on the path from the pinned domain node to the root. |
 | `I030` | warning | **No trace step guards the invariant.** The document has a trace, and no step lists one of its own invariants under `guards`. Another document's invariant is the plan's concern only where a step guards it. |
 | `I040` | info | **Referenced invariant removed in a newer domain version.** A blueprint references a domain invariant that a newer version of the domain no longer has. Also shown to the domain owner releasing that version, listing the held blueprints concerned. |
@@ -148,8 +148,8 @@ Every diagnostic of `kalka check` and of the app has one of these ids (specifica
 | `D030` | info | **Parent domain newer.** A domain node pins an older version of its parent than the newest held. |
 | `D031` | info | **Siblings share a term.** Two subdomains with the same parent define the same term the same way. |
 | `D040` | error | **for names a node off the path.** A `for` block names a domain node that is neither on the blueprint's domain path nor a new child of a node on it. |
-| `D041` | error | **Changed item not found.** An invariant named by a domain item changes one the node does not have at the version on the path, or is in a block for another node. |
-| `D042` | error | **retires names nothing.** `retires` names a domain item that is not on the path: no such node, invariant or term at the pinned version. |
+| `D042` | error | **retires names nothing.** `retires` names an item the node of its `for` block does not have at the pinned version: an invariant by its id, a term by its name. |
+| `D043` | info | **What a for item does.** Each item of a `for` block, labelled by what it does to the node at the pinned version: new (a name the node does not have), changes (a name it has, with the text it has now), or retires (with the text it removes). |
 
 ## Adoption (A)
 
