@@ -35,7 +35,8 @@ When the plans live with the code, the repository already shares them and
 pull requests review them. `kalka view docs/plans` (or *Open project
 folder…* in the app) shows such a folder read only: the same checks,
 glossary, plan graph and traces, with no setup, no team and nothing
-written into the folder.
+written into the folder. kalka's own domains and plans are kept this way,
+in [design](design): `kalka view design`.
 
 ### Under the hood
 

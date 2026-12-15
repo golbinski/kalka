@@ -1,0 +1,64 @@
+---
+kalka_parent: 09372c02-7e40-4ee1-bf21-e3f062af904f
+repo: golbinski/kalka-blueprint-sharing
+base_sha: df86ce2a2d59c9d24b0124adde8bd11d60840d7c
+---
+
+# Open project folder… in the app
+
+## Scope
+
+The switcher's project rows, the daemon serving the projects opened from them, and the way back to the teams. The page itself is `kalka-view.md`.
+
+## Goals
+
+```goals
+goal AC1: Open project folder… in the switcher opens the folder's page on a port of its own
+  realizes parent#G2
+
+goal AC2: The switcher lists the last ten project folders opened, latest first,
+    marks one that is gone, and forgets one on request
+  realizes parent#G2
+
+goal AC3: The project page links back to the teams
+  realizes parent#G2
+```
+
+## Trace
+
+```trace
+lane business
+
+step B1: A person picks a folder under Open project folder…
+  realizes AC1
+  next B2
+step B2: Its page opens, and the folder moves to the top of the list
+  realizes AC2
+  next B3
+step B3: The kalka logo on the page goes back to the teams
+  realizes AC3
+
+lane code
+
+step C1: List, open and forget project folders over the local API
+  realizes B1
+  ref gh:internal/daemon/project.go#L179-L207
+  next C2
+step C2: Serve each folder once, on a loopback port with the daemon's token
+  realizes B2
+  ref gh:internal/daemon/project.go#L114-L150
+  guards parent#own-cookie
+  next C3
+step C3: Name the token cookie after the port
+  realizes B2
+  ref gh:internal/daemon/api.go#L30-L33
+  guards parent#own-cookie
+  next C4
+step C4: Show the project bar with the way back, and the rows in the switcher
+  realizes B3
+  ref gh:web/src/Projects.tsx#L9-L103
+```
+
+## Not checked
+
+The desktop app follows the page to another loopback port; that was tried in a browser only.

@@ -48,7 +48,9 @@ func pathWords(c DomainContext) map[string]defined {
 
 // forProblems are D006 for the plan's own words, A004 and A005, and the
 // A006 label of each for item, run when every node on the paths is here.
-func forProblems(doc *bp.Document, c DomainContext) []bp.Problem {
+// held, when set, tells a new child of a path node, which the plan founds,
+// from a node that exists but is off the path.
+func forProblems(doc *bp.Document, c DomainContext, held Domains) []bp.Problem {
 	if doc.IsDomain() {
 		return nil
 	}
@@ -81,6 +83,7 @@ func forProblems(doc *bp.Document, c DomainContext) []bp.Problem {
 	if len(c.Paths) == 0 || !c.Complete() {
 		return out
 	}
+	offPath := map[string]bool{}
 	for _, f := range doc.ForNodes() {
 		team, name, _ := bp.ParseNode(f.Ref)
 		n, amb := c.Lookup(team, name)
@@ -93,7 +96,16 @@ func forProblems(doc *bp.Document, c DomainContext) []bp.Problem {
 		}
 		if i := strings.LastIndex(name, "."); i > 0 {
 			if up, _ := c.Lookup(team, name[:i]); up != nil {
-				continue // a new child of a node on the path: founding it
+				t := team
+				if t == "" {
+					t = up.Team()
+				}
+				if held == nil || held.Latest(t, name) == 0 {
+					continue // a new child of a node on the path: founding it
+				}
+				offPath[f.Ref] = true
+				add("A004", f.Line, f.Ref, "for %s: %s exists (v%d) but is not on the domain path %s, so this would found it again; add its pin to the top-level blueprint's kalka_parent", f.Ref, name, held.Latest(t, name), pathList(c))
+				continue
 			}
 		}
 		add("A004", f.Line, f.Ref, "for %s: no node of that name is on the domain path %s, nor is it a new child of one; add its domain to the top-level blueprint's kalka_parent", f.Ref, pathList(c))
@@ -101,6 +113,9 @@ func forProblems(doc *bp.Document, c DomainContext) []bp.Problem {
 	// Each for item, labelled with what it does to the node (A006), and
 	// retires naming nothing (A005).
 	for _, f := range doc.ForNodes() {
+		if offPath[f.Ref] {
+			continue // A004 said it; there is no version to label against
+		}
 		node, _ := c.LookupNode(f.Ref)
 		_, name, _ := bp.ParseNode(f.Ref)
 		for _, v := range doc.Invariants() {

@@ -12,7 +12,7 @@ import { DocHeader } from './DocHeader'
 import { GoalsBlock } from './Goals'
 import { GlossaryBlock, InvariantBlock, InvariantsPanel, LinkContext, linkerOf, showItem, TermsPanel, useLink } from './Aids'
 import { docHref, localTime, plural } from './util'
-import { readOnly as isReadOnly } from './readonly'
+import { inProject, readOnly as isReadOnly } from './readonly'
 
 export function Markdown({ src, className }: { src: string; className?: string }) {
   // render() escapes raw HTML and filters links (markdown.ts), so its output
@@ -625,29 +625,31 @@ export function Review({
         </button>
       )}
       {doc.sections.map(sectionView)}
-      <section className="sec general" id="general">
-        <div className="sec-body">
-          <h2 className="log-title">General</h2>
-          <p className="muted">Comments about the whole blueprint, and its versions.</p>
-          {doc.log_lead && (
-            <details className="unparsed">
-              <summary>text at the start of the comments that kalka cannot read</summary>
-              <pre>{doc.log_lead}</pre>
-            </details>
-          )}
-        </div>
-        <aside className="sec-notes">
-          {general.map((e) => (
-            <EntryCard key={e.id} e={e} replies={replies} byId={byId} onReply={onReply} onSeed={onSeed} all={doc.entries} />
-          ))}
-          {!readOnly &&
-            (composerFor('') ?? (
-              <button type="button" className="add" onClick={() => open('')}>
-                + General comment
-              </button>
+      {!inProject(doc) && (
+        <section className="sec general" id="general">
+          <div className="sec-body">
+            <h2 className="log-title">General</h2>
+            <p className="muted">Comments about the whole blueprint, and its versions.</p>
+            {doc.log_lead && (
+              <details className="unparsed">
+                <summary>text at the start of the comments that kalka cannot read</summary>
+                <pre>{doc.log_lead}</pre>
+              </details>
+            )}
+          </div>
+          <aside className="sec-notes">
+            {general.map((e) => (
+              <EntryCard key={e.id} e={e} replies={replies} byId={byId} onReply={onReply} onSeed={onSeed} all={doc.entries} />
             ))}
-        </aside>
-      </section>
+            {!readOnly &&
+              (composerFor('') ?? (
+                <button type="button" className="add" onClick={() => open('')}>
+                  + General comment
+                </button>
+              ))}
+          </aside>
+        </section>
+      )}
       {orphaned.length > 0 && (
         <section className="sec" id="orphaned">
           <div className="sec-body">

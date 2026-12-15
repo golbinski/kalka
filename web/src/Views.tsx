@@ -272,7 +272,7 @@ export function Blueprints({
   const by = usable(choice, issues?.caps, personal || !!project)
   const lv = levels(issues?.issues ?? {})
   const groups = groupRows(sorted, by, issues?.issues ?? {}, lv[by.level - 1]?.label)
-  const cols = personal ? 5 : project ? 3 : 4
+  const cols = personal ? 5 : project ? 2 : 4
   return (
     <div className="page">
       <h1>Blueprints · {where}</h1>
@@ -311,7 +311,7 @@ export function Blueprints({
           <thead>
             <tr>
               <th>Blueprint</th>
-              <th>Owner</th>
+              {!project && <th>Owner</th>}
               {!project && <th>Version</th>}
               <th>Last activity</th>
               {personal && <th />}
@@ -358,7 +358,7 @@ export function Blueprints({
                       {b.duplicate && <span className="badge warn">same kalka_id as another file</span>}
                       {why && <div className="small warn-text">Not shared: {why.replace(/^not shared: /, '')}</div>}
                     </td>
-                    <td title={b.owner}>{!b.owner ? <span className="muted">—</span> : mine(b) ? 'you' : shortName(b.owner)}</td>
+                    {!project && <td title={b.owner}>{!b.owner ? <span className="muted">—</span> : mine(b) ? 'you' : shortName(b.owner)}</td>}
                     {!project && <td>{b.version ? `v${b.version}` : <span className="muted">{personal ? 'not shared' : '—'}</span>}</td>}
                     <td title={b.activity ?? b.modified}>{ago(b.activity ?? b.modified)}</td>
                     {personal && (

@@ -1,6 +1,7 @@
 package check
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -162,6 +163,22 @@ func TestPlanOnTheTree(t *testing.T) {
 		if p.Rule == "D009" && !strings.Contains(p.Message, "library.fines#hold or library.reservations#hold") {
 			t.Errorf("D009: %s", p.Message)
 		}
+	}
+}
+
+// A for naming a new child of a path node founds it; one naming a child
+// that exists off the path is A004, not a second founding (language 7.3).
+func TestForOffThePath(t *testing.T) {
+	f := library(t, nil)
+	o := Options{Domains: f.Tree(), Docs: f}
+	d := blueprintIn(t, "kalka_parent: lending/library.reservations@v1", "```invariants\nfor library.renewals\n\ninvariant N1: A loan is renewed online\n```\n")
+	if got := ruleList(Document(d, o).Problems, "A"); got != "A006" {
+		t.Errorf("a new child: %q", got)
+	}
+	d = blueprintIn(t, "kalka_parent: lending/library.reservations@v1", "```glossary\nfor library.fines\n\nterm fine: Money owed for a late return\n```\n")
+	r := Document(d, o)
+	if got := ruleList(r.Problems, "A"); got != "A004" || !strings.Contains(fmt.Sprint(r.Problems), "exists (v1)") {
+		t.Errorf("an existing node off the path: %q %v", got, r.Problems)
 	}
 }
 

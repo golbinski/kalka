@@ -1,0 +1,63 @@
+---
+kalka_kind: domain
+kalka_domain: kalka.teams
+kalka_parent: kalka/kalka@v1
+kalka_version: 1
+---
+
+# Teams
+
+Who shares documents, and how they travel: the team log, the machines of the members, and the rounds that keep every replica the same. The full description is the [peer-to-peer protocol](../../docs/peer-protocol.md), the [team log](../../docs/teamlog.md) and the [rendezvous protocol](../../docs/protocol-rendezvous.md).
+
+## Glossary
+
+```glossary
+term team log: The signed operations of a team: members, owners, reassignments and transfer decisions
+  see roster
+
+term roster: The members and team owners a team log gives when it is replayed
+
+term team owner: A member who may change the roster and reassign any document of the team
+  form team owners
+  alias admin
+
+term invite: A code a team owner gives to let one person join the team
+  form invites
+  alias invite code
+
+term replica: A member's copy of a team document
+  form replicas
+
+term round: One pass of sync for a team: reach the members online, compare what each holds, send and fetch what differs
+  form rounds
+  alias sync cycle
+
+term push: A round asked for because something changed here, run at once instead of at the next periodic round
+  form pushes
+
+term peer: Another member's machine, known by the key the team log binds to their email
+  form peers
+
+term rendezvous: The server that introduces machines and relays their traffic; it stores nothing and sees no content
+  alias kalka server
+
+term transfer: A copy or move of a document into another team, accepted there by a team owner
+  form transfers
+```
+
+## Invariants
+
+```invariants
+invariant same-roster: Every member who replays the same team log gets the same roster
+
+invariant merge-keeps-entries: A merge never drops an entry either replica holds
+  why entries are the review; replicas meet in any order
+
+invariant push-then-round: A push is always followed by a round that starts after it
+  why an owner who releases expects teammates online to have it within seconds
+
+invariant server-sees-nothing: The rendezvous stores nothing and sees no document
+  why the server is not trusted
+
+invariant teams-apart: Nothing crosses from one team to another except a transfer the receiving team accepts
+```

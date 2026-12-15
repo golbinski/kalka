@@ -1,0 +1,104 @@
+---
+kalka_kind: domain
+kalka_domain: kalka
+kalka_version: 1
+---
+
+# kalka
+
+The root of kalka's own domain tree: the words every part of kalka shares, and what holds everywhere. The subdomains below it add their own words and rules and never redefine these.
+
+| Subdomain | What it covers |
+|---|---|
+| `kalka.language` | What a document says: typed blocks, references, the checker |
+| `kalka.documents` | What kalka records about a document: keys, releases, approvals, adoption |
+| `kalka.teams` | Who shares documents and how they travel between machines |
+| `kalka.projects` | Documents kept in a repository and read with kalka, never shared by it |
+
+The specification ([specification.md](../../specification.md)) and the layer documents in [docs](../../docs) are the full description. This tree keeps the words and rules that plans about kalka are written against.
+
+## Glossary
+
+```glossary
+term document: A Markdown file kalka reads: frontmatter, a body, and an optional review log
+  form documents
+
+term blueprint: A document describing an implementation plan, reviewed by a team before the work starts
+  form blueprints
+  alias design doc
+  alias design docs
+  alias spec
+  see document
+
+term plan: A document's frontmatter and body: what only its owner changes
+  form plans
+  see owner
+
+term body: Everything after the frontmatter, except the review log
+
+term review log: The section at the end of a document holding its entries, written only by kalka
+  see entry
+
+term entry: One signed record in a review log: a comment, a deviation, a release, an approval or another kind
+  form entries
+
+term comment: An entry anyone in the team adds to remark on a document
+  form comments
+
+term deviation: An entry recording a departure from the plan as written, instead of an edit of its body
+  form deviations
+
+term owner: The one member who may change a document's plan and release it
+  form owners
+  alias author
+
+term member: A person a team's log currently lists
+  form members
+  alias user
+
+term team: A group of members who share documents, defined by a signed log of operations
+  form teams
+
+term Personal: The local part of the folder, for drafts that are never shared
+
+term release: The owner's signed entry that makes the plan as it stands version N
+  form releases
+  form released
+  see version
+
+term version: One released state of a document's plan, numbered from 1
+  form versions
+
+term approval: The owner's signed entry that ends the review of one version
+  form approvals
+  form approved
+  see release
+
+term agent: A program that writes or implements plans for a person, through the CLI
+  form agents
+```
+
+## Invariants
+
+```invariants
+invariant one-owner: Only the owner's release changes the plan other members see
+  why a plan anyone could change would be two plans with one name
+
+invariant append-only: Entries are only ever appended; kalka never edits or removes one
+  why the entries are the review; a lost one is a lost comment
+
+invariant content-never-blocks: No action is refused for what a document says, except publishing a file with a blocking diagnostic
+  why kalka reports a problem and lets people decide; it is not a gate
+
+invariant no-prose: kalka never writes the prose of a document
+  why plans are written with each person's own tools and agents; kalka adds keys and entries only
+
+invariant plugins-stay-local: What a plugin tells is shown to the reader only, never written into a document or sent to a peer
+  why the reader's credentials decide what they may see
+
+invariant app-and-cli: Every workflow has a control in the app and a command in the CLI
+  why people use the app and agents use the CLI, and neither may be stuck
+
+invariant no-upkeep: Nothing kalka shows depends on someone keeping a status current after approval
+  why a status nobody updates is a lie that looks like a fact
+```

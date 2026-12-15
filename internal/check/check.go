@@ -71,7 +71,7 @@ func Document(doc *bp.Document, o Options) Result {
 	ps = append(ps, domainRefProblems(doc, r.Context, r.Glossary, o.Domains)...)
 	ps = append(ps, treeProblems(doc, r.Context, o.Domains)...)
 	ps = append(ps, domainCodeRefs(doc)...)
-	ps = append(ps, forProblems(doc, r.Context)...)
+	ps = append(ps, forProblems(doc, r.Context, o.Domains)...)
 	ps = append(ps, movedProblems(doc, o.Domains)...)
 	ps = append(ps, adoptionProblems(doc, r.Context, o.Domains)...)
 	ps = append(ps, termProblems(doc, r.Glossary)...)

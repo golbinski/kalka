@@ -400,14 +400,19 @@ var uuidV4Re = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][
 func (d *Document) checkFrontmatter() {
 	id, hasID := d.fm.Get(name.FrontmatterID)
 	owner, hasOwner := d.fm.Get(name.FrontmatterOwner)
+	_, inTeam := d.fm.Get(KeyTeam)
 	switch {
 	case !hasID:
-		d.problem("F006", 0, "no "+name.FrontmatterID+": a local blueprint, given an id on first send")
-	case !uuidV4Re.MatchString(strings.ToLower(id)):
+		d.problem("F006", 0, "not published to a team: publishing gives it an id and an owner")
+	case hasID && !uuidV4Re.MatchString(strings.ToLower(id)):
 		d.problem("F003", d.fm.KeyLine(name.FrontmatterID), fmt.Sprintf("%s %q is not a UUID v4", name.FrontmatterID, id))
 	}
-	if hasID && !hasOwner {
-		d.problem("F004", d.fm.KeyLine(name.FrontmatterID), "shared blueprint has no owner")
+	// Only a team document, with an id and a team, has an owner. A kalka_id
+	// alone names a document for kalka_parent, as in a project folder (spec
+	// 14.1); a kalka_team alone names the team of a domain copied into a
+	// repository.
+	if hasID && inTeam && !hasOwner {
+		d.problem("F004", d.fm.KeyLine(KeyTeam), "a team document has no owner: kalka writes "+name.FrontmatterOwner+" when it publishes one")
 	}
 	if hasOwner && !emailRe.MatchString(owner) {
 		d.problem("F005", d.fm.KeyLine(name.FrontmatterOwner), fmt.Sprintf("owner %q is not an email address", owner))

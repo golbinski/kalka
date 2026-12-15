@@ -21,9 +21,9 @@ The letter is the part of the document a rule is about; the severity says what t
 | `F001` | blocking | **Frontmatter never closed.** The file opens frontmatter with `---` and never closes it, so all of it is read as body. |
 | `F002` | error | **Format not read.** `kalka_format:` names a format this kalka does not read: anything but 1. The typed blocks are shown as code. |
 | `F003` | blocking | **kalka_id is not a UUID.** `kalka_id:` is not a version 4 UUID. |
-| `F004` | blocking | **Shared blueprint has no owner.** The document has a `kalka_id:` but no `kalka_owner:`. |
+| `F004` | blocking | **Team document has no owner.** The document has a `kalka_id:` and a `kalka_team:` but no `kalka_owner:`. Either alone needs no owner: an id names a document of a project folder for `kalka_parent`, a team names the team of a domain copied into a repository. |
 | `F005` | blocking | **Owner is not an email address.** `kalka_owner:` is not an email address. |
-| `F006` | note | **Local blueprint.** The document has no `kalka_id:` yet: it is local and gets one on first publish. |
+| `F006` | note | **Not published.** The document has no `kalka_id:`: it is in no team yet, and publishing gives it one. |
 | `F007` | warning | **Domain name missing or malformed.** A domain document (`kalka_kind: domain`) has no valid `kalka_domain:` name: segments of lower-case letters, digits and dashes, a subdomain's joined by dots. |
 | `F008` | warning | **Domain version is not a number.** `kalka_version:` of a domain document is not a positive number. |
 | `F009` | error | **Domain named parent.** A domain document is named `parent`, the reserved name of the parent plan node in references. |
@@ -161,7 +161,7 @@ The letter is the part of the document a rule is about; the severity says what t
 | `A001` | error | **for misplaced.** `for` is not the first line of its block, or a block has two; the line is ignored. |
 | `A002` | error | **retires outside a for block.** A `retires` line is in a block without `for`; it is ignored. |
 | `A003` | warning | **Blueprint-only keyword in a domain document.** A domain document's glossary or invariants block uses `for`, `retires`, or an invariant named by a domain item, which say what a blueprint does to a domain; they are ignored. |
-| `A004` | error | **for names a node off the path.** A `for` block names a domain node that is neither on the blueprint's domain path nor a new child of a node on it. |
+| `A004` | error | **for names a node off the path.** A `for` block names a domain node that is neither on the blueprint's domain path nor a new child of a node on it; or it names a child that exists here already, off the path, which it would found a second time. |
 | `A005` | error | **retires names nothing.** `retires` names an item the node of its `for` block does not have at the pinned version: an invariant by its id, a term by its name. |
 | `A006` | note | **What a for item does.** Each item of a `for` block, labelled by what it does to the node at the pinned version: new (a name the node does not have), changes (a name it has, with the text it has now), or retires (with the text it removes). |
 | `A007` | note | **Proposal open.** An item of a for block was proposed to its domain, and the owner has not decided yet. |

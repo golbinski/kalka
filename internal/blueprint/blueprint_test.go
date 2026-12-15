@@ -242,8 +242,12 @@ func TestProblems(t *testing.T) {
 			t.Errorf("missing problem %s in %v", want, c)
 		}
 	}
-	if c := codes(mustParse(t, "---\nkalka_id: nope\n---\n")); c["F003"] == 0 || c["F004"] == 0 {
+	if c := codes(mustParse(t, "---\nkalka_id: nope\nkalka_team: lending\n---\n")); c["F003"] == 0 || c["F004"] == 0 {
 		t.Errorf("frontmatter problems not found: %v", c)
+	}
+	// A kalka_id alone, as a project folder's plan node has, needs no owner.
+	if c := codes(mustParse(t, "---\nkalka_id: 09372c02-7e40-4ee1-bf21-e3f062af904f\n---\n")); c["F004"]+c["F006"] != 0 {
+		t.Errorf("an id without a team is no team document: %v", c)
 	}
 	if c := codes(mustParse(t, "---\nkalka_owner: a@b\nno end\n")); c["F001"] == 0 {
 		t.Errorf("unterminated frontmatter not reported: %v", c)

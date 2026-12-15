@@ -7,8 +7,8 @@
         {
           "rule": "F006",
           "severity": "note",
-          "title": "Local blueprint",
-          "message": "no kalka_id: a local blueprint, given an id on first send"
+          "title": "Not published",
+          "message": "not published to a team: publishing gives it an id and an owner"
         }
       ]
     },
@@ -49,8 +49,8 @@
         {
           "rule": "F006",
           "severity": "note",
-          "title": "Local blueprint",
-          "message": "no kalka_id: a local blueprint, given an id on first send"
+          "title": "Not published",
+          "message": "not published to a team: publishing gives it an id and an owner"
         }
       ]
     },
@@ -60,8 +60,8 @@
         {
           "rule": "F006",
           "severity": "note",
-          "title": "Local blueprint",
-          "message": "no kalka_id: a local blueprint, given an id on first send"
+          "title": "Not published",
+          "message": "not published to a team: publishing gives it an id and an owner"
         }
       ]
     },
@@ -71,8 +71,8 @@
         {
           "rule": "F006",
           "severity": "note",
-          "title": "Local blueprint",
-          "message": "no kalka_id: a local blueprint, given an id on first send"
+          "title": "Not published",
+          "message": "not published to a team: publishing gives it an id and an owner"
         },
         {
           "line": 2,
@@ -89,8 +89,8 @@
         {
           "rule": "F006",
           "severity": "note",
-          "title": "Local blueprint",
-          "message": "no kalka_id: a local blueprint, given an id on first send"
+          "title": "Not published",
+          "message": "not published to a team: publishing gives it an id and an owner"
         },
         {
           "line": 2,
@@ -162,8 +162,8 @@
         {
           "rule": "F006",
           "severity": "note",
-          "title": "Local blueprint",
-          "message": "no kalka_id: a local blueprint, given an id on first send"
+          "title": "Not published",
+          "message": "not published to a team: publishing gives it an id and an owner"
         },
         {
           "line": 2,

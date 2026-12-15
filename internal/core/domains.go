@@ -164,7 +164,7 @@ func (d *Node) domainInfo(live string, doc *bp.Document, viewing int64) (*Domain
 	if up, ok := doc.DomainParent(); ok {
 		di.Parent = up.String()
 		di.ParentLatest = sd.Latest(doc.Team(), up.Domain)
-		if docs := d.Store.FindDomain(doc.Team(), up.Domain); len(docs) > 0 {
+		if docs := d.findDomain(doc.Team(), up.Domain); len(docs) > 0 {
 			di.ParentRel = d.rel(docs[0].Path)
 		}
 	}
@@ -215,7 +215,7 @@ func (d *Node) domainRef(doc *bp.Document) *DomainRefView {
 			n++
 		}
 	}
-	docs := d.Store.FindDomain(ref.Team, ref.Domain)
+	docs := d.findDomain(ref.Team, ref.Domain)
 	// Two teams of that name, or two documents claiming the domain (spec 6.12).
 	v.Ambiguous = n > 1 || len(docs) > 1
 	if len(docs) == 0 {
@@ -278,13 +278,7 @@ func (s storeDomains) versions(team, domain string) map[int64]*bp.Document {
 		}
 		out[v], snap[v] = doc, isSnap
 	}
-	found := s.d.Store.FindDomain(team, domain)
-	if s.d.project != nil && team != "" {
-		// In a project folder, as for kalka check, a domain document
-		// naming no team answers a pin of any (spec 14.1, 12.4).
-		found = append(found, s.d.Store.FindDomain("", domain)...)
-	}
-	for _, in := range found {
+	for _, in := range s.d.findDomain(team, domain) {
 		f, err := s.d.Store.Load(in.Path)
 		if err != nil {
 			continue
@@ -358,7 +352,7 @@ func (s storeDomains) movedStubs(team, domain string) []movedStub {
 
 // DomainLog implements check.Logs: the live document of team/domain.
 func (s storeDomains) DomainLog(team, domain string) *bp.Document {
-	for _, in := range s.d.Store.FindDomain(team, domain) {
+	for _, in := range s.d.findDomain(team, domain) {
 		if in.Duplicate {
 			continue
 		}
@@ -372,7 +366,7 @@ func (s storeDomains) DomainLog(team, domain string) *bp.Document {
 // Moved implements check.Moves: where a domain with no live document
 // here moved, from its tombstone.
 func (s storeDomains) Moved(team, domain string) (string, int64, bool) {
-	for _, in := range s.d.Store.FindDomain(team, domain) {
+	for _, in := range s.d.findDomain(team, domain) {
 		if !in.Duplicate {
 			return "", 0, false
 		}
@@ -461,4 +455,15 @@ func (d *Node) DomainImpact(path string) ([]check.Affected, error) {
 		return nil, fmt.Errorf("%s is not a domain document", f.Path)
 	}
 	return check.Impact(f.Doc, d.blueprintsOf(f.Doc), storeDomains{d}), nil
+}
+
+// findDomain is the domain documents of team/domain held here. In a project
+// folder, as for kalka check, a domain document naming no team answers for
+// any team (spec 14.1, 12.4).
+func (d *Node) findDomain(team, domain string) []store.Info {
+	found := d.Store.FindDomain(team, domain)
+	if d.project != nil && team != "" {
+		found = append(found, d.Store.FindDomain("", domain)...)
+	}
+	return found
 }

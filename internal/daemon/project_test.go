@@ -31,6 +31,8 @@ func projectFolder(t *testing.T) string {
 		os.WriteFile(filepath.Join(dir, e.Name()), raw, 0o644)
 	}
 	os.WriteFile(filepath.Join(dir, "README.md"), []byte("# The library service\n\nHow to build it.\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "area-domain.md"), []byte("---\nkalka_kind: domain\nkalka_domain: area\nkalka_version: 1\n---\n# Area\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "area-plan.md"), []byte("---\nkalka_parent: any/area@v1\n---\n# On the area\n"), 0o644)
 	os.WriteFile(filepath.Join(dir, "notices.md"), []byte("---\nkalka_parent: team-lending/library@v1\n---\n# Hold notices\n"), 0o644)
 	return dir
 }
@@ -101,6 +103,11 @@ func TestProjectFolder(t *testing.T) {
 	}
 	if doc.Plan == nil {
 		t.Error("the plan graph is read in a project folder too")
+	}
+	// A domain document naming no team answers a pin of any team.
+	var on core.DocView
+	if call("GET", "/api/doc?path=area-plan.md", "", &on); on.DomainRef == nil || !on.DomainRef.Held {
+		t.Errorf("a team-less domain is not found for the pin: %+v", on.DomainRef)
 	}
 	var e APIError
 	if code := call("POST", "/api/entries", `{"path":"holds-on-return.md","anchor":"","body":"x"}`, &e); code != http.StatusForbidden || e.Kind != core.KindReadOnly {
