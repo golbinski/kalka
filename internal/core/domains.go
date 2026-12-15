@@ -278,7 +278,13 @@ func (s storeDomains) versions(team, domain string) map[int64]*bp.Document {
 		}
 		out[v], snap[v] = doc, isSnap
 	}
-	for _, in := range s.d.Store.FindDomain(team, domain) {
+	found := s.d.Store.FindDomain(team, domain)
+	if s.d.project != nil && team != "" {
+		// In a project folder, as for kalka check, a domain document
+		// naming no team answers a pin of any (spec 14.1, 12.4).
+		found = append(found, s.d.Store.FindDomain("", domain)...)
+	}
+	for _, in := range found {
 		f, err := s.d.Store.Load(in.Path)
 		if err != nil {
 			continue

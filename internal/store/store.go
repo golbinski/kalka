@@ -94,6 +94,9 @@ type Info struct {
 	Budded []string `json:"-"`
 	// Traces is the number of trace blocks, valid or not (spec 6.10).
 	Traces int `json:"traces,omitempty"`
+	// Kalka: the file has a kalka_ key or a typed block, so it is one of
+	// kalka's documents rather than any Markdown (spec 14.1).
+	Kalka bool `json:"-"`
 	// Issue is a valid kalka_issue (spec 6.2), as written; what the
 	// tracker says about it is fetched by the reader (10.5).
 	Issue string `json:"issue,omitempty"`
@@ -264,6 +267,7 @@ func (s *Store) refresh(p string) (changed, external bool) {
 		info.KalkaID, info.Title, info.Owner, info.Rev = d.KalkaID(), d.Title(), d.Owner(), d.Rev()
 		info.Team, info.Domain, info.DomainVersion = d.Team(), d.DomainName(), d.DomainVersion()
 		info.Seed, info.Traces = d.IsSeed(), len(d.Traces())
+		info.Kalka = len(d.Frontmatter().KalkaKeys()) > 0 || len(d.Traces()) > 0 || len(d.Goals()) > 0 || len(d.Invariants()) > 0 || len(d.Glossary()) > 0
 		info.Parent = d.PlanParent()
 		if r, ok := d.Issue(); ok {
 			info.Issue = r.String()

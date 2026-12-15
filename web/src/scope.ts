@@ -5,6 +5,8 @@ import type { Join, JoinPreview, Team, TransferInfo, WaitingItem } from './api'
 import { plural, scopeHref } from './util'
 
 export const PERSONAL = 'personal'
+/** The one scope of a project folder's page (spec 14.1). */
+export const PROJECT = 'project'
 
 /** teamKey is how routes and ?team= name a team: its name, or its hash
  * when two teams held here share the name. */

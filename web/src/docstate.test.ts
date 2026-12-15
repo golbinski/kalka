@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Doc, TeamDocState } from './api'
 import { docState } from './docstate'
+import { inProject, readOnly } from './readonly'
 
 const doc = (team?: Partial<TeamDocState>, more: Partial<Doc> = {}): Doc =>
   ({
@@ -53,5 +54,15 @@ describe('docState', () => {
   })
   it('says a change of owner is pending', () => {
     expect(docState(doc({ reassigned_to: 'ola@library.example' })).sub).toMatch(/Changing owner to you/)
+  })
+  it('reads a project folder\'s document, with no action', () => {
+    const d = doc(undefined, { role: 'reader', scope: 'project', owner: 'jan@library.example', self: '' })
+    const s = docState(d)
+    expect(s.head).toBe('In the project folder · jan owns it')
+    expect(s.sub).toMatch(/pull request/)
+    expect(s.primary).toBe('')
+    expect(inProject(d) && readOnly(d)).toBe(true)
+    expect(readOnly(doc(undefined, { domain: { viewing: 2 } as Doc['domain'] }))).toBe(true)
+    expect(readOnly(doc())).toBe(false)
   })
 })

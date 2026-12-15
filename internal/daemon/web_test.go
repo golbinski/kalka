@@ -82,7 +82,7 @@ func TestUIServingAndTokenCookie(t *testing.T) {
 		t.Fatalf("bootstrap: %d %q %v", r.StatusCode, r.Header.Get("Location"), cs)
 	}
 	c := cs[0]
-	if c.Name != CookieName || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.Value != a.d.Token() {
+	if c.Name != CookieFor(a.d.port()) || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.Value != a.d.Token() {
 		t.Fatalf("cookie %+v", c)
 	}
 	r = get(t, noRedirect, base+"/api/status", map[string]string{"Cookie": c.Name + "=" + c.Value})

@@ -73,6 +73,9 @@ func (d *Node) loadRead() readMarks {
 }
 
 func (d *Node) saveRead(m readMarks) error {
+	if d.project != nil {
+		return nil // a project page keeps no marks, here or in the folder (spec 14.1)
+	}
 	raw, err := json.Marshal(m)
 	if err != nil {
 		return err
@@ -195,6 +198,9 @@ func (d *Node) Unread() []Unread {
 // approvals per document path, for the lists' "N new".
 func (d *Node) UnreadCounts() map[string]int {
 	out := map[string]int{}
+	if d.project != nil {
+		return out // nothing is new in a project folder: it has no comments
+	}
 	for _, u := range d.Unread() {
 		out[u.Path] = u.Comments + u.Deviations + u.Approvals
 	}

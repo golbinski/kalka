@@ -49,6 +49,7 @@ var commands = []command{
 	}},
 	{"stop", ClassProcess, plain(cmdStop)},
 	{"open", ClassProcess, plain(cmdOpen)},
+	{"view", ClassProcess, plain(cmdView)},
 	{"status", ClassView, plain(cmdStatus)},
 	{"pause", ClassWorkflow, plain(func(a []string, o, e io.Writer) int { return cmdPause(true, a, o, e) })},
 	{"resume", ClassWorkflow, plain(func(a []string, o, e io.Writer) int { return cmdPause(false, a, o, e) })},

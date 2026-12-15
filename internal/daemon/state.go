@@ -38,6 +38,9 @@ type State struct {
 	// Seen marks handed-to-you items as seen (spec 11.3): document id ->
 	// the release or reassignment it was seen at.
 	Seen map[string]string `yaml:"seen,omitempty"`
+	// Projects are the project folders opened from the app, the latest
+	// first (spec 14.1).
+	Projects []string `yaml:"projects,omitempty"`
 }
 
 func on(b *bool) bool { return b == nil || *b }

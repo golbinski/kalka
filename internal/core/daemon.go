@@ -83,12 +83,14 @@ type Node struct {
 	log      io.Writer
 	opts     Options
 	self     transport.Identity
-	pub      ed25519.PublicKey
-	keyID    string       // the one peer id (spec 9.2)
-	rdvMu    sync.RWMutex // guards rdv, srv and cloud: the server can change while running
-	rdv      string
-	srv      peerjs.Server
-	cloud    bool
+	// project is set for the read-only node over a project folder.
+	project *Project
+	pub     ed25519.PublicKey
+	keyID   string       // the one peer id (spec 9.2)
+	rdvMu   sync.RWMutex // guards rdv, srv and cloud: the server can change while running
+	rdv     string
+	srv     peerjs.Server
+	cloud   bool
 
 	Store *store.Store
 	bus   *Bus
@@ -161,15 +163,21 @@ func Open(opts Options) (*Node, error) {
 
 func newNode(opts Options, key ed25519.PrivateKey) (*Node, error) {
 	cfg := opts.Config
-	now := opts.Now
-	if now == nil {
-		now = time.Now
-	}
 	// The Personal folder: files there never leave this machine (spec 14).
 	_ = os.Mkdir(filepath.Join(cfg.Folder, store.PersonalDir), 0o755)
 	st, err := store.Open(cfg.Folder)
 	if err != nil {
 		return nil, fmt.Errorf("blueprint folder: %w", err)
+	}
+	return newNodeOn(opts, key, st)
+}
+
+// newNodeOn is the node over an opened folder.
+func newNodeOn(opts Options, key ed25519.PrivateKey, st *store.Store) (*Node, error) {
+	cfg := opts.Config
+	now := opts.Now
+	if now == nil {
+		now = time.Now
 	}
 	srv, _ := peerjs.ParseRendezvous(cfg.Rendezvous)
 	log := opts.Log
@@ -669,6 +677,8 @@ type Status struct {
 	Error       string `json:"error,omitempty"`
 	// Notice is the permanent public-cloud warning (spec 9.7).
 	Notice string `json:"notice,omitempty"`
+	// Project is set when the page shows a project folder (spec 14.1).
+	Project *Project `json:"project,omitempty"`
 }
 
 // CloudNotice is shown permanently in peerjs-cloud mode (spec 9.7).
@@ -687,6 +697,10 @@ func (d *Node) State() Status {
 		Rendezvous: rdv, Folder: d.Store.Dir(), Online: d.online && !paused, Error: d.sigErr, Paused: paused}
 	if cloud {
 		s.Notice = CloudNotice
+	}
+	if d.project != nil {
+		p := *d.project
+		s = Status{Folder: d.Store.Dir(), Project: &p}
 	}
 	return s
 }

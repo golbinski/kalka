@@ -29,6 +29,14 @@ changing how anyone writes.
 blueprint that became yours, an offer to decide on, comments you have not
 read yet.
 
+### Plans kept in a repository
+
+When the plans live with the code, the repository already shares them and
+pull requests review them. `kalka view docs/plans` (or *Open project
+folder…* in the app) shows such a folder read only: the same checks,
+glossary, plan graph and traces, with no setup, no team and nothing
+written into the folder.
+
 ### Under the hood
 
 - **Drop a file in a folder.** Your kalka folder has a `personal/` area

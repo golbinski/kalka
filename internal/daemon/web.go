@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -55,6 +56,9 @@ type gate struct {
 	port  func() string
 	// noUI serves the API only (`kalka daemon --no-ui`).
 	noUI bool
+	// readOnly refuses every request that would change something: a
+	// project folder's page (spec 14.1).
+	readOnly bool
 }
 
 // fetchSiteOK checks Sec-Fetch-Site, which browsers send and a page cannot
@@ -126,7 +130,7 @@ func (g gate) wrap(api http.Handler) http.Handler {
 			// cookie and drop it from the address bar.
 			if t := r.URL.Query().Get("token"); t != "" {
 				if g.tokenOK(t) {
-					http.SetCookie(w, &http.Cookie{Name: CookieName, Value: g.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+					http.SetCookie(w, &http.Cookie{Name: CookieFor(g.port()), Value: g.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 					// The desktop window says so, so the page opens links
 					// outside and leaves notifications to the shell.
 					if r.URL.Query().Get(WindowParam) == "1" {
@@ -145,7 +149,7 @@ func (g gate) wrap(api http.Handler) http.Handler {
 		}
 		auth := r.Header.Get("Authorization")
 		bearer, isBearer := strings.CutPrefix(auth, "Bearer ")
-		cookie, _ := r.Cookie(CookieName)
+		cookie, _ := r.Cookie(CookieFor(g.port()))
 		switch {
 		case isBearer && g.tokenOK(bearer):
 			// CLI: a bearer header cannot be sent cross-site without CORS,
@@ -157,6 +161,10 @@ func (g gate) wrap(api http.Handler) http.Handler {
 			}
 		default:
 			writeJSON(w, http.StatusForbidden, APIError{Error: "missing or wrong token: open the UI with the link `kalka open` prints", Kind: "token"})
+			return
+		}
+		if g.readOnly && r.Method != http.MethodGet && r.Method != http.MethodHead && !slices.Contains(readOnlyOK, r.URL.Path) {
+			fail(w, http.StatusForbidden, core.ErrReadOnly)
 			return
 		}
 		api.ServeHTTP(w, r)

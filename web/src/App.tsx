@@ -28,11 +28,12 @@ import { Switcher } from './Switcher'
 import { NeedsPage } from './Needs'
 import { SyncChip } from './Sync'
 import { inDesktopWindow } from './shell'
-import { findTeam, PERSONAL, rememberedScope, rememberScope, resolveScope } from './scope'
+import { findTeam, PERSONAL, PROJECT, rememberedScope, rememberScope, resolveScope } from './scope'
+import { ProjectBar } from './Projects'
 import { DocBar, DocRail, SectionsNav } from './DocNav'
 import type { DocView } from './rail'
 import { activeSection } from './section'
-import { useRoute } from './util'
+import { scopeHref, useRoute } from './util'
 
 type Toast = { id: number; text: string; href: string }
 
@@ -55,8 +56,12 @@ export function App() {
   const [notices, setNotices] = useState<(Notice & { at: string })[]>([])
   const [remembered, setRemembered] = useState(rememberedScope)
   const routeScope = 'scope' in route ? route.scope : ''
-  const scope = resolveScope(routeScope, remembered, teams)
-  const team = scope === PERSONAL || !teams ? undefined : findTeam(scope, teams)
+  // A project folder is one scope, read only (spec 14.1).
+  const project = status?.project
+  const scope = project ? PROJECT : resolveScope(routeScope, remembered, teams)
+  const team = scope === PERSONAL || project || !teams ? undefined : findTeam(scope, teams)
+  const projectRef = useRef(project)
+  projectRef.current = project
   const scopeRef = useRef(scope)
   scopeRef.current = scope
   const [notifyPerm, setNotifyPerm] = useState(permission)
@@ -144,7 +149,7 @@ export function App() {
         setDoc(d)
         setDocErr('')
         // What is on screen is read (Needs you, spec 11.3).
-        if (!v) api.markRead(p).catch(() => {})
+        if (!v && !projectRef.current) api.markRead(p).catch(() => {})
       }
     } catch (e) {
       setDocErr((e as Error).message)
@@ -159,20 +164,20 @@ export function App() {
   // The route's scope is remembered; opening a document switches to the
   // document's scope (spec 11.1).
   useEffect(() => {
-    if (routeScope) {
+    if (routeScope && !projectRef.current) {
       rememberScope(routeScope)
       setRemembered(routeScope)
     }
   }, [routeScope])
   useEffect(() => {
-    if (doc && !doc.domain?.viewing && doc.scope) {
+    if (doc && !doc.domain?.viewing && doc.scope && !projectRef.current) {
       rememberScope(doc.scope)
       setRemembered(doc.scope)
     }
   }, [doc])
   useEffect(() => {
-    if (ready) loadTeams()
-  }, [ready, teamTick, loadTeams])
+    if (ready && !project) loadTeams()
+  }, [ready, project, teamTick, loadTeams])
   useEffect(() => {
     setList([])
     setIssues(undefined)
@@ -298,7 +303,7 @@ export function App() {
   if (status.setup) return <Setup status={status} />
 
   const inDoc = route.view === 'doc' || route.view === 'trace' || route.view === 'graph'
-  const personal = scope === PERSONAL
+  const personal = scope === PERSONAL || !!project
   // In a document, the section it belongs to stays highlighted (sectionOf).
   const active = activeSection(route.view, doc)
   const where = personal ? 'Personal' : (team?.name ?? scope)
@@ -308,21 +313,28 @@ export function App() {
     <>
       <div className={'bars' + (inDoc ? ' in-doc' : '')}>
         <header className="top">
-          <Switcher teams={teams ?? []} joins={joins} scope={scope} onCreated={loadTeams} />
+          {project ? <ProjectBar project={project} /> : <Switcher teams={teams ?? []} joins={joins} scope={scope} onCreated={loadTeams} />}
           <span className="sep" />
-          <SectionsNav scope={scope} personal={personal} active={active} needs={needs} />
+          <SectionsNav scope={scope} personal={personal} active={active} needs={needs} project={!!project} />
           <span className="grow" />
-          <SyncChip summary={summary} teams={teams ?? []} onChange={loadTeams} />
-          <a href="#/settings" className={'settings-link' + (active === 'settings' ? ' active' : '')} aria-current={active === 'settings' ? 'page' : undefined}>
-            Settings
-          </a>
+          {!project && <SyncChip summary={summary} teams={teams ?? []} onChange={loadTeams} />}
+          {!project && (
+            <a href="#/settings" className={'settings-link' + (active === 'settings' ? ' active' : '')} aria-current={active === 'settings' ? 'page' : undefined}>
+              Settings
+            </a>
+          )}
         </header>
         {inDoc && doc && <DocBar doc={doc} scope={scope} view={route.view as DocView} traceIndex={route.view === 'trace' ? route.index : 0} reload={loadDoc} />}
       </div>
 
       <div className="banners" role="status" aria-live="polite">
+        {project && (
+          <div className="banner notice">
+            A project folder, read only: kalka shows what its documents say and checks them. Change them in the repository and review them in pull requests.
+          </div>
+        )}
         {status.notice && <div className="banner notice">{status.notice}</div>}
-        {status.paused && (
+        {!project && status.paused && (
           <div className="banner warn">
             Sync is paused: kalka is offline and nothing reaches your teammates until you resume. Your own work is kept and sent then.{' '}
             <button type="button" className="link" {...act('sync.pause')} onClick={() => api.setPaused(false).then(loadStatus, (e: Error) => toast(e.message))}>
@@ -330,7 +342,7 @@ export function App() {
             </button>
           </div>
         )}
-        {!status.online && !status.paused && (
+        {!project && !status.online && !status.paused && (
           <div className="banner danger">
             Cannot reach your team's kalka server. Nothing is sent or received until it is back; kalka keeps trying.
             {status.error && (
@@ -341,7 +353,7 @@ export function App() {
             )}
           </div>
         )}
-        {notifyPerm === 'default' && !notifyAsked && (
+        {!project && notifyPerm === 'default' && !notifyAsked && (
           <div className="banner notice">
             Turn on desktop notifications so you hear of comments and team changes while this tab is in the background.{' '}
             <button type="button" className="link" onClick={() => requestPermission().then(setNotifyPerm)}>
@@ -374,7 +386,7 @@ export function App() {
         {inDoc && doc?.duplicate && (
           <div className="banner warn">Another file in the folder has the same kalka_id. Publishing is refused until one is removed.</div>
         )}
-        {inDoc && doc && blocking(doc).length > 0 && (
+        {inDoc && doc && !project && blocking(doc).length > 0 && (
           <div className="banner warn">
             This blueprint has format errors and cannot be published:
             <ul>
@@ -398,22 +410,31 @@ export function App() {
                 <div className="error-box">{docErr}</div>
               </div>
             )}
-            {route.view === 'doc' && doc && <Review doc={doc} reload={loadDoc} onSeed={(e) => setSeedFor({ from: e })} onPublish={() => setPublishing(true)} />}
+            {route.view === 'doc' && doc && (
+              <Review doc={doc} reload={loadDoc} onSeed={project ? undefined : (e) => setSeedFor({ from: e })} onPublish={project ? undefined : () => setPublishing(true)} />
+            )}
             {route.view === 'graph' && doc && <GraphPage doc={doc} />}
             {route.view === 'trace' && doc && <TracePage doc={doc} index={route.index} nodeId={route.node} reload={loadDoc} />}
           </div>
         )}
         {route.view === 'list' && scope && <Blueprints list={list} status={status} scope={scope} team={team} reload={loadList} issues={issues} />}
         {route.view === 'seeds' && scope && <PreBacklog scope={scope} list={list} reload={loadList} />}
+        {project && (route.view === 'team' || route.view === 'needs' || route.view === 'settings' || route.view === 'join') && (
+          <div className="page">
+            <div className="empty">
+              A project folder has no team, nothing waiting and no settings here: it is read only. <a href={scopeHref(PROJECT, 'list')}>Its blueprints</a>
+            </div>
+          </div>
+        )}
         {route.view === 'team' && !personal && scope && <TeamPage self={status.email} team={scope} reloadKey={teamTick} list={list ?? []} />}
-        {route.view === 'needs' && <NeedsPage reloadKey={teamTick} notices={notices} />}
-        {(route.view === 'team' || route.view === 'domains') && personal && (
+        {route.view === 'needs' && !project && <NeedsPage reloadKey={teamTick} notices={notices} />}
+        {(route.view === 'team' || route.view === 'domains') && personal && !project && (
           <div className="page">
             <div className="empty">Personal is only on this computer: it has no team or domains. Choose a team in the switcher.</div>
           </div>
         )}
-        {route.view === 'settings' && <SettingsPage tick={teamTick} status={status} />}
-        {route.view === 'join' && (
+        {route.view === 'settings' && !project && <SettingsPage tick={teamTick} status={status} />}
+        {route.view === 'join' && !project && (
           <JoinScreen
             token={route.token}
             status={status}
@@ -421,7 +442,7 @@ export function App() {
             onResume={() => api.setPaused(false).then(loadStatus, (e: Error) => toast(e.message))}
           />
         )}
-        {route.view === 'domains' && !personal && scope && <DomainsPage team={scope} reloadKey={teamTick} list={list} />}
+        {route.view === 'domains' && (!personal || project) && scope && <DomainsPage team={scope} reloadKey={teamTick} list={list} />}
       </main>
 
       {publishing && doc && (

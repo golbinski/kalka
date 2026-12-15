@@ -12,6 +12,7 @@ import { DocHeader } from './DocHeader'
 import { GoalsBlock } from './Goals'
 import { GlossaryBlock, InvariantBlock, InvariantsPanel, LinkContext, linkerOf, showItem, TermsPanel, useLink } from './Aids'
 import { docHref, localTime, plural } from './util'
+import { readOnly as isReadOnly } from './readonly'
 
 export function Markdown({ src, className }: { src: string; className?: string }) {
   // render() escapes raw HTML and filters links (markdown.ts), so its output
@@ -553,8 +554,8 @@ export function Review({
 
   const open = (anchor: string, quote?: string) => setDraft({ anchor, quote })
   // A kept domain version is read only (spec 6.12): comments go to the
-  // current document.
-  const readOnly = !!doc.domain?.viewing
+  // current document. A project folder's document has none (spec 14.1).
+  const readOnly = isReadOnly(doc)
   const onReply = readOnly ? undefined : (e: Entry) => setDraft({ anchor: e.anchor, re: e.id })
   const saved = () => {
     setDraft(null)

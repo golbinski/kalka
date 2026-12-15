@@ -6,6 +6,7 @@ import { GuardsList, Linked } from './Aids'
 import { ownNodes } from './Goals'
 import type { Divergence, Doc, Entry, RefView, Trace, TraceNode, TraceProblem } from './api'
 import { Composer, EntryCard } from './Review'
+import { inProject, readOnly } from './readonly'
 import { clampWidth, DEFAULT_PANEL, loadWidth, saveWidth, widePreset } from './panelWidth'
 import { RefBox, RefLayer } from './refs'
 import { CARD_W, layout, type Layout } from './traceLayout'
@@ -517,12 +518,12 @@ function NodePanel({ t, doc, id, onClose, reload }: { t: Trace; doc: Doc; id: st
         </div>
       )}
       {n.ref && <RefBox info={doc.refs[n.ref]} raw={n.ref} />}
-      <div className="hr" />
-      <div className="small b">{notes.length ? plural(notes.length, 'comment') + ' on this step' : 'No comments on this step yet'}</div>
+      {!inProject(doc) && <div className="hr" />}
+      {!inProject(doc) && <div className="small b">{notes.length ? plural(notes.length, 'comment') + ' on this step' : 'No comments on this step yet'}</div>}
       {notes.map((e) => (
-        <EntryCard key={e.id} e={e} replies={replies} byId={byId} onReply={setReplyTo} />
+        <EntryCard key={e.id} e={e} replies={replies} byId={byId} onReply={readOnly(doc) ? undefined : setReplyTo} />
       ))}
-      {anchor ? (
+      {readOnly(doc) ? null : anchor ? (
         <Composer
           key={`${anchor}/${replyTo?.id ?? ''}/${saves}`}
           doc={doc}

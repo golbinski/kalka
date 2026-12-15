@@ -3097,3 +3097,19 @@ details.terms {
 .proposal-items pre, .decide-item pre { white-space: pre-wrap; margin: 0.2rem 0; }
 .decide-item { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.4rem 0; }
 .decide-item pre { flex-basis: 100%; }
+
+/* A project folder's page (spec 14.1): which folder, read only. */
+.project-bar {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.project-bar .switcher-scope {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.switcher-head {
+  padding: 4px 8px 0;
+}

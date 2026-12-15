@@ -140,6 +140,9 @@ type Scope struct {
 
 // ResolveScope reads a scope parameter.
 func (d *Node) ResolveScope(s string) (Scope, error) {
+	if d.project != nil {
+		return Scope{All: true}, nil // one scope: the folder (spec 14.1)
+	}
 	switch s {
 	case "":
 		return Scope{All: true}, nil
@@ -209,6 +212,9 @@ func (d *Node) BlueprintsIn(sc Scope) []store.Info {
 	out := []store.Info{}
 	unread := d.UnreadCounts()
 	for _, in := range d.Store.List() {
+		if d.project != nil && !kalkaDocument(in) {
+			continue
+		}
 		if d.Holds(sc, in.Path) {
 			in.New = unread[in.Path]
 			d.releaseState(&in)

@@ -94,6 +94,10 @@ type Daemon struct {
 
 	mu       sync.Mutex
 	shutdown context.CancelFunc
+	// work is Run's context, which the project pages opened from the app
+	// run under; projects are those pages, by folder (spec 14.1).
+	work     context.Context
+	projects map[string]*Daemon
 	set      settings
 	upd      *updater
 }
@@ -156,7 +160,7 @@ func (d *Daemon) Run(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	d.mu.Lock()
-	d.shutdown = cancel
+	d.shutdown, d.work = cancel, ctx
 	d.mu.Unlock()
 	ln := d.opts.Listener
 	if ln != nil || d.opts.APIAddr != "-" {

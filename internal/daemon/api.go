@@ -23,8 +23,14 @@ import (
 // DaemonFile tells the CLI where the API is and holds its token (spec 13).
 const DaemonFile = "daemon.json"
 
-// CookieName holds the token in a browser.
+// CookieName starts the name of the cookie that holds the token in a
+// browser.
 const CookieName = "kalka_token"
+
+// CookieFor is the token cookie of the listener on port: a browser sends a
+// cookie to every port of a host, so each listener (the daemon, a project
+// folder) keeps its own.
+func CookieFor(port string) string { return CookieName + "_" + port }
 
 // Endpoint is the content of daemon.json.
 type Endpoint struct {
@@ -197,7 +203,10 @@ func (d *Daemon) Handler() http.Handler {
 	d.mountPlugins(mux)
 	mux.HandleFunc("POST /api/pause", d.apiPause(true))
 	mux.HandleFunc("POST /api/resume", d.apiPause(false))
-	return gate{token: d.token, port: d.port, noUI: d.opts.NoUI}.wrap(mux)
+	if d.ProjectInfo() == nil {
+		d.mountProjects(mux)
+	}
+	return gate{token: d.token, port: d.port, noUI: d.opts.NoUI, readOnly: d.ProjectInfo() != nil}.wrap(mux)
 }
 
 func (d *Daemon) port() string {
@@ -272,7 +281,8 @@ func (d *Daemon) apiDoc(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Opening a document clears its handed-to-you item (spec 11.3).
-	if ver == 0 {
+	// A project page keeps no marks: the state file is the daemon's.
+	if ver == 0 && d.ProjectInfo() == nil {
 		_, _ = d.MarkSeen(v.Path)
 	}
 	writeJSON(w, http.StatusOK, v)

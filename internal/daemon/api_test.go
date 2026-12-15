@@ -37,7 +37,7 @@ func TestAPIGuards(t *testing.T) {
 			r.Header.Set("Authorization", c.auth)
 		}
 		if c.cookie != "" {
-			r.AddCookie(&http.Cookie{Name: CookieName, Value: c.cookie})
+			r.AddCookie(&http.Cookie{Name: CookieFor(port), Value: c.cookie})
 		}
 		if c.origin != "" {
 			r.Header.Set("Origin", c.origin)

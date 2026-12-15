@@ -1051,7 +1051,7 @@ Served from the binary (`embed.FS`). The frontend is prebuilt; end users need no
 
 The window follows the system's light or dark appearance; Mermaid diagrams follow it too. Banners that appear (paused, offline, lost connection) are announced to screen readers.
 
-**The team switcher** sits at the top of the window: the current scope's name, and a dropdown listing Personal first, then every team by name, each with a badge counting its waiting items (11.3). It also lists each join in progress ("docs-site · joining, waiting for kasia") or failed ("could not join"), each a link to its progress, then *Create team…* and *Join with an invite…*. Up and Down move through it; Escape closes it. *Create team…* takes any text and shows the name it becomes (19.2), then opens the new team's Team page. Two teams with one name show a short hash.
+**The team switcher** sits at the top of the window: the current scope's name, and a dropdown listing Personal first, then every team by name, each with a badge counting its waiting items (11.3), and last the project folders (14.1). It also lists each join in progress ("docs-site · joining, waiting for kasia") or failed ("could not join"), each a link to its progress, then *Create team…* and *Join with an invite…*. Up and Down move through it; Escape closes it. *Create team…* takes any text and shows the name it becomes (19.2), then opens the new team's Team page. Two teams with one name show a short hash.
 
 **The header** also carries the sync state at all times, as `kalka status` and the tray do: "Synced 11:02 · 2 of 6 teammates online", "Not synced yet", "Paused" or "Offline". It opens a panel with each team's last sync and *Sync now*. The selected scope is part of the route (`#/t/<team>/…`, `personal` for Personal) and is remembered in the page's storage. Opening a document by link switches to the document's scope.
 
@@ -1131,6 +1131,7 @@ Team commands take `--team <name or hash>`; with exactly one team it may be omit
 |---|---|---|---|
 | `kalka` | control | Make sure a daemon runs, then open the UI: the desktop window if a shell is attached, else the browser. | — |
 | `kalka open [--print] [<link>]` | control | Open the UI in the browser, or print its URL; with a `kalka://` link, on its route. | — |
+| `kalka view [<folder>] [--print] [--standalone] [--port <n>]` | control | Read a project folder in the UI, read only, with no setup (14.1). | *Open project folder…* in the team switcher |
 | `kalka daemon [--background] [--no-ui] [--no-notifications]` | control | Run the daemon in the foreground, or as at login with `--background` (log to `kalka.log`). `--no-ui` serves the API but not the web UI. `--no-notifications` shows no OS notifications. | — |
 | `kalka stop [--wait <dur>]` | control | Stop the running daemon after its running rounds finish; waits up to `--wait` (default 1m). | Tray *Quit* |
 | `kalka setup --email … --rendezvous … --folder …` | file | Write the three settings and create `personal/`. | Setup |
@@ -1320,6 +1321,16 @@ One local API, used by the web UI (in the desktop window or a browser tab), the 
 - Ignore the watcher event caused by `kalka`'s own write.
 - Two files with the same `kalka_id` in one scope → both flagged, and neither replicates until one is removed.
 - Deleting a Personal file simply removes it from the list. Deleting a team document's file with the file manager is not a deletion for the team: replication fetches it again, and the UI says how to delete it for the team (20.6).
+
+### 14.1 Project folders
+
+A **project folder** is a folder of kalka documents kept with the code, usually a folder in a repository. The repository shares it and its pull requests review it, so kalka only reads it: it is the business language without the peer-to-peer layer.
+
+- **Read only.** kalka writes nothing into a project folder: no review log entries, no snapshots, no `personal/`, no marks. Every action that would write is refused with the error kind `read-only`; the page offers none of them. There are no comments, approvals, releases, publishing, members or sync: a document's state is what its file says, and its review is the pull request's.
+- **No setup.** A project folder needs no identity, rendezvous or team. `kalka view [<folder>]` (the working directory by default) serves its page on a loopback port and opens it in the browser; `--print` prints the address instead and `--port` fixes the port. With kalka running, the daemon serves it instead, unless `--standalone`.
+- **In the app.** The team switcher ends with the project folders opened before (the latest ten, in `state.yaml`, each with *×* to forget it) and *Open project folder…*, which picks a folder (or takes a typed path where the system has no picker). The daemon serves each project's page on its own loopback port, with its own token; the page names the folder, says it is read only, and its *kalka* goes back to the teams.
+- **One scope.** Every document in the folder, at any depth, belongs to the project; dot-directories are left out, as everywhere. Only kalka's documents are listed: those with a `kalka_` key or a typed block, so a repository's README or changelog is not. The lists show *Blueprints*, *Seeds* and *Domains*, without approval or versions.
+- **Checked as `kalka check` checks it.** Diagnostics, the knowledge path, the plan graph, the invariants matrix, traces and `kalka context` work as in a team. Domain versions are found as `kalka check --domain <folder>` finds them (12.4): a domain document's `kalka_version:` stands for its version when the file holds no releases, and a domain document naming no `kalka_team:` answers a pin of any team. Trace references resolve with the reader's plugins when kalka is set up.
 
 ---
 

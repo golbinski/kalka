@@ -20,6 +20,15 @@ const who = (doc: Doc, email?: string) => (!email ? 'someone' : email.toLowerCas
 export function docState(doc: Doc): DocState {
   const t = doc.team
   const dm = doc.domain
+  if (doc.role === 'reader') {
+    // A project folder (spec 14.1): read here, reviewed in the repository.
+    return {
+      tone: '',
+      head: doc.owner ? `In the project folder · ${shortName(doc.owner)} owns it` : 'In the project folder',
+      sub: 'Read only here: change it in the repository and review it in a pull request.',
+      primary: '',
+    }
+  }
   if (doc.transfer?.moving_to) {
     return { tone: 'warn', head: `Being moved to ${doc.transfer.moving_to}`, sub: 'Comments added now will not travel with it.', primary: '' }
   }

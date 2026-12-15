@@ -231,12 +231,16 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 		v.Scope = t.Name
 	}
 	v.Mismatch = d.mismatch(path, doc)
+	if d.project != nil {
+		// A project folder is read here, never written (spec 14.1).
+		v.Scope, v.Role, v.Self, v.Mismatch = ScopeProject, RoleReader, "", ""
+	}
 	rel := v.Rel
 	v.Traces, v.Refs = d.refViews(doc, func() { d.bus.Publish(BusEvent{Type: "refs", Data: map[string]string{"path": rel}}) })
 	v.LogLead = strings.TrimSpace(bp.Normalize(strings.Join(doc.Lead(), "")))
 
 	v.Kind, v.Keys = doc.Kind(), doc.Frontmatter().KalkaKeys()
-	if snapshot == 0 {
+	if snapshot == 0 && d.project == nil {
 		v.Team = d.teamDocState(path, doc)
 		if h, err := d.heldAt(path); err == nil && v.KalkaID != "" {
 			if rel, ok := d.releasedOf(path, doc, merge.Releases(entriesOf(doc), v.KalkaID, h.team())); ok {
@@ -266,10 +270,12 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 	var approval bp.Approval
 	if snapshot == 0 {
 		approval = d.approvalAt(path, doc)
-		if approval.State != "" {
+		if approval.State != "" && d.project == nil {
 			v.Approval = &approval
 		}
-		v.Gaps = d.gapLines(doc, res.Context, approval)
+		if d.project == nil {
+			v.Gaps = d.gapLines(doc, res.Context, approval)
+		}
 	}
 	rev := doc.Rev()
 	for _, it := range doc.Items() {
@@ -322,7 +328,9 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 	}
 	if snapshot == 0 {
 		v.Issue = d.issueView(doc, rel)
-		v.Export = d.exportState(path, doc, v.Issue)
+		if d.project == nil {
+			v.Export = d.exportState(path, doc, v.Issue)
+		}
 	}
 	if t, ok := doc.Archived(); ok {
 		v.Archived = t.UTC().Format(time.RFC3339)

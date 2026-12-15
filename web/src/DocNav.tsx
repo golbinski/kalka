@@ -7,11 +7,11 @@ import { groupRows, levels, loadGroupBy, loadShowArchived, usable, type Group } 
 import { ExportButton, IssueChip, IssueParents } from './Issue'
 import { loadCollapsed, NARROW, railHref, saveCollapsed, type DocView } from './rail'
 import { blueprintRows, SECTION_LABEL, sectionOf, type Section } from './section'
-import { PERSONAL } from './scope'
+import { PERSONAL, PROJECT } from './scope'
 import { docHref, graphHref, scopeHref, traceHref, type ScopedView } from './util'
 
 /** SectionsNav is the top bar's sections; active is activeSection's answer. */
-export function SectionsNav({ scope, personal, active, needs }: { scope: string; personal: boolean; active: string; needs: number }) {
+export function SectionsNav({ scope, personal, active, needs, project = false }: { scope: string; personal: boolean; active: string; needs: number; project?: boolean }) {
   const link = (view: ScopedView, label: string) => (
     <a href={scopeHref(scope, view)} className={active === view ? 'active' : ''} aria-current={active === view ? 'page' : undefined}>
       {label}
@@ -19,12 +19,14 @@ export function SectionsNav({ scope, personal, active, needs }: { scope: string;
   )
   return (
     <nav className="nav" aria-label="Sections">
-      <a href="#/needs" className={active === 'needs' ? 'active' : ''} aria-current={active === 'needs' ? 'page' : undefined}>
-        Needs you{needs > 0 && <span className="count">{needs}</span>}
-      </a>
+      {!project && (
+        <a href="#/needs" className={active === 'needs' ? 'active' : ''} aria-current={active === 'needs' ? 'page' : undefined}>
+          Needs you{needs > 0 && <span className="count">{needs}</span>}
+        </a>
+      )}
       {link('list', 'Blueprints')}
       {link('seeds', 'Seeds')}
-      {!personal && link('domains', 'Domains')}
+      {(project || !personal) && link('domains', 'Domains')}
       {!personal && link('team', 'Team')}
     </nav>
   )
@@ -209,7 +211,7 @@ export function DocRail({
   // is always listed.
   const showArchived = loadShowArchived(scope)
   const rows = railRows(section, scope, list, waiting, seeds, domains).filter((r) => showArchived || !r.archived || r.rel === doc.rel)
-  const choice = section === 'list' ? usable(loadGroupBy(scope), issues?.caps, scope === PERSONAL) : { by: 'none' as const, level: 1 }
+  const choice = section === 'list' ? usable(loadGroupBy(scope), issues?.caps, scope === PERSONAL || scope === PROJECT) : { by: 'none' as const, level: 1 }
   const lv = levels(issues?.issues ?? {})
   const groups: Group<RailRow>[] = groupRows(rows, choice, issues?.issues ?? {}, lv[choice.level - 1]?.label)
   const current = useRef<HTMLAnchorElement>(null)

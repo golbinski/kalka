@@ -10,6 +10,7 @@ import (
 
 // Stable error kinds (spec 12.3), carried by the API and `--json`.
 const (
+	KindReadOnly     = "read-only"
 	KindNotMember    = "not-member"
 	KindNotTeamOwner = "not-team-owner"
 	KindNotOwner     = "not-owner"

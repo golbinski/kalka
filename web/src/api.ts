@@ -14,6 +14,24 @@ export interface Status {
   paused?: boolean
   error?: string
   notice?: string
+  /** Set when the page shows a project folder, read only (spec 14.1). */
+  project?: Project
+}
+
+/** A project folder (spec 14.1): documents kept with the code, read here
+ * and reviewed in the repository. */
+export interface Project {
+  name: string
+  dir: string
+  /** The kalka the project was opened from, for the way back. */
+  home?: string
+}
+
+/** A project folder the switcher remembers. */
+export interface ProjectEntry {
+  dir: string
+  name: string
+  missing?: boolean
 }
 
 /** ?team= of a list (spec 13): '' is everything, 'personal' is Personal. */
@@ -328,7 +346,7 @@ export interface Rule {
   right?: string
 }
 
-export type Role = 'owner' | 'reviewer' | 'local'
+export type Role = 'owner' | 'reviewer' | 'local' | 'reader'
 
 export interface TraceEdge {
   to: string
@@ -1087,6 +1105,9 @@ export const api = {
   markRead: (path: string) => call<object>('POST', '/api/read', { path }),
   /** The system's folder dialog; '' when canceled. */
   pickFolder: (start: string) => call<{ folder: string }>('POST', '/api/pick-folder', { start }).then((r) => r.folder),
+  projects: () => call<ProjectEntry[]>('GET', '/api/projects'),
+  openProject: (dir: string) => call<{ url: string }>('POST', '/api/projects', { dir }).then((r) => r.url),
+  forgetProject: (dir: string) => call<ProjectEntry[]>('POST', '/api/projects', { dir, forget: true }),
   openFolder: (rel: string) => call<unknown>('POST', '/api/open-folder', { path: rel }),
   join: (token: string) => call<Join>('POST', '/api/joins', { token }),
   joinPreview: (token: string) => call<JoinPreview>('POST', '/api/joins/preview', { token }),

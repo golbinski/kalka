@@ -194,9 +194,11 @@ export function Blueprints({
     setShowArchivedState(v)
     saveShowArchived(scope, v)
   }
-  const personal = scope === PERSONAL
+  // A project folder (spec 14.1) has no approval, versions or publishing.
+  const project = status.project
+  const personal = scope === PERSONAL && !project
   const notShared = new Map((team?.not_shared ?? []).map((n) => [n.rel, n.reason]))
-  const where = personal ? 'Personal' : (team?.name ?? scope)
+  const where = project ? project.name : personal ? 'Personal' : (team?.name ?? scope)
   // Seeds and domain documents have their own lists (sectionOf).
   const all = blueprintRows(list, scope)
   const archivedCount = all.filter((b) => b.archived).length
@@ -231,7 +233,11 @@ export function Blueprints({
       <div className="page">
         <h1>Blueprints · {where}</h1>
         <div className="empty">
-          {personal ? (
+          {project ? (
+            <p>
+              <b>No kalka documents in this folder.</b> A document is one of kalka&apos;s when it has a <code>kalka_</code> key or a typed block; <code>kalka reference</code> tells an agent how to write one.
+            </p>
+          ) : personal ? (
             <>
               <p>
                 <b>Nothing in Personal yet.</b> Personal is only on this computer: what you write here stays yours until you publish it to a team.
@@ -262,11 +268,11 @@ export function Blueprints({
     )
   }
   const mine = (b: BlueprintInfo) => !!b.owner && b.owner.toLowerCase() === status.email.toLowerCase()
-  const options = groupOptions(issues?.caps, personal)
-  const by = usable(choice, issues?.caps, personal)
+  const options = groupOptions(issues?.caps, personal || !!project)
+  const by = usable(choice, issues?.caps, personal || !!project)
   const lv = levels(issues?.issues ?? {})
   const groups = groupRows(sorted, by, issues?.issues ?? {}, lv[by.level - 1]?.label)
-  const cols = personal ? 5 : 4
+  const cols = personal ? 5 : project ? 3 : 4
   return (
     <div className="page">
       <h1>Blueprints · {where}</h1>
@@ -306,7 +312,7 @@ export function Blueprints({
             <tr>
               <th>Blueprint</th>
               <th>Owner</th>
-              <th>Version</th>
+              {!project && <th>Version</th>}
               <th>Last activity</th>
               {personal && <th />}
             </tr>
@@ -353,7 +359,7 @@ export function Blueprints({
                       {why && <div className="small warn-text">Not shared: {why.replace(/^not shared: /, '')}</div>}
                     </td>
                     <td title={b.owner}>{!b.owner ? <span className="muted">—</span> : mine(b) ? 'you' : shortName(b.owner)}</td>
-                    <td>{b.version ? `v${b.version}` : <span className="muted">{personal ? 'not shared' : '—'}</span>}</td>
+                    {!project && <td>{b.version ? `v${b.version}` : <span className="muted">{personal ? 'not shared' : '—'}</span>}</td>}
                     <td title={b.activity ?? b.modified}>{ago(b.activity ?? b.modified)}</td>
                     {personal && (
                       <td>

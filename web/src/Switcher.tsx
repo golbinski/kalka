@@ -1,12 +1,13 @@
 // The team switcher (spec 11.1): the current scope, and a list with
 // Personal, every team with its waiting badge, the joins in progress or
 // failed (each a link to its progress), Create team… and Join with an
-// invite…. Up and Down move through it, Escape closes it and returns to
+// invite…, then the project folders (spec 14.1). Up and Down move through it, Escape closes it and returns to
 // the button.
 import { useEffect, useRef, useState } from 'react'
 import { act } from './actions'
 import { api, type Join, type Team } from './api'
 import { joiningLines, scopeLabel, switcherRows, teamSlug } from './scope'
+import { ProjectRows } from './Projects'
 
 export function Switcher({ teams, joins, scope, onCreated }: { teams: Team[]; joins: Join[]; scope: string; onCreated: () => void }) {
   const [open, setOpen] = useState(false)
@@ -102,6 +103,8 @@ export function Switcher({ teams, joins, scope, onCreated }: { teams: Team[]; jo
           <a className="switcher-item" data-item href="#/join" {...act('team.join')} onClick={() => setOpen(false)}>
             Join with an invite…
           </a>
+          <hr />
+          <ProjectRows open={open} />
         </div>
       )}
     </div>
