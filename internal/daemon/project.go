@@ -63,7 +63,9 @@ func NewProject(o ProjectOptions) (*Daemon, error) {
 
 // ServeProject serves the project's page on ln until ctx ends.
 func (d *Daemon) ServeProject(ctx context.Context, ln net.Listener) error {
-	d.apiAddr = ln.Addr().String()
+	if d.apiAddr == "" { // OpenProject sets it before the page is served
+		d.apiAddr = ln.Addr().String()
+	}
 	reqCtx, endRequests := context.WithCancel(context.Background())
 	hs := &http.Server{Handler: d.Handler(), ReadHeaderTimeout: 10 * time.Second,
 		BaseContext: func(net.Listener) context.Context { return reqCtx }}

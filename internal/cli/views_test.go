@@ -6,6 +6,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,8 +33,13 @@ func TestViewsOutsideTheFolder(t *testing.T) {
 			run := func(path string) string {
 				var o, e bytes.Buffer
 				Run(append(append(append([]string{}, cmd...), "--domain", dom), path), nil, &o, &e)
-				s := strings.ReplaceAll(o.String()+e.String(), path, "<file>")
-				return strings.ReplaceAll(s, filepath.ToSlash(path), "<file>")
+				s := o.String() + e.String()
+				// JSON doubles a Windows path's backslashes.
+				q, _ := json.Marshal(path)
+				for _, p := range []string{string(q[1 : len(q)-1]), path, filepath.ToSlash(path)} {
+					s = strings.ReplaceAll(s, p, "<file>")
+				}
+				return s
 			}
 			a, b := run(in), run(out)
 			if a != b {
