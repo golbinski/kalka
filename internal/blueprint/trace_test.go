@@ -322,22 +322,22 @@ func TestTraceErrors(t *testing.T) {
 		{"yaml list", "", "lanes: [a, b]\nnodes:\n  - id: X\n", "S010", "", "is YAML"},
 		{"yaml item", "", two + "- id: X\n", "S010", "", "YAML list item"},
 		{"comment", "", two + "# a remark\nstep X: t\n", "S011", "", "no comments"},
-		{"why twice", "", two + node("X", "why a\nwhy b"), "S021", "X", "once per step"},
-		{"change", "", two + node("X", "change added"), "S022", "X", "new, modified or removed"},
-		{"bad id", "", two + node("1x", ""), "S030", "1x", "starts with a letter"},
-		{"six lanes", "", "lane a\nlane b\nlane c\nlane d\nlane e\nlane f\n" + node("X", ""), "T011", "", "6 lanes"},
-		{"lane twice", "", "lane a\nlane a\n" + node("X", ""), "T012", "", "opened twice"},
-		{"no steps", "", "lane a\nlane b\n", "T020", "", "no steps"},
-		{"too many", "", many, "T022", "", "at most 40"},
-		{"before a lane", "", node("X", "") + "lane a\nlane b\n", "T032", "X", "before any lane"},
-		{"duplicate id", "", two + node("X", "") + node("X", ""), "T031", "X", "used twice"},
-		{"next unknown", "", two + node("X", "next Y"), "T040", "X", "next names Y"},
-		{"next across lanes", "", two + node("X", "next A"), "T041", "X", "within one lane"},
-		{"next itself", "", two + node("X", "next X"), "T042", "X", "itself"},
-		{"cycle", "", two + node("X", "next Y") + node("Y", "next Z") + node("Z", "next X"), "T043", "Z", "cycle through X, Y, Z; write the edge that returns as back"},
-		{"back forward", "", two + node("X", "next Y\nback Y") + node("Y", ""), "T044", "X", "does not come before X"},
-		{"realizes down", "", "lane a\n" + node("A", "realizes X") + "lane b\n" + node("X", ""), "T045", "A", "not above"},
-		{"realizes same lane", "", two + node("X", "realizes Y") + node("Y", ""), "T045", "X", "not above"},
+		{"why twice", "", two + node("X", "why a\nwhy b"), "S014", "X", "once per step"},
+		{"change", "", two + node("X", "change added"), "S015", "X", "new, modified or removed"},
+		{"bad id", "", two + node("1x", ""), "S016", "1x", "starts with a letter"},
+		{"six lanes", "", "lane a\nlane b\nlane c\nlane d\nlane e\nlane f\n" + node("X", ""), "T001", "", "6 lanes"},
+		{"lane twice", "", "lane a\nlane a\n" + node("X", ""), "T002", "", "opened twice"},
+		{"no steps", "", "lane a\nlane b\n", "T006", "", "no steps"},
+		{"too many", "", many, "T008", "", "at most 40"},
+		{"before a lane", "", node("X", "") + "lane a\nlane b\n", "T005", "X", "before any lane"},
+		{"duplicate id", "", two + node("X", "") + node("X", ""), "T009", "X", "used twice"},
+		{"next unknown", "", two + node("X", "next Y"), "T013", "X", "next names Y"},
+		{"next across lanes", "", two + node("X", "next A"), "T015", "X", "within one lane"},
+		{"next itself", "", two + node("X", "next X"), "T016", "X", "itself"},
+		{"cycle", "", two + node("X", "next Y") + node("Y", "next Z") + node("Z", "next X"), "T017", "Z", "cycle through X, Y, Z; write the edge that returns as back"},
+		{"back forward", "", two + node("X", "next Y\nback Y") + node("Y", ""), "T018", "X", "does not come before X"},
+		{"realizes down", "", "lane a\n" + node("A", "realizes X") + "lane b\n" + node("X", ""), "T020", "A", "not above"},
+		{"realizes same lane", "", two + node("X", "realizes Y") + node("Y", ""), "T020", "X", "not above"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -357,7 +357,7 @@ func TestTraceErrors(t *testing.T) {
 			// Reported with block and step under its own rule, as an error
 			// that never blocks a sync.
 			p := d.Problems()[0]
-			if p.Rule != c.code || p.Severity != Error || p.Blocks || !strings.HasPrefix(p.Message, "trace 1 (Import pipeline)") || d.HasErrors() {
+			if p.Rule != c.code || p.Severity != Error || !strings.HasPrefix(p.Message, "trace 1 (Import pipeline)") || d.Blocked() {
 				t.Fatalf("problem %+v", d.Problems())
 			}
 			if c.node != "" && !strings.Contains(p.Message, "step "+c.node+":") {
@@ -372,12 +372,12 @@ func TestTraceErrors(t *testing.T) {
 	}
 	// A later stage does not run after an error: one error, not two.
 	tr = traceDoc(t, block(node("X", "next Q")+"lane a\nlane b\n")).Traces()[0]
-	if !reflect.DeepEqual(tcodes(tr.Errors), []string{"T032"}) {
+	if !reflect.DeepEqual(tcodes(tr.Errors), []string{"T005"}) {
 		t.Fatalf("errors %+v", tr.Errors)
 	}
 	// Errors of one stage are collected.
 	tr = traceDoc(t, block(two+node("X", "next Q")+node("Y", "next R"))).Traces()[0]
-	if !reflect.DeepEqual(tcodes(tr.Errors), []string{"T040", "T040"}) {
+	if !reflect.DeepEqual(tcodes(tr.Errors), []string{"T013", "T013"}) {
 		t.Fatalf("errors %+v", tr.Errors)
 	}
 	// Line numbers point into the file: the fence is line 9.
@@ -393,19 +393,19 @@ func TestTraceWarnings(t *testing.T) {
 	}
 	cases := []struct{ name, info, src, code, node string }{
 		{"version word", "trace v2", ok(), "S012", ""},
-		{"unknown keyword", "", ty("business, code", "B1 business a", "C1 code x | realises: [B1]"), "S020", ""},
-		{"duplicate", "", ty("business, code", "B1 business a", "C1 code x | realizes: [B1, B1]"), "T104", "C1"},
+		{"unknown keyword", "", ty("business, code", "B1 business a", "C1 code x | realises: [B1]"), "S013", ""},
+		{"duplicate", "", ty("business, code", "B1 business a", "C1 code x | realizes: [B1, B1]"), "T014", "C1"},
 		{"duplicate in back", "", ty("business, code", "B1 business a",
-			"C1 code x | realizes: [B1] | next: [C2]", "C2 code y | realizes: [B1] | back: [C1, C1]"), "T104", "C2"},
-		{"redundant link", "", ty("business, service, code", "B1 business a", "S1 service s | realizes: [B1]", "C1 code x | realizes: [S1, B1]"), "T105", "C1"},
-		{"empty lane", "", ty("business, service, code", "B1 business a", "C1 code x | realizes: [B1]"), "T106", ""},
-		{"disconnected lane", "", ty("business, code", "B1 business a | next: [B2]", "B2 business b", "C1 code x | realizes: [B1]", "C2 code y | realizes: [B2]"), "T107", "C2"},
-		{"no why", "", ok("C2 code retry"), "T110", "C2"},
-		{"case", "", ty("business, code", "B1 business a | next: [b1]", "b1 business b", "C1 code x | realizes: [B1, b1]"), "T111", "b1"},
-		{"ref form", "", ty("business, code", "B1 business a", `C1 code x | realizes: [B1] | ref: "src/a.go"`), "T112", "C1"},
+			"C1 code x | realizes: [B1] | next: [C2]", "C2 code y | realizes: [B1] | back: [C1, C1]"), "T014", "C2"},
+		{"redundant link", "", ty("business, service, code", "B1 business a", "S1 service s | realizes: [B1]", "C1 code x | realizes: [S1, B1]"), "T021", "C1"},
+		{"empty lane", "", ty("business, service, code", "B1 business a", "C1 code x | realizes: [B1]"), "T003", ""},
+		{"disconnected lane", "", ty("business, code", "B1 business a | next: [B2]", "B2 business b", "C1 code x | realizes: [B1]", "C2 code y | realizes: [B2]"), "T004", "C2"},
+		{"no why", "", ok("C2 code retry"), "T012", "C2"},
+		{"case", "", ty("business, code", "B1 business a | next: [b1]", "b1 business b", "C1 code x | realizes: [B1, b1]"), "T010", "b1"},
+		{"ref form", "", ty("business, code", "B1 business a", `C1 code x | realizes: [B1] | ref: "src/a.go"`), "T022", "C1"},
 		{"some labels", "", ty("business, code", `B1 business a | next: {B2: "small", B3: ""}`, "B2 business b", "B3 business c",
-			"C1 code x | realizes: [B1, B2, B3]"), "T113", "B1"},
-		{"long text", "", ty("business, code", "B1 business "+strings.Repeat("a", 101), "C1 code x | realizes: [B1]"), "T109", "B1"},
+			"C1 code x | realizes: [B1, B2, B3]"), "T019", "B1"},
+		{"long text", "", ty("business, code", "B1 business "+strings.Repeat("a", 101), "C1 code x | realizes: [B1]"), "T011", "B1"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -430,14 +430,14 @@ func TestTraceWarnings(t *testing.T) {
 			for _, p := range d.Problems() {
 				found = found || p.Rule == c.code && p.Severity == Warning
 			}
-			if !found || d.HasErrors() {
+			if !found || d.Blocked() {
 				t.Fatalf("problems %+v", d.Problems())
 			}
 		})
 	}
 	// The suggestion names the keyword meant; x- keywords are the author's.
 	tr := traceDoc(t, block(ty("business, code", "B1 business a | x-owner: bob", "C1 code x | realises: [B1]"))).Traces()[0]
-	if len(tr.Warnings) != 2 || !strings.Contains(tr.Warnings[0].Message, "did you mean realizes?") || tr.Warnings[1].Code != "T110" {
+	if len(tr.Warnings) != 2 || !strings.Contains(tr.Warnings[0].Message, "did you mean realizes?") || tr.Warnings[1].Code != "T012" {
 		t.Fatalf("warnings %+v", tr.Warnings)
 	}
 	// An unknown keyword is ignored, so the misspelt realizes leaves C1
@@ -453,7 +453,7 @@ func TestTraceWarnings(t *testing.T) {
 		many = append(many, fmt.Sprintf("C%d code x | realizes: [B1]%s", i, next))
 	}
 	tr = traceDoc(t, block(ty("business, code", many...))).Traces()[0]
-	if !strings.Contains(strings.Join(tcodes(tr.Warnings), ","), "T108") {
+	if !strings.Contains(strings.Join(tcodes(tr.Warnings), ","), "T007") {
 		t.Fatalf("warnings %+v", tr.Warnings)
 	}
 }
@@ -485,12 +485,12 @@ func TestTracePlacementAndNodeAnchors(t *testing.T) {
 	if !d.HasAnchor("first#Y") || d.HasAnchor("first#Q") || d.HasAnchor("second#Y") {
 		t.Fatal("HasAnchor")
 	}
-	// Steps of two blocks share the document's names (S033).
+	// Steps of two blocks share the document's names (S018).
 	var ids []string
 	for _, p := range d.Problems() {
 		ids = append(ids, p.Rule)
 	}
-	if all := strings.Join(ids, " "); strings.Count(all, "S033") != 2 {
+	if all := strings.Join(ids, " "); strings.Count(all, "S018") != 2 {
 		t.Fatalf("problems %s", all)
 	}
 
@@ -502,7 +502,7 @@ func TestTracePlacementAndNodeAnchors(t *testing.T) {
 	}
 	found := false
 	for _, p := range d2.Problems() {
-		if p.Rule == "B015" && strings.Contains(p.Message, "no trace node") {
+		if p.Rule == "B010" && strings.Contains(p.Message, "no trace node") {
 			found = true
 		}
 	}
@@ -510,9 +510,9 @@ func TestTracePlacementAndNodeAnchors(t *testing.T) {
 		t.Fatalf("no orphan warning: %+v", d2.Problems())
 	}
 
-	// A block with no heading above it cannot be commented on (T121).
+	// A block with no heading above it cannot be commented on (T023).
 	d3, _ := Parse([]byte(ok))
-	if got := tcodes(d3.Traces()[0].Warnings); !reflect.DeepEqual(got, []string{"T121"}) {
+	if got := tcodes(d3.Traces()[0].Warnings); !reflect.DeepEqual(got, []string{"T023"}) {
 		t.Fatalf("warnings %v", got)
 	}
 }

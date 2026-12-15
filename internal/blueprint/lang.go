@@ -453,10 +453,10 @@ func (p *langParser) gherkin(line int, raw, kw, rest string, cur *langItem) bool
 	return false
 }
 
-// unknown warns about a keyword that is not in the table (S020).
+// unknown warns about a keyword that is not in the table (S013).
 func (p *langParser) unknown(line int, kw string, known []string) {
 	if !keywordishRe.MatchString(kw) {
-		p.warn("S020", "", line, "%q does not start with a keyword, so the line is ignored; a line starts with one of %s", kw, strings.Join(known, ", "))
+		p.warn("S013", "", line, "%q does not start with a keyword, so the line is ignored; a line starts with one of %s", kw, strings.Join(known, ", "))
 		return
 	}
 	msg := fmt.Sprintf("unknown keyword %s is ignored", kw)
@@ -465,7 +465,7 @@ func (p *langParser) unknown(line int, kw string, known []string) {
 	} else {
 		msg += fmt.Sprintf("; the keywords here are %s, and one of your own starts with x-", strings.Join(known, ", "))
 	}
-	p.warn("S020", "", line, "%s", msg)
+	p.warn("S013", "", line, "%s", msg)
 }
 
 // headerLine reads what follows a header keyword.
@@ -501,7 +501,7 @@ func (p *langParser) headerLine(h *header, line int, rest string) (langItem, boo
 		p.fail("S005", "", line, "a %s line is %s <name>: <text>, such as %s", h.name, h.name, p.example())
 		return it, false
 	case !h.spaced && (utf8.RuneCountInString(name) > maxNodeID || !langIDRe.MatchString(name)):
-		p.fail("S030", name, line, "%q is not an id: an id starts with a letter, uses only letters, digits, - and _, and has at most %d characters", name, maxNodeID)
+		p.fail("S016", name, line, "%q is not an id: an id starts with a letter, uses only letters, digits, - and _, and has at most %d characters", name, maxNodeID)
 		return it, false
 	case text == "":
 		p.fail("S005", name, line, "%s %s has no text after the colon; say it in one line", h.name, name)
@@ -518,7 +518,7 @@ func (p *langParser) attrLine(it *langItem, k *keyword, line int, rest string) {
 		return
 	}
 	if !k.many && slices.ContainsFunc(it.Attrs, func(a langAttr) bool { return a.Keyword == k.name }) {
-		p.fail("S021", it.Name, line, "%s is written once per %s; keep one line", k.name, it.Keyword)
+		p.fail("S014", it.Name, line, "%s is written once per %s; keep one line", k.name, it.Keyword)
 		return
 	}
 	a := langAttr{Keyword: k.name, Value: rest, Line: line}
@@ -545,7 +545,7 @@ func (p *langParser) attrLine(it *langItem, k *keyword, line int, rest string) {
 		a.Value, a.Label = ref, label
 	case kwEnum:
 		if !slices.Contains(k.values, rest) {
-			p.fail("S022", it.Name, line, "%s is %s, not %q", k.name, orList(k.values), rest)
+			p.fail("S015", it.Name, line, "%s is %s, not %q", k.name, orList(k.values), rest)
 			return
 		}
 	}

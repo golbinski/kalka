@@ -66,7 +66,7 @@ func malformed(d *bp.Document) string {
 	}
 	for _, p := range d.Problems() {
 		switch p.Rule {
-		case "F001", "F002", "F004", "B001", "B012":
+		case "F001", "F003", "F005", "B002", "B007":
 			return p.Message
 		}
 	}

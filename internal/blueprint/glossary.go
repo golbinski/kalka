@@ -75,7 +75,7 @@ func (d *Document) buildGlossary(fences []fence) {
 				}
 			}
 			if clash != "" {
-				p.errors = append(p.errors, TraceError{Code: "G012", Node: t.Term, Line: t.Line, Message: clash})
+				p.errors = append(p.errors, TraceError{Code: "G001", Node: t.Term, Line: t.Line, Message: clash})
 				continue
 			}
 			for _, ph := range append(append([]string{t.Term}, t.Forms...), t.Aliases...) {
@@ -83,13 +83,13 @@ func (d *Document) buildGlossary(fences []fence) {
 			}
 			keep = append(keep, t)
 		}
-		if len(p.errors) == 0 || len(keep) > 0 && onlyCode(p.errors, "G012") {
+		if len(p.errors) == 0 || len(keep) > 0 && onlyCode(p.errors, "G001") {
 			d.glossary = append(d.glossary, keep...)
 		}
 		d.blockProblems(what, "", p.errors, p.warns)
 	}
 	if len(d.glossary) > MaxGlossaryTerms {
-		d.problem("G014", 0, fmt.Sprintf("the glossary has %d terms; at most %d are read", len(d.glossary), MaxGlossaryTerms))
+		d.problem("G003", 0, fmt.Sprintf("the glossary has %d terms; at most %d are read", len(d.glossary), MaxGlossaryTerms))
 		d.glossary = d.glossary[:MaxGlossaryTerms]
 	}
 	// see names a term of the same glossary; a subdomain's may also name
@@ -104,7 +104,7 @@ func (d *Document) buildGlossary(fences []fence) {
 	for _, t := range d.glossary {
 		for _, s := range t.See {
 			if !known[PhraseKey(s)] {
-				p := NewProblem("G016", t.Line, fmt.Sprintf("glossary, %s: see names %q, which is not a term of this glossary", t.Term, s))
+				p := NewProblem("G005", t.Line, fmt.Sprintf("glossary, %s: see names %q, which is not a term of this glossary", t.Term, s))
 				p.Node = t.Term
 				d.problems = append(d.problems, p)
 			}
@@ -127,20 +127,20 @@ func (d *Document) glossaryBlock(p *langParser, f fence) []Term {
 	p.fence(f.info, f.raw)
 	items := p.parse(f.source)
 	if len(items) == 0 && len(p.errors) == 0 {
-		p.fail("S031", "", f.line, "the block has no terms; write term copy: <what it means here>")
+		p.fail("S017", "", f.line, "the block has no terms; write term copy: <what it means here>")
 		return nil
 	}
-	forNode, items := d.forDecls(p, items, GlossaryInfo, "G009")
+	forNode, items := d.forDecls(p, items, GlossaryInfo, "A003")
 	var out []Term
 	for _, it := range items {
 		t := Term{Term: it.Name, Definition: it.Text, Line: it.Line,
 			Forms: it.values("form"), Aliases: it.values("alias"), See: it.values("see"), For: forNode}
 		if utf8.RuneCountInString(t.Term) > maxTermLen {
-			p.fail("G013", t.Term, it.Line, "the term is longer than %d characters; a term is a word or a short phrase", maxTermLen)
+			p.fail("G002", t.Term, it.Line, "the term is longer than %d characters; a term is a word or a short phrase", maxTermLen)
 			continue
 		}
 		if utf8.RuneCountInString(t.Definition) > advisedDefinition {
-			p.warn("G015", t.Term, it.Line, "the definition is longer than %d characters; keep it to what a reader needs on hover", advisedDefinition)
+			p.warn("G004", t.Term, it.Line, "the definition is longer than %d characters; keep it to what a reader needs on hover", advisedDefinition)
 		}
 		out = append(out, t)
 	}

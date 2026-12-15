@@ -122,7 +122,7 @@ func nodeOf(doc *bp.Document, own bool) GoalNode {
 }
 
 // goalNode is g with its claimants. seen holds the goals on the way down
-// (doc id and goal id), so goals that realize each other (P005) end.
+// (doc id and goal id), so goals that realize each other (P009) end.
 func goalNode(doc *bp.Document, g bp.Goal, docs Docs, seen map[string]bool, depth int, own bool) GoalNode {
 	n := nodeOf(doc, own)
 	n.Kind, n.ID, n.Text, n.Section, n.Line, n.Realizes = NodeGoal, g.ID, g.Text, g.Section, g.Line, g.Realizes
@@ -196,7 +196,7 @@ func children(docs Docs, id string) []*bp.Document {
 	return cs
 }
 
-// planProblems are the plan-graph rules of doc (P010 to P031, and I020
+// planProblems are the plan-graph rules of doc (the P group, and I003
 // for parent#<id> invariants).
 func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 	var out []bp.Problem
@@ -205,7 +205,7 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 	path, missing, cycle := PlanPath(doc, docs)
 	hasParent := doc.PlanParent() != ""
 	// searched: plan nodes were looked up beyond the files checked, so one
-	// not found is missing (P010) rather than not given (P011).
+	// not found is missing (P001) rather than not given (P002).
 	searched := docs != nil
 	if s, ok := docs.(Searcher); ok && !s.Searched() {
 		searched = false
@@ -213,20 +213,20 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 	switch {
 	case !hasParent:
 	case cycle:
-		out = append(out, bp.NewProblem("P012", parentLine, cycleMessage(doc, path)))
+		out = append(out, bp.NewProblem("P003", parentLine, cycleMessage(doc, path)))
 	case missing != "" && !searched:
-		out = append(out, bp.NewProblem("P011", parentLine, "the plan nodes above were not looked up, only the files checked, so the rules that need them were not run; check with --domain <folder>"))
+		out = append(out, bp.NewProblem("P002", parentLine, "the plan nodes above were not looked up, only the files checked, so the rules that need them were not run; check with --domain <folder>"))
 	case missing != "" && len(path) == 0:
-		out = append(out, bp.NewProblem("P010", parentLine, fmt.Sprintf("kalka_parent names %s, which is not here; check the document together with its parent, or fix the id", missing)))
+		out = append(out, bp.NewProblem("P001", parentLine, fmt.Sprintf("kalka_parent names %s, which is not here; check the document together with its parent, or fix the id", missing)))
 	case missing != "":
-		out = append(out, bp.NewProblem("P010", parentLine, fmt.Sprintf("%q, a plan node above, names its parent %s, which is not here; the invariants inherited from above it were not checked", path[0].Title(), missing)))
+		out = append(out, bp.NewProblem("P001", parentLine, fmt.Sprintf("%q, a plan node above, names its parent %s, which is not here; the invariants inherited from above it were not checked", path[0].Title(), missing)))
 	}
 	var parent *bp.Document
 	if len(path) > 0 && !cycle && path[len(path)-1].KalkaID() == doc.PlanParent() {
 		parent = path[len(path)-1]
 	}
-	// parent#<id> with no parent (P021); a goal parent#<id> names resolves
-	// to the nearest plan node above that has it (P020 when none does).
+	// parent#<id> with no parent (P006); a goal parent#<id> names resolves
+	// to the nearest plan node above that has it (P008 when none does).
 	usesParent := len(doc.ParentRefs()) > 0
 	for _, c := range doc.GoalClaims() {
 		ref, ok := bp.ParseInvRef(c.Ref)
@@ -242,16 +242,16 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 			if c.Step {
 				what = fmt.Sprintf("trace %d, step", c.Trace+1)
 			}
-			p := bp.NewProblem("P020", c.Line, fmt.Sprintf("%s %s: realizes %s, and no plan node above, from %q up, has a goal %s", what, c.ID, c.Ref, parent.Title(), ref.ID))
+			p := bp.NewProblem("P008", c.Line, fmt.Sprintf("%s %s: realizes %s, and no plan node above, from %q up, has a goal %s", what, c.ID, c.Ref, parent.Title(), ref.ID))
 			p.Node = c.ID
 			out = append(out, p)
 		}
 	}
 	if usesParent && !hasParent {
-		out = append(out, bp.NewProblem("P021", 1, "the document writes parent#<id> and has no kalka_parent; name the parent plan node with kalka_parent: <its kalka_id>"))
+		out = append(out, bp.NewProblem("P006", 1, "the document writes parent#<id> and has no kalka_parent; name the parent plan node with kalka_parent: <its kalka_id>"))
 	}
 	// Inherited invariants: parent#<id> resolves on the plan path; an own
-	// invariant may not reuse an inherited id (P023).
+	// invariant may not reuse an inherited id (P011).
 	if !cycle && len(path) > 0 {
 		inherited := map[string]*bp.Document{}
 		for _, a := range slices.Backward(path) {
@@ -263,7 +263,7 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 		}
 		for _, v := range doc.Invariants() {
 			if a, ok := inherited[v.ID]; ok {
-				p := bp.NewProblem("P023", v.Line, fmt.Sprintf("invariant %s: %q already has an invariant %s, which this document inherits and may not loosen or remove; name it as parent#%s, and give a new invariant a new id", v.ID, a.Title(), v.ID, v.ID))
+				p := bp.NewProblem("P011", v.Line, fmt.Sprintf("invariant %s: %q already has an invariant %s, which this document inherits and may not loosen or remove; name it as parent#%s, and give a new invariant a new id", v.ID, a.Title(), v.ID, v.ID))
 				p.Node = v.ID
 				out = append(out, p)
 			}
@@ -271,7 +271,7 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 		if parent != nil && missing == "" {
 			for _, a := range doc.ParentRefs() {
 				if _, ok := inherited[a.Ref.ID]; !ok {
-					p := bp.NewProblem("I020", a.Line, fmt.Sprintf("%s: %q and the plan nodes above it have no invariant %s", a.Text, parent.Title(), a.Ref.ID))
+					p := bp.NewProblem("I003", a.Line, fmt.Sprintf("%s: %q and the plan nodes above it have no invariant %s", a.Text, parent.Title(), a.Ref.ID))
 					p.Node = a.Text
 					out = append(out, p)
 				}
@@ -279,12 +279,12 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 		}
 	}
 	// Goal coverage. With only the files checked, the documents below were
-	// not looked up: a root plan node with no trace says so (P011), and a
+	// not looked up: a root plan node with no trace says so (P002), and a
 	// trace is still checked on its own.
 	if !searched && doc.KalkaID() != "" && !goalsBelow(doc, docs) {
 		if len(doc.Traces()) == 0 {
 			if hasGoal(doc) && !hasParent {
-				out = append(out, bp.NewProblem("P011", 1, "the plan nodes below were not looked up, only the files checked, so whether anything realizes the goals was not checked; check with --domain <folder>"))
+				out = append(out, bp.NewProblem("P002", 1, "the plan nodes below were not looked up, only the files checked, so whether anything realizes the goals was not checked; check with --domain <folder>"))
 			}
 			return out
 		}
@@ -309,7 +309,7 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 		default:
 			msg = fmt.Sprintf("goal %s: no step of the trace realizes it; name it with realizes %s on the step of the first lane where it is reached", n.ID, n.ID)
 		}
-		p := bp.NewProblem("P030", n.Line, msg)
+		p := bp.NewProblem("P010", n.Line, msg)
 		p.Node = n.ID
 		out = append(out, p)
 	}
@@ -323,7 +323,7 @@ func goalsBelow(doc *bp.Document, docs Docs) bool {
 }
 
 // GoalsExpected reports whether something is meant to realize doc's goals:
-// it has documents below it, or a trace (P030). A document with neither
+// it has documents below it, or a trace (P010). A document with neither
 // is the acceptance level.
 func GoalsExpected(doc *bp.Document, docs Docs) bool {
 	return goalsBelow(doc, docs) || len(doc.Traces()) > 0

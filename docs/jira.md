@@ -24,7 +24,7 @@ kalka_issue: jira:DEV-123
 ```
 
 One issue per blueprint. `kalka check` warns about a value that is not
-`<scheme>:<key>` (`F020`); it needs no plugin and no network for that.
+`<scheme>:<key>` (`F012`); it needs no plugin and no network for that.
 Links in the text, such as `[the story](jira:DEV-140)`, resolve too.
 
 ## Set it up

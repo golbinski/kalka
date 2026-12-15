@@ -122,7 +122,7 @@ func (d *Node) release(path string, o relOpts) (PublishResult, error) {
 		if err != nil {
 			return res, err
 		}
-		if f.Doc.HasErrors() {
+		if f.Doc.Blocked() {
 			return res, fmt.Errorf("%s has format errors; run `%s check %s`", f.Path, name.Binary, f.Path)
 		}
 		if f.Doc.Deleted() {

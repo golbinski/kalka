@@ -1,21 +1,24 @@
 // Diagnostics of a document (spec 6.17), as the daemon's checker reports
 // them: the page never computes one itself.
-import type { Doc, Problem } from './api'
+import type { Doc, Problem, Severity } from './api'
 
-/** Structural errors: the file cannot be published until they are fixed. */
-export const blocking = (doc: Pick<Doc, 'problems'>): Problem[] => doc.problems.filter((p) => p.blocks)
+/** Blocking diagnostics: the file cannot be published until they are fixed. */
+export const blocking = (doc: Pick<Doc, 'problems'>): Problem[] => doc.problems.filter((p) => p.severity === 'blocking')
 
-/** Errors that do not block: Publish and Release ask first. */
-export const confirmable = (doc: Pick<Doc, 'problems'>): Problem[] => doc.problems.filter((p) => p.severity === 'error' && !p.blocks)
+/** Errors: Publish and Release ask first. */
+export const confirmable = (doc: Pick<Doc, 'problems'>): Problem[] => doc.problems.filter((p) => p.severity === 'error')
 
-/** What the diagnostics list shows: everything but the note that a
- * document is local. */
-export const listed = (doc: Pick<Doc, 'problems'>): Problem[] => doc.problems.filter((p) => p.rule !== 'F005')
+/** isProblem is true for what asks for a fix: blocking, errors, warnings. */
+export const isProblem = (p: Problem): boolean => p.severity === 'blocking' || p.severity === 'error' || p.severity === 'warning'
 
-const order = { error: 0, warning: 1, info: 2 }
+/** What the checks list shows: everything but the note that a document is
+ * local, which the header already says. */
+export const listed = (doc: Pick<Doc, 'problems'>): Problem[] => doc.problems.filter((p) => p.rule !== 'F006')
 
-/** bySeverity sorts errors first, then warnings, then information, keeping
- * file order within each. */
+const order: Record<Severity, number> = { blocking: 0, error: 1, warning: 2, unchecked: 3, note: 4 }
+
+/** bySeverity sorts blocking first, then errors, warnings, what could not
+ * be checked and notes, keeping file order within each. */
 export function bySeverity(ps: Problem[]): Problem[] {
   return ps
     .map((p, i) => ({ p, i }))

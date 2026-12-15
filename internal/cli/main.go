@@ -35,7 +35,7 @@ const (
 const (
 	exitOK       = 0
 	exitProblems = 1 // check found errors, or a command failed
-	exitUsage    = 2
+	exitUsage    = 3 // as check's: 2 is "warnings only" (spec 12.3)
 )
 
 // Run runs one kalka command line and returns the exit code. It is the

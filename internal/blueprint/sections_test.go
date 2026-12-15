@@ -52,7 +52,7 @@ func TestAppend(t *testing.T) {
 		t.Fatal("unknown reply target accepted")
 	}
 	r, err := Parse(d.Bytes())
-	if err != nil || r.HasErrors() || len(r.Items()) != 2 {
+	if err != nil || r.Blocked() || len(r.Items()) != 2 {
 		t.Fatalf("%v %+v", err, r.Problems())
 	}
 }

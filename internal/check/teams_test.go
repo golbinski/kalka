@@ -63,9 +63,9 @@ func TestDomainPathAcrossTeams(t *testing.T) {
 	if len(r.Glossary.Terms) != 4 {
 		t.Errorf("terms %+v", r.Glossary.Terms)
 	}
-	// The subdomain sees its parent newer across teams (D030).
+	// The subdomain sees its parent newer across teams (D005).
 	sub := f.Version("app-a", "library.desk", 1)
-	if got := ruleList(Document(sub, Options{Domains: f.Tree()}).Problems, "D"); got != "D030" {
+	if got := ruleList(Document(sub, Options{Domains: f.Tree()}).Problems, "D"); got != "D005" {
 		t.Errorf("subdomain: %q", got)
 	}
 	// A node of a team not held here is not kept here.
@@ -75,7 +75,7 @@ func TestDomainPathAcrossTeams(t *testing.T) {
 	}
 }
 
-// Two teams' nodes of one name on the paths: a bare name is D022, a
+// Two teams' nodes of one name on the paths: a bare name is D010, a
 // prefixed one resolves.
 func TestDomainNameCollision(t *testing.T) {
 	f, _ := platform(t, func(dir string) {
@@ -85,27 +85,27 @@ func TestDomainNameCollision(t *testing.T) {
 		"```trace\nlane business\nstep B1: Shelve\n  guards library#L1\n  guards platform/library#L1\n  guards app-a/library#L1\nlane code\n```\n\n"+
 			"```invariants\nfor library\ninvariant N1: a\n```\n")
 	got := ruleList(r.Problems, "D")
-	if strings.Count(got, "D022") != 2 {
+	if strings.Count(got, "D010") != 2 {
 		t.Errorf("rules %q", got)
 		for _, p := range r.Problems {
 			t.Log(p.Rule, p.Message)
 		}
 	}
 	for _, p := range r.Problems {
-		if p.Rule == "D022" && !strings.Contains(p.Message, "app-a/library") || p.Rule == "D022" && !strings.Contains(p.Message, "platform/library") {
+		if p.Rule == "D010" && !strings.Contains(p.Message, "app-a/library") || p.Rule == "D010" && !strings.Contains(p.Message, "platform/library") {
 			t.Errorf("message %q", p.Message)
 		}
 	}
 }
 
-// A shared node pinned at two versions is read at the newer, with D021.
+// A shared node pinned at two versions is read at the newer, with D004.
 func TestSharedNodeAtTwoVersions(t *testing.T) {
 	f, _ := platform(t, func(dir string) {
 		teamNode(t, dir, "app-a", "library.shelf", "platform/library@v2", 1, gloss("term shelf: Where copies stand\n"))
 	})
 	r := teamPlan(t, f, "kalka_parent: [app-a/library.desk@v1, app-a/library.shelf@v1]\n",
 		"```trace\nlane business\nstep B1: Lend\n  guards library#L2\nlane code\n```\n")
-	if got := ruleList(r.Problems, "DI"); !strings.Contains(got, "D021") || strings.Contains(got, "I020") {
+	if got := ruleList(r.Problems, "DI"); !strings.Contains(got, "D004") || strings.Contains(got, "I003") {
 		t.Errorf("rules %q", got)
 	}
 	if n, _ := r.Context.Lookup("", "library"); n == nil || n.DomainVersion() != 2 {
@@ -125,26 +125,26 @@ func TestCycleAcrossTeams(t *testing.T) {
 	}
 }
 
-// Siblings of two teams under one node share a term the same way (D031).
+// Siblings of two teams under one node share a term the same way (D008).
 func TestSiblingsAcrossTeams(t *testing.T) {
 	f, _ := platform(t, func(dir string) {
 		teamNode(t, dir, "app-b", "library.kiosk", "platform/library@v1", 1, gloss("term slip: The paper a loan is printed on\n"))
 	})
 	sub := f.Version("app-a", "library.desk", 1)
-	if got := ruleList(Document(sub, Options{Domains: f.Tree()}).Problems, "D"); !strings.Contains(got, "D031") {
+	if got := ruleList(Document(sub, Options{Domains: f.Tree()}).Problems, "D"); !strings.Contains(got, "D008") {
 		t.Errorf("rules %q", got)
 	}
 }
 
 // A story's knowledge path holds its epic's own words: redefining one is
-// D010, repeating it as is D013.
+// D006, repeating it as is D007.
 func TestStoryInheritsEpicWords(t *testing.T) {
 	c := plans(t, func(d string) {
 		planDoc(t, d, "epic.md", epicID, "", "", "Holds", gloss("term desk hold: A copy kept behind the desk\n"))
 		planDoc(t, d, "leaf.md", leafID, epicID, "", "Leaf", gloss("term desk hold: A copy on the trolley\n")+"The desk hold waits.\n")
 		planDoc(t, d, "same.md", storyID, epicID, "", "Same", gloss("term desk hold: A copy kept behind the desk\n"))
 	})
-	for file, want := range map[string]string{"leaf.md": "D010", "same.md": "D013"} {
+	for file, want := range map[string]string{"leaf.md": "D006", "same.md": "D007"} {
 		raw, _ := os.ReadFile(filepath.Join(c.dir, file))
 		d, _ := bp.Parse(raw)
 		r := Document(d, Options{Docs: c.f})

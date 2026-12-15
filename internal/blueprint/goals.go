@@ -110,17 +110,17 @@ func (d *Document) buildGoals(fences []fence) {
 		p.fence(f.info, f.raw)
 		items := p.parse(f.source)
 		if len(items) == 0 && len(p.errors) == 0 {
-			p.fail("S031", "", f.line, "the block is empty; write goal G1: <the outcome>")
+			p.fail("S017", "", f.line, "the block is empty; write goal G1: <the outcome>")
 		}
 		for _, it := range items {
 			g := Goal{ID: it.Name, Text: it.Text, Line: it.Line, Section: section, Realizes: it.values("realizes"), realizesAt: it.lines("realizes")}
 			for _, r := range g.Realizes {
 				if ref, ok := ParseInvRef(r); !ok || (ref.Domain != "" && !ref.IsParent()) {
-					p.fail("P004", g.ID, g.RealizesLine(r), "realizes names a goal of this document (G1) or of a plan node above (parent#G1), not %q", r)
+					p.fail("P007", g.ID, g.RealizesLine(r), "realizes names a goal of this document (G1) or of a plan node above (parent#G1), not %q", r)
 				}
 			}
 			if first, dup := byID[g.ID]; dup {
-				p.fail("S033", g.ID, g.Line, "%s", nameTwice(g.ID, first))
+				p.fail("S018", g.ID, g.Line, "%s", nameTwice(g.ID, first))
 				continue
 			}
 			byID[g.ID] = g.Line
@@ -138,7 +138,7 @@ func (d *Document) buildGoals(fences []fence) {
 		if c.Step {
 			what = fmt.Sprintf("trace %d, step", c.Trace+1)
 		}
-		p := NewProblem("P020", c.Line, fmt.Sprintf("%s %s: realizes %s, which is not a goal of this document; a goal of a plan node above is parent#%s", what, c.ID, c.Ref, c.Ref))
+		p := NewProblem("P008", c.Line, fmt.Sprintf("%s %s: realizes %s, which is not a goal of this document; a goal of a plan node above is parent#%s", what, c.ID, c.Ref, c.Ref))
 		p.Node = c.ID
 		d.problems = append(d.problems, p)
 	}
@@ -146,7 +146,7 @@ func (d *Document) buildGoals(fences []fence) {
 	// the circle's first goal.
 	for _, g := range d.goals {
 		if path := d.goalCircle(g.ID); path != nil && g.ID == slices.MinFunc(path, d.goalOrder) {
-			p := NewProblem("P005", g.Line, fmt.Sprintf("goal %s realizes itself through %v; a goal serves goals above it, so one of these realizes is the wrong way round", g.ID, path[1:]))
+			p := NewProblem("P009", g.Line, fmt.Sprintf("goal %s realizes itself through %v; a goal serves goals above it, so one of these realizes is the wrong way round", g.ID, path[1:]))
 			p.Node = g.ID
 			d.problems = append(d.problems, p)
 		}

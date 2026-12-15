@@ -121,7 +121,7 @@ func (d *Node) reassign(path, email, note string) (ReassignResult, error) {
 		return ReassignResult{}, err
 	}
 	h := &held{dir: t, st: st}
-	if id == "" || f.Doc.Team() != t.Name || f.Doc.HasErrors() {
+	if id == "" || f.Doc.Team() != t.Name || f.Doc.Blocked() {
 		d.teams.mu.Unlock()
 		return ReassignResult{}, &Error{Kind: KindNotShared, Msg: fmt.Sprintf("%s is not a document of %s", d.rel(f.Path), t.Name)}
 	}
@@ -175,7 +175,7 @@ func (d *Node) reassign(path, email, note string) (ReassignResult, error) {
 // text.
 func (d *Node) takeReassigned(h *held, id, note string) (PublishResult, bool) {
 	f, err := d.Store.FindIn(h.dir.Dir, id)
-	if err != nil || f == nil || f.Doc.Team() != h.dir.Name || f.Doc.HasErrors() {
+	if err != nil || f == nil || f.Doc.Team() != h.dir.Name || f.Doc.Blocked() {
 		return PublishResult{}, false
 	}
 	ch := merge.Releases(entriesOf(f.Doc), id, h.team())

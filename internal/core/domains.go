@@ -444,8 +444,8 @@ func (d *Node) blueprintsOf(dom *bp.Document) map[string]*bp.Document {
 
 // DomainImpact is what releasing the current text of the domain document
 // at path would mean for the held blueprints referencing it (spec 11.1):
-// invariants they rely on that it removes (I040), aliases it introduces
-// that they use (G030).
+// invariants they rely on that it removes (I005), aliases it introduces
+// that they use (G007).
 func (d *Node) DomainImpact(path string) ([]check.Affected, error) {
 	f, err := d.Store.Load(d.resolve(path))
 	if err != nil {

@@ -318,7 +318,7 @@ func (g *graph) inverted(a, b string, l int) ([2]string, bool) {
 }
 
 // graphWarnings are the warnings of a valid block that look at more than
-// one node (T105 to T108, T110, T111).
+// one node (T003, T004, T007, T010, T012, T021).
 func (p *traceParser) graphWarnings() {
 	t := p.t
 	g := newGraph(t)
@@ -330,7 +330,7 @@ func (p *traceParser) graphWarnings() {
 		for _, m := range n.Realizes {
 			for _, k := range n.Realizes {
 				if k != m && g.closure(k, false)[m] {
-					p.warn("T105", n.ID, line[n.ID], "realizes %s directly and also through %s; drop the direct link to %s", m, k, m)
+					p.warn("T021", n.ID, line[n.ID], "realizes %s directly and also through %s; drop the direct link to %s", m, k, m)
 					break
 				}
 			}
@@ -344,7 +344,7 @@ func (p *traceParser) graphWarnings() {
 			}
 		}
 		if len(ids) == 0 {
-			p.warn("T106", "", p.laneLine[li], "lane %s has no steps; give it steps or remove the lane line", l)
+			p.warn("T003", "", p.laneLine[li], "lane %s has no steps; give it steps or remove the lane line", l)
 			continue
 		}
 		if groups := g.groups(ids); len(groups) > 1 {
@@ -352,22 +352,22 @@ func (p *traceParser) graphWarnings() {
 			for _, gr := range groups {
 				parts = append(parts, strings.Join(gr, ", "))
 			}
-			p.warn("T107", groups[1][0], line[groups[1][0]], "the steps of lane %s fall into %d groups that no next or back edge joins (%s); a next is probably missing", t.Lanes[li], len(groups), strings.Join(parts, " | "))
+			p.warn("T004", groups[1][0], line[groups[1][0]], "the steps of lane %s fall into %d groups that no next or back edge joins (%s); a next is probably missing", t.Lanes[li], len(groups), strings.Join(parts, " | "))
 		}
 	}
 	if len(t.Nodes) > AdvisedTraceNodes {
-		p.warn("T108", "", t.Line, "%d nodes; aim for %d or fewer, and split a larger process into one block per phase", len(t.Nodes), AdvisedTraceNodes)
+		p.warn("T007", "", t.Line, "%d nodes; aim for %d or fewer, and split a larger process into one block per phase", len(t.Nodes), AdvisedTraceNodes)
 	}
 	for _, n := range t.Nodes {
 		if n.Live() && g.lane(n.ID) > 0 && !g.realizesLive(&n) && n.Why == "" {
-			p.warn("T110", n.ID, line[n.ID], "the step realizes nothing above it; add a why saying why it exists")
+			p.warn("T012", n.ID, line[n.ID], "the step realizes nothing above it; add a why saying why it exists")
 		}
 	}
 	seen := map[string]string{}
 	for _, n := range t.Nodes {
 		k := strings.ToLower(n.ID)
 		if o, ok := seen[k]; ok {
-			p.warn("T111", n.ID, line[n.ID], "ids %s and %s differ only in letter case; rename one", o, n.ID)
+			p.warn("T010", n.ID, line[n.ID], "ids %s and %s differ only in letter case; rename one", o, n.ID)
 			continue
 		}
 		seen[k] = n.ID

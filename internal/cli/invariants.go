@@ -53,18 +53,13 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 	if res.Context.Nodes() > 0 {
 		out.Domain = res.Glossary.Ref
 	}
-	errs, warns := 0, 0
+	var n counts
 	for _, p := range res.Problems {
-		if p.Rule[0] != 'I' && p.Rule != "R001" && p.Rule != "P023" {
+		if p.Rule[0] != 'I' && p.Rule != "R001" && p.Rule != "P011" {
 			continue
 		}
 		out.Diagnostics = append(out.Diagnostics, p)
-		switch p.Severity {
-		case bp.Error:
-			errs++
-		case bp.Warning:
-			warns++
-		}
+		n.add(p)
 	}
 	if *asJSON {
 		writeJSON(stdout, out)
@@ -92,16 +87,10 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		for _, p := range out.Diagnostics {
-			fmt.Fprintf(stdout, "%s: %s: %s [%s]\n", location(paths[0], p), p.Severity, p.Message, p.Rule)
+			printProblem(stdout, paths[0], p)
 		}
 	}
-	switch {
-	case errs > 0:
-		return checkErrors
-	case warns > 0:
-		return checkWarnings
-	}
-	return checkClean
+	return n.exit(false)
 }
 
 func orNone(s string) string {

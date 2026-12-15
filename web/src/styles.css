@@ -2482,15 +2482,22 @@ details.diagnostics {
 }
 .diag-sev {
   flex: none;
-  min-width: 56px;
+  min-width: 72px;
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
 }
+.diag-blocking .diag-sev,
 .diag-error .diag-sev {
   color: var(--danger);
+}
+.diag-notes {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
 }
 .diag-warning .diag-sev {
   color: var(--div-ink);

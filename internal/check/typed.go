@@ -93,7 +93,7 @@ func (g Glossary) norm() Glossary {
 	return g
 }
 
-// termProblems: every use of an alias is G020, with the term as a fix
+// termProblems: every use of an alias is G006, with the term as a fix
 // where the position is known.
 func termProblems(doc *bp.Document, g Glossary) []bp.Problem {
 	if g.State != GlossaryHeld || len(g.Terms) == 0 {
@@ -119,7 +119,7 @@ func termProblems(doc *bp.Document, g Glossary) []bp.Problem {
 		if g.Ref == "" {
 			in = "this blueprint's glossary"
 		}
-		p := bp.NewProblem("G020", u.Line, fmt.Sprintf("%s%q is an alias in %s; write %q", where, u.Surface, in, term))
+		p := bp.NewProblem("G006", u.Line, fmt.Sprintf("%s%q is an alias in %s; write %q", where, u.Surface, in, term))
 		p.Node = u.Node
 		if u.Column > 0 {
 			p.Column, p.EndLine, p.EndColumn = u.Column, u.EndLine, u.EndColumn
@@ -142,9 +142,9 @@ func matchCase(term, surface string) string {
 }
 
 // invariantProblems resolve the references to domain invariants (spec
-// 6.15): I020 for one that does not resolve, I040 for one a newer held
+// 6.15): I003 for one that does not resolve, I005 for one a newer held
 // version of the pinned node no longer has. A version not held is R001 or
-// D002, once, elsewhere.
+// D001, once, elsewhere.
 func invariantProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Problem {
 	refs := doc.DomainRefs()
 	if len(refs) == 0 {
@@ -180,18 +180,18 @@ func invariantProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Probl
 		k := c.keyOf(a.Ref.Team, a.Ref.Domain)
 		switch {
 		case len(c.Paths) == 0:
-			add("I020", a, "the document rests on no domain version; add kalka_parent: <team>/%s@v<N>", a.Ref.Domain)
+			add("I003", a, "the document rests on no domain version; add kalka_parent: <team>/%s@v<N>", a.Ref.Domain)
 		case amb != nil:
-			add("D022", a, "%s", ambiguous(a.Text, amb, a.Ref.ID))
+			add("D010", a, "%s", ambiguous(a.Text, amb, a.Ref.ID))
 		case dom == nil && c.Complete():
-			add("I020", a, "%s is not on the path from the named domain to the root (%s); name an invariant of one of those domains", a.Ref.Node(), strings.Join(onPath, ", "))
+			add("I003", a, "%s is not on the path from the named domain to the root (%s); name an invariant of one of those domains", a.Ref.Node(), strings.Join(onPath, ", "))
 		case dom == nil:
-			// R001 or D002 says a version is not here.
+			// R001 or D001 says a version is not here.
 		case dom.Invariant(a.Ref.ID) == nil:
-			add("I020", a, "%s@v%d has no invariant %s", a.Ref.Node(), dom.DomainVersion(), a.Ref.ID)
+			add("I003", a, "%s@v%d has no invariant %s", a.Ref.Node(), dom.DomainVersion(), a.Ref.ID)
 		case newer[k] != nil && newer[k].Invariant(a.Ref.ID) == nil:
 			n := newer[k]
-			add("I040", a, "v%d of %s no longer has %s; the plan relies on something the domain no longer promises", n.DomainVersion(), k, a.Ref.ID)
+			add("I005", a, "v%d of %s no longer has %s; the plan relies on something the domain no longer promises", n.DomainVersion(), k, a.Ref.ID)
 		}
 	}
 	return out

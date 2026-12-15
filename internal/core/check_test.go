@@ -106,7 +106,7 @@ func TestCheckParity(t *testing.T) {
 			got = append(got, filepath.Base(a.Path)+":"+p.Rule)
 		}
 	}
-	if strings.Join(got, " ") != "typed.md:I040 typed.md:G030" {
+	if strings.Join(got, " ") != "typed.md:I005 typed.md:G007" {
 		t.Errorf("impact %v", got)
 	}
 }

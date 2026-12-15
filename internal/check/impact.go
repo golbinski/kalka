@@ -124,8 +124,8 @@ type Affected struct {
 }
 
 // Impact is what releasing dom's current text would mean for held
-// blueprints of the same domain (spec 6.12, 11.1): I040 for an invariant
-// they reference that the text no longer has, G030 for an alias the text
+// blueprints of the same domain (spec 6.12, 11.1): I005 for an invariant
+// they reference that the text no longer has, G007 for an alias the text
 // introduces that they use. ds gives each blueprint's referenced version,
 // to tell new aliases from old ones.
 func Impact(dom *bp.Document, blueprints map[string]*bp.Document, ds Domains) []Affected {
@@ -150,7 +150,7 @@ func Impact(dom *bp.Document, blueprints map[string]*bp.Document, ds Domains) []
 		var ps []bp.Problem
 		for _, a := range doc.DomainRefs() {
 			if a.Ref.Domain == name && dom.Invariant(a.Ref.ID) == nil {
-				ps = append(ps, bp.NewProblem("I040", 0, fmt.Sprintf("references %s, which v%d no longer has", a.Text, next)))
+				ps = append(ps, bp.NewProblem("I005", 0, fmt.Sprintf("references %s, which v%d no longer has", a.Text, next)))
 			}
 		}
 		var old map[string]bool // phrases that are aliases in the version it references
@@ -171,7 +171,7 @@ func Impact(dom *bp.Document, blueprints map[string]*bp.Document, ds Domains) []
 				continue
 			}
 			seen[k] = true
-			ps = append(ps, bp.NewProblem("G030", 0, fmt.Sprintf("uses %q, which v%d makes an alias of %q", u.Surface, next, m.Terms()[u.Term].Term)))
+			ps = append(ps, bp.NewProblem("G007", 0, fmt.Sprintf("uses %q, which v%d makes an alias of %q", u.Surface, next, m.Terms()[u.Term].Term)))
 		}
 		if len(ps) > 0 {
 			out = append(out, Affected{Path: path, Title: doc.Title(), Problems: ps})

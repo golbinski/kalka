@@ -110,8 +110,8 @@ func TestAdoption(t *testing.T) {
 			lines[p.Node] = p.Rule + " " + p.Message
 		}
 	}
-	if !strings.HasPrefix(lines["N1"], "A001 N1: adopted as loans#N1 in v2") || !strings.HasPrefix(lines["L3"], "A003") ||
-		!strings.Contains(lines["L3"], "the desk still uses it") || !strings.HasPrefix(lines["renewal"], "A001") {
+	if !strings.HasPrefix(lines["N1"], "A009 N1: adopted as loans#N1 in v2") || !strings.HasPrefix(lines["L3"], "A010") ||
+		!strings.Contains(lines["L3"], "the desk still uses it") || !strings.HasPrefix(lines["renewal"], "A009") {
 		t.Fatalf("lines %q", lines)
 	}
 	// Approved again with N1 changed: a change of N1, based on that version.

@@ -166,7 +166,7 @@ type DomainPathCtx struct {
 	Ref   string   `json:"ref"`
 	Nodes []string `json:"nodes"`
 	// Newer says a newer version of the pinned node changes something the
-	// focus uses (the condition of R003).
+	// focus uses (the condition of R002).
 	Newer      string          `json:"newer,omitempty"`
 	Invariants []InvariantLine `json:"invariants"`
 }
@@ -295,7 +295,7 @@ func (x *ctx) parent() *bp.Document {
 }
 
 // searched reports whether the scope was read beyond the files given
-// (the condition of P011), so a child not found is not there.
+// (the condition of P002), so a child not found is not there.
 func (x *ctx) searched() bool {
 	if x.o.Docs == nil {
 		return false

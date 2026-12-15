@@ -101,7 +101,7 @@ function Gaps({ r }: { r: InvariantRow }) {
   return (
     <>
       {r.gaps.includes('unguarded') && (
-        <span className="tbadge div" title="No trace step lists it under guards (I030)">
+        <span className="tbadge div" title="No trace step lists it under guards (I004)">
           not guarded
         </span>
       )}
@@ -185,7 +185,7 @@ export function TermsPanel({ doc }: { doc: Doc }) {
     )
   if (g.state !== 'held' || counts.size === 0) return null
   const used = [...counts.entries()].sort((a, b) => b[1] - a[1] || g.terms[a[0]].term.localeCompare(g.terms[b[0]].term))
-  const aliases = doc.problems.filter((p) => p.rule === 'G020').length
+  const aliases = doc.problems.filter((p) => p.rule === 'G006').length
   return (
     <details className="fold terms">
       <summary>
@@ -356,7 +356,7 @@ export function GuardsList({ doc, guards }: { doc: Doc; guards?: string[] }) {
 }
 
 /** ReleaseImpact shows the owner of a domain document what releasing it
- * would mean for the held blueprints referencing it (I040, G030). */
+ * would mean for the held blueprints referencing it (I005, G007). */
 export function ReleaseImpact({ doc }: { doc: Doc }) {
   const [list, setList] = useState<Affected[] | null>(null)
   useEffect(() => {

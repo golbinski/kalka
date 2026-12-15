@@ -10,7 +10,7 @@ import (
 func TestShape(t *testing.T) {
 	// Usable as an agent skill file: frontmatter with name and description.
 	d, err := bp.Parse(Bytes())
-	if err != nil || d.HasErrors() {
+	if err != nil || d.Blocked() {
 		t.Fatalf("parse: %v %v", err, d.Problems())
 	}
 	for _, k := range []string{"name", "description"} {

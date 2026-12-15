@@ -38,8 +38,8 @@ describe('docState', () => {
   it('offers Publish for a blueprint not shared yet', () => {
     expect(docState(doc(undefined, { scope: 'personal' }))).toMatchObject({ head: 'Yours · only on this computer', primary: 'publish' })
     // A structural error blocks; any other error only asks first.
-    expect(docState(doc(undefined, { problems: [{ rule: 'F002', severity: 'error', message: 'x', blocks: true }] })).primary).toBe('')
-    expect(docState(doc(undefined, { problems: [{ rule: 'T040', severity: 'error', message: 'x' }] })).primary).toBe('publish')
+    expect(docState(doc(undefined, { problems: [{ rule: 'F003', severity: 'blocking', message: 'x' }] })).primary).toBe('')
+    expect(docState(doc(undefined, { problems: [{ rule: 'T013', severity: 'error', message: 'x' }] })).primary).toBe('publish')
   })
   it('offers Publish for a note never sent, which has no kalka_id yet', () => {
     // The daemon gives such a note the local role; Personal is yours alone.

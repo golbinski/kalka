@@ -10,14 +10,31 @@ import (
 	"strings"
 )
 
-// Severity of a rule's diagnostics.
+// Severity of a rule's diagnostics: what the reader does about one.
 type Severity string
 
 const (
-	Error   Severity = "error"
+	// Blocking: the file cannot be signed or merged safely, so publishing,
+	// releasing and transfers refuse it.
+	Blocking Severity = "blocking"
+	// Error: the document says something wrong; Publish and Release ask
+	// "anyway?" first.
+	Error Severity = "error"
+	// Warning: most likely a mistake; nothing asks.
 	Warning Severity = "warning"
-	Info    Severity = "info"
+	// Unchecked: a rule could not run, because what it needs is not here;
+	// the message says what is missing.
+	Unchecked Severity = "unchecked"
+	// Note: a fact about the document, not a problem.
+	Note Severity = "note"
 )
+
+// Severities in the order lists show them.
+var Severities = []Severity{Blocking, Error, Warning, Unchecked, Note}
+
+// Problem reports whether diagnostics of this severity are problems:
+// something to fix. Unchecked and notes are not.
+func (s Severity) Problem() bool { return s == Blocking || s == Error || s == Warning }
 
 // Rule is one registered rule.
 type Rule struct {
@@ -30,22 +47,19 @@ type Rule struct {
 	Why     string `json:"why"`
 	Wrong   string `json:"wrong,omitempty"`
 	Right   string `json:"right,omitempty"`
-	// Blocks marks the structural errors that make a file one that cannot
-	// be signed or merged safely: publishing refuses such a file.
-	Blocks bool `json:"blocks,omitempty"`
 }
 
 // Groups are the id letters, in the order the lists show them.
 var Groups = []struct{ Letter, Name string }{
 	{"F", "Frontmatter"},
-	{"B", "Structure and the review log"},
+	{"B", "The body and the review log"},
 	{"S", "The kalka language"},
 	{"T", "Trace blocks"},
 	{"G", "Glossary"},
 	{"I", "Invariants"},
 	{"P", "Plan graph and goals"},
 	{"D", "Domain tree"},
-	{"A", "Adoption"},
+	{"A", "for blocks and adoption"},
 	{"R", "References to other documents"},
 }
 
@@ -129,6 +143,16 @@ func indent(s string) string {
 		lines[i] = "    " + l
 	}
 	return strings.Join(lines, "\n")
+}
+
+// SeverityTable is the table of severities the generated lists open with.
+func SeverityTable() string {
+	return "| Severity | What it means | kalka check exits |\n|---|---|---|\n" +
+		"| `blocking` | The file cannot be signed or merged safely: publishing, releasing and transfers refuse it. | 1 |\n" +
+		"| `error` | The document says something wrong. Publish and Release show it and ask \"anyway?\". | 1 |\n" +
+		"| `warning` | Most likely a mistake. Nothing asks. | 2 (1 with `--strict`) |\n" +
+		"| `unchecked` | A rule could not run because what it needs is not here; the message says what is missing. | 0 |\n" +
+		"| `note` | A fact about the document, not a problem: shown with `--verbose` and in the app. | 0 |\n"
 }
 
 // Markdown is the rule list for docs/rules.md and the blueprint reference:

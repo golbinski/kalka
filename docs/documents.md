@@ -31,7 +31,7 @@ are signed by nothing.
 | `kalka_created` | RFC 3339 UTC | seed | no | `seed` | — |
 | `kalka_issue` | `<scheme>:<payload>` | blueprint, seed | yes | `meta --issue`, *Properties…* | — |
 | `kalka_archived` | RFC 3339 UTC | all | no | `archive`, *Archive* | — |
-| `kalka_format` | positive integer, absent means 1 | all | yes | written by hand only when a newer format needs it | A format this kalka does not read shows the typed blocks as code (F030) |
+| `kalka_format` | positive integer, absent means 1 | all | yes | written by hand only when a newer format needs it | A format this kalka does not read shows the typed blocks as code (F002) |
 | `kalka_moved_to` | `<team>/<kalka_id>` | all, on a tombstone stub | no | `move` | Only with the move's release |
 
 - **Personal holds intent, never identity.** In Personal a document may carry
@@ -60,7 +60,7 @@ are signed by nothing.
 - A **top-level blueprint** names the domain nodes it rests on:
   `kalka_parent: platform/library.loans@v4`, or a list.
 - A **story** names its epic's `kalka_id`, and takes its epic's domains.
-  Naming pins of its own is `P013`; two plan parents `P014`.
+  Naming pins of its own is `P005`; two plan parents `P004`.
 - A **domain node** names its parent node's version:
   `kalka_parent: platform/library@v2`. A root has none.
 

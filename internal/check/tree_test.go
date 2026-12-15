@@ -95,7 +95,7 @@ func TestDomainTree(t *testing.T) {
 		}
 	}
 	// fines pins library@v1 while v2 is out: parent newer, information.
-	if got, _ := checkNode(t, f, "lending-library.fines-domain.md", "D"); got != "D030" {
+	if got, _ := checkNode(t, f, "lending-library.fines-domain.md", "D"); got != "D005" {
 		t.Errorf("fines: %q", got)
 	}
 }
@@ -104,14 +104,14 @@ func TestDomainTreeRules(t *testing.T) {
 	for _, c := range []struct {
 		name, file, dom, parent, body, want string
 	}{
-		{"redefines an inherited term", "a.md", "library.desk", "lending/library@v2", gloss("term loan: Something else\n"), "D010"},
-		{"an inherited alias as a term", "a.md", "library.desk", "lending/library@v2", gloss("term patron: A sponsor\n"), "D010"},
+		{"redefines an inherited term", "a.md", "library.desk", "lending/library@v2", gloss("term loan: Something else\n"), "D006"},
+		{"an inherited alias as a term", "a.md", "library.desk", "lending/library@v2", gloss("term patron: A sponsor\n"), "D006"},
 		{"an invariant on inherited terms", "a.md", "library.desk", "lending/library@v2", invs("invariant K1: A loan lasts at most three weeks\n"), ""},
 		{"see an inherited term", "a.md", "library.desk", "lending/library@v2", gloss("term desk: Where a member is served\n  see member\n"), ""},
-		{"see nothing", "a.md", "library.desk", "lending/library@v2", gloss("term desk: Where a member is served\n  see fine\n"), "G016"},
-		{"not under its parent", "a.md", "desk", "lending/library@v2", gloss("term desk: x\n"), "D001"},
-		{"parent version not here", "a.md", "library.desk", "lending/library@v7", gloss("term desk: x\n"), "D002"},
-		{"same as a sibling", "a.md", "library.desk", "lending/library@v2", gloss("term queue: The reservations of one title, in order\n"), "D031"},
+		{"see nothing", "a.md", "library.desk", "lending/library@v2", gloss("term desk: Where a member is served\n  see fine\n"), "G005"},
+		{"not under its parent", "a.md", "desk", "lending/library@v2", gloss("term desk: x\n"), "D002"},
+		{"parent version not here", "a.md", "library.desk", "lending/library@v7", gloss("term desk: x\n"), "D001"},
+		{"same as a sibling", "a.md", "library.desk", "lending/library@v2", gloss("term queue: The reservations of one title, in order\n"), "D008"},
 	} {
 		f := library(t, func(dir string) { node(t, dir, c.file, c.dom, c.parent, 1, c.body) })
 		if got, _ := checkNode(t, f, c.file, "DG"); got != c.want {
@@ -143,29 +143,29 @@ func TestPlanOnTheTree(t *testing.T) {
 	f := library(t, nil)
 	o := Options{Domains: f.Tree(), Docs: f}
 	d := blueprintIn(t, "kalka_parent: lending/library.reservations@v1", "A patron's hold.\n\n")
-	if got := ruleList(Document(d, o).Problems, "GIDR"); got != "G020" {
+	if got := ruleList(Document(d, o).Problems, "GIDR"); got != "G006" {
 		t.Errorf("one branch: %q", got)
 	}
 	// An invariant of a domain off the path.
 	d = blueprintIn(t, "kalka_parent: lending/library.reservations@v1", "```trace\nlane business\nstep B1: x\n  guards library.fines#F1\nlane code\nstep C1: y\n  realizes B1\n  ref gh:a.go\n```\n")
-	if got := ruleList(Document(d, o).Problems, "I"); got != "I020" {
+	if got := ruleList(Document(d, o).Problems, "I"); got != "I003" {
 		t.Errorf("off the path: %q", got)
 	}
 	// Two branches: hold means two things; library pinned at two versions.
 	two := "kalka_parent: [lending/library.reservations@v1, lending/library.fines@v1]"
 	d = blueprintIn(t, two, "A hold, a library.fines#hold and a member.\n")
 	r := Document(d, o)
-	if got := ruleList(r.Problems, "D"); got != "D021 D020" {
+	if got := ruleList(r.Problems, "D"); got != "D004 D009" {
 		t.Errorf("two branches: %q", got)
 	}
 	for _, p := range r.Problems {
-		if p.Rule == "D020" && !strings.Contains(p.Message, "library.fines#hold or library.reservations#hold") {
-			t.Errorf("D020: %s", p.Message)
+		if p.Rule == "D009" && !strings.Contains(p.Message, "library.fines#hold or library.reservations#hold") {
+			t.Errorf("D009: %s", p.Message)
 		}
 	}
 }
 
-// R003 is information only when a newer version changes what the plan
+// R002 is information only when a newer version changes what the plan
 // uses (spec 6.12).
 func TestNewerVersionTouched(t *testing.T) {
 	dir := t.TempDir()
@@ -176,7 +176,7 @@ func TestNewerVersionTouched(t *testing.T) {
 	o := Options{Domains: f.Tree(), Docs: f}
 	for _, c := range []struct{ body, want string }{
 		{"A loan ends.\n", ""},
-		{"A fine is charged.\n", "R003"},
+		{"A fine is charged.\n", "R002"},
 	} {
 		d := blueprintIn(t, "kalka_parent: lending/loans@v1", c.body)
 		if got := ruleList(Document(d, o).Problems, "R"); got != c.want {
@@ -185,10 +185,10 @@ func TestNewerVersionTouched(t *testing.T) {
 	}
 }
 
-// A domain document points at no code (D050).
+// A domain document points at no code (D011).
 func TestDomainCodeRefs(t *testing.T) {
 	d, _ := bp.Parse([]byte("---\nkalka_kind: domain\nkalka_domain: loans\n---\n# Loans\n\n## Flow\n\n```trace\nlane business\nstep B1: A member returns a copy\n  ref gh:src/loans.py\n```\n"))
-	if got := ruleList(Document(d, Options{}).Problems, "D"); got != "D050" {
+	if got := ruleList(Document(d, Options{}).Problems, "D"); got != "D011" {
 		t.Errorf("domain ref: %q", got)
 	}
 }
@@ -199,7 +199,7 @@ func TestDomainLinksItsPath(t *testing.T) {
 	f := lendingFolder(t)
 	d, _ := bp.Parse([]byte("---\nkalka_kind: domain\nkalka_domain: loans.renewals\nkalka_team: lending\nkalka_parent: lending/loans@v2\nkalka_version: 1\n---\n# Renewals\n\nA member renews a borrowing.\n\n```glossary\nterm renewal: Another period\n```\n"))
 	r := Document(d, Options{Domains: f})
-	if got := ruleList(r.Problems, "G"); got != "G020" {
+	if got := ruleList(r.Problems, "G"); got != "G006" {
 		t.Errorf("rules %q", got)
 	}
 	if g := r.Glossary; g.State != GlossaryHeld || len(g.Terms) != 3 {

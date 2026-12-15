@@ -219,7 +219,7 @@ func TestContextTermSelection(t *testing.T) {
 	if md := c.Markdown(); len(c.Invariants.Domains) != 0 || len(c.Terms) != 0 || strings.Contains(md, "## Terms used") || strings.Contains(md, "Domain path") {
 		t.Errorf("no kalka_domain:\n%s", md)
 	}
-	// A newer version that changes a term used is said, as R003 does.
+	// A newer version that changes a term used is said, as R002 does.
 	raw, _ := os.ReadFile(filepath.Join(dir, "team-lending-library.reservations-domain.md"))
 	newer := strings.Replace(strings.Replace(string(raw), "kalka_version: 1", "kalka_version: 2", 1), "A copy set aside for the queue head after a return", "A copy kept for the queue head for seven days", 1)
 	write("team-lending-library.reservations-domain@v2.md", newer)

@@ -40,14 +40,16 @@
   "problems": [
     {
       "line": 12,
-      "rule": "B003",
+      "rule": "B004",
       "severity": "warning",
+      "title": "Unparsed text in the review log",
       "message": "content before the first entry is kept as unparsed content"
     },
     {
       "line": 21,
-      "rule": "B003",
+      "rule": "B004",
       "severity": "warning",
+      "title": "Unparsed text in the review log",
       "message": "not an entry header, kept as unparsed content: entry header has 1 fields separated by \" · \", want at least 6"
     }
   ]

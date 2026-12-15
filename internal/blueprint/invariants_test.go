@@ -16,19 +16,19 @@ func TestInvariantBlocks(t *testing.T) {
 		rules      string
 	}{
 		{"guarded", inv("invariant I1: A loan is renewed at most twice\n") + "\n" + lendingTrace, 1, ""},
-		{"unguarded", inv("invariant I1: a\ninvariant I2: b\n") + "\n" + lendingTrace, 2, "I030"},
-		{"no trace, no I030", inv("invariant I1: a\n"), 1, ""},
+		{"unguarded", inv("invariant I1: a\ninvariant I2: b\n") + "\n" + lendingTrace, 2, "I004"},
+		{"no trace, no I004", inv("invariant I1: a\n"), 1, ""},
 		{"retired needs nothing", inv("for loans\ninvariant I1: a\nretires I2\n") + "\n" + lendingTrace, 1, ""},
-		{"guard on nothing", inv("invariant I2: a\n") + "\n" + lendingTrace, 1, "I020 I030"},
+		{"guard on nothing", inv("invariant I2: a\n") + "\n" + lendingTrace, 1, "I003 I004"},
 		{"id twice across blocks", inv("invariant I1: a\n") + "\n" + inv("invariant I1: b\n"), 1, ""},
-		{"another document's invariant, guarded, needs no line", lendingTrace, 0, "I020"},
+		{"another document's invariant, guarded, needs no line", lendingTrace, 0, "I003"},
 		{"clash with a trace step", inv("invariant B1: a\n") + "\n" + strings.Replace(lendingTrace, "guards I1", "guards B1", 1), 1, ""},
 	} {
 		d, err := Parse([]byte("# Renewals\n\n## Plan\n\n" + c.body))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := rulesOf(d, "I"); got != c.rules || len(d.Invariants()) != c.n {
+		if got := rulesOf(d, "IA"); got != c.rules || len(d.Invariants()) != c.n {
 			t.Errorf("%s: rules %q, %d invariants; want %q, %d", c.name, got, len(d.Invariants()), c.rules, c.n)
 			for _, p := range d.Problems() {
 				t.Log(p.Rule, p.Message)
@@ -37,19 +37,19 @@ func TestInvariantBlocks(t *testing.T) {
 	}
 	// The lexical rules of the language report the rest.
 	for _, c := range []struct{ name, body, rules string }{
-		{"bad id", inv("invariant 1 a: a\n"), "S030"},
+		{"bad id", inv("invariant 1 a: a\n"), "S016"},
 		{"no statement", inv("invariant I1:\n"), "S005"},
-		{"status is no keyword", inv("invariant I1: a\n  status new\n"), "S020"},
-		{"for twice", inv("for library\ninvariant I1: a\nfor library.loans\n"), "S032"},
-		{"bad changed name", inv("for library\ninvariant library#: a\n"), "S030"},
-		{"yaml key", inv("invariant I1: a\n  verified_by x\n"), "S020"},
+		{"status is no keyword", inv("invariant I1: a\n  status new\n"), "S013"},
+		{"for twice", inv("for library\ninvariant I1: a\nfor library.loans\n"), "A001"},
+		{"bad changed name", inv("for library\ninvariant library#: a\n"), "S016"},
+		{"yaml key", inv("invariant I1: a\n  verified_by x\n"), "S013"},
 		{"colon", inv("invariant I1: a\n  why: x\n"), "S003"},
-		{"affects is no keyword", inv("invariant I1: a\naffects library#L1\n"), "S020"},
-		{"verified-by is no keyword", inv("invariant I1: a\n  verified-by x\n"), "S020"},
-		{"refines is no keyword", inv("invariant I1: a\n  refines loan\n"), "S020"},
+		{"affects is no keyword", inv("invariant I1: a\naffects library#L1\n"), "S013"},
+		{"verified-by is no keyword", inv("invariant I1: a\n  verified-by x\n"), "S013"},
+		{"refines is no keyword", inv("invariant I1: a\n  refines loan\n"), "S013"},
 	} {
 		d, _ := Parse([]byte("# Renewals\n\n## Plan\n\n" + c.body))
-		if got := rulesOf(d, "S"); got != c.rules {
+		if got := rulesOf(d, "SA"); got != c.rules {
 			t.Errorf("%s: rules %q, want %q", c.name, got, c.rules)
 		}
 	}
@@ -62,12 +62,12 @@ func TestInvariantBlocks(t *testing.T) {
 
 // A for block says what the plan does to a domain node: its items are
 // named plainly, and the node decides between new and changed (check
-// labels them, D043); retires names an item; outside a for block,
-// retires is I018.
+// labels them, A006); retires names an item; outside a for block,
+// retires is A002.
 func TestForBlocks(t *testing.T) {
 	inv := func(s string) string { return "```invariants\n" + s + "```\n" }
 	d, _ := Parse([]byte("# R\n\n## Plan\n\n" + inv("for library.loans\n\ninvariant N1: Online and desk renewals give the same due date\ninvariant L3: A loan is renewed at most three times\nretires L5\n")))
-	if got := rulesOf(d, "S") + rulesOf(d, "I"); got != "" {
+	if got := rulesOf(d, "SA") + rulesOf(d, "IA"); got != "" {
 		t.Errorf("rules %q", got)
 		for _, p := range d.Problems() {
 			t.Log(p.Rule, p.Message)
@@ -84,13 +84,13 @@ func TestForBlocks(t *testing.T) {
 		t.Errorf("for %+v", f)
 	}
 	d, _ = Parse([]byte("# R\n\n" + inv("invariant L3: a\nretires L5\n")))
-	if got := rulesOf(d, "I"); got != "I018" || len(d.Invariants()) != 1 {
+	if got := rulesOf(d, "IA"); got != "A002" || len(d.Invariants()) != 1 {
 		t.Errorf("outside a for block: %q", got)
 	}
 	// A qualified name is no name; a term retires by its name, spaces
 	// and all.
 	d, _ = Parse([]byte("# R\n\n" + inv("for library\ninvariant library#L3: a\nretires library#L5\n")))
-	if got := rulesOf(d, "S"); got != "S030 S030" {
+	if got := rulesOf(d, "SA"); got != "S016 S016" {
 		t.Errorf("qualified: %q", got)
 	}
 	g0, _ := Parse([]byte("# R\n\n```glossary\nfor library\nretires overdue slip\n```\n"))
@@ -125,18 +125,18 @@ func TestInvariantAnchorsAndGuards(t *testing.T) {
 	}
 	// A bad guard is a lexical error.
 	bad, _ := Parse([]byte("# R\n\n" + strings.Replace(lendingTrace, "guards I1", "guards no such thing", 1)))
-	if got := rulesOf(bad, "S"); got != "S009" {
+	if got := rulesOf(bad, "SA"); got != "S009" {
 		t.Errorf("bad guard: %q", got)
 	}
 }
 
 func TestDomainBlueprintKeywords(t *testing.T) {
 	d, _ := Parse([]byte(loansDomain + "```invariants\nfor loans\ninvariant I1: a\nretires I2\n```\n"))
-	if got := rulesOf(d, "I"); got != "I008 I008" || len(d.Retires()) != 0 {
+	if got := rulesOf(d, "IA"); got != "A003 A003" || len(d.Retires()) != 0 {
 		t.Errorf("domain: %q", got)
 	}
 	d, _ = Parse([]byte(loansDomain + "```glossary\nfor loans\nterm loan: a\n```\n"))
-	if got := rulesOf(d, "G"); got != "G009" {
+	if got := rulesOf(d, "GA"); got != "A003" {
 		t.Errorf("domain glossary: %q", got)
 	}
 }

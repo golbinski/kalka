@@ -22,7 +22,7 @@ const (
 	checkClean    = 0
 	checkErrors   = 1
 	checkWarnings = 2
-	checkUsage    = 3
+	checkUsage    = exitUsage
 )
 
 // checkOutput is the --json output: byte-identical for the same input,
@@ -39,10 +39,46 @@ type checkFile struct {
 	Traces      []traceInfo  `json:"traces,omitempty"`
 }
 
+// counts are the diagnostics by severity (spec 6.17).
 type counts struct {
-	Errors   int `json:"errors"`
-	Warnings int `json:"warnings"`
-	Info     int `json:"info"`
+	Blocking  int `json:"blocking"`
+	Errors    int `json:"errors"`
+	Warnings  int `json:"warnings"`
+	Unchecked int `json:"unchecked"`
+	Notes     int `json:"notes"`
+}
+
+func (c *counts) add(p bp.Problem) {
+	switch p.Severity {
+	case bp.Blocking:
+		c.Blocking++
+	case bp.Error:
+		c.Errors++
+	case bp.Warning:
+		c.Warnings++
+	case bp.Unchecked:
+		c.Unchecked++
+	default:
+		c.Notes++
+	}
+}
+
+// exit is check's exit code for these counts (spec 12.4): 1 for blocking
+// or errors (and warnings with --strict), 2 for warnings, else 0.
+func (c counts) exit(strict bool) int {
+	switch {
+	case c.Blocking+c.Errors > 0, c.Warnings > 0 && strict:
+		return checkErrors
+	case c.Warnings > 0:
+		return checkWarnings
+	}
+	return checkClean
+}
+
+// printProblem writes one diagnostic as a line: where, the severity, the
+// rule's id and title, and the message.
+func printProblem(w io.Writer, file string, p bp.Problem) {
+	fmt.Fprintf(w, "%s: %s [%s %s] %s\n", location(file, p), p.Severity, p.Rule, p.Title, p.Message)
 }
 
 // traceInfo is a trace block for agents: where it is, whether it is
@@ -62,7 +98,7 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "machine-readable output")
-	verbose := fs.Bool("verbose", false, "also print information")
+	verbose := fs.Bool("verbose", false, "also print notes and the traces' divergences")
 	explain := fs.String("explain", "", "print what a rule means, why it exists, and examples")
 	strict := fs.Bool("strict", false, "warnings fail as errors do")
 	withPlugins := fs.Bool("with-plugins", false, "resolve reference targets with the installed plugins")
@@ -74,7 +110,7 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 	if *explain != "" {
 		r, ok := rules.Lookup(*explain)
 		if !ok {
-			fmt.Fprintf(stderr, "check: no rule %s; kalka check --explain takes an id such as T040\n", *explain)
+			fmt.Fprintf(stderr, "check: no rule %s; kalka check --explain takes an id such as T013\n", *explain)
 			return checkUsage
 		}
 		if *asJSON {
@@ -103,18 +139,11 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 	for _, f := range files {
 		cf := checkPath(f, opt)
 		for _, p := range cf.Diagnostics {
-			switch p.Severity {
-			case bp.Error:
-				out.Summary.Errors++
-			case bp.Warning:
-				out.Summary.Warnings++
-			default:
-				out.Summary.Info++
-			}
-			if *asJSON || (p.Severity == bp.Info && !*verbose) {
+			out.Summary.add(p)
+			if *asJSON || (p.Severity == bp.Note && !*verbose) {
 				continue
 			}
-			fmt.Fprintf(stdout, "%s: %s: %s [%s]\n", location(f, p), p.Severity, p.Message, p.Rule)
+			printProblem(stdout, f, p)
 		}
 		if *verbose && !*asJSON {
 			for _, t := range cf.Traces {
@@ -135,15 +164,7 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 	if *asJSON {
 		writeJSON(stdout, out)
 	}
-	switch {
-	case out.Summary.Errors > 0:
-		return checkErrors
-	case out.Summary.Warnings > 0 && *strict:
-		return checkErrors
-	case out.Summary.Warnings > 0:
-		return checkWarnings
-	}
-	return checkClean
+	return out.Summary.exit(*strict)
 }
 
 func location(f string, p bp.Problem) string {
@@ -182,7 +203,7 @@ func expandPaths(paths []string) ([]string, error) {
 	for _, p := range paths {
 		st, err := os.Stat(p)
 		if err != nil || !st.IsDir() {
-			out = append(out, p) // a missing file is a diagnostic (B000)
+			out = append(out, p) // a missing file is a diagnostic (B001)
 			continue
 		}
 		var found []string
@@ -226,7 +247,7 @@ func checkPath(path string, opt check.Options) checkFile {
 		if os.IsNotExist(err) {
 			msg = "no such file"
 		}
-		cf.Diagnostics = append(cf.Diagnostics, bp.NewProblem("B000", 0, msg))
+		cf.Diagnostics = append(cf.Diagnostics, bp.NewProblem("B001", 0, msg))
 		return cf
 	}
 	cf.Diagnostics = check.Document(doc, opt).Problems

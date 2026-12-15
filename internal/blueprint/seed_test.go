@@ -38,7 +38,7 @@ func TestBud(t *testing.T) {
 		!strings.Contains(string(seed.Bytes()), "> The courier app's reschedule endpoint") {
 		t.Fatalf("seed body:\n%s", seed.Bytes())
 	}
-	if len(seed.Problems()) != 0 && seed.HasErrors() {
+	if len(seed.Problems()) != 0 && seed.Blocked() {
 		t.Fatalf("problems %+v", seed.Problems())
 	}
 	// The parent: exactly one signed budded entry, plan unchanged.

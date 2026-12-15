@@ -35,7 +35,7 @@ func (d *Document) ForNodes() []Retire {
 
 // forDecls takes a block's for and retires lines out of items: the node
 // the block is for, and the rest. A domain document has neither (warn
-// with code); for is written once, before the block's items (S032).
+// with code); for is written once, before the block's items (A001).
 func (d *Document) forDecls(p *langParser, items []langItem, block, code string) (string, []langItem) {
 	forNode := ""
 	var rest []langItem
@@ -49,11 +49,11 @@ func (d *Document) forDecls(p *langParser, items []langItem, block, code string)
 			}
 			if it.Keyword == "retires" {
 				if forNode == "" {
-					p.fail("I018", "", it.Line, "retires %s removes an item of a domain node; write it in a block that starts with for <domain node>", it.Text)
+					p.fail("A002", "", it.Line, "retires %s removes an item of a domain node; write it in a block that starts with for <domain node>", it.Text)
 					continue
 				}
 				if block == InvariantsInfo && !langIDRe.MatchString(it.Text) {
-					p.fail("S030", "", it.Line, "retires names an invariant of the node by its id, such as retires L5, not %q", it.Text)
+					p.fail("S016", "", it.Line, "retires names an invariant of the node by its id, such as retires L5, not %q", it.Text)
 					continue
 				}
 				d.retires = append(d.retires, Retire{Ref: it.Text, For: forNode, Line: it.Line, Block: block})
@@ -64,7 +64,7 @@ func (d *Document) forDecls(p *langParser, items []langItem, block, code string)
 				continue
 			}
 			if forNode != "" || seenItem {
-				p.fail("S032", "", it.Line, "a block is for one domain node: write for once, as the block's first line, and start another block for another node")
+				p.fail("A001", "", it.Line, "a block is for one domain node: write for once, as the block's first line, and start another block for another node")
 				continue
 			}
 			forNode = it.Text

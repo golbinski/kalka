@@ -84,7 +84,7 @@ The order of lanes, steps and repeated attributes is significant and must be kep
 
 **`ref`.** A reference target of the form `scheme:payload` with no white space, where `scheme` matches `[a-z][a-z0-9+.-]*`. It is the bare target, not a Markdown link. Plugins resolve it as described for references in the main specification; each reader resolves with their own plugins and credentials, and nothing resolved is stored in the file. A `ref` is allowed in any lane.
 
-**`why`.** The reason the step exists, or differs from the lanes above. It is shown with the node and in the divergence list. It is expected on every node that realizes nothing (T110).
+**`why`.** The reason the step exists, or differs from the lanes above. It is shown with the node and in the divergence list. It is expected on every node that realizes nothing (T012).
 
 **`change`.** Says what the plan does to the step, relative to the code the blueprint was written against:
 
@@ -103,11 +103,11 @@ The order of lanes, steps and repeated attributes is significant and must be kep
 
 Edges cannot be marked. An edge is taken to exist after the plan when both its ends are live.
 
-**`guards`.** Names an invariant (main specification 6.15) the step keeps true: an id of an invariant of the same document, `parent#<id>` for one the document inherits from its parent plan node, or `<domain>#<id>` for an invariant of a domain node on the document's domain path. A reference that does not resolve is reported by the invariant rules (`I020`), not by the trace: it never makes the block invalid. `guards` takes no part in divergences; it decides which invariants count as guarded (`I030`).
+**`guards`.** Names an invariant (main specification 6.15) the step keeps true: an id of an invariant of the same document, `parent#<id>` for one the document inherits from its parent plan node, or `<domain>#<id>` for an invariant of a domain node on the document's domain path. A reference that does not resolve is reported by the invariant rules (`I003`), not by the trace: it never makes the block invalid. `guards` takes no part in divergences; it decides which invariants count as guarded (`I004`).
 
-**`realizes` a goal.** A step of the first lane may name a goal with `realizes`: a goal of the same document by its id, or one of a plan node above as `parent#<id>`. It says the goal is reached at that step, and it claims the goal (main specification 6.18). A name that is no such goal is P020; from a step of a lower lane, a goal is T040, since a lower lane realizes the lane above it. A goal named this way takes no part in divergences; it closes the chain from a goal through the steps to the code.
+**`realizes` a goal.** A step of the first lane may name a goal with `realizes`: a goal of the same document by its id, or one of a plan node above as `parent#<id>`. It says the goal is reached at that step, and it claims the goal (main specification 6.18). A name that is no such goal is P008; from a step of a lower lane, a goal is T013, since a lower lane realizes the lane above it. A goal named this way takes no part in divergences; it closes the chain from a goal through the steps to the code.
 
-**Identity.** A node id names the node for comments: a review-log entry is anchored to `§<slug>#<id>`, where `<slug>` is the slug of the nearest heading above the block. Step ids share the document's one set of names with goals, invariants, terms and the steps of other blocks (S033, language.md section 6). An id is a name: a comment stays with it, and section 9 says how to keep names stable.
+**Identity.** A node id names the node for comments: a review-log entry is anchored to `§<slug>#<id>`, where `<slug>` is the slug of the nearest heading above the block. Step ids share the document's one set of names with goals, invariants, terms and the steps of other blocks (S018, language.md section 6). An id is a name: a comment stays with it, and section 9 says how to keep names stable.
 
 ## 4. Validation
 
@@ -121,55 +121,55 @@ Validation runs in the stages below. A stage runs only if the stages before it f
 
 ### 4.1 Errors
 
-The lexical errors every typed block shares (S001 to S031: tabs, capitals, a colon after a keyword, indentation, an incomplete header line, an empty value, a keyword on the wrong level, a reference with spaces, drift into Gherkin or YAML, comments, the version, a bad id) are defined in language.md, section 5. A block with one of them is not a trace. The errors particular to traces:
+The lexical errors every typed block shares (S001 to S017: tabs, capitals, a colon after a keyword, indentation, an incomplete header line, an empty value, a keyword on the wrong level, a reference with spaces, drift into Gherkin or YAML, comments, the version, a bad id) are defined in language.md, section 5. A block with one of them is not a trace. The errors particular to traces:
 
 | Id | Stage | Condition |
 |---|---|---|
-| T011 | 2 | More than 5 lanes. |
-| T012 | 2 | A lane name is longer than 40 characters, or a lane is opened twice. |
-| T020 | 2 | The block has no steps. |
-| T022 | 2 | More than 40 steps. |
-| T032 | 2 | A step comes before any `lane` line. |
-| T031 | 3 | Two steps have the same id. |
-| T040 | 4 | `next`, `back` or `realizes` names an id that is not a step of the block. |
-| T041 | 4 | `next` or `back` names a step in another lane. |
-| T042 | 4 | `next` names the step itself. |
-| T045 | 4 | `realizes` names a step that is not in a lane above. |
-| T043 | 5 | The `next` edges form a cycle. The message names the steps on it. |
-| T044 | 5 | `back` names a step that is neither the step itself nor one that precedes it. |
+| T001 | 2 | More than 5 lanes. |
+| T002 | 2 | A lane name is longer than 40 characters, or a lane is opened twice. |
+| T006 | 2 | The block has no steps. |
+| T008 | 2 | More than 40 steps. |
+| T005 | 2 | A step comes before any `lane` line. |
+| T009 | 3 | Two steps have the same id. |
+| T013 | 4 | `next`, `back` or `realizes` names an id that is not a step of the block. |
+| T015 | 4 | `next` or `back` names a step in another lane. |
+| T016 | 4 | `next` names the step itself. |
+| T020 | 4 | `realizes` names a step that is not in a lane above. |
+| T017 | 5 | The `next` edges form a cycle. The message names the steps on it. |
+| T018 | 5 | `back` names a step that is neither the step itself nor one that precedes it. |
 
 Stage 1 is the lexis of language.md.
 
 ### 4.2 Warnings
 
-The shared lexical warnings (S012 a word after the kind, S020 an unknown keyword, with the nearest known one suggested) are in language.md. The warnings particular to traces:
+The shared lexical warnings (S012 a word after the kind, S013 an unknown keyword, with the nearest known one suggested) are in language.md. The warnings particular to traces:
 
 | Id | Condition |
 |---|---|
-| T104 | An id is named twice by one keyword of a step, or the same id under both `next` and `back`. Duplicates count once. |
-| T105 | A step realizes M directly and also through another step it realizes. The direct link is redundant. |
-| T106 | A lane has no steps. |
-| T107 | The steps of a lane fall into two or more groups that no `next` or `back` edge joins. Usually a forgotten `next`. |
-| T108 | More than 20 steps. |
-| T109 | A step's text longer than 100 characters, `why` longer than 300, or a label longer than 40. |
-| T110 | A live step outside the first lane realizes no live step and has no `why`. |
-| T111 | Two ids differ only in letter case. |
-| T112 | `ref` is not of the form `scheme:payload`. |
-| T113 | A step has several `next` edges and only some have a label. |
+| T003 | A lane has no steps. |
+| T004 | The steps of a lane fall into two or more groups that no `next` or `back` edge joins. Usually a forgotten `next`. |
+| T007 | More than 20 steps. |
+| T010 | Two ids differ only in letter case. |
+| T011 | A step's text longer than 100 characters, `why` longer than 300, or a label longer than 40. |
+| T012 | A live step outside the first lane realizes no live step and has no `why`. |
+| T014 | An id is named twice by one keyword of a step, or the same id under both `next` and `back`. Duplicates count once. |
+| T019 | A step has several `next` edges and only some have a label. |
+| T021 | A step realizes M directly and also through another step it realizes. The direct link is redundant. |
+| T022 | `ref` is not of the form `scheme:payload`. |
 
 Warnings about the block's place in the document, raised by the document validator, not the block validator:
 
 | Id | Condition |
 |---|---|
-| T121 | The block has no heading above it, so its steps cannot be commented on. |
+| T023 | The block has no heading above it, so its steps cannot be commented on. |
 
 ### 4.3 Messages
 
 A message names the node and the offending value and says what to write instead, because the usual reader of a message is the agent that wrote the block. Examples:
 
 ```text
-T043 line 31, step C4: next edges form a cycle through C1, C2, C3, C4; write the edge that returns as back
-T044 line 12, step C2: back names C5, which does not come before C2; a forward edge is a next
+T017 line 31, step C4: next edges form a cycle through C1, C2, C3, C4; write the edge that returns as back
+T018 line 12, step C2: back names C5, which does not come before C2; a forward edge is a next
 S003 line 9, step B1: no colon after the keyword next: write "  next B2"
 ```
 
@@ -266,12 +266,12 @@ With at most 40 nodes every step is small; no optimisation is needed.
 ### 6.1 Unknown keywords
 
 - A keyword starting with `x-` belongs to the author or their tools. A reader ignores it without a warning. The language will never define a keyword starting with `x-`.
-- Any other unknown keyword is ignored with warning S020. It never makes a block invalid.
+- Any other unknown keyword is ignored with warning S013. It never makes a block invalid.
 - kalka never rewrites a block, so unknown keywords stay in the file.
 
 ### 6.2 Reserved names
 
-These keywords are reserved for later versions and must not be given another meaning by tools. Today they are unknown keywords (S020).
+These keywords are reserved for later versions and must not be given another meaning by tools. Today they are unknown keywords (S013).
 
 | Name | Level | Kept for |
 |---|---|---|
@@ -285,8 +285,8 @@ These keywords are reserved for later versions and must not be given another mea
 
 ### 6.3 Versions
 
-- A trace has no version of its own. The document's format (`kalka_format`, language.md) covers every typed block; a reader that does not know the format shows the blocks as code (F030) and does not guess.
-- The language grows by adding: a later kalka may add optional keywords, only where a reader that ignores the keyword still reads a correct, less detailed trace and computes the same graph divergences for it. Such a keyword shows as S020 on an older reader.
+- A trace has no version of its own. The document's format (`kalka_format`, language.md) covers every typed block; a reader that does not know the format shows the blocks as code (F002) and does not guess.
+- The language grows by adding: a later kalka may add optional keywords, only where a reader that ignores the keyword still reads a correct, less detailed trace and computes the same graph divergences for it. Such a keyword shows as S013 on an older reader.
 - A later kalka may add warnings. It may not add errors that reject blocks valid under this document, nor change the definitions of section 5.2, without raising the format.
 - Tools that read divergence lists must accept class names they do not know.
 - Validity and divergences are computed on each reader's machine and stored nowhere, so two peers on different kalka versions may see different warnings for the same block. This is the same situation as unresolved and stale.
@@ -295,14 +295,14 @@ These keywords are reserved for later versions and must not be given another mea
 
 | Limit | Value | Past the limit |
 |---|---|---|
-| Lanes per block | 1 to 5 | T011 |
-| Steps per block | 1 to 40 | T020, T022 |
-| Steps per block, advised | 20 | T108 |
-| Id length | 32 characters | S030 |
-| Lane name length | 40 characters | T012 |
-| Step text length, advised | 100 characters | T109 |
-| `why` length, advised | 300 characters | T109 |
-| Label length, advised | 40 characters | T109 |
+| Lanes per block | 1 to 5 | T001 |
+| Steps per block | 1 to 40 | T006, T008 |
+| Steps per block, advised | 20 | T007 |
+| Id length | 32 characters | S016 |
+| Lane name length | 40 characters | T002 |
+| Step text length, advised | 100 characters | T011 |
+| `why` length, advised | 300 characters | T011 |
+| Label length, advised | 40 characters | T011 |
 
 A block is self-contained: no construct names a step of another block. A process too large for one block is split under several headings, one block each (section 9).
 
@@ -610,7 +610,7 @@ Reviewers' comments are attached to step ids, and a comment stays with its name.
 - read the existing block first and keep the id of every step that is still the same step, even if its text changes or it moves;
 - give a new step a new id; do not renumber the others to make room;
 - do not give a deleted step's id to a different step, or the comments on the old step will read as if written about the new one;
-- use a different prefix per lane and per block (`B1…`, `C1…`): every name in the document is unique (S033).
+- use a different prefix per lane and per block (`B1…`, `C1…`): every name in the document is unique (S018).
 
 **Check**
 

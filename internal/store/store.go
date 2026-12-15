@@ -283,7 +283,7 @@ func (s *Store) refresh(p string) (changed, external bool) {
 			}
 		}
 		for _, pr := range d.Problems() {
-			if pr.Blocks {
+			if pr.Severity == bp.Blocking {
 				info.Errors++
 			}
 		}

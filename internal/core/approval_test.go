@@ -183,12 +183,12 @@ func TestApprovalByNonOwner(t *testing.T) {
 
 // Approval exists for team documents only: Personal, seeds and domain
 // documents are refused with a named kind. Approval changes no
-// diagnostic: an unclaimed goal is P030 before and after.
+// diagnostic: an unclaimed goal is P010 before and after.
 func TestApproveScope(t *testing.T) {
 	_, ns := teamOfN(t, "depot@parcels.example", "courier@parcels.example")
 	courier := ns[1]
 	courier.write("personal/draft.md", issueDoc)
-	// A trace whose first lane names no goal: G1 is unclaimed (P030).
+	// A trace whose first lane names no goal: G1 is unclaimed (P010).
 	courier.write("epic.md", strings.ReplaceAll(planEpic, "alice@library.example", courier.email)+"\n## Flow\n\n```trace\nlane a\nstep B1: x\nlane b\nstep C1: y\n  realizes B1\n```\n")
 	waitIndexed(t, courier, 2)
 	if _, err := courier.d.Approve(courier.path("personal/draft.md"), "", nil); KindOf(err) != KindInPersonal {
@@ -199,20 +199,20 @@ func TestApproveScope(t *testing.T) {
 	p030 := func() bool {
 		v, _ := courier.d.Document(context.Background(), path)
 		for _, p := range v.Problems {
-			if p.Rule == "P030" {
+			if p.Rule == "P010" {
 				return true
 			}
 		}
 		return false
 	}
 	if !p030() {
-		t.Fatal("no P030 before approving")
+		t.Fatal("no P010 before approving")
 	}
 	if _, err := courier.d.Approve(path, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := approvalText(t, courier, id); got != "approved v1" || !p030() {
-		t.Fatalf("after approving: %q, P030 %v", got, p030())
+		t.Fatalf("after approving: %q, P010 %v", got, p030())
 	}
 	// The graph card and the agent context name the state.
 	g, _, err := courier.d.Graph(path)

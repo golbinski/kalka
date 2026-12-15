@@ -45,7 +45,7 @@ func (d *Node) Bud(req BudRequest) (BudResult, error) {
 	if err != nil {
 		return res, err
 	}
-	if f.Doc.HasErrors() {
+	if f.Doc.Blocked() {
 		return res, fmt.Errorf("%s has format errors", f.Path)
 	}
 	if f.Doc.KalkaID() == "" || f.Doc.Team() == "" {

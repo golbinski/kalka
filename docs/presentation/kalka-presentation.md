@@ -238,8 +238,8 @@ Updates download in the background; nothing restarts until you click **Restart t
 $ kalka context plan.md
 goals, invariants and terms from above
 $ kalka check plan.md
-plan.md:14:5: warning: "consignment" is an alias in the parcel-ops/delivery@v3 glossary; write "parcel" [G020]
-plan.md:17: warning: invariant I2: no trace step guards it; add guards I2 … [I030]
+plan.md:14:5: warning [G006 Alias used instead of the term] "consignment" is an alias in the parcel-ops/delivery@v3 glossary; write "parcel"
+plan.md:17: warning [I004 No trace step guards the invariant] invariant I2: no trace step guards it; add guards I2 …
 exit 2 · same result on every machine
 ```
 

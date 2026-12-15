@@ -3,7 +3,7 @@
 // for when the document has errors.
 import { useEffect, useState } from 'react'
 import { api, type Doc, type Problem, type Rule } from './api'
-import { bySeverity, confirmable, listed, where } from './diag'
+import { bySeverity, confirmable, isProblem, listed, where } from './diag'
 import { plural } from './util'
 
 let rulesCache: Promise<Map<string, Rule>> | null = null
@@ -34,14 +34,16 @@ function Item({ p, rules }: { p: Problem; rules: Map<string, Rule> }) {
   const [open, setOpen] = useState(false)
   const r = rules.get(p.rule)
   const at = where(p)
+  const title = p.title ?? r?.title
   return (
     <li className={'diag diag-' + p.severity}>
-      <span className="diag-sev">{p.severity}</span>{' '}
+      <span className="diag-sev">{p.severity === 'unchecked' ? 'not checked' : p.severity}</span>{' '}
       <span>
         {at && <span className="muted small">{at} · </span>}
         {p.message}{' '}
-        <button type="button" className="link small mono" aria-expanded={open} onClick={() => setOpen(!open)} title={r?.title}>
-          {p.rule}
+        <button type="button" className="link small" aria-expanded={open} onClick={() => setOpen(!open)} title="What this rule means and why it exists">
+          <span className="mono">{p.rule}</span>
+          {title && ` ${title}`}
         </button>
         {p.fix && (
           <span className="muted small">
@@ -51,7 +53,7 @@ function Item({ p, rules }: { p: Problem; rules: Map<string, Rule> }) {
         )}
         {open && r && (
           <span className="diag-why">
-            <b>{r.title}.</b> {r.meaning} <i>Why:</i> {r.why}
+            {r.meaning} <i>Why:</i> {r.why}
           </span>
         )}
       </span>
@@ -59,24 +61,44 @@ function Item({ p, rules }: { p: Problem; rules: Map<string, Rule> }) {
   )
 }
 
-/** DiagnosticsPanel lists what kalka check reports for the document. */
+/** DiagnosticsPanel lists what kalka check reports for the document: the
+ * problems first, then what could not be checked and the notes, which are
+ * facts about the document rather than something to fix. */
 export function DiagnosticsPanel({ doc }: { doc: Doc }) {
   const rules = useRules()
   const ps = bySeverity(listed(doc))
   if (ps.length === 0) return null
-  const errors = ps.filter((p) => p.severity === 'error').length
-  const warnings = ps.filter((p) => p.severity === 'warning').length
-  const parts = [errors && plural(errors, 'error'), warnings && plural(warnings, 'warning')].filter(Boolean)
+  const problems = ps.filter(isProblem)
+  const rest = ps.filter((p) => !isProblem(p))
+  const count = (s: string) => ps.filter((p) => p.severity === s).length
+  const blocked = count('blocking')
+  const errors = count('error')
+  const parts = [
+    blocked && `${blocked} blocking`,
+    errors && plural(errors, 'error'),
+    count('warning') && plural(count('warning'), 'warning'),
+    count('unchecked') && `${count('unchecked')} not checked`,
+    count('note') && plural(count('note'), 'note'),
+  ].filter(Boolean)
   return (
-    <details className="fold diagnostics" open={errors > 0}>
+    <details className="fold diagnostics" open={blocked + errors > 0}>
       <summary>
-        <b>Checks</b> <span className="muted small">· {parts.length ? parts.join(', ') : plural(ps.length, 'note')} · as kalka check reports them</span>
+        <b>Checks</b> <span className="muted small">· {parts.join(', ')} · as kalka check reports them</span>
       </summary>
-      <ul className="plain diag-list">
-        {ps.map((p, i) => (
-          <Item key={i} p={p} rules={rules} />
-        ))}
-      </ul>
+      {problems.length > 0 && (
+        <ul className="plain diag-list">
+          {problems.map((p, i) => (
+            <Item key={i} p={p} rules={rules} />
+          ))}
+        </ul>
+      )}
+      {rest.length > 0 && (
+        <ul className="plain diag-list diag-notes" aria-label="Not checked and notes">
+          {rest.map((p, i) => (
+            <Item key={i} p={p} rules={rules} />
+          ))}
+        </ul>
+      )}
     </details>
   )
 }

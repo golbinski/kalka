@@ -126,7 +126,7 @@ func ownPath(doc *bp.Document, ds Domains) DomainPath {
 // DomainContext is what a document is read against: the paths of the
 // domain nodes it names (for a domain document, its own path), and every
 // node on them by team and name. A node two paths hold at different
-// versions is read at the newer (D021 says so).
+// versions is read at the newer (D004 says so).
 type DomainContext struct {
 	Paths []DomainPath
 	// Plan are the plan nodes above a blueprint, root first: their own
@@ -142,7 +142,7 @@ func (c DomainContext) Nodes() int { return len(c.nodes) }
 // Lookup is the node a reference names: by team and name, or by name
 // alone when one node on the paths has it. Two nodes of one name in
 // different teams make a bare name ambiguous: Lookup returns nil and
-// their keys, so the reference can be written with its team (D022).
+// their keys, so the reference can be written with its team (D010).
 func (c DomainContext) Lookup(team, domain string) (*bp.Document, []string) {
 	if team != "" {
 		return c.nodes[key(team, domain)], nil
@@ -168,7 +168,7 @@ func (c DomainContext) keyOf(team, domain string) string {
 	return ""
 }
 
-// ambiguous is D022's message: the reference written with each team.
+// ambiguous is D010's message: the reference written with each team.
 func ambiguous(what string, keys []string, id string) string {
 	var with []string
 	for _, k := range keys {
@@ -220,7 +220,7 @@ func domainContext(doc *bp.Document, ds Domains, docs Docs) DomainContext {
 // scopeOf are the domain pins a blueprint rests on (spec 6.18): a
 // top-level blueprint's own, in kalka_parent; a story's are its root
 // epic's, as released, followed up the plan tree. None when an epic
-// above is not here or the parents lead back (P010, P012 say so).
+// above is not here or the parents lead back (P001, P003 say so).
 func scopeOf(doc *bp.Document, docs Docs) []bp.DomainRef {
 	seen := map[string]bool{}
 	for d := doc; ; {
@@ -266,7 +266,7 @@ func (c DomainContext) Complete() bool {
 	return true
 }
 
-// Node is the pinned node of the first path, the document R003 and I040
+// Node is the pinned node of the first path, the document R002 and I005
 // compare with newer versions.
 func (c DomainContext) node(i int) *bp.Document {
 	if i >= len(c.Paths) || len(c.Paths[i].Nodes) == 0 || c.Paths[i].Missing != nil && len(c.Paths[i].Nodes) == 0 {
@@ -281,7 +281,7 @@ func (c DomainContext) node(i int) *bp.Document {
 }
 
 // termsOf are a path's terms, root first, each with the node that defines
-// it; a term an ancestor already defines (D010) keeps the ancestor's.
+// it; a term an ancestor already defines (D006) keeps the ancestor's.
 func termsOf(p DomainPath) []bp.Term {
 	var out []bp.Term
 	seen := map[string]bool{}
@@ -332,7 +332,7 @@ func treeProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Problem {
 		case p.Cycle:
 			out = append(out, bp.NewProblem("D003", pin, fmt.Sprintf("the domain pins lead back to %s: %s; a domain tree has one root", p.Ref.Domain, p.String())))
 		case p.Missing != nil && len(p.Nodes) > 0:
-			out = append(out, bp.NewProblem("D002", pin, fmt.Sprintf("%s, on the path of %s to the root, is not kept here, so the rules that need it were not run", p.Missing, p.Ref)))
+			out = append(out, bp.NewProblem("D001", pin, fmt.Sprintf("%s, on the path of %s to the root, is not kept here, so the rules that need it were not run", p.Missing, p.Ref)))
 		}
 	}
 	if doc.IsDomain() {
@@ -346,7 +346,7 @@ func treeProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Problem {
 }
 
 // nodeProblems are the rules of one domain node against its ancestors and
-// siblings: D010, D030, D031, G016.
+// siblings: D006, D005, D008, G005.
 func nodeProblems(doc *bp.Document, p DomainPath, ds Domains) []bp.Problem {
 	var out []bp.Problem
 	name := doc.DomainName()
@@ -372,7 +372,7 @@ func nodeProblems(doc *bp.Document, p DomainPath, ds Domains) []bp.Problem {
 	for _, t := range doc.Glossary() {
 		for _, ph := range append(append([]string{t.Term}, t.Forms...), t.Aliases...) {
 			if where, ok := defined[bp.PhraseKey(ph)]; ok {
-				pr := bp.NewProblem("D010", t.Line, fmt.Sprintf("glossary, %s: %q is already defined above, as %s; a subdomain only adds words: drop it here, use another word, or narrow the inherited one with an invariant that mentions it", t.Term, ph, where))
+				pr := bp.NewProblem("D006", t.Line, fmt.Sprintf("glossary, %s: %q is already defined above, as %s; a subdomain only adds words: drop it here, use another word, or narrow the inherited one with an invariant that mentions it", t.Term, ph, where))
 				pr.Node = t.Term
 				out = append(out, pr)
 				break
@@ -391,19 +391,19 @@ func nodeProblems(doc *bp.Document, p DomainPath, ds Domains) []bp.Problem {
 		for _, t := range doc.Glossary() {
 			for _, s := range t.See {
 				if !pathKeys[bp.PhraseKey(s)] {
-					pr := bp.NewProblem("G016", t.Line, fmt.Sprintf("glossary, %s: see names %q, which is not a term of this glossary or of a domain above it", t.Term, s))
+					pr := bp.NewProblem("G005", t.Line, fmt.Sprintf("glossary, %s: see names %q, which is not a term of this glossary or of a domain above it", t.Term, s))
 					pr.Node = t.Term
 					out = append(out, pr)
 				}
 			}
 		}
 	}
-	// The parent is newer than the pin (D030).
+	// The parent is newer than the pin (D005).
 	if up, ok := doc.DomainParent(); ok && ds != nil {
 		if l := ds.Latest(up.Team, up.Domain); l > up.Version {
-			out = append(out, bp.NewProblem("D030", doc.Frontmatter().KeyLine(bp.KeyParent), fmt.Sprintf("v%d of %s is available; this node extends v%d, and moves when its owner chooses", l, up.Domain, up.Version)))
+			out = append(out, bp.NewProblem("D005", doc.Frontmatter().KeyLine(bp.KeyParent), fmt.Sprintf("v%d of %s is available; this node extends v%d, and moves when its owner chooses", l, up.Domain, up.Version)))
 		}
-		// Siblings that define a term the same way (D031).
+		// Siblings that define a term the same way (D008).
 		if sib, ok := ds.(Siblings); ok {
 			for _, s := range sib.Children(up.Team, up.Domain) {
 				if s.DomainName() == name && s.Team() == doc.Team() {
@@ -412,7 +412,7 @@ func nodeProblems(doc *bp.Document, p DomainPath, ds Domains) []bp.Problem {
 				for _, t := range doc.Glossary() {
 					for _, o := range s.Glossary() {
 						if bp.PhraseKey(t.Term) == bp.PhraseKey(o.Term) && bp.PhraseKey(t.Definition) == bp.PhraseKey(o.Definition) {
-							pr := bp.NewProblem("D031", t.Line, fmt.Sprintf("glossary, %s: %s defines it the same way; lift it to %s, their common parent", t.Term, s.DomainName(), up.Domain))
+							pr := bp.NewProblem("D008", t.Line, fmt.Sprintf("glossary, %s: %s defines it the same way; lift it to %s, their common parent", t.Term, s.DomainName(), up.Domain))
 							pr.Node = t.Term
 							out = append(out, pr)
 						}
@@ -424,14 +424,14 @@ func nodeProblems(doc *bp.Document, p DomainPath, ds Domains) []bp.Problem {
 	return out
 }
 
-// Siblings is what D031 needs beyond Domains: the live documents of the
+// Siblings is what D008 needs beyond Domains: the live documents of the
 // domain nodes whose parent is the given domain.
 type Siblings interface {
 	Children(team, domain string) []*bp.Document
 }
 
 // diamond reports named domain nodes that pin different versions of a
-// common ancestor (D021).
+// common ancestor (D004).
 func diamond(doc *bp.Document, c DomainContext) []bp.Problem {
 	var out []bp.Problem
 	line := doc.Frontmatter().KeyLine(bp.KeyParent)
@@ -442,7 +442,7 @@ func diamond(doc *bp.Document, c DomainContext) []bp.Problem {
 				for yi, y := range b.Nodes {
 					if a.Refs[xi].Team == b.Refs[yi].Team && x.DomainName() == y.DomainName() && x.DomainVersion() != y.DomainVersion() {
 						hi := max(x.DomainVersion(), y.DomainVersion())
-						out = append(out, bp.NewProblem("D021", line, fmt.Sprintf("inconsistent ancestor versions of %s: %s, and %s; it is read at v%d", x.DomainName(), a.String(), b.String(), hi)))
+						out = append(out, bp.NewProblem("D004", line, fmt.Sprintf("inconsistent ancestor versions of %s: %s, and %s; it is read at v%d", x.DomainName(), a.String(), b.String(), hi)))
 					}
 				}
 			}
@@ -452,7 +452,7 @@ func diamond(doc *bp.Document, c DomainContext) []bp.Problem {
 }
 
 // qualifyProblems: when the named domain nodes define one word in two
-// ways, an unqualified use is D020.
+// ways, an unqualified use is D009.
 func qualifyProblems(doc *bp.Document, c DomainContext, g Glossary) []bp.Problem {
 	if doc.IsDomain() || len(c.Paths) < 2 || g.State != GlossaryHeld {
 		return nil
@@ -480,11 +480,11 @@ func qualifyProblems(doc *bp.Document, c DomainContext, g Glossary) []bp.Problem
 			names = append(names, d+"#"+u.Surface)
 		}
 		slices.Sort(names)
-		// Two versions of one domain differ (D021): not a word to qualify.
+		// Two versions of one domain differ (D004): not a word to qualify.
 		if names = slices.Compact(names); len(names) < 2 {
 			continue
 		}
-		p := bp.NewProblem("D020", u.Line, fmt.Sprintf("%q means different things in the named domains; write %s", u.Surface, strings.Join(names, " or ")))
+		p := bp.NewProblem("D009", u.Line, fmt.Sprintf("%q means different things in the named domains; write %s", u.Surface, strings.Join(names, " or ")))
 		p.Node = u.Node
 		if u.Column > 0 {
 			p.Column, p.EndLine, p.EndColumn = u.Column, u.EndLine, u.EndColumn

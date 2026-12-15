@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -68,11 +69,8 @@ func TestEveryRuleExplains(t *testing.T) {
 		if r.Title == "" || r.Meaning == "" || r.Why == "" || r.Wrong == "" || r.Right == "" {
 			t.Errorf("%s is missing a title, meaning, reason or example", r.ID)
 		}
-		if r.Severity != Error && r.Severity != Warning && r.Severity != Info {
+		if !slices.Contains(Severities, r.Severity) {
 			t.Errorf("%s: severity %q", r.ID, r.Severity)
-		}
-		if r.Blocks && r.Severity != Error {
-			t.Errorf("%s blocks but is not an error", r.ID)
 		}
 		x := Explain(r)
 		for _, part := range []string{r.ID, r.Title, "Why:", "Wrong:", "Right:"} {
@@ -88,7 +86,10 @@ func RulesDoc() string {
 	return "# kalka rules\n\n" +
 		"<!-- Generated from internal/rules; run `go test ./internal/rules -update`. -->\n\n" +
 		"Every diagnostic of `kalka check` and of the app has one of these ids (specification 6.17). " +
-		"`kalka check --explain <id>` prints what a rule means, why it exists, and a wrong and a right example.\n\n" +
+		"`kalka check --explain <id>` prints what a rule means, why it exists, and a wrong and a right example. " +
+		"How diagnostics, command errors and exit codes fit together is in [errors.md](errors.md).\n\n" +
+		"The letter is the part of the document a rule is about; the severity says what to do:\n\n" +
+		SeverityTable() + "\n" +
 		Markdown("##")
 }
 

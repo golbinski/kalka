@@ -204,7 +204,7 @@ func TestCloseIsGone(t *testing.T) {
 	}
 }
 
-// The error kinds: every kind the code declares is in the spec's list,
+// The error kinds: every kind the code declares is in docs/errors.md,
 // and every one in the list is declared (spec 12.3).
 func TestErrorKinds(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("..", "core", "errors.go"))
@@ -215,14 +215,14 @@ func TestErrorKinds(t *testing.T) {
 	for _, m := range regexp.MustCompile(`(?m)^\s+Kind[A-Za-z]+\s*=\s*"([a-z-]+)"`).FindAllStringSubmatch(string(src), -1) {
 		declared[m[1]] = true
 	}
-	spec, err := os.ReadFile(filepath.Join("..", "..", "specification.md"))
+	spec, err := os.ReadFile(filepath.Join("..", "..", "docs", "errors.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	listed := specKinds(t, string(spec))
 	for k := range declared {
 		if !listed[k] {
-			t.Errorf("kind %q is not in the spec's list (12.3)", k)
+			t.Errorf("kind %q is not in docs/errors.md", k)
 		}
 	}
 	for k := range listed {
@@ -250,14 +250,14 @@ func TestErrorKinds(t *testing.T) {
 	}
 }
 
-// specKinds reads the kinds from spec 12.3: the backquoted words in the
+// specKinds reads the kinds from docs/errors.md: the backquoted words in the
 // first column of the table between the error-kinds markers.
 func specKinds(t *testing.T, spec string) map[string]bool {
 	t.Helper()
 	i := strings.Index(spec, "<!-- error-kinds -->")
 	j := strings.Index(spec, "<!-- /error-kinds -->")
 	if i < 0 || j < i {
-		t.Fatal("specification.md has no error-kinds block")
+		t.Fatal("docs/errors.md has no error-kinds block")
 	}
 	out := map[string]bool{}
 	for _, line := range strings.Split(spec[i:j], "\n") {

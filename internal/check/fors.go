@@ -46,8 +46,8 @@ func pathWords(c DomainContext) map[string]defined {
 	return out
 }
 
-// forProblems are D010 for the plan's own words, D040 and D042, and the
-// D043 label of each for item, run when every node on the paths is here.
+// forProblems are D006 for the plan's own words, A004 and A005, and the
+// A006 label of each for item, run when every node on the paths is here.
 func forProblems(doc *bp.Document, c DomainContext) []bp.Problem {
 	if doc.IsDomain() {
 		return nil
@@ -69,11 +69,11 @@ func forProblems(doc *bp.Document, c DomainContext) []bp.Problem {
 			case !ok:
 				continue
 			case bp.PhraseKey(t.Term) == bp.PhraseKey(w.term.Term) && bp.PhraseKey(t.Definition) == bp.PhraseKey(w.term.Definition):
-				add("D013", t.Line, t.Term, "glossary, %s: %s defines it the same way; the entry here adds nothing and can go", t.Term, w.where)
+				add("D007", t.Line, t.Term, "glossary, %s: %s defines it the same way; the entry here adds nothing and can go", t.Term, w.where)
 			case strings.Contains(w.where, "#"):
-				add("D010", t.Line, t.Term, "glossary, %s: %q is already defined on the domain path, as %s; the plan's own words only add: use that word, use another, or change it in a block for %s", t.Term, ph, w.where, strings.SplitN(w.where, "#", 2)[0])
+				add("D006", t.Line, t.Term, "glossary, %s: %q is already defined on the domain path, as %s; the plan's own words only add: use that word, use another, or change it in a block for %s", t.Term, ph, w.where, strings.SplitN(w.where, "#", 2)[0])
 			default:
-				add("D010", t.Line, t.Term, "glossary, %s: %q is already defined by %s; a story only adds words to its epic's: use that word, or another", t.Term, ph, w.where)
+				add("D006", t.Line, t.Term, "glossary, %s: %q is already defined by %s; a story only adds words to its epic's: use that word, or another", t.Term, ph, w.where)
 			}
 			break
 		}
@@ -85,7 +85,7 @@ func forProblems(doc *bp.Document, c DomainContext) []bp.Problem {
 		team, name, _ := bp.ParseNode(f.Ref)
 		n, amb := c.Lookup(team, name)
 		if amb != nil {
-			add("D022", f.Line, f.Ref, "%s", ambiguous("for "+f.Ref, amb, ""))
+			add("D010", f.Line, f.Ref, "%s", ambiguous("for "+f.Ref, amb, ""))
 			continue
 		}
 		if n != nil {
@@ -96,10 +96,10 @@ func forProblems(doc *bp.Document, c DomainContext) []bp.Problem {
 				continue // a new child of a node on the path: founding it
 			}
 		}
-		add("D040", f.Line, f.Ref, "for %s: no node of that name is on the domain path %s, nor is it a new child of one; add its domain to the top-level blueprint's kalka_parent", f.Ref, pathList(c))
+		add("A004", f.Line, f.Ref, "for %s: no node of that name is on the domain path %s, nor is it a new child of one; add its domain to the top-level blueprint's kalka_parent", f.Ref, pathList(c))
 	}
-	// Each for item, labelled with what it does to the node (D043), and
-	// retires naming nothing (D042).
+	// Each for item, labelled with what it does to the node (A006), and
+	// retires naming nothing (A005).
 	for _, f := range doc.ForNodes() {
 		node, _ := c.LookupNode(f.Ref)
 		_, name, _ := bp.ParseNode(f.Ref)
@@ -108,9 +108,9 @@ func forProblems(doc *bp.Document, c DomainContext) []bp.Problem {
 				continue
 			}
 			if o := nodeInvariant(node, v.ID); o != nil {
-				add("D043", v.Line, v.ID, "invariant %s changes %s#%s, which says: %s", v.ID, name, v.ID, o.Statement)
+				add("A006", v.Line, v.ID, "invariant %s changes %s#%s, which says: %s", v.ID, name, v.ID, o.Statement)
 			} else {
-				add("D043", v.Line, v.ID, "invariant %s is new in %s", v.ID, name)
+				add("A006", v.Line, v.ID, "invariant %s is new in %s", v.ID, name)
 			}
 		}
 		for _, t := range doc.Glossary() {
@@ -118,9 +118,9 @@ func forProblems(doc *bp.Document, c DomainContext) []bp.Problem {
 				continue
 			}
 			if o := nodeTerm(node, t.Term); o != nil {
-				add("D043", t.Line, t.Term, "term %s changes %s#%s, which says: %s", t.Term, name, o.Term, o.Definition)
+				add("A006", t.Line, t.Term, "term %s changes %s#%s, which says: %s", t.Term, name, o.Term, o.Definition)
 			} else {
-				add("D043", t.Line, t.Term, "term %s is new in %s", t.Term, name)
+				add("A006", t.Line, t.Term, "term %s is new in %s", t.Term, name)
 			}
 		}
 		for _, x := range doc.Retires() {
@@ -129,16 +129,16 @@ func forProblems(doc *bp.Document, c DomainContext) []bp.Problem {
 			}
 			switch {
 			case node == nil:
-				add("D042", x.Line, x.Ref, "retires %s: %s is not on the domain path %s, so it has nothing to remove", x.Ref, f.Ref, pathList(c))
+				add("A005", x.Line, x.Ref, "retires %s: %s is not on the domain path %s, so it has nothing to remove", x.Ref, f.Ref, pathList(c))
 			case x.Block == bp.InvariantsInfo && node.Invariant(x.Ref) == nil:
-				add("D042", x.Line, x.Ref, "retires %s: %s has no invariant %s at the version on the path", x.Ref, name, x.Ref)
+				add("A005", x.Line, x.Ref, "retires %s: %s has no invariant %s at the version on the path", x.Ref, name, x.Ref)
 			case x.Block == bp.InvariantsInfo:
-				add("D043", x.Line, x.Ref, "retires %s#%s, which says: %s", name, x.Ref, node.Invariant(x.Ref).Statement)
+				add("A006", x.Line, x.Ref, "retires %s#%s, which says: %s", name, x.Ref, node.Invariant(x.Ref).Statement)
 			case nodeTerm(node, x.Ref) == nil:
-				add("D042", x.Line, x.Ref, "retires %s: %s has no term %s at the version on the path", x.Ref, name, x.Ref)
+				add("A005", x.Line, x.Ref, "retires %s: %s has no term %s at the version on the path", x.Ref, name, x.Ref)
 			default:
 				t := nodeTerm(node, x.Ref)
-				add("D043", x.Line, x.Ref, "retires %s#%s, which says: %s", name, t.Term, t.Definition)
+				add("A006", x.Line, x.Ref, "retires %s#%s, which says: %s", name, t.Term, t.Definition)
 			}
 		}
 	}
@@ -174,7 +174,7 @@ func ItemKind(v bp.Invariant, c DomainContext) string {
 }
 
 // domainCodeRefs: a domain document says what holds, in the domain's
-// words; it points at no code (D050). Code references belong to
+// words; it points at no code (D011). Code references belong to
 // blueprints, which pin the commit they were written against.
 func domainCodeRefs(doc *bp.Document) []bp.Problem {
 	if !doc.IsDomain() {
@@ -184,7 +184,7 @@ func domainCodeRefs(doc *bp.Document) []bp.Problem {
 	for _, t := range doc.Traces() {
 		for _, n := range t.Nodes {
 			if n.Ref != "" {
-				p := bp.NewProblem("D050", n.Line, fmt.Sprintf("trace %d, step %s: ref %s points at code; a domain document says what holds, not where, so leave the ref to the blueprints that change it", t.Index+1, n.ID, n.Ref))
+				p := bp.NewProblem("D011", n.Line, fmt.Sprintf("trace %d, step %s: ref %s points at code; a domain document says what holds, not where, so leave the ref to the blueprints that change it", t.Index+1, n.ID, n.Ref))
 				p.Node = n.ID
 				out = append(out, p)
 			}
@@ -201,7 +201,7 @@ func pathList(c DomainContext) string {
 	return strings.Join(s, "; ")
 }
 
-// Moves is what R004 needs beyond Domains: where a domain whose live
+// Moves is what R003 needs beyond Domains: where a domain whose live
 // document is gone moved, as its tombstone says (spec 20.7).
 type Moves interface {
 	// Moved is the team a domain of team moved to and the version its
@@ -209,7 +209,7 @@ type Moves interface {
 	Moved(team, domain string) (to string, next int64, ok bool)
 }
 
-// movedProblems: a pin to a domain that moved is R004, with the new pin
+// movedProblems: a pin to a domain that moved is R003, with the new pin
 // as its fix. The old versions keep resolving where they are kept.
 func movedProblems(doc *bp.Document, ds Domains) []bp.Problem {
 	mv, ok := ds.(Moves)
@@ -231,7 +231,7 @@ func movedProblems(doc *bp.Document, ds Domains) []bp.Problem {
 			continue
 		}
 		repin := bp.DomainRef{Team: to, Domain: r.Domain, Version: next}
-		p := bp.NewProblem("R004", doc.Frontmatter().KeyLine(bp.KeyParent), fmt.Sprintf("%s moved to %s; repin to %s", r.Domain, to, repin))
+		p := bp.NewProblem("R003", doc.Frontmatter().KeyLine(bp.KeyParent), fmt.Sprintf("%s moved to %s; repin to %s", r.Domain, to, repin))
 		p.Fix = doc.ParentFix(r.String(), repin.String())
 		out = append(out, p)
 	}
@@ -245,8 +245,8 @@ type Logs interface {
 }
 
 // adoptionProblems say, per item of the blueprint's for blocks, what the
-// domain did with it (spec 6.21): adopted and released (A001), adopted
-// (A002), declined (A003), or proposed and open (A004). They read the
+// domain did with it (spec 6.21): adopted and released (A009), adopted
+// (A008), declined (A010), or proposed and open (A007). They read the
 // domain's review log as the file says; an item never proposed, or whose
 // domain is not held, has no line.
 func adoptionProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Problem {
@@ -283,17 +283,17 @@ func adoptionProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Proble
 			}
 			switch {
 			case s.Decision == nil:
-				add("A004", "%s: proposed to %s on %s; the owner has not decided yet", it.Name, node.DomainName(), s.At[:10])
+				add("A007", "%s: proposed to %s on %s; the owner has not decided yet", it.Name, node.DomainName(), s.At[:10])
 			case !s.Decision.Item(name).Adopted:
 				if r := s.Decision.Item(name).Reason; r != "" {
-					add("A003", "%s: declined by %s: %s", it.Name, s.DecidedBy, r)
+					add("A010", "%s: declined by %s: %s", it.Name, s.DecidedBy, r)
 				} else {
-					add("A003", "%s: declined by %s", it.Name, s.DecidedBy)
+					add("A010", "%s: declined by %s", it.Name, s.DecidedBy)
 				}
 			case s.Stamped == 0:
-				add("A002", "%s: adopted as %s, not released yet", it.Name, adoptedAs(node.DomainName(), s.Decision.Item(name).As))
+				add("A008", "%s: adopted as %s, not released yet", it.Name, adoptedAs(node.DomainName(), s.Decision.Item(name).As))
 			default:
-				add("A001", "%s: adopted as %s in v%d; reference it instead", it.Name, adoptedAs(node.DomainName(), s.Decision.Item(name).As), s.Stamped)
+				add("A009", "%s: adopted as %s in v%d; reference it instead", it.Name, adoptedAs(node.DomainName(), s.Decision.Item(name).As), s.Stamped)
 			}
 		}
 	}

@@ -155,7 +155,7 @@ func (d *Document) buildInvariants(fences []fence) {
 		}
 		for _, v := range invs {
 			if first, dup := byID[v.ID]; dup {
-				p.fail("S033", v.ID, v.Line, "%s", nameTwice(v.ID, first))
+				p.fail("S018", v.ID, v.Line, "%s", nameTwice(v.ID, first))
 				continue
 			}
 			byID[v.ID] = v.Line
@@ -165,7 +165,7 @@ func (d *Document) buildInvariants(fences []fence) {
 		d.blockProblems(what, "invariant ", p.errors, p.warns)
 	}
 	if len(d.invariants) > MaxInvariants {
-		d.problem("I014", 0, fmt.Sprintf("the document has %d invariants; at most %d are read", len(d.invariants), MaxInvariants))
+		d.problem("I001", 0, fmt.Sprintf("the document has %d invariants; at most %d are read", len(d.invariants), MaxInvariants))
 		d.invariants = d.invariants[:MaxInvariants]
 	}
 	d.invariantChecks()
@@ -176,15 +176,15 @@ func (d *Document) invariantBlock(p *langParser, f fence) []Invariant {
 	p.fence(f.info, f.raw)
 	items := p.parse(f.source)
 	if len(items) == 0 && len(p.errors) == 0 {
-		p.fail("S031", "", f.line, "the block is empty; write invariant I1: <what must hold>")
+		p.fail("S017", "", f.line, "the block is empty; write invariant I1: <what must hold>")
 		return nil
 	}
 	var out []Invariant
-	forNode, items := d.forDecls(p, items, InvariantsInfo, "I008")
+	forNode, items := d.forDecls(p, items, InvariantsInfo, "A003")
 	for _, it := range items {
 		v := Invariant{ID: it.Name, Statement: it.Text, Line: it.Line, Why: it.one("why"), For: forNode}
 		if utf8.RuneCountInString(v.Statement) > advisedStatement {
-			p.warn("I015", v.ID, it.Line, "the statement has %d characters; keep it under %d and put the rest in why", utf8.RuneCountInString(v.Statement), advisedStatement)
+			p.warn("I002", v.ID, it.Line, "the statement has %d characters; keep it under %d and put the rest in why", utf8.RuneCountInString(v.Statement), advisedStatement)
 		}
 		out = append(out, v)
 	}
@@ -192,8 +192,8 @@ func (d *Document) invariantBlock(p *langParser, f fence) []Invariant {
 }
 
 // invariantChecks are the checks of spec 6.15 that need no other
-// document: guards naming the document's own invariants (I020), and its
-// own invariants no step guards where there is a trace (I030).
+// document: guards naming the document's own invariants (I003), and its
+// own invariants no step guards where there is a trace (I004).
 func (d *Document) invariantChecks() {
 	own := d.DomainName() // a domain document may name itself
 	guarded := map[string]bool{}
@@ -211,7 +211,7 @@ func (d *Document) invariantChecks() {
 				}
 				guarded[r.String()] = true
 				if r.Domain == "" && d.Invariant(r.ID) == nil {
-					p := NewProblem("I020", n.Line, fmt.Sprintf("trace %d, node %s: guards %s, which is not an invariant of this document", t.Index+1, n.ID, g))
+					p := NewProblem("I003", n.Line, fmt.Sprintf("trace %d, node %s: guards %s, which is not an invariant of this document", t.Index+1, n.ID, g))
 					p.Node = n.ID
 					d.problems = append(d.problems, p)
 				}
@@ -220,7 +220,7 @@ func (d *Document) invariantChecks() {
 	}
 	for _, v := range d.invariants {
 		if hasTrace && !guarded[v.ID] {
-			d.invProblem("I030", v, "no trace step guards it; add guards %s to the steps that keep it true, or say in the text why none does", v.ID)
+			d.invProblem("I004", v, "no trace step guards it; add guards %s to the steps that keep it true, or say in the text why none does", v.ID)
 		}
 	}
 }

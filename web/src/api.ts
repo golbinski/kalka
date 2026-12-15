@@ -297,31 +297,35 @@ export interface Entry {
   approved?: { version: number; note?: string; ignored?: string }
 }
 
+/** What a diagnostic asks of the reader (spec 6.17): blocking refuses
+ * publishing, an error asks first, a warning is most likely a mistake,
+ * unchecked says a rule could not run, a note is a fact, not a problem. */
+export type Severity = 'blocking' | 'error' | 'warning' | 'unchecked' | 'note'
+
 /** A diagnostic (spec 6.17), as kalka check reports it. */
 export interface Problem {
   rule: string
-  severity: 'info' | 'warning' | 'error'
+  severity: Severity
+  /** The rule's title. */
+  title?: string
   line?: number
   column?: number
   end_line?: number
   end_column?: number
   message: string
   node?: string
-  /** A structural error: the file cannot be published. */
-  blocks?: boolean
   fix?: { text: string; line: number; column: number; end_line: number; end_column: number }
 }
 
 /** A rule of the registry (spec 6.17). */
 export interface Rule {
   id: string
-  severity: 'info' | 'warning' | 'error'
+  severity: Severity
   title: string
   meaning: string
   why: string
   wrong?: string
   right?: string
-  blocks?: boolean
 }
 
 export type Role = 'owner' | 'reviewer' | 'local'

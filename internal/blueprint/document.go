@@ -37,21 +37,16 @@ var (
 	ErrNotUTF8  = errors.New("file is not valid UTF-8")
 )
 
-// Severity of a Problem.
-type Severity int
+// Severity of a Problem: the registry's (spec 6.17).
+type Severity = rules.Severity
 
 const (
-	Info Severity = iota
-	Warning
-	Error
+	Blocking  = rules.Blocking
+	Error     = rules.Error
+	Warning   = rules.Warning
+	Unchecked = rules.Unchecked
+	Note      = rules.Note
 )
-
-func (s Severity) String() string {
-	return [...]string{"info", "warning", "error"}[s]
-}
-
-// MarshalText makes severities readable in JSON.
-func (s Severity) MarshalText() ([]byte, error) { return []byte(s.String()), nil }
 
 // Problem is a diagnostic (spec 6.17): a rule of the registry, where it
 // applies and what to write instead. Lines and columns are 1-based (columns
@@ -63,12 +58,13 @@ type Problem struct {
 	EndColumn int      `json:"end_column,omitempty"`
 	Rule      string   `json:"rule"`
 	Severity  Severity `json:"severity"`
-	Message   string   `json:"message"`
+	// Title is the rule's title, so a reader needs no registry to know
+	// what the id means.
+	Title   string `json:"title"`
+	Message string `json:"message"`
 	// Node is the trace node or invariant the diagnostic concerns.
 	Node string `json:"node,omitempty"`
-	// Blocks marks a structural error: the file cannot be published.
-	Blocks bool `json:"blocks,omitempty"`
-	Fix    *Fix `json:"fix,omitempty"`
+	Fix  *Fix   `json:"fix,omitempty"`
 }
 
 // Fix is a suggested replacement; kalka never applies it.
@@ -80,33 +76,11 @@ type Fix struct {
 	EndColumn int    `json:"end_column"`
 }
 
-// NewProblem is a diagnostic of a registered rule, with its severity.
+// NewProblem is a diagnostic of a registered rule, with its severity and
+// title.
 func NewProblem(rule string, line int, msg string) Problem {
 	r := rules.Must(rule)
-	return Problem{Rule: rule, Severity: severityOf(r.Severity), Line: line, Message: msg, Blocks: r.Blocks}
-}
-
-func severityOf(s rules.Severity) Severity {
-	switch s {
-	case rules.Error:
-		return Error
-	case rules.Warning:
-		return Warning
-	}
-	return Info
-}
-
-// UnmarshalText reads a severity back from JSON.
-func (s *Severity) UnmarshalText(b []byte) error {
-	switch string(b) {
-	case "error":
-		*s = Error
-	case "warning":
-		*s = Warning
-	default:
-		*s = Info
-	}
-	return nil
+	return Problem{Rule: rule, Severity: r.Severity, Title: r.Title, Line: line, Message: msg}
 }
 
 // Heading is a heading of the body.
@@ -208,7 +182,7 @@ func Parse(data []byte) (*Document, error) {
 		if logStart < 0 {
 			logStart = i
 		} else {
-			d.problem("B002", base+i+1, "a second \"## Review log\" heading is ordinary body text; only the first is the review log")
+			d.problem("B003", base+i+1, "a second \"## Review log\" heading is ordinary body text; only the first is the review log")
 		}
 		fence = fenceState{}
 	}
@@ -278,7 +252,7 @@ func Parse(data []byte) (*Document, error) {
 		d.runs = append(d.runs, collectRuns(troot, &textSource{lf: tlf, starts: tstarts, base: base + logEnd}, func(int) bool { return true })...)
 	}
 	if v := d.get(KeyFormat); v != "" && v != FormatVersion {
-		d.problem("F030", d.fm.KeyLine(KeyFormat), fmt.Sprintf("`kalka_format: %s`: this kalka reads format %s only, so the typed blocks are shown as code; it needs a newer kalka", v, FormatVersion))
+		d.problem("F002", d.fm.KeyLine(KeyFormat), fmt.Sprintf("`kalka_format: %s`: this kalka reads format %s only, so the typed blocks are shown as code; it needs a newer kalka", v, FormatVersion))
 		fences = nil
 	}
 	d.buildTraces(fences)
@@ -288,7 +262,7 @@ func Parse(data []byte) (*Document, error) {
 	d.nameProblems()
 
 	if !d.hasLog && !logAppendable(d.pre) {
-		d.problem("B001", 0, "the body ends inside an unclosed code fence or HTML block, so a review log cannot be added after it")
+		d.problem("B002", 0, "the body ends inside an unclosed code fence or HTML block, so a review log cannot be added after it")
 	}
 	d.checkFrontmatter()
 	d.problems = append(d.problems, d.domainProblems()...)
@@ -373,7 +347,7 @@ func (d *Document) parseLog(lines []string, first int) {
 		chunk := lines[a:b]
 		e, err := ParseHeader(chunk[0])
 		if err != nil {
-			d.problem("B003", first+a+1, "not an entry header, kept as unparsed content: "+err.Error())
+			d.problem("B004", first+a+1, "not an entry header, kept as unparsed content: "+err.Error())
 			if n := len(d.items); n > 0 {
 				d.items[n-1].Trailing = append(d.items[n-1].Trailing, chunk...)
 			} else {
@@ -406,7 +380,7 @@ func leavesFenceOpen(lines []string) (bool, fenceState) {
 func (d *Document) noteUnparsed(lines []string, first int) {
 	for i, l := range lines {
 		if !isBlank(l) {
-			d.problem("B003", first+i, "content before the first entry is kept as unparsed content")
+			d.problem("B004", first+i, "content before the first entry is kept as unparsed content")
 			return
 		}
 	}
@@ -428,15 +402,15 @@ func (d *Document) checkFrontmatter() {
 	owner, hasOwner := d.fm.Get(name.FrontmatterOwner)
 	switch {
 	case !hasID:
-		d.problem("F005", 0, "no "+name.FrontmatterID+": a local blueprint, given an id on first send")
+		d.problem("F006", 0, "no "+name.FrontmatterID+": a local blueprint, given an id on first send")
 	case !uuidV4Re.MatchString(strings.ToLower(id)):
-		d.problem("F002", d.fm.KeyLine(name.FrontmatterID), fmt.Sprintf("%s %q is not a UUID v4", name.FrontmatterID, id))
+		d.problem("F003", d.fm.KeyLine(name.FrontmatterID), fmt.Sprintf("%s %q is not a UUID v4", name.FrontmatterID, id))
 	}
 	if hasID && !hasOwner {
-		d.problem("F003", d.fm.KeyLine(name.FrontmatterID), "shared blueprint has no owner")
+		d.problem("F004", d.fm.KeyLine(name.FrontmatterID), "shared blueprint has no owner")
 	}
 	if hasOwner && !emailRe.MatchString(owner) {
-		d.problem("F004", d.fm.KeyLine(name.FrontmatterOwner), fmt.Sprintf("owner %q is not an email address", owner))
+		d.problem("F005", d.fm.KeyLine(name.FrontmatterOwner), fmt.Sprintf("owner %q is not an email address", owner))
 	}
 }
 
@@ -448,31 +422,31 @@ func (d *Document) checkEntries() {
 		if !e.Valid() {
 			// A warning, not an error: one edited entry must not take the
 			// whole document out of the replica (spec 6.6).
-			d.problem("B010", it.Line, fmt.Sprintf("entry %s was edited: its id no longer matches its content (want %s); peers do not take it; if the team holds the original, the next sync restores it", e.ID, e.ComputeID()))
+			d.problem("B005", it.Line, fmt.Sprintf("entry %s was edited: its id no longer matches its content (want %s); peers do not take it; if the team holds the original, the next sync restores it", e.ID, e.ComputeID()))
 			continue
 		}
 		if seen[e.ID] {
-			d.problem("B011", it.Line, "entry "+e.ID+" appears more than once")
+			d.problem("B006", it.Line, "entry "+e.ID+" appears more than once")
 		}
 		seen[e.ID] = true
 		if len(e.Body) > MaxEntryBody {
-			d.problem("B012", it.Line, fmt.Sprintf("entry body is larger than %d bytes", MaxEntryBody))
+			d.problem("B007", it.Line, fmt.Sprintf("entry body is larger than %d bytes", MaxEntryBody))
 		}
 		if open, _ := leavesFenceOpen(strings.Split(e.Body, "\n")); open {
-			d.problem("B013", it.Line, "entry body opens a code fence and never closes it")
+			d.problem("B008", it.Line, "entry body opens a code fence and never closes it")
 		}
 		if hasShallowHeading(e.Body) {
-			d.problem("B014", it.Line, "headings inside an entry must be level 4 or deeper")
+			d.problem("B009", it.Line, "headings inside an entry must be level 4 or deeper")
 		}
 		if e.Anchor != "" && !d.HasAnchor(e.Anchor) {
 			what := "no heading"
 			if e.Node() != "" && d.HasSection(e.Section()) {
 				what = "no trace node under that heading"
 			}
-			d.problem("B015", it.Line, "anchor §"+e.Anchor+" matches "+what)
+			d.problem("B010", it.Line, "anchor §"+e.Anchor+" matches "+what)
 		}
 		if e.Rev != rev {
-			d.problem("B016", it.Line, "entry was written against rev "+e.Rev+", the body is now "+rev)
+			d.problem("B011", it.Line, "entry was written against rev "+e.Rev+", the body is now "+rev)
 		}
 	}
 }
@@ -497,13 +471,11 @@ func (d *Document) problem(rule string, line int, msg string) {
 // Problems returns what Parse found, in file order of discovery.
 func (d *Document) Problems() []Problem { return d.problems }
 
-// HasErrors reports whether any problem has Error severity.
-//
-// Only structural errors count (rules marked Blocks, spec 6.17): the file
-// cannot be signed or merged safely. Other errors never block.
-func (d *Document) HasErrors() bool {
+// Blocked reports whether any problem is blocking (spec 6.17): the file
+// cannot be signed or merged safely. Errors never block.
+func (d *Document) Blocked() bool {
 	for _, p := range d.problems {
-		if p.Blocks {
+		if p.Severity == Blocking {
 			return true
 		}
 	}
@@ -753,15 +725,15 @@ func toEOL(lines []string, eol string) []string {
 // Reparse returns the document parsed again from its rendered bytes.
 func (d *Document) Reparse() (*Document, error) { return Parse(d.Bytes()) }
 
-// nameTwice is the message of a name used a second time (S033).
+// nameTwice is the message of a name used a second time (S018).
 func nameTwice(name string, first int) string {
 	return fmt.Sprintf("%s is already a name in this document (line %d); goals, invariants, trace steps and terms share one set of names, so a reference names one thing: give this one another name", name, first)
 }
 
 // nameProblems reports a name used by two kinds of item, or by steps of
-// two trace blocks (S033): goals, invariants, steps and terms share one
+// two trace blocks (S018): goals, invariants, steps and terms share one
 // set of names in a document. Twice within one kind is reported where the
-// block is read (and within one trace block by T031). A term clashes with
+// block is read (and within one trace block by T009). A term clashes with
 // an id regardless of case, as terms match.
 func (d *Document) nameProblems() {
 	type use struct {
@@ -798,7 +770,7 @@ func (d *Document) nameProblems() {
 			}
 		}
 		if dup && (first.kind != u.kind || u.kind == "step" && first.block != u.block) {
-			pr := NewProblem("S033", u.line, nameTwice(u.name, first.line))
+			pr := NewProblem("S018", u.line, nameTwice(u.name, first.line))
 			pr.Node = u.name
 			d.problems = append(d.problems, pr)
 			continue

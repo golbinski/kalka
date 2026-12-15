@@ -2,7 +2,7 @@
 // drawn as goals, each with what realizes it: goals of this document or
 // of the documents below, and trace steps of the first lane. kalka says
 // only what is written; "unclaimed" shows only where something is meant
-// to realize the goal (P030), never on the acceptance level.
+// to realize the goal (P010), never on the acceptance level.
 import { CodeWithNote, ItemRefLink, Linked } from './Aids'
 import type { Doc, GoalNode, GoalState } from './api'
 import { docHref, plural } from './util'
@@ -23,12 +23,12 @@ export function StateBadge({ state }: { state?: GoalState }) {
 }
 
 /** unrealized: the goal is unclaimed where something is meant to
- * realize it, as P030 says. */
+ * realize it, as P010 says. */
 export function unrealized(doc: Doc, n: GoalNode): boolean {
-  return n.kind === 'goal' && n.state === 'unclaimed' && doc.problems.some((p) => p.rule === 'P030' && p.node === n.id)
+  return n.kind === 'goal' && n.state === 'unclaimed' && doc.problems.some((p) => p.rule === 'P010' && p.node === n.id)
 }
 
-/** shownState is the badge a goal gets: claimed, or unclaimed where P030
+/** shownState is the badge a goal gets: claimed, or unclaimed where P010
  * says so; nothing on the acceptance level. */
 const shownState = (doc: Doc, n: GoalNode): GoalState | undefined => (n.state === 'claimed' || unrealized(doc, n) ? n.state : undefined)
 

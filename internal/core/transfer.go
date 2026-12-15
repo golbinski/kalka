@@ -76,7 +76,7 @@ func (d *Node) transfer(path, to, mode string, takeOver bool) (TransferResult, e
 		return res, &Error{Kind: KindNotMember, Msg: err.Error()}
 	}
 	id := f.Doc.KalkaID()
-	if id == "" || f.Doc.Team() != src.dir.Name || f.Doc.HasErrors() || f.Doc.Deleted() {
+	if id == "" || f.Doc.Team() != src.dir.Name || f.Doc.Blocked() || f.Doc.Deleted() {
 		return res, &Error{Kind: KindNotShared, Msg: fmt.Sprintf("%s is not a document of %s", d.rel(f.Path), src.dir.Name)}
 	}
 	dt, err := d.findTeam(to)

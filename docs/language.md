@@ -2,7 +2,7 @@
 
 This is the business language: what a plan or a domain *says*, in typed blocks, the fenced code blocks whose info string names a kind kalka knows (`goals`, `invariants`, `glossary`, `trace`). Everything else is prose, which kalka renders and links but never interprets. This document defines the language every typed block is written in: its lexis, its grammar, the keyword table, references, ids and anchors, one chapter per block, and the knowledge path a document reads its words from. What kalka records about a document (its `kalka_` keys, releases, approvals, proposals) is the administrative layer, in [documents.md](documents.md); `trace.md` defines the trace block in full.
 
-A document names its format once, in the frontmatter: `kalka_format: 1`, covering both its `kalka_` keys and the language of its typed blocks ([documents.md](documents.md)). Absent, it is 1, the one format this kalka reads; any other value shows the typed blocks as code (F030). Until kalka 1.0 the format stays 1 and the language changes in place.
+A document names its format once, in the frontmatter: `kalka_format: 1`, covering both its `kalka_` keys and the language of its typed blocks ([documents.md](documents.md)). Absent, it is 1, the one format this kalka reads; any other value shows the typed blocks as code (F002). Until kalka 1.0 the format stays 1 and the language changes in place.
 
 ## 1. Design
 
@@ -20,7 +20,7 @@ kind = "goals" | "invariants" | "glossary" | "trace" ;
 
 - The fence names the block and nothing else. A word after the kind, such as a version, is warning S012, whose fix removes it; the block is read all the same.
 - A block inside a list item or a quote is not a typed block: it stays code.
-- The language grows by adding: a keyword a reader does not know is ignored with a warning (S020), so a document written for a newer kalka still reads, less the new lines. A change that cannot be read that way raises `kalka_format`.
+- The language grows by adding: a keyword a reader does not know is ignored with a warning (S013), so a document written for a newer kalka still reads, less the new lines. A change that cannot be read that way raises `kalka_format`.
 
 ## 3. Lines
 
@@ -52,8 +52,8 @@ text      = any characters, not empty ;
 - A reference has no spaces (S009). A labelled reference (`next C3: queue not empty`) is a reference, `: `, and a free-text label.
 - Tabs are S001; the fix writes two spaces.
 - There are no comments (S011): a line starting with `#` or `//` is an error. Say it in the prose around the block.
-- A keyword of your own starts with `x-` and is ignored without a warning. Any other unknown keyword is ignored with warning S020, which suggests the nearest known one.
-- A keyword with multiplicity one, written twice under one item, is S021. A keyword with a fixed set of values (`change`) given another word is S022.
+- A keyword of your own starts with `x-` and is ignored without a warning. Any other unknown keyword is ignored with warning S013, which suggests the nearest known one.
+- A keyword with multiplicity one, written twice under one item, is S014. A keyword with a fixed set of values (`change`) given another word is S015.
 
 ## 4. The keyword table
 
@@ -74,7 +74,7 @@ text      = any characters, not empty ;
 | `realizes` | ref | The one upward link. In `goals`: a goal it serves, of its own document (`G1`) or of a plan node above (`parent#G1`). In `trace`: a step in a lane above, or, from a step of the first lane, a goal. |
 | `why` | text | Why it holds, or why the step exists. |
 | `form` | text | Another form of the term (a plural). |
-| `alias` | text | A word people also use that the plan should not (G020). |
+| `alias` | text | A word people also use that the plan should not (G006). |
 | `see` | term | A related term of the same glossary or of a domain above. |
 | `next`, `back` | ref, optional label | A following step, or a step the flow returns to. |
 | `ref` | ref | `scheme:payload`, resolved by a plugin. |
@@ -87,20 +87,20 @@ text      = any characters, not empty ;
 |---|---|---|
 | `<id>` | an item of the same document | `realizes B1`, `realizes G1`, `guards N1` |
 | `parent#<id>` | a goal or invariant of the nearest plan node above that has that name: the parent (`kalka_parent`), else its parent, and so on | `realizes parent#G1`, `guards parent#E1` |
-| `[<team>/]<domain>#<id>` | an invariant of a domain node on the document's domain path; the team is needed only when nodes of two teams share the name (D022) | `guards library.reservations#R1`, `guards platform/library#L1` |
-| `<domain>#<term>` | a term, qualified, in prose, where two named domain nodes define it differently (D020) | `library.fines#hold` |
+| `[<team>/]<domain>#<id>` | an invariant of a domain node on the document's domain path; the team is needed only when nodes of two teams share the name (D010) | `guards library.reservations#R1`, `guards platform/library#L1` |
+| `<domain>#<term>` | a term, qualified, in prose, where two named domain nodes define it differently (D009) | `library.fines#hold` |
 
 Every reference behaves the same wherever it is written, in a block or in prose: the app shows the item's text, where it comes from and its state on hover, and goes to it on a click. A reference in prose is only that: it links and says, and claims, guards or realizes nothing; only the attributes of typed blocks do.
 
-`parent` is reserved: no domain may be named so (F012). A domain name is a path of lower-case segments joined by dots, `library.reservations`; a subdomain's name starts with its parent's (D001).
+`parent` is reserved: no domain may be named so (F009). A domain name is a path of lower-case segments joined by dots, `library.reservations`; a subdomain's name starts with its parent's (D002).
 
 ## 6. Names and anchors
 
-An id starts with a letter and uses letters, digits, `-` and `_`, at most 32 characters (S030).
+An id starts with a letter and uses letters, digits, `-` and `_`, at most 32 characters (S016).
 
-**One set of names.** Goals, invariants, trace steps and terms share one set of names in a document, so a reference names one thing: the same name twice is S033, a term clashing with an id regardless of case (terms match regardless of case), and two steps of one trace block are T031. Names of other documents are reached by qualified references (section 5) and never clash.
+**One set of names.** Goals, invariants, trace steps and terms share one set of names in a document, so a reference names one thing: the same name twice is S018, a term clashing with an id regardless of case (terms match regardless of case), and two steps of one trace block are T009. Names of other documents are reached by qualified references (section 5) and never clash.
 
-**Names, not numbers.** kalka gives no meaning to `G1` or `N1` and keeps no numbering: an id is a name like a term's. Reviewers' comments are anchored to `§<heading slug>#<id>`, so a comment stays with the name. A later release that gives the name another meaning marks the comment as written on an earlier version (B016), and a reference into a domain resolves at the version it pins, so a name the domain later reuses is read as a change of that item. When a newer version of a pinned domain changes or retires an item the plan uses, the checker lists each with the text before and after (R003).
+**Names, not numbers.** kalka gives no meaning to `G1` or `N1` and keeps no numbering: an id is a name like a term's. Reviewers' comments are anchored to `§<heading slug>#<id>`, so a comment stays with the name. A later release that gives the name another meaning marks the comment as written on an earlier version (B011), and a reference into a domain resolves at the version it pins, so a name the domain later reuses is read as a change of that item. When a newer version of a pinned domain changes or retires an item the plan uses, the checker lists each with the text before and after (R002).
 
 ## 7. The blocks
 
@@ -117,11 +117,11 @@ goal AC1: When a copy whose title has two open reservations is returned,
   realizes G1
 ```
 
-A goal `realizes` a goal of its own document or one of a plan node above, `parent#<id>`; anything else is P004, and a name no such goal has is P020. Own goals that realize each other in a circle are P005. A step of the first lane of a trace may realize a goal too (section 7.5).
+A goal `realizes` a goal of its own document or one of a plan node above, `parent#<id>`; anything else is P007, and a name no such goal has is P008. Own goals that realize each other in a circle are P009. A step of the first lane of a trace may realize a goal too (section 7.5).
 
 The goals that realize no other goal of the document are its top; the leaf goals, those nothing below realizes, are the acceptance level. A concrete case is a goal of its own, said as the outcome that is true when it is done: its steps belong to the test, not to the plan, and Gherkin in a block is S010.
 
-States are computed, never written: a goal is claimed when a goal or a step realizes it, else unclaimed. An unclaimed goal is a warning (P030) only where something is meant to realize it: the document has documents below it, or a trace. kalka says only what is written; it cannot tell whether a goal is met.
+States are computed, never written: a goal is claimed when a goal or a step realizes it, else unclaimed. An unclaimed goal is a warning (P010) only where something is meant to realize it: the document has documents below it, or a trace. kalka says only what is written; it cannot tell whether a goal is met.
 
 ### 7.2 invariants
 
@@ -132,11 +132,11 @@ invariant N1: A copy on hold is never put back on the shelf
   why the queue head would lose it
 ```
 
-A plan answers for its own invariants, for the invariants its trace steps `guards` (its own, `parent#<id>` or `<domain>#<id>`), and for the items of its `for` blocks (7.3); nothing else counts. Where it has a trace, an own invariant no step guards is I030. How an invariant is tested belongs to the tests, not to the plan: kalka cannot check such a claim, so the language has no keyword for it.
+A plan answers for its own invariants, for the invariants its trace steps `guards` (its own, `parent#<id>` or `<domain>#<id>`), and for the items of its `for` blocks (7.3); nothing else counts. Where it has a trace, an own invariant no step guards is I004. How an invariant is tested belongs to the tests, not to the plan: kalka cannot check such a claim, so the language has no keyword for it.
 
 ### 7.3 What a plan does to its domains
 
-A blueprint's own invariants and terms are the plan's: they hold for its work and sit below its domain path, never replacing a word or rule there (D010). What the plan does to a domain node is said in a block whose first line is `for <node>` (S032), naming a node on the blueprint's domain path or a new child of one (D040). In it items are named plainly, as the node names its own: an item with a name the node has at the pinned version changes that item, and any other is new to the node; `retires <name>` removes one, an invariant by its id, a term by its name (D042 when the node has no such item). Change and new are not written; the checker labels each item with what it does (D043): new, changes it with the text it has now, or retires it with the text it removes. `retires` outside a `for` block is I018. Domain documents use none of these (I008, G009): their history is their versions. Nor do they point at code: a step's `ref` in a domain document is D050.
+A blueprint's own invariants and terms are the plan's: they hold for its work and sit below its domain path, never replacing a word or rule there (D006). What the plan does to a domain node is said in a block whose first line is `for <node>` (A001), naming a node on the blueprint's domain path or a new child of one (A004). In it items are named plainly, as the node names its own: an item with a name the node has at the pinned version changes that item, and any other is new to the node; `retires <name>` removes one, an invariant by its id, a term by its name (A005 when the node has no such item). Change and new are not written; the checker labels each item with what it does (A006): new, changes it with the text it has now, or retires it with the text it removes. `retires` outside a `for` block is A002. Domain documents use none of these (A003, A003): their history is their versions. Nor do they point at code: a step's `ref` in a domain document is D011.
 
 ```invariants
 for library.loans
@@ -155,7 +155,7 @@ retires overdue slip
 
 Here `L3` is a name library.loans has, so the plan changes it; `N1` and `renewal` are new. To rename a term, write the new term with the old word as an `alias` if people should stop using it, and `retires` the old one. A `for` may also name a new child of a node on the path, `for library.renewals`: the items are then the first content of a subdomain to found. Bare, the new node is in the blueprint's own team; `platform/library.renewals` puts it in platform.
 
-What the domain makes of the items is the domain owner's decision, recorded outside the language ([documents.md](documents.md), section 3). The checker says per item what became of it: adopted and released with its name there (A001), adopted (A002), declined with the reason (A003), or still open (A004). An adopted item keeps the plan's name unless the owner gives another. Once it is released, later plans reference it in the domain instead of repeating it.
+What the domain makes of the items is the domain owner's decision, recorded outside the language ([documents.md](documents.md), section 3). The checker says per item what became of it: adopted and released with its name there (A009), adopted (A008), declined with the reason (A010), or still open (A007). An adopted item keeps the plan's name unless the owner gives another. Once it is released, later plans reference it in the domain instead of repeating it.
 
 ### 7.4 glossary
 
@@ -168,9 +168,9 @@ term queue head: The member whose reservation is first in the queue
   see member
 ```
 
-A term's name may hold spaces and ends at the first `: `. A word names one entry: the same term, form or alias in two entries is G012. A definition may continue on lines indented four spaces.
+A term's name may hold spaces and ends at the first `: `. A word names one entry: the same term, form or alias in two entries is G001. A definition may continue on lines indented four spaces.
 
-**Renaming a term.** There is no rename keyword. In a `for` block, write the new term, give the old word as an `alias` if people should stop using it (the checker then points it out, G020), and `retires` the old term:
+**Renaming a term.** There is no rename keyword. In a `for` block, write the new term, give the old word as an `alias` if people should stop using it (the checker then points it out, G006), and `retires` the old term:
 
 ```glossary
 for library
@@ -217,23 +217,23 @@ step C2: Send the hold email
 | S010 | error | Gherkin or YAML: `Scenario:`, `Given`, `When`, `Then`, `And`, `- id:`, `lanes:`. The message says the form to write: a scenario is a goal. |
 | S011 | error | A comment line. |
 | S012 | warning | A word after the block kind on the fence; the fix removes it. |
-| S020 | warning | An unknown keyword, not starting with `x-`; ignored, with the nearest known one suggested. |
-| S021 | error | A keyword of multiplicity one written twice under one item. |
-| S022 | error | A value that is not one of the allowed words. |
-| S030 | error | An id that does not match the id grammar. |
-| S031 | error | A block with no items. |
+| S013 | warning | An unknown keyword, not starting with `x-`; ignored, with the nearest known one suggested. |
+| S014 | error | A keyword of multiplicity one written twice under one item. |
+| S015 | error | A value that is not one of the allowed words. |
+| S016 | error | An id that does not match the id grammar. |
+| S017 | error | A block with no items. |
 
 ## 9. Knowledge paths
 
 A document reads its words and invariants from its *knowledge path*: every domain node it rests on, up to the roots, then the plan nodes above it.
 
 - **The domain path.** A top-level blueprint rests on the domain nodes its `kalka_parent` pins; a story rests on its epic's. A node's parent is the version it pins, so a path is the chain from the pinned node to the root, each at the version pinned. Nodes are named `<team>/<domain>`: a tree may span teams.
-- **Inheritance.** A document may use every term and name every invariant of every node on its paths. A subdomain only adds: redefining an inherited word is D010, and narrowing one is an invariant that says it in the inherited words. A term's hover lists the invariants on the path that mention it.
-- **Plan nodes.** An epic's own terms and invariants are on its stories' path. A story redefining one is D010; repeating it unchanged is D013.
-- **The plan's own words.** Terms and invariants in blocks without `for` are the plan's: an implicit subdomain below its path that holds only for its work. They add; they never replace a word of the path (D010).
-- **Names.** A bare domain name resolves through the paths. Where nodes of two teams on them share a name, the reference needs its team, `platform/library#L1` (D022). A node off the paths is I020.
-- **Several nodes.** Where two pinned nodes define a word differently, a use of it is qualified, `library.fines#hold` (D020). A node two paths pin at different versions is read at the newer (D021).
+- **Inheritance.** A document may use every term and name every invariant of every node on its paths. A subdomain only adds: redefining an inherited word is D006, and narrowing one is an invariant that says it in the inherited words. A term's hover lists the invariants on the path that mention it.
+- **Plan nodes.** An epic's own terms and invariants are on its stories' path. A story redefining one is D006; repeating it unchanged is D007.
+- **The plan's own words.** Terms and invariants in blocks without `for` are the plan's: an implicit subdomain below its path that holds only for its work. They add; they never replace a word of the path (D006).
+- **Names.** A bare domain name resolves through the paths. Where nodes of two teams on them share a name, the reference needs its team, `platform/library#L1` (D010). A node off the paths is I003.
+- **Several nodes.** Where two pinned nodes define a word differently, a use of it is qualified, `library.fines#hold` (D009). A node two paths pin at different versions is read at the newer (D004).
 
 ## 10. Rules
 
-A line with a lexical error is reported and skipped; a trace block with one is shown as code. Each block's own rules (G, I, P, T) and the rules across documents (D, R) are listed in [`rules.md`](rules.md).
+A line with a lexical error is reported and skipped; a trace block with one is shown as code. Each block's own rules (G, I, P, T), those of `for` blocks and adoption (A) and the rules across documents (D, R) are listed in [`rules.md`](rules.md); [`errors.md`](errors.md) says what each severity asks of you.

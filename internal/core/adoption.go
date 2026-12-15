@@ -188,7 +188,7 @@ func (d *Node) proposeFrom(path string, owner bool, only string) ([]ProposeLine,
 		line := ProposeLine{Node: fn.Ref}
 		node, amb := ctx.LookupNode(fn.Ref)
 		if amb != nil {
-			line.Skipped = "the name needs its team (D022)"
+			line.Skipped = "the name needs its team (D010)"
 			lines = append(lines, line)
 			continue
 		}
@@ -361,7 +361,7 @@ func (d *Node) Propose(path, text string) (ProposeResult, error) {
 		return res, err
 	}
 	for _, p := range src.Problems() {
-		if p.Severity == bp.Error && p.Rule[0] == 'S' {
+		if p.Severity == bp.Error && (p.Rule[0] == 'S' || p.Rule == "A001") { // the language, or a misplaced for
 			return res, &Error{Kind: KindFormat, Msg: fmt.Sprintf("line %d: %s", p.Line-2, p.Message)}
 		}
 	}

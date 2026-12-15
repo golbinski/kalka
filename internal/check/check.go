@@ -116,11 +116,6 @@ func domainRefProblems(doc *bp.Document, c DomainContext, g Glossary, ds Domains
 	}
 	line := doc.Frontmatter().KeyLine(bp.KeyParent)
 	var out []bp.Problem
-	for _, item := range doc.ParentItems() {
-		if _, ok := bp.ParseDomainRef(item); !ok && strings.Contains(item, "/") {
-			out = append(out, bp.NewProblem("R002", line, fmt.Sprintf("%q is not <team>/<domain>@v<N>; write for example team-lending/library.reservations@v1", item)))
-		}
-	}
 	for i, p := range c.Paths {
 		ref := p.Ref
 		var latest int64
@@ -141,7 +136,7 @@ func domainRefProblems(doc *bp.Document, c DomainContext, g Glossary, ds Domains
 				newer = ds.Version(ref.Team, ref.Domain, latest)
 			}
 			for _, what := range touched(doc, node, newer, g) {
-				out = append(out, bp.NewProblem("R003", line, fmt.Sprintf("v%d of %s/%s %s; the plan uses it and is written against v%d", latest, ref.Team, ref.Domain, what, ref.Version)))
+				out = append(out, bp.NewProblem("R002", line, fmt.Sprintf("v%d of %s/%s %s; the plan uses it and is written against v%d", latest, ref.Team, ref.Domain, what, ref.Version)))
 			}
 		}
 	}
@@ -215,7 +210,7 @@ func sameTerm(a, b bp.Term) bool {
 }
 
 // refProblems resolves the reference targets of the typed blocks with the
-// plugins (R010, R011).
+// plugins (R004, R005).
 func refProblems(doc *bp.Document, o Options) []bp.Problem {
 	var uses []refUse
 	for _, t := range doc.Traces() {
@@ -267,9 +262,9 @@ func refProblems(doc *bp.Document, o Options) []bp.Problem {
 			if msg == "" {
 				msg = "the plugin could not resolve it"
 			}
-			p = bp.NewProblem("R010", u.line, fmt.Sprintf("%s: %s: %s", u.what, u.ref, msg))
+			p = bp.NewProblem("R004", u.line, fmt.Sprintf("%s: %s: %s", u.what, u.ref, msg))
 		case len(r.Warnings) > 0:
-			p = bp.NewProblem("R011", u.line, fmt.Sprintf("%s: %s: %s", u.what, u.ref, r.Warnings[0].Text))
+			p = bp.NewProblem("R005", u.line, fmt.Sprintf("%s: %s: %s", u.what, u.ref, r.Warnings[0].Text))
 		default:
 			continue
 		}

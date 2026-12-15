@@ -34,17 +34,17 @@ func TestIssueRules(t *testing.T) {
 		}
 		var out []string
 		for _, p := range d.Problems() {
-			if strings.HasPrefix(p.Rule, "F02") {
-				out = append(out, p.Rule+":"+p.Severity.String())
+			if p.Rule >= "F012" && p.Rule <= "F014" {
+				out = append(out, p.Rule+":"+string(p.Severity))
 			}
 		}
 		return strings.Join(out, ",")
 	}
 	for fm, want := range map[string]string{
 		"kalka_issue: jira:DEV-123":            "",
-		"kalka_issue: DEV-123":                 "F020:warning",
-		"kalka_issue: tracker:DEV-123":         "F021:info",
-		"kalka_archived: yes":                  "F022:warning",
+		"kalka_issue: DEV-123":                 "F012:warning",
+		"kalka_issue: tracker:DEV-123":         "F013:note",
+		"kalka_archived: yes":                  "F014:warning",
 		"kalka_archived: 2026-11-20T10:00:00Z": "",
 	} {
 		if got := rules(fm); got != want {

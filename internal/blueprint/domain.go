@@ -149,19 +149,19 @@ func (d *Document) domainProblems() []Problem {
 	v := d.get(KeyDomain)
 	switch {
 	case v == ParentRef:
-		out = append(out, NewProblem("F012", d.fm.KeyLine(KeyDomain), "parent is a reserved name (parent#<id> names the parent plan node); choose another domain name"))
+		out = append(out, NewProblem("F009", d.fm.KeyLine(KeyDomain), "parent is a reserved name (parent#<id> names the parent plan node); choose another domain name"))
 	case !domainNameRe.MatchString(v):
-		out = append(out, NewProblem("F010", d.fm.KeyLine(KeyDomain), fmt.Sprintf("a domain document needs `kalka_domain:` with a name of lower-case letters, digits and dashes, a subdomain's segments joined by dots, such as library.reservations (have %q)", v)))
+		out = append(out, NewProblem("F007", d.fm.KeyLine(KeyDomain), fmt.Sprintf("a domain document needs `kalka_domain:` with a name of lower-case letters, digits and dashes, a subdomain's segments joined by dots, such as library.reservations (have %q)", v)))
 	}
 	if raw := d.get(KeyParent); raw != "" {
 		if pr, ok := ParseDomainRef(raw); !ok {
-			out = append(out, NewProblem("F013", d.fm.KeyLine(KeyParent), fmt.Sprintf("a domain node names its parent as <team>/<domain>@v<N>, such as team-lending/library@v2 (have %q)", raw)))
+			out = append(out, NewProblem("F010", d.fm.KeyLine(KeyParent), fmt.Sprintf("a domain node names its parent as <team>/<domain>@v<N>, such as team-lending/library@v2 (have %q)", raw)))
 		} else if domainNameRe.MatchString(v) && !strings.HasPrefix(v, pr.Domain+".") {
-			out = append(out, NewProblem("D001", d.fm.KeyLine(KeyDomain), fmt.Sprintf("a subdomain's name starts with its parent's: %s is not under %s; name it %s.<segment>", v, pr.Domain, pr.Domain)))
+			out = append(out, NewProblem("D002", d.fm.KeyLine(KeyDomain), fmt.Sprintf("a subdomain's name starts with its parent's: %s is not under %s; name it %s.<segment>", v, pr.Domain, pr.Domain)))
 		}
 	}
 	if v := d.get(KeyVersion); v != "" && d.DomainVersion() == 0 {
-		out = append(out, NewProblem("F011", d.fm.KeyLine(KeyVersion), fmt.Sprintf("`kalka_version:` must be a positive number (have %q)", v)))
+		out = append(out, NewProblem("F008", d.fm.KeyLine(KeyVersion), fmt.Sprintf("`kalka_version:` must be a positive number (have %q)", v)))
 	}
 	return out
 }

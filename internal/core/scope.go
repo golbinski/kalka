@@ -91,7 +91,7 @@ func isTeamDoc(h *held, path string, doc *bp.Document, dup bool) string {
 		return MismatchNotShared
 	case doc.Team() != h.dir.Name:
 		return MismatchOtherTeam
-	case doc.HasErrors():
+	case doc.Blocked():
 		return MismatchNotShared
 	}
 	if dup {

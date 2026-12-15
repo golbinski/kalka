@@ -80,7 +80,7 @@ func cmdSeed(args []string, stdout, stderr io.Writer, now func() time.Time) int 
 		return failWith(*asJSON, stdout, stderr, fmt.Errorf("seed: %w", err))
 	}
 	parent, err := bp.Parse(raw)
-	if err != nil || parent.HasErrors() {
+	if err != nil || parent.Blocked() {
 		fmt.Fprintf(stderr, "seed: %s has format errors; run `%s check %s`\n", parentPath, name.Binary, parentPath)
 		return exitProblems
 	}

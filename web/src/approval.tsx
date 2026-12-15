@@ -41,7 +41,7 @@ export function ApprovalBadge({ a, small }: { a?: { state: Approval['state']; ve
 
 /** openItems are the document's open structural items, listed before
  * approving as information: goals nothing realizes where something is
- * meant to (P030), unguarded invariants, and errors. Nothing
+ * meant to (P010), unguarded invariants, and errors. Nothing
  * here blocks an approval, and approving changes none of them. */
 export function openItems(doc: Doc, errors = true): string[] {
   const out: string[] = []
@@ -49,7 +49,7 @@ export function openItems(doc: Doc, errors = true): string[] {
   for (const r of doc.invariants ?? []) {
     if (r.gaps.includes('unguarded')) out.push(`invariant ${r.ref}: no trace step guards it`)
   }
-  if (errors) for (const p of doc.problems) if (p.severity === 'error') out.push(`${p.rule}: ${p.message}`)
+  if (errors) for (const p of doc.problems) if (p.severity === 'error' || p.severity === 'blocking') out.push(`${p.rule}: ${p.message}`)
   return out
 }
 
