@@ -161,6 +161,7 @@ The specification holds the principles, the architecture, the app, the CLI and t
 | [docs/jira.md](docs/jira.md) | Linking blueprints to Jira issues, and exporting released versions |
 | [docs/trace.md](docs/trace.md) | Trace blocks in full: semantics, validation, divergences |
 | [docs/rules.md](docs/rules.md) | Every rule of `kalka check` |
+| [docs/core-model.md](docs/core-model.md) | The language and the document graph as one formal model, for people who change the rules |
 | [docs/errors.md](docs/errors.md) | Diagnostics, their severities, command error kinds and exit codes |
 | [docs/teamlog.md](docs/teamlog.md) | The team log's encoding and replay rules |
 | [docs/peerjs.md](docs/peerjs.md) | How the PeerJS servers behave where kalka depends on it |
