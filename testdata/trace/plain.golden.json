@@ -1,0 +1,722 @@
+{
+ "design/blueprints/adopt-from-blueprint-in-app.md": {
+  "problems": [
+   {
+    "rule": "F006",
+    "severity": "note",
+    "title": "Not published",
+    "message": "not published to a team: publishing gives it an id and an owner"
+   }
+  ],
+  "traces": [
+   {
+    "divergences": [
+     {
+      "class": "expanded",
+      "node": "B2",
+      "nodes": [
+       "C2",
+       "C3"
+      ],
+      "lane": "code"
+     },
+     {
+      "class": "unresolved",
+      "node": "C2",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C3",
+      "detail": "no plugin installed for gh:"
+     }
+    ],
+    "graph": 1
+   }
+  ]
+ },
+ "design/blueprints/decline-founding-with-reason.md": {
+  "problems": [
+   {
+    "rule": "F006",
+    "severity": "note",
+    "title": "Not published",
+    "message": "not published to a team: publishing gives it an id and an owner"
+   }
+  ],
+  "traces": [
+   {
+    "divergences": [
+     {
+      "class": "unrealized",
+      "node": "B2"
+     },
+     {
+      "class": "unresolved",
+      "node": "C1",
+      "detail": "no plugin installed for gh:"
+     }
+    ],
+    "graph": 1
+   }
+  ]
+ },
+ "design/blueprints/project-folders/kalka-view.md": {
+  "problems": [
+   {
+    "rule": "F006",
+    "severity": "note",
+    "title": "Not published",
+    "message": "not published to a team: publishing gives it an id and an owner"
+   }
+  ],
+  "traces": [
+   {
+    "divergences": [
+     {
+      "class": "expanded",
+      "node": "B2",
+      "nodes": [
+       "C2",
+       "C3",
+       "C4"
+      ],
+      "lane": "code"
+     },
+     {
+      "class": "unresolved",
+      "node": "C1",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C2",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C3",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C4",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C5",
+      "detail": "no plugin installed for gh:"
+     }
+    ],
+    "graph": 1
+   }
+  ]
+ },
+ "design/blueprints/project-folders/open-from-app.md": {
+  "problems": [
+   {
+    "rule": "F006",
+    "severity": "note",
+    "title": "Not published",
+    "message": "not published to a team: publishing gives it an id and an owner"
+   }
+  ],
+  "traces": [
+   {
+    "divergences": [
+     {
+      "class": "expanded",
+      "node": "B2",
+      "nodes": [
+       "C2",
+       "C3"
+      ],
+      "lane": "code"
+     },
+     {
+      "class": "unresolved",
+      "node": "C1",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C2",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C3",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C4",
+      "detail": "no plugin installed for gh:"
+     }
+    ],
+    "graph": 1
+   }
+  ]
+ },
+ "samples/blueprints/join-flow-trace.md": {
+  "problems": [
+   {
+    "rule": "F006",
+    "severity": "note",
+    "title": "Not published",
+    "message": "not published to a team: publishing gives it an id and an owner"
+   }
+  ],
+  "traces": [
+   {
+    "divergences": [
+     {
+      "class": "implementation-only",
+      "node": "K4"
+     },
+     {
+      "class": "merged",
+      "node": "K5",
+      "nodes": [
+       "J3",
+       "J4"
+      ],
+      "lane": "business"
+     },
+     {
+      "class": "expanded",
+      "node": "J2",
+      "nodes": [
+       "K2",
+       "K3"
+      ],
+      "lane": "code"
+     },
+     {
+      "class": "unresolved",
+      "node": "K1",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "K2",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "K3",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "K4",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "K5",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "K6",
+      "detail": "no plugin installed for gh:"
+     }
+    ],
+    "graph": 3
+   },
+   {
+    "divergences": [
+     {
+      "class": "unresolved",
+      "node": "X1",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "X2",
+      "detail": "no plugin installed for gh:"
+     }
+    ],
+    "graph": 0
+   }
+  ]
+ },
+ "samples/blueprints/lending/online-renewals.md": {
+  "problems": [
+   {
+    "line": 50,
+    "rule": "A006",
+    "severity": "note",
+    "title": "What a for item does",
+    "message": "invariant N1 is new in loans",
+    "node": "N1"
+   },
+   {
+    "line": 50,
+    "rule": "A009",
+    "severity": "note",
+    "title": "Adopted and released",
+    "message": "N1: adopted as loans#I7 in v2; reference it instead",
+    "node": "N1"
+   },
+   {
+    "line": 56,
+    "rule": "I004",
+    "severity": "warning",
+    "title": "No trace step guards the invariant",
+    "message": "invariant N2: no trace step guards it; add guards N2 to the steps that keep it true, or say in the text why none does",
+    "node": "N2"
+   }
+  ],
+  "traces": [
+   {
+    "divergences": [
+     {
+      "class": "unrealized",
+      "node": "B1"
+     },
+     {
+      "class": "unresolved",
+      "node": "C1",
+      "detail": "no reference"
+     },
+     {
+      "class": "unresolved",
+      "node": "C2",
+      "detail": "no reference"
+     }
+    ],
+    "graph": 1
+   }
+  ]
+ },
+ "samples/blueprints/lending/overdue-reminders.md": {
+  "problems": [
+   {
+    "rule": "F006",
+    "severity": "note",
+    "title": "Not published",
+    "message": "not published to a team: publishing gives it an id and an owner"
+   }
+  ],
+  "traces": [
+   {
+    "divergences": [
+     {
+      "class": "merged",
+      "node": "D1",
+      "nodes": [
+       "S1",
+       "S2"
+      ],
+      "lane": "service"
+     },
+     {
+      "class": "expanded",
+      "node": "B1",
+      "nodes": [
+       "S1",
+       "S2",
+       "S3"
+      ],
+      "lane": "service"
+     },
+     {
+      "class": "skipped",
+      "node": "B2",
+      "nodes": [
+       "D4"
+      ],
+      "lane": "service"
+     }
+    ],
+    "graph": 3
+   }
+  ]
+ },
+ "samples/blueprints/library/hold-blocks-lending.md": {
+  "problems": [],
+  "traces": [
+   {
+    "divergences": [
+     {
+      "class": "merged",
+      "node": "C1",
+      "nodes": [
+       "B1",
+       "B2"
+      ],
+      "lane": "business"
+     },
+     {
+      "class": "unresolved",
+      "node": "C1",
+      "detail": "no plugin installed for gh:"
+     }
+    ],
+    "graph": 1
+   }
+  ]
+ },
+ "samples/blueprints/library/return-creates-hold.md": {
+  "problems": [],
+  "traces": [
+   {
+    "divergences": [
+     {
+      "class": "implementation-only",
+      "node": "C2"
+     },
+     {
+      "class": "implementation-only",
+      "node": "C5"
+     },
+     {
+      "class": "unresolved",
+      "node": "C1",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C5",
+      "detail": "no plugin installed for gh:"
+     }
+    ],
+    "graph": 2
+   }
+  ]
+ },
+ "samples/blueprints/packaging/windows-app-icon.md": {
+  "problems": [
+   {
+    "rule": "F006",
+    "severity": "note",
+    "title": "Not published",
+    "message": "not published to a team: publishing gives it an id and an owner"
+   }
+  ],
+  "traces": [
+   {
+    "divergences": [
+     {
+      "class": "implementation-only",
+      "node": "C2"
+     },
+     {
+      "class": "implementation-only",
+      "node": "C3"
+     },
+     {
+      "class": "merged",
+      "node": "C1",
+      "nodes": [
+       "B1",
+       "B2"
+      ],
+      "lane": "business"
+     },
+     {
+      "class": "unresolved",
+      "node": "C1",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C2",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C3",
+      "detail": "no plugin installed for gh:"
+     }
+    ],
+    "graph": 3
+   }
+  ]
+ },
+ "samples/blueprints/packaging/windows-installer.md": {
+  "problems": [
+   {
+    "rule": "F006",
+    "severity": "note",
+    "title": "Not published",
+    "message": "not published to a team: publishing gives it an id and an owner"
+   }
+  ],
+  "traces": [
+   {
+    "divergences": [
+     {
+      "class": "expanded",
+      "node": "B1",
+      "nodes": [
+       "C1",
+       "C2"
+      ],
+      "lane": "code"
+     },
+     {
+      "class": "unresolved",
+      "node": "C2",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C3",
+      "detail": "no plugin installed for gh:"
+     }
+    ],
+    "graph": 1
+   }
+  ]
+ },
+ "samples/blueprints/push-during-round.md": {
+  "problems": [
+   {
+    "rule": "F006",
+    "severity": "note",
+    "title": "Not published",
+    "message": "not published to a team: publishing gives it an id and an owner"
+   }
+  ],
+  "traces": [
+   {
+    "divergences": [
+     {
+      "class": "implementation-only",
+      "node": "C4"
+     },
+     {
+      "class": "unresolved",
+      "node": "C1",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C2",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C3",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C4",
+      "detail": "no plugin installed for gh:"
+     }
+    ],
+    "graph": 1
+   }
+  ]
+ },
+ "samples/blueprints/retry-first-release.md": {
+  "problems": [
+   {
+    "rule": "F006",
+    "severity": "note",
+    "title": "Not published",
+    "message": "not published to a team: publishing gives it an id and an owner"
+   }
+  ],
+  "traces": [
+   {
+    "divergences": [
+     {
+      "class": "expanded",
+      "node": "B2",
+      "nodes": [
+       "C3",
+       "C4",
+       "C5"
+      ],
+      "lane": "code"
+     },
+     {
+      "class": "unresolved",
+      "node": "C1",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C3",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C5",
+      "detail": "no plugin installed for gh:"
+     }
+    ],
+    "graph": 1
+   }
+  ]
+ },
+ "testdata/check/corpus/errors.md": {
+  "problems": [
+   {
+    "line": 2,
+    "rule": "F003",
+    "severity": "blocking",
+    "title": "kalka_id is not a UUID",
+    "message": "kalka_id \"overdue-plan\" is not a UUID v4"
+   },
+   {
+    "line": 12,
+    "rule": "T013",
+    "severity": "error",
+    "title": "Unknown step named",
+    "message": "trace 1 (The renewal path), step D1: next names D9, which is not a step of this block",
+    "node": "D1"
+   }
+  ],
+  "traces": [
+   {
+    "errors": [
+     {
+      "code": "T013",
+      "node": "D1",
+      "line": 12,
+      "message": "next names D9, which is not a step of this block"
+     }
+    ],
+    "divergences": [],
+    "graph": 0
+   }
+  ]
+ },
+ "testdata/check/corpus/typed.md": {
+  "problems": [
+   {
+    "rule": "F006",
+    "severity": "note",
+    "title": "Not published",
+    "message": "not published to a team: publishing gives it an id and an owner"
+   },
+   {
+    "line": 2,
+    "rule": "R002",
+    "severity": "note",
+    "title": "Newer domain version",
+    "message": "v2 of lending/loans changes term reader, which said: Someone with a library card (forms: readers); it now says: Someone with a library card (forms: readers) (not: patron); the plan uses it and is written against v1"
+   },
+   {
+    "line": 2,
+    "rule": "R002",
+    "severity": "note",
+    "title": "Newer domain version",
+    "message": "v2 of lending/loans retires invariant I2, which said: A reader holds at most twelve loans; the plan uses it and is written against v1"
+   },
+   {
+    "line": 8,
+    "column": 33,
+    "end_line": 8,
+    "end_column": 42,
+    "rule": "G006",
+    "severity": "warning",
+    "title": "Alias used instead of the term",
+    "message": "\"borrowing\" is an alias in the lending/loans@v1 glossary; write \"loan\"",
+    "fix": {
+     "text": "loan",
+     "line": 8,
+     "column": 33,
+     "end_line": 8,
+     "end_column": 42
+    }
+   },
+   {
+    "line": 13,
+    "rule": "I005",
+    "severity": "note",
+    "title": "Referenced invariant removed in a newer domain version",
+    "message": "loans#I2: v2 of lending/loans no longer has I2; the plan relies on something the domain no longer promises",
+    "node": "loans#I2"
+   },
+   {
+    "line": 26,
+    "rule": "I004",
+    "severity": "warning",
+    "title": "No trace step guards the invariant",
+    "message": "invariant N1: no trace step guards it; add guards N1 to the steps that keep it true, or say in the text why none does",
+    "node": "N1"
+   }
+  ],
+  "traces": [
+   {
+    "divergences": [
+     {
+      "class": "unresolved",
+      "node": "C1",
+      "detail": "no plugin installed for gh:"
+     }
+    ],
+    "graph": 0
+   }
+  ]
+ },
+ "testdata/check/corpus/warnings.md": {
+  "problems": [
+   {
+    "rule": "F006",
+    "severity": "note",
+    "title": "Not published",
+    "message": "not published to a team: publishing gives it an id and an owner"
+   },
+   {
+    "line": 2,
+    "rule": "F011",
+    "severity": "warning",
+    "title": "kalka_domain on a blueprint",
+    "message": "kalka_domain is a domain document's own name; a blueprint names the domains it rests on in kalka_parent, so it is ignored",
+    "fix": {
+     "text": "kalka_parent: loans",
+     "line": 2,
+     "column": 1,
+     "end_line": 2,
+     "end_column": 20
+    }
+   },
+   {
+    "line": 19,
+    "rule": "T012",
+    "severity": "warning",
+    "title": "Step without why",
+    "message": "trace 1 (The hold path), step C2: the step realizes nothing above it; add a why saying why it exists",
+    "node": "C2"
+   }
+  ],
+  "traces": [
+   {
+    "warnings": [
+     {
+      "code": "T012",
+      "node": "C2",
+      "line": 19,
+      "message": "the step realizes nothing above it; add a why saying why it exists"
+     }
+    ],
+    "divergences": [
+     {
+      "class": "implementation-only",
+      "node": "C2"
+     },
+     {
+      "class": "unresolved",
+      "node": "C1",
+      "detail": "no plugin installed for gh:"
+     },
+     {
+      "class": "unresolved",
+      "node": "C2",
+      "detail": "no plugin installed for gh:"
+     }
+    ],
+    "graph": 1
+   }
+  ]
+ }
+}

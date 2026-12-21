@@ -35,18 +35,51 @@ var AuthorityNote = []string{
 // AgentContext is the context of one document for an agent. Its fields
 // are in the order the Markdown prints its sections.
 type AgentContext struct {
-	Document   string            `json:"document"`
-	Mode       string            `json:"mode"`
-	Authority  []string          `json:"authority"`
-	Focus      ContextFocus      `json:"focus"`
-	Gaps       ContextGaps       `json:"gaps"`
-	Goals      []GoalLevel       `json:"goals"`
+	Document  string       `json:"document"`
+	Mode      string       `json:"mode"`
+	Authority []string     `json:"authority"`
+	Focus     ContextFocus `json:"focus"`
+	Gaps      ContextGaps  `json:"gaps"`
+	Goals     []GoalLevel  `json:"goals"`
+	// Contracts are the contracts of each trace that uses them.
+	Contracts  []ContextContract `json:"contracts,omitempty"`
 	Invariants ContextInvariants `json:"invariants"`
 	Terms      []ContextTerm     `json:"terms"`
 	// TermsLeftOut are the names of the terms on the domain path that are
 	// not printed: an agent asks for one with --term.
 	TermsLeftOut []string `json:"terms_left_out"`
 	Problems     []string `json:"problems,omitempty"`
+	// traces counts the document's, so that one of several is named.
+	traces int
+}
+
+// ContextContract is what one trace block says must hold between its
+// steps, and the invariants its changes put at risk.
+type ContextContract struct {
+	// Trace counts the document's trace blocks from 1.
+	Trace      int                `json:"trace"`
+	Title      string             `json:"title,omitempty"`
+	Conditions []ContextCondition `json:"conditions"`
+	// Assumes are, per lane, the conditions it takes from outside.
+	Assumes []bp.Assumption `json:"assumes"`
+	AtRisk  []ContextAtRisk `json:"at_risk"`
+}
+
+// ContextCondition is a condition with the live steps that name it.
+type ContextCondition struct {
+	Name       string   `json:"name"`
+	Text       string   `json:"text,omitempty"`
+	EnsuredBy  []string `json:"ensured_by"`
+	RequiredBy []string `json:"required_by"`
+}
+
+// ContextAtRisk is an invariant a step does not guard although it changes
+// terms the statement mentions (unguarded-change).
+type ContextAtRisk struct {
+	Step      string   `json:"step"`
+	Invariant string   `json:"invariant"`
+	Terms     []string `json:"terms"`
+	Statement string   `json:"statement"`
 }
 
 // ContextDoc is a plan document named in the context, with how current it
@@ -207,6 +240,7 @@ func Context(file string, doc *bp.Document, o Options, full bool) AgentContext {
 	chain := x.goals()
 	x.claims(chain)
 	x.unclaimed()
+	x.contracts()
 	x.planInvariants()
 	x.domainInvariants()
 	x.terms()
@@ -555,6 +589,42 @@ func (x *ctx) unclaimed() {
 	x.c.Gaps.Unclaimed = u
 }
 
+// contracts lists, per trace that uses them, the conditions, what each
+// lane assumes and the invariants at risk.
+func (x *ctx) contracts() {
+	traces := x.doc.Traces()
+	x.c.traces = len(traces)
+	if !slices.ContainsFunc(traces, func(t bp.Trace) bool { return t.UsesContracts() }) {
+		return
+	}
+	k := contractsIn(x.doc, x.lens.Domains, GlossaryOf(x.doc, x.lens.Domains), x.o.Docs)
+	for i := range traces {
+		t := &traces[i]
+		if !t.Valid() || !t.UsesContracts() {
+			continue
+		}
+		tc := ContextContract{Trace: t.Index + 1, Title: t.Title, Conditions: []ContextCondition{}, Assumes: append([]bp.Assumption{}, t.Assumes...), AtRisk: []ContextAtRisk{}}
+		for _, c := range t.Conditions {
+			cc := ContextCondition{Name: c.Name, Text: c.Text, EnsuredBy: []string{}, RequiredBy: []string{}}
+			for _, n := range t.Nodes {
+				if n.Live() && slices.Contains(n.Ensures, c.Name) {
+					cc.EnsuredBy = append(cc.EnsuredBy, n.ID)
+				}
+				if n.Live() && slices.Contains(n.Requires, c.Name) {
+					cc.RequiredBy = append(cc.RequiredBy, n.ID)
+				}
+			}
+			if len(cc.EnsuredBy)+len(cc.RequiredBy) > 0 {
+				tc.Conditions = append(tc.Conditions, cc)
+			}
+		}
+		for _, r := range k.risks[i] {
+			tc.AtRisk = append(tc.AtRisk, ContextAtRisk{Step: r.step, Invariant: r.ref, Terms: r.terms, Statement: r.statement})
+		}
+		x.c.Contracts = append(x.c.Contracts, tc)
+	}
+}
+
 // marks say which steps of the focus guard an invariant.
 func (x *ctx) marks(l *InvariantLine) {
 	for _, t := range x.doc.Traces() {
@@ -674,7 +744,7 @@ func (x *ctx) terms() {
 		k := bp.PhraseKey(surface)
 		hit := false
 		for j, t := range terms {
-			if !slices.ContainsFunc(append(append([]string{t.Term}, t.Forms...), t.Aliases...), func(p string) bool { return bp.PhraseKey(p) == k }) {
+			if !namedBy(t, k) {
 				continue
 			}
 			if qualifier == "" || t.Domain == qualifier {
@@ -760,7 +830,7 @@ func TermContext(doc *bp.Document, o Options, name string) (ContextTerm, error) 
 		if q != "" && t.Domain != q {
 			continue
 		}
-		if slices.ContainsFunc(append(append([]string{t.Term}, t.Forms...), t.Aliases...), func(p string) bool { return bp.PhraseKey(p) == k }) {
+		if namedBy(t, k) {
 			hits = append(hits, t)
 		}
 	}
@@ -924,6 +994,8 @@ func (c AgentContext) Markdown() string {
 		}
 	}
 
+	c.writeContracts(&b)
+
 	inv := c.Invariants
 	if len(inv.Plan) > 0 || len(inv.Domains) > 0 {
 		b.WriteString("## Invariants\n\n")
@@ -971,6 +1043,43 @@ func (c AgentContext) Markdown() string {
 		fmt.Fprintf(&b, "Terms left out: %s. Ask for one with `kalka context %s --term <name>`.\n", left, c.Document)
 	}
 	return b.String()
+}
+
+func (c AgentContext) writeContracts(b *strings.Builder) {
+	if len(c.Contracts) == 0 {
+		return
+	}
+	b.WriteString("## Contracts of the trace\n\n")
+	for _, t := range c.Contracts {
+		if c.traces > 1 {
+			fmt.Fprintf(b, "### Trace %d", t.Trace)
+			if t.Title != "" {
+				fmt.Fprintf(b, ": %s", t.Title)
+			}
+			b.WriteString("\n\n")
+		}
+		for _, k := range t.Conditions {
+			b.WriteString("- " + k.Name)
+			if k.Text != "" {
+				b.WriteString(": " + k.Text)
+			}
+			var by []string
+			if len(k.EnsuredBy) > 0 {
+				by = append(by, "ensured by "+strings.Join(k.EnsuredBy, ", "))
+			}
+			if len(k.RequiredBy) > 0 {
+				by = append(by, "required by "+strings.Join(k.RequiredBy, ", "))
+			}
+			fmt.Fprintf(b, " (%s)\n", strings.Join(by, "; "))
+		}
+		for _, a := range t.Assumes {
+			fmt.Fprintf(b, "- Lane %s assumes: %s\n", a.Lane, strings.Join(a.Conditions, ", "))
+		}
+		for _, r := range t.AtRisk {
+			fmt.Fprintf(b, "- At risk: %s changes %s and does not guard %s: %s\n", r.Step, strings.Join(r.Terms, ", "), r.Invariant, r.Statement)
+		}
+		b.WriteString("\n")
+	}
 }
 
 func writeInvariant(b *strings.Builder, l InvariantLine, plan bool) {

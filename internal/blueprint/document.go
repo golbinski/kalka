@@ -732,12 +732,12 @@ func (d *Document) Reparse() (*Document, error) { return Parse(d.Bytes()) }
 
 // nameTwice is the message of a name used a second time (S018).
 func nameTwice(name string, first int) string {
-	return fmt.Sprintf("%s is already a name in this document (line %d); goals, invariants, trace steps and terms share one set of names, so a reference names one thing: give this one another name", name, first)
+	return fmt.Sprintf("%s is already a name in this document (line %d); goals, invariants, trace steps, conditions and terms share one set of names, so a reference names one thing: give this one another name", name, first)
 }
 
-// nameProblems reports a name used by two kinds of item, or by steps of
-// two trace blocks (S018): goals, invariants, steps and terms share one
-// set of names in a document. Twice within one kind is reported where the
+// nameProblems reports a name used by two kinds of item, or by steps or
+// conditions of two trace blocks (S018): goals, invariants, steps,
+// conditions and terms share one set of names in a document. Twice within one kind is reported where the
 // block is read (and within one trace block by T009). A term clashes with
 // an id regardless of case, as terms match.
 func (d *Document) nameProblems() {
@@ -755,6 +755,9 @@ func (d *Document) nameProblems() {
 	for _, t := range d.traces {
 		for _, n := range t.Nodes {
 			uses = append(uses, use{n.ID, "step", t.Index, n.Line})
+		}
+		for _, c := range t.Conditions {
+			uses = append(uses, use{c.Name, "condition", t.Index, c.Line})
 		}
 	}
 	for _, t := range d.glossary {
@@ -774,7 +777,7 @@ func (d *Document) nameProblems() {
 				}
 			}
 		}
-		if dup && (first.kind != u.kind || u.kind == "step" && first.block != u.block) {
+		if dup && (first.kind != u.kind || first.block != u.block) {
 			pr := NewProblem("S018", u.line, nameTwice(u.name, first.line))
 			pr.Node = u.name
 			d.problems = append(d.problems, pr)

@@ -13,8 +13,12 @@
 //   return to an earlier step, take no part in the order and are drawn
 //   around the right side of the lane, outside the forward edges.
 //
+// - A trace with requires, ensures or changes makes a row as tall as its
+//   fullest card, and a lane's assumptions make room above the first row.
+//   Without those keywords every row is ROW and every card CARD_H.
+//
 // Nothing is saved: the same block always gives the same picture.
-import type { Trace, TraceNode } from './api'
+import type { Divergence, Trace, TraceNode } from './api'
 
 export const ROW = 136 // row pitch
 export const CARD_H = 88
@@ -23,6 +27,42 @@ export const CARD_W = 360
 export const LANE_GAP = 48
 export const PAD_X = 40 // card inset inside its lane
 export const HEAD_H = 48 // lane title band above the first row
+
+export const LINE_H = 22 // one chip or badge line of a contract card
+export const ASSUME_LINE = 18 // one line of a lane's assumptions
+
+/** usesContracts reports whether a step has requires, ensures or changes. */
+export function usesContracts(t: Trace): boolean {
+  return (t.nodes ?? []).some((n) => chipCount(n) > 0)
+}
+
+const chipCount = (n: TraceNode) => (n.requires?.length ?? 0) + (n.ensures?.length ?? 0) + (n.changes?.length ?? 0)
+
+/** A divergence, or the unguarded changes of one step taken together. */
+export type Grouped = Divergence & { merged?: Divergence[] }
+
+/** groupDivs puts the unguarded-change records of a step into one: a
+ * common term can be mentioned by many invariants. */
+export function groupDivs(divs: Divergence[]): Grouped[] {
+  const out: Grouped[] = []
+  const at = new Map<string, number>()
+  for (const d of divs) {
+    const i = d.class === 'unguarded-change' ? at.get(d.node) : undefined
+    if (i === undefined) {
+      if (d.class === 'unguarded-change') at.set(d.node, out.length)
+      out.push(d)
+    } else out[i] = { ...out[i], merged: [...(out[i].merged ?? [out[i]]), d] }
+  }
+  return out
+}
+
+// cardNeed is the height a card of a contract trace needs: two lines of
+// text, the reference, and one line for each chip and badge. One badge
+// line is kept for the comment count, which layout does not know.
+function cardNeed(t: Trace, n: TraceNode): number {
+  const badges = groupDivs((t.divergences ?? []).filter((d) => d.node === n.id)).length + (n.change ? 1 : 0) + 1
+  return 68 + (n.ref ? 18 : 0) + (chipCount(n) + badges) * LINE_H
+}
 
 export interface Placed {
   node: TraceNode
@@ -48,6 +88,7 @@ export interface Layout {
   width: number
   height: number
   lanes: { name: string; x: number }[]
+  head: number // where the first row starts
   placed: Map<string, Placed>
   edges: Edge[]
 }
@@ -130,13 +171,34 @@ export function layout(t: Trace): Layout {
   })
 
   const laneX = (li: number) => li * (LANE_W + LANE_GAP)
-  for (const p of placed.values()) {
-    p.x = laneX(p.lane) + PAD_X
-    p.y = HEAD_H + p.row * ROW
-    p.h = (p.end - p.row) * ROW + CARD_H
-  }
   let rows = 0
   for (const p of placed.values()) rows = Math.max(rows, p.end + 1)
+
+  // Row heights: all CARD_H, unless the trace uses contracts. A card over
+  // several rows that needs more than they give grows its last one.
+  const heights: number[] = Array(Math.max(rows, 1)).fill(CARD_H)
+  if (usesContracts(t)) {
+    const byEnd = [...placed.values()].sort((a, b) => a.end - a.row - (b.end - b.row))
+    for (const p of byEnd) {
+      let have = (p.end - p.row) * (ROW - CARD_H)
+      for (let r = p.row; r <= p.end; r++) have += heights[r]
+      const need = cardNeed(t, p.node)
+      if (need > have) heights[p.end] += need - have
+    }
+  }
+  const assumed = Math.max(0, ...(t.assumes ?? []).map((a) => a.conditions.length))
+  const head = assumed > 0 ? HEAD_H + (assumed + 1) * ASSUME_LINE : HEAD_H
+  const tops: number[] = []
+  let y = head
+  for (const h of heights) {
+    tops.push(y)
+    y += h + (ROW - CARD_H)
+  }
+  for (const p of placed.values()) {
+    p.x = laneX(p.lane) + PAD_X
+    p.y = tops[p.row]
+    p.h = tops[p.end] + heights[p.end] - tops[p.row]
+  }
 
   const edges: Edge[] = []
   for (const p of placed.values()) {
@@ -200,8 +262,9 @@ export function layout(t: Trace): Layout {
 
   return {
     width: lanes.length * LANE_W + Math.max(0, lanes.length - 1) * LANE_GAP,
-    height: HEAD_H + Math.max(rows, 1) * ROW - (ROW - CARD_H) + 24,
+    height: y - (ROW - CARD_H) + 24,
     lanes: lanes.map((name, i) => ({ name, x: laneX(i) })),
+    head,
     placed,
     edges,
   }

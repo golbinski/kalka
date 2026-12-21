@@ -2,6 +2,7 @@ package check
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
@@ -187,6 +188,8 @@ type graphBuilder struct {
 	cards map[*bp.Document]string
 	// up is each plan card's ancestors, nearest first.
 	up map[*bp.Document][]*bp.Document
+	// divs are each card's trace divergences, by trace index.
+	divs map[*bp.Document][][]bp.Divergence
 	// domains by name, the first version in the lens.
 	domains map[string]*bp.Document
 }
@@ -195,7 +198,8 @@ type graphBuilder struct {
 func BuildGraph(file string, doc *bp.Document, o GraphOptions) Graph {
 	lens := LensOf(doc, o.Options)
 	b := &graphBuilder{g: &Graph{Title: doc.Title(), Nodes: []GraphNode{}, Edges: []GraphEdge{}, Open: []OpenItem{}},
-		o: o, lens: lens, index: map[string]int{}, cards: map[*bp.Document]string{}, up: map[*bp.Document][]*bp.Document{}, domains: map[string]*bp.Document{}}
+		o: o, lens: lens, index: map[string]int{}, cards: map[*bp.Document]string{}, up: map[*bp.Document][]*bp.Document{}, domains: map[string]*bp.Document{},
+		divs: map[*bp.Document][][]bp.Divergence{}}
 	b.cardsOf(file)
 	var docs []*bp.Document // every card with a document, in lens order
 	for _, n := range b.g.Nodes {
@@ -271,7 +275,9 @@ func (b *graphBuilder) card(d *bp.Document, id, band string) {
 	if band != "domain" {
 		n.Approval = b.o.approval(d)
 	}
-	for _, p := range Document(d, b.o.Options).Problems {
+	res := Document(d, b.o.Options)
+	b.divs[d] = res.Divergences
+	for _, p := range res.Problems {
 		switch p.Severity {
 		case bp.Blocking, bp.Error:
 			n.Errors++
@@ -552,7 +558,7 @@ func (b *graphBuilder) items(d *bp.Document) {
 		if !t.Valid() {
 			continue
 		}
-		divs := append(append([]bp.Divergence(nil), t.Divergences...), extra[t.Index]...)
+		divs := slices.Concat(b.divs[d][t.Index], extra[t.Index])
 		for _, s := range t.Nodes {
 			n := GraphNode{ID: stepKey(cardID, t.Index, s.ID), Kind: GraphStep, Card: cardID, Item: s.ID, Text: s.Text, State: s.Change, Trace: t.Index + 1, Lane: s.Lane, Ref: s.Ref, Anchor: anchor(t.Section, s.ID), Lanes: t.Lanes}
 			for _, dv := range divs {
@@ -674,10 +680,11 @@ func (b *graphBuilder) openItems(docs []*bp.Document) {
 				}
 			}
 		}
-		graphDivs := map[string][]string{}
-		for _, t := range d.Traces() {
-			for _, dv := range t.Divergences {
-				graphDivs[stepKey(cardID, t.Index, dv.Node)] = append(graphDivs[stepKey(cardID, t.Index, dv.Node)], dv.Class)
+		graphDivs := map[string][]bp.Divergence{}
+		for i, divs := range b.divs[d] {
+			for _, dv := range divs {
+				k := stepKey(cardID, i, dv.Node)
+				graphDivs[k] = append(graphDivs[k], dv)
 			}
 		}
 		count := 0
@@ -697,8 +704,12 @@ func (b *graphBuilder) openItems(docs []*bp.Document) {
 					add = append(add, OpenItem{Kind: MarkUnguarded, Text: "invariant " + n.Item + ": no trace step guards it"})
 				}
 			case GraphStep:
-				for _, c := range graphDivs[n.ID] {
-					add = append(add, OpenItem{Kind: c, Text: "step " + n.Item + ": " + c})
+				for _, dv := range graphDivs[n.ID] {
+					text := "step " + n.Item + ": " + dv.Class
+					if dv.Detail != "" {
+						text += " " + dv.Detail
+					}
+					add = append(add, OpenItem{Kind: dv.Class, Text: text})
 				}
 			}
 			for _, o := range add {

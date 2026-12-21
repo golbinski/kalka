@@ -209,6 +209,27 @@ func TestTraceViewOneLane(t *testing.T) {
 	}
 }
 
+// The graph's divergences count the contract classes that need the
+// knowledge path; the reader's come after them.
+func TestTraceViewUnguardedChange(t *testing.T) {
+	w := newWorld(t)
+	alice := w.node("alice@library.example")
+	alice.write("plan.md", "# Returns\n\n## Plan\n\n```glossary\nterm loan: One copy lent to one member\n```\n\n```invariants\ninvariant I1: A loan ends once\n```\n\n```trace\n"+
+		"lane code\nstep C1: Close\n  changes loan\n  ref https://example.com/x\n"+"```\n")
+	v, err := alice.d.Document(context.Background(), "plan.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, d := range v.Traces[0].Divergences {
+		got = append(got, d.Class+":"+d.Node+":"+d.Detail)
+	}
+	want := "unguarded-change:C1:I1 (loan)|unresolved:C1:not a plugin reference"
+	if strings.Join(got, "|") != want || v.Traces[0].Graph != 1 {
+		t.Fatalf("divergences %q (graph %d), want %q", got, v.Traces[0].Graph, want)
+	}
+}
+
 type fakePlugins struct {
 	t     *testing.T
 	mu    sync.Mutex

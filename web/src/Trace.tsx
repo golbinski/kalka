@@ -2,21 +2,36 @@
 // divergences the daemon computed, and a side panel with node details.
 // Layout is computed in traceLayout.ts; nothing is saved.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { GuardsList, Linked } from './Aids'
+import { GuardsList, Linked, LinkContext, linkerOf, showItem, termFor, useLink } from './Aids'
 import { ownNodes } from './Goals'
-import type { Divergence, Doc, Entry, RefView, Trace, TraceNode, TraceProblem } from './api'
+import type { Doc, Entry, RefView, Trace, TraceNode, TraceProblem } from './api'
 import { Composer, EntryCard } from './Review'
 import { inProject, readOnly } from './readonly'
 import { clampWidth, DEFAULT_PANEL, loadWidth, saveWidth, widePreset } from './panelWidth'
 import { RefBox, RefLayer } from './refs'
-import { CARD_W, layout, type Layout } from './traceLayout'
+import { ASSUME_LINE, CARD_W, groupDivs, layout, usesContracts, type Grouped, type Layout } from './traceLayout'
+import { termDef } from './markdown'
 import { plural, traceHref } from './util'
 
 const NEUTRAL = new Set(['unresolved', 'stale'])
+// The classes that come from requires, ensures and changes. One of them,
+// partly-reached, asks and finds no fault, so it leaves its step unmarked.
+const CONTRACT = new Set(['unestablished', 'dropped', 'unguarded-change', 'partly-reached'])
+const QUESTION = 'partly-reached'
 
-// graphDivs are the divergences that make a node orange.
-function graphDivs(t: Trace, id: string): Divergence[] {
-  return t.divergences.filter((d) => d.node === id && !NEUTRAL.has(d.class))
+// graphDivs are the divergences from the block shown on a node.
+function graphDivs(t: Trace, id: string): Grouped[] {
+  return groupDivs(t.divergences.filter((d) => d.node === id && !NEUTRAL.has(d.class)))
+}
+
+// changed is what the unguarded changes of one step are about: the
+// invariants, and the terms changed, without a domain qualifier.
+function changed(d: Grouped): { invariants: string[]; terms: string[] } {
+  const all = d.merged ?? [d]
+  return {
+    invariants: [...new Set(all.map((x) => x.names?.[0] ?? ''))].filter(Boolean),
+    terms: [...new Set(all.flatMap((x) => (x.names ?? []).slice(1).map((n) => n.slice(n.indexOf('#') + 1))))],
+  }
 }
 
 // laneOf is the lane of a node, or "".
@@ -26,7 +41,7 @@ function laneAt(t: Trace, id: string): string {
 
 // badgeText is a divergence on a node, in words a reader knows (spec
 // 6.10): the class names stay in the spec and --json.
-export function badgeText(d: Divergence, t?: Trace): string {
+export function badgeText(d: Grouped, t?: Trace): string {
   const lanes = t?.lanes ?? []
   const lane = t ? laneAt(t, d.node) : ''
   const next = lanes[lanes.indexOf(lane) + 1] ?? 'the next lane'
@@ -45,6 +60,16 @@ export function badgeText(d: Divergence, t?: Trace): string {
       return 'out of order'
     case 'skipped':
       return `skips ${d.lane}`
+    case 'unestablished':
+      return `${(d.names ?? []).join(', ')} missing on some routes`
+    case 'dropped':
+      return `${d.lane} drops ${(d.names ?? []).join(', ')}`
+    case 'unguarded-change': {
+      const c = changed(d)
+      return `changes ${c.terms.join(', ')}: ${c.invariants.length === 1 ? c.invariants[0] : `${c.invariants.length} rules`} not guarded`
+    }
+    case 'partly-reached':
+      return `${(d.names ?? []).join(', ')} not reached on every route?`
     case 'stale':
       return 'link changed'
     case 'unresolved':
@@ -61,11 +86,67 @@ function refLabel(ref: string, r?: RefView): string {
   return r?.payload || ref
 }
 
-// nodeEntries are the top-level entries anchored to a node of this block.
+// nodeEntries are the top-level entries anchored to a step or a condition
+// of this block; one on a condition counts at the step that first names it.
 export function nodeEntries(doc: Doc, t: Trace, id?: string): Entry[] {
   if (!t.section) return []
-  const ids = new Set((t.nodes ?? []).map((n) => n.id))
-  return doc.entries.filter((e) => e.section === t.section && e.node && ids.has(e.node) && (!id || e.node === id) && !e.reply_to)
+  const at = new Map<string, string>((t.conditions ?? []).map((c) => [c.name, c.node]))
+  for (const n of t.nodes ?? []) at.set(n.id, n.id)
+  return doc.entries.filter((e) => e.section === t.section && e.node && at.has(e.node) && (!id || at.get(e.node) === id) && !e.reply_to)
+}
+
+/** What a picked difference lights up: its steps and its conditions. */
+export interface Highlight {
+  nodes: Set<string>
+  conditions: Set<string>
+}
+
+export function highlightOf(d: Grouped): Highlight {
+  const about = d.class === 'unestablished' || d.class === 'dropped' ? (d.names ?? []) : []
+  return { nodes: new Set([d.node, ...(d.nodes ?? [])]), conditions: new Set(about) }
+}
+
+// TermChip is a term a step changes, with its definition on hover and, in
+// the panel, on focus. On a card it is part of the button, so not focusable.
+function TermChip({ value, focusable, className, children }: { value: string; focusable?: boolean; className?: string; children: React.ReactNode }) {
+  const found = termFor(useLink(), value)
+  const cls = [className, found ? 'term' : '', found?.alias ? 'alias' : ''].filter(Boolean).join(' ')
+  return (
+    <span
+      className={cls}
+      tabIndex={found && focusable ? 0 : undefined}
+      data-term={found?.term.term}
+      data-def={found && termDef(found.term, found.alias)}
+      title={found ? undefined : `${value}: not in the glossary`}
+    >
+      {children}
+    </span>
+  )
+}
+
+// Chips are a step's needs, gives and changes on its card, one a line.
+function Chips({ t, n, lit }: { t: Trace; n: TraceNode; lit?: Set<string> }) {
+  const text = (name: string) => t.conditions?.find((c) => c.name === name)?.text
+  const cond = (word: string, name: string) => (
+    <span key={word + name} className={'tchip' + (lit?.has(name) ? ' hl' : '')} title={`${word} ${name}${text(name) ? `: ${text(name)}` : ''}`}>
+      <span className="tchip-text">
+        {word} <b>{name}</b>
+      </span>
+    </span>
+  )
+  return (
+    <span className="tchips">
+      {(n.requires ?? []).map((c) => cond('needs', c))}
+      {(n.ensures ?? []).map((c) => cond('gives', c))}
+      {(n.changes ?? []).map((v) => (
+        <TermChip key={v} value={v} className="tchip">
+          <span className="tchip-text">
+            changes <b>{v.slice(v.indexOf('#') + 1)}</b>
+          </span>
+        </TermChip>
+      ))}
+    </span>
+  )
 }
 
 function NodeCard({
@@ -74,11 +155,15 @@ function NodeCard({
   doc,
   selected,
   onSelect,
+  lit,
+  contracts,
 }: {
   t: Trace
   p: Layout['placed'] extends Map<string, infer V> ? V : never
   doc: Doc
   selected: boolean
+  lit?: Highlight
+  contracts: boolean
   onSelect?: (id: string) => void
 }) {
   const n = p.node
@@ -86,7 +171,17 @@ function NodeCard({
   const neutral = t.divergences.filter((d) => d.node === n.id && NEUTRAL.has(d.class))
   const ref = n.ref ? doc.refs[n.ref] : undefined
   const comments = nodeEntries(doc, t, n.id).length
-  const cls = ['tnode', divs.length ? 'div' : '', n.change ? 'chg-' + n.change : '', selected ? 'selected' : '', onSelect ? '' : 'static'].join(' ')
+  const cls = [
+    'tnode',
+    divs.some((d) => d.class !== QUESTION) ? 'div' : '',
+    n.change ? 'chg-' + n.change : '',
+    selected ? 'selected' : '',
+    onSelect ? '' : 'static',
+    contracts ? 'contracts' : '',
+    lit?.nodes.has(n.id) ? 'hl' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   const style = { left: p.x, top: p.y, width: CARD_W, height: p.h }
   const body = (
     <span className="tnode-in">
@@ -98,10 +193,11 @@ function NodeCard({
           {refLabel(n.ref, ref)}
         </span>
       )}
+      {contracts && <Chips t={t} n={n} lit={lit?.conditions} />}
       <span className="tbadges">
         {n.change && <span className={'tbadge chg chg-' + n.change}>{n.change}</span>}
         {divs.map((d, i) => (
-          <span key={i} className="tbadge div">
+          <span key={i} className={'tbadge ' + (d.class === QUESTION ? 'outline' : 'div')} title={contracts ? badgeText(d, t) : undefined}>
             {badgeText(d, t)}
           </span>
         ))}
@@ -135,20 +231,37 @@ export function TraceDiagram({
   scale = 1,
   selected,
   onSelect,
+  lit,
 }: {
   t: Trace
   doc: Doc
   scale?: number
   selected?: string
+  lit?: Highlight
   onSelect?: (id: string) => void
 }) {
   const l = useMemo(() => layout(t), [t])
+  const contracts = usesContracts(t)
+  const text = (name: string) => t.conditions?.find((c) => c.name === name)?.text
   return (
     <div className="tdiagram-outer" style={{ width: l.width * scale, height: l.height * scale }}>
       <div className="tdiagram" style={{ width: l.width, height: l.height, transform: `scale(${scale})` }}>
         {l.lanes.map((ln) => (
           <div key={ln.name} className="tlane" style={{ left: ln.x, width: 440, height: l.height }}>
             <div className="tlane-name">{ln.name.toUpperCase()}</div>
+            {(t.assumes ?? [])
+              .filter((a) => a.lane === ln.name)
+              .map((a) => (
+                <div key={a.lane} className="tassumes" role="group" aria-label={`The ${a.lane} lane assumes`} style={{ lineHeight: `${ASSUME_LINE}px` }}>
+                  <b>Assumes</b>
+                  {a.conditions.map((c) => (
+                    <div key={c} className="tassume" title={text(c) ? `${c}: ${text(c)}` : c}>
+                      <span className="mono">{c}</span>
+                      {text(c) && `: ${text(c)}`}
+                    </div>
+                  ))}
+                </div>
+              ))}
           </div>
         ))}
         <svg className="tedges" width={l.width} height={l.height} aria-hidden="true">
@@ -169,7 +282,7 @@ export function TraceDiagram({
             </div>
           ))}
         {[...l.placed.values()].map((p) => (
-          <NodeCard key={p.node.id} t={t} p={p} doc={doc} selected={selected === p.node.id} onSelect={onSelect} />
+          <NodeCard key={p.node.id} t={t} p={p} doc={doc} selected={selected === p.node.id} onSelect={onSelect} lit={lit} contracts={contracts} />
         ))}
       </div>
     </div>
@@ -218,11 +331,25 @@ export function TraceWarnings({ t }: { t: Trace }) {
   )
 }
 
+// TraceNotes are facts worth a look that are not mistakes.
+export function TraceNotes({ t }: { t: Trace }) {
+  const notes = t.notes ?? []
+  if (notes.length === 0) return null
+  return (
+    <div className="tnotes muted small">
+      <b>Notes</b>
+      <ProblemList items={notes} />
+    </div>
+  )
+}
+
 function counts(t: Trace, doc: Doc): string {
   const nodes = t.nodes ?? []
   const links = nodes.reduce((a, n) => a + (n.realizes?.length ?? 0), 0)
   const stale = t.divergences.filter((d) => d.class === 'stale').length
-  const parts = [plural(nodes.length, 'step'), plural(links, 'link'), plural(t.graph, 'difference')]
+  const shown = groupDivs(t.divergences.filter((d) => !NEUTRAL.has(d.class)))
+  const found = shown.some((d) => CONTRACT.has(d.class)) ? `${shown.length} to look at` : plural(t.graph, 'difference')
+  const parts = [plural(nodes.length, 'step'), plural(links, 'link'), found]
   if (stale) parts.push(plural(stale, 'changed link'))
   const c = nodeEntries(doc, t).length
   if (c) parts.push(plural(c, 'comment'))
@@ -258,6 +385,7 @@ export function TraceInline({ t, doc }: { t: Trace; doc: Doc }) {
         <TraceDiagram t={t} doc={doc} scale={scale} onSelect={(id) => (location.hash = href + '?node=' + encodeURIComponent(id))} />
       </div>
       <TraceWarnings t={t} />
+      <TraceNotes t={t} />
     </figure>
   )
 }
@@ -273,7 +401,7 @@ function nodeName(t: Trace, id: string): string {
 
 // DivCard explains one divergence in words, using the block's own lane
 // names (spec 6.10: nothing hard-coded about "business").
-function divCard(t: Trace, d: Divergence): { head: string; title: string; text: string } {
+export function divCard(t: Trace, d: Grouped, doc?: Doc): { head: string; title: string; text: string; items?: { ref: string; statement?: string }[] } {
   const n = node(t, d.node)
   const lanes = t.lanes ?? []
   const li = lanes.indexOf(n?.lane ?? '')
@@ -322,6 +450,34 @@ function divCard(t: Trace, d: Divergence): { head: string; title: string; text: 
         text: `${id} comes before ${b} in ${n?.lane}, but in ${d.lane} ${early} (for ${b}) runs before ${late} (for ${id}).`,
       }
     }
+    case 'unestablished': {
+      const c = (d.names ?? [])[0] ?? d.detail ?? ''
+      return {
+        head: `Not on every route · ${id}`,
+        title: n?.text ?? id,
+        text: `${id} needs ${withText(t, c)}. The ${n?.lane} lane provides it, but not on the way from ${names(d.nodes).join(' or ')}.`,
+      }
+    }
+    case 'dropped':
+      return {
+        head: `Not all of it is provided in ${d.lane} · ${id}`,
+        title: n?.text ?? id,
+        text: `Every link exists, but part of what the step promises is not provided below: ${names(d.nodes).join(', ')}, in ${d.lane}, give${k === 1 ? 's' : ''} no ${(d.names ?? []).map((c) => withText(t, c)).join(' and no ')}.`,
+      }
+    case 'unguarded-change': {
+      const c = changed(d)
+      const rules = c.invariants.length
+      return {
+        head: `Changes ${c.terms.join(', ')} without guarding ${rules === 1 ? 'a rule' : 'rules'} · ${id}`,
+        title: n?.text ?? id,
+        text: `${rules === 1 ? 'A rule mentions' : `${rules} rules mention`} what this step changes, and it does not list ${rules === 1 ? 'it' : 'them'} under guards.`,
+        items: c.invariants.map((ref) => ({ ref, statement: statementOf(doc, ref) })),
+      }
+    }
+    case 'partly-reached': {
+      const g = (d.names ?? []).join(', ')
+      return { head: `A question · ${id}`, title: n?.text ?? id, text: `${g} is not reached when the flow ends at ${(d.nodes ?? []).join(' or ')}. Intended?` }
+    }
     case 'stale':
       return { head: `The linked lines changed since this plan was written · ${id}`, title: n?.text ?? id, text: d.detail ?? '' }
     default:
@@ -329,11 +485,30 @@ function divCard(t: Trace, d: Divergence): { head: string; title: string; text: 
   }
 }
 
-function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: string) => void }) {
+// withText is a condition with what it says, when the block says it.
+function withText(t: Trace, name: string): string {
+  const text = t.conditions?.find((c) => c.name === name)?.text
+  return text ? `${name} (${text})` : name
+}
+
+// statementOf is an invariant's statement: from the matrix, else from a
+// glossary term's rules.
+function statementOf(doc: Doc | undefined, ref: string): string | undefined {
+  const own = doc?.invariants.find((r) => r.ref === ref)?.statement
+  if (own) return own
+  for (const term of doc?.glossary.terms ?? []) {
+    const r = term.rules?.find((x) => `${x.domain}#${x.id}` === ref)
+    if (r) return r.statement
+  }
+  return undefined
+}
+
+function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: string, d?: Grouped) => void }) {
   const lanes = t.lanes ?? []
   const first = lanes[0]
   const last = lanes[lanes.length - 1]
-  const shown = t.divergences.filter((d) => !NEUTRAL.has(d.class))
+  const shown = groupDivs(t.divergences.filter((d) => !NEUTRAL.has(d.class)))
+  const contract = shown.some((d) => CONTRACT.has(d.class))
   const links = t.divergences.filter((d) => d.class === 'stale')
   const unresolved = t.divergences.filter((d) => d.class === 'unresolved')
   // Steps expected to point at code: live steps of the last lane, except
@@ -349,25 +524,60 @@ function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: stri
       <div>
         <div className="panel-title">
           {one
-            ? `One lane: ${first}, told once`
+            ? contract
+              ? `One lane: ${first}, ${plural(shown.length, 'place')} to look at`
+              : `One lane: ${first}, told once`
             : shown.length === 0
               ? `${cap(lanes.slice(0, -1).join(', '))} and ${last} line up`
-              : `${plural(shown.length, 'place')} where ${lanes.slice(0, -1).join(', ')} and ${last} differ`}
+              : contract
+                ? `${plural(shown.length, 'place')} to look at in ${lanes.slice(0, -1).join(', ')} and ${last}`
+                : `${plural(shown.length, 'place')} where ${lanes.slice(0, -1).join(', ')} and ${last} differ`}
         </div>
         <div className="muted small">
           {one
-            ? 'With one lane there is nothing to compare, so kalka works out no differences. Add a lane below it to compare it with the code.'
-            : 'kalka worked these out from the arrows; the author did not write them. They are questions for review, not errors. Click one for the step.'}
+            ? contract
+              ? 'With one lane there is nothing to compare between lanes. kalka worked these out from the flow and what the steps say; they are questions for review, not errors. Click one for the step.'
+              : 'With one lane there is nothing to compare, so kalka works out no differences. Add a lane below it to compare it with the code.'
+            : contract
+              ? 'kalka worked these out from the arrows and what the steps say they need, give and change. They are questions for review, not errors. Click one for the step.'
+              : 'kalka worked these out from the arrows; the author did not write them. They are questions for review, not errors. Click one for the step.'}
         </div>
       </div>
       <TraceWarnings t={t} />
+      <TraceNotes t={t} />
+      {(t.assumes ?? []).map((a) => (
+        <div key={a.lane} className="tsummary-assumes">
+          <b>{cap(a.lane)} assumes</b>
+          <ul>
+            {a.conditions.map((name) => {
+              const text = t.conditions?.find((c) => c.name === name)?.text
+              return (
+                <li key={name}>
+                  <span className="mono">{name}</span>
+                  {text && (
+                    <>
+                      : <Linked text={text} />
+                    </>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
       {shown.map((d, i) => {
-        const c = divCard(t, d)
+        const c = divCard(t, d, doc)
         return (
-          <button key={i} type="button" className={'divcard' + (NEUTRAL.has(d.class) ? ' neutral' : '')} onClick={() => onSelect(d.node)}>
+          <button key={i} type="button" className={'divcard' + (d.class === QUESTION ? ' neutral' : '')} onClick={() => onSelect(d.node, d)}>
             <span className="divcard-head">{c.head}</span>
             <span className="divcard-title">{c.title}</span>
             <span className="divcard-text">{c.text}</span>
+            {c.items?.map((x) => (
+              <span key={x.ref} className="divcard-text">
+                <span className="mono">{x.ref}</span>
+                {x.statement && `: ${x.statement}`}
+              </span>
+            ))}
           </button>
         )
       })}
@@ -440,6 +650,12 @@ function cap(s: string): string {
 function NodePanel({ t, doc, id, onClose, reload }: { t: Trace; doc: Doc; id: string; onClose: () => void; reload: () => void }) {
   const n = node(t, id)
   const [replyTo, setReplyTo] = useState<Entry | null>(null)
+  // The condition of this step a new comment is on, "" for the step.
+  const [about, setAbout] = useState('')
+  useEffect(() => {
+    setAbout('')
+    setReplyTo(null)
+  }, [id])
   const [saves, setSaves] = useState(0)
   const byId = useMemo(() => new Map(doc.entries.map((e) => [e.id, e])), [doc])
   const replies = useMemo(() => {
@@ -449,10 +665,54 @@ function NodePanel({ t, doc, id, onClose, reload }: { t: Trace; doc: Doc; id: st
   }, [doc])
   if (!n) return null
   const lanes = t.lanes ?? []
-  const divs = t.divergences.filter((d) => d.node === id)
+  const divs = groupDivs(t.divergences.filter((d) => d.node === id))
   const realizedBy = (t.nodes ?? []).filter((m) => m.realizes?.includes(id))
   const notes = nodeEntries(doc, t, id)
-  const anchor = t.section ? `${t.section}#${id}` : ''
+  // A reply stays on what its comment is on.
+  const anchor = t.section ? `${t.section}#${replyTo?.node ?? (about || id)}` : ''
+  const comment = anchor && !readOnly(doc)
+  const conditions = (label: string, list?: string[]) =>
+    list?.length ? (
+      <div className="mt2">
+        <b>{label}:</b>
+        <ul className="plain tconds">
+          {list.map((name) => {
+            const c = t.conditions?.find((x) => x.name === name)
+            const elsewhere = c && c.node !== id ? doc.entries.filter((e) => e.section === t.section && e.node === name && !e.reply_to).length : 0
+            return (
+              <li key={name}>
+                <span className="mono">{name}</span>
+                {c?.text && (
+                  <>
+                    : <Linked text={c.text} />
+                  </>
+                )}
+                {elsewhere > 0 && (
+                  <span className="muted small">
+                    {' '}
+                    · {plural(elsewhere, 'comment')} at {c!.node}
+                  </span>
+                )}
+                {comment && (
+                  <button
+                    type="button"
+                    className="link small"
+                    aria-label={`Comment on condition ${name}`}
+                    aria-pressed={about === name}
+                    onClick={() => {
+                      setReplyTo(null)
+                      setAbout(name)
+                    }}
+                  >
+                    + Comment
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    ) : null
   const li = lanes.indexOf(n.lane)
   return (
     <>
@@ -461,7 +721,7 @@ function NodePanel({ t, doc, id, onClose, reload }: { t: Trace; doc: Doc; id: st
           {id} · {n.lane}
         </span>
         {divs.map((d, i) => (
-          <span key={i} className={'tbadge ' + (NEUTRAL.has(d.class) ? 'outline' : 'div')} title={d.detail}>
+          <span key={i} className={'tbadge ' + (NEUTRAL.has(d.class) || d.class === QUESTION ? 'outline' : 'div')} title={d.detail}>
             {badgeText(d, t)}
           </span>
         ))}
@@ -501,6 +761,21 @@ function NodePanel({ t, doc, id, onClose, reload }: { t: Trace; doc: Doc; id: st
           </div>
         )}
       </div>
+      {conditions('Needs', n.requires)}
+      {conditions('Gives', n.ensures)}
+      {(n.changes ?? []).length > 0 && (
+        <div className="mt2">
+          <b>Changes:</b>{' '}
+          {n.changes!.map((v, i) => (
+            <span key={v}>
+              {i > 0 && ', '}
+              <TermChip value={v} focusable>
+                {v.slice(v.indexOf('#') + 1)}
+              </TermChip>
+            </span>
+          ))}
+        </div>
+      )}
       <GuardsList doc={doc} guards={n.guards} />
       {(n.goals ?? []).length > 0 && (
         <div className="mt2">
@@ -529,9 +804,13 @@ function NodePanel({ t, doc, id, onClose, reload }: { t: Trace; doc: Doc; id: st
           doc={doc}
           draft={{ anchor, re: replyTo?.id }}
           lockAnchor
-          onCancel={() => setReplyTo(null)}
+          onCancel={() => {
+            setReplyTo(null)
+            setAbout('')
+          }}
           onSaved={() => {
             setReplyTo(null)
+            setAbout('')
             setSaves((n) => n + 1)
             reload()
           }}
@@ -603,7 +882,15 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
   const [scale, setScale] = useState(1)
   const [selected, setSelected] = useState<string | undefined>(nodeId)
   const area = useRef<HTMLDivElement>(null)
-  useEffect(() => setSelected(nodeId), [nodeId, index])
+  // The difference picked in the summary, lit up in the diagram.
+  const [picked, setPicked] = useState<Grouped>()
+  const lit = useMemo(() => picked && highlightOf(picked), [picked])
+  const select = (id?: string, d?: Grouped) => {
+    setSelected(id)
+    setPicked(d)
+  }
+  useEffect(() => select(nodeId), [nodeId, index])
+  const link = useMemo(() => linkerOf(doc), [doc])
   const [pw, setPw] = useState(() => clampWidth(loadWidth(), window.innerWidth))
   const sized = (w: number) => {
     const c = clampWidth(w, window.innerWidth)
@@ -638,7 +925,18 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
     setScale(ZOOMS[j])
   }
   const n = doc.traces.length
+  // A linked reference goes to its item; one of this block opens here,
+  // though the address already names it.
+  const followItem = (e: React.MouseEvent | React.KeyboardEvent) => {
+    if ('key' in e && e.key !== 'Enter') return
+    const ref = (e.target as HTMLElement).closest('[data-item]')?.getAttribute('data-item')
+    if (!ref) return
+    const step = node(t, ref)?.id ?? t.conditions?.find((c) => c.name === ref)?.node
+    if (step) select(step)
+    else showItem(ref, link)
+  }
   return (
+    <LinkContext.Provider value={link}>
     <div className="trace-page" style={{ '--trace-panel-w': `${pw}px` } as React.CSSProperties}>
       <h1 className="sr-only">Trace of “{doc.title}”</h1>
       <div className="trace-main">
@@ -676,7 +974,7 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
               <code>{t.source}</code>
             </pre>
           ) : (
-            <TraceDiagram t={t} doc={doc} scale={scale} selected={selected} onSelect={(id) => setSelected(id === selected ? undefined : id)} />
+            <TraceDiagram t={t} doc={doc} scale={scale} selected={selected} lit={lit} onSelect={(id) => select(id === selected ? undefined : id)} />
           )}
         </div>
         {t.nodes && mode === 'diagram' && (
@@ -717,7 +1015,7 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
         )}
       </div>
       {t.nodes && (
-        <div className="trace-side">
+        <div className="trace-side" onClick={followItem} onKeyDown={followItem}>
           <Splitter width={pw} onSize={sized} />
           <RefLayer doc={doc} className="trace-panel">
             <div className="panel-bar">
@@ -726,13 +1024,14 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
               </button>
             </div>
             {selected && node(t, selected) ? (
-              <NodePanel t={t} doc={doc} id={selected} onClose={() => setSelected(undefined)} reload={reload} />
+              <NodePanel t={t} doc={doc} id={selected} onClose={() => select(undefined)} reload={reload} />
             ) : (
-              <Summary t={t} doc={doc} onSelect={setSelected} />
+              <Summary t={t} doc={doc} onSelect={select} />
             )}
           </RefLayer>
         </div>
       )}
     </div>
+    </LinkContext.Provider>
   )
 }

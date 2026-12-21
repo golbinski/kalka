@@ -4,7 +4,7 @@ This is the full definition of the trace block that `specification.md` section 6
 
 ## 1. Purpose and scope
 
-A trace block describes one process at one or more levels of abstraction (for example business steps and the code that carries them out) and links the levels. kalka computes from it where the levels stop lining up, so that a reviewer can check each claim quickly. A trace of one lane tells the process once: it has nothing to compare and no divergences, and its steps may still realize goals and guard invariants.
+A trace block describes one process at one or more levels of abstraction (for example business steps and the code that carries them out) and links the levels. kalka computes from it where the levels stop lining up, so that a reviewer can check each claim quickly. A trace of one lane tells the process once: it has nothing to compare, so none of the classes that compare lanes (5.2), and its steps may still realize goals, guard invariants and name conditions.
 
 - Traces are written by agents and read by people. kalka renders them and never edits them.
 - A trace block is part of a blueprint's Markdown body. It is owned by the document owner and replicated with the file.
@@ -20,6 +20,8 @@ Words used throughout:
 | lane | One level of abstraction. Lanes are ordered, most abstract first. |
 | step, node | One step in one lane. "Node" is used where the graph is meant. |
 | flow | The `next` and `back` edges between nodes of one lane. |
+| condition | A named fact that a step needs (`requires`) or makes true (`ensures`). |
+| start, end, route | A node with no incoming `next` edge; one with no outgoing `next` edge; a path of `next` edges. |
 | realization link | A `realizes` entry: a node implements a node in a more abstract lane. |
 | live node | A node whose `change` is not `removed`. |
 | above, below | Lane A is above lane B when A is opened earlier in the block (A is more abstract). |
@@ -41,6 +43,7 @@ lane-name  = text ;                                       (* at most 40 characte
 id         = letter , { letter | digit | "-" | "_" } ;    (* at most 32 characters *)
 edge       = id , [ ": " , label ] ;                       (* next and back *)
 inv-ref    = id | "parent#" , id | domain , "#" , id ;   (* guards *)
+cond       = id , [ ": " , text ] ;                        (* requires and ensures *)
 change     = "new" | "modified" | "removed" ;
 ```
 
@@ -57,6 +60,9 @@ A `lane` line in column 0 opens a lane; the steps under it, until the next `lane
 | `why` | attribute | one | text | Why the step exists or differs from the lanes above. |
 | `change` | attribute | one | `change` | What the plan does to this step. Absent means unchanged. |
 | `guards` | attribute | any | `inv-ref` | An invariant the step keeps true. |
+| `requires` | attribute | any | `cond` | A condition that must hold before the step runs. |
+| `ensures` | attribute | any | `cond` | A condition that holds once the step is done. |
+| `changes` | attribute | any | a glossary term | Something the step modifies. |
 
 A branch is several `next` lines, each with a label after `: ` saying when the edge is taken:
 
@@ -107,15 +113,34 @@ Edges cannot be marked. An edge is taken to exist after the plan when both its e
 
 **`realizes` a goal.** A step of the first lane may name a goal with `realizes`: a goal of the same document by its id, or one of a plan node above as `parent#<id>`. It says the goal is reached at that step, and it claims the goal (main specification 6.18). A name that is no such goal is P008; from a step of a lower lane, a goal is T013, since a lower lane realizes the lane above it. A goal named this way takes no part in divergences; it closes the chain from a goal through the steps to the code.
 
-**Identity.** A node id names the node for comments: a review-log entry is anchored to `§<slug>#<id>`, where `<slug>` is the slug of the nearest heading above the block. Step ids share the document's one set of names with goals, invariants, terms and the steps of other blocks (S018, language.md section 6). An id is a name: a comment stays with it, and section 9 says how to keep names stable.
+**Conditions.** `requires` and `ensures` name *conditions*: short facts, local to the block, that connect one step to the next. A condition's text says what holds. It is written once, after `: `, on any line that names the condition; every other line gives the name alone. If two lines give a text, the first in block order counts and the second is ignored (T025). A condition with no text anywhere is allowed (note T027). A condition may be named in any lane, and the same name in two lanes is the same fact, said at each lane's level: that is how a lane is checked against the one above it (section 5.5). kalka never reads the text; two conditions are the same only when they have the same name.
+
+Invariants are the properties that *always* hold: every step keeps them, and a step that changes what they talk about guards them. Goals are the properties that hold *eventually*: some step reaches them. Conditions are the local facts between steps that connect the two.
+
+**Flow of conditions.** Conditions flow along the `next` edges of one lane; `back` edges take no part, as in ≺. For every node S of a lane, in an order consistent with ≺ (`next` has no cycles, so one pass is enough):
+
+```text
+IN[S]  = {}                                      S has no incoming next edge
+       = intersection of OUT[P], P --next--> S   otherwise
+OUT[S] = IN[S] + ensures(S)                      S is live
+       = IN[S]                                   S is removed
+```
+
+So a condition is in IN[S] exactly when every route from a start to S passes, before S, a live step that ensures it. A step's own `ensures` never meets its own `requires` (T028). Once established on a route, a condition stays established: there is no way to say that a step undoes one (section 6.4).
+
+**Assumptions.** assumed(L) is the set of conditions that some live step of lane L requires and no live step of L ensures: what the lane takes from outside. An assumption is not a divergence. It is shown with the trace, per lane, under "Assumes", and in `kalka context`.
+
+**`changes`.** Names a term of the glossary on the document's knowledge path, by the term, a form or an alias (language.md, 7.4), qualified as `<domain>#<term>` where two domains define the word. A value that names no term is warning T026. `changes` says which things a step modifies; `change` says what the plan does to the step.
+
+**Identity.** A node id or a condition's name names the item for comments: a review-log entry is anchored to `§<slug>#<id>`, where `<slug>` is the slug of the nearest heading above the block. Step ids and conditions share the document's one set of names with goals, invariants, terms and the steps and conditions of other blocks (S018, language.md section 6). An id is a name: a comment stays with it, and section 9 says how to keep names stable.
 
 ## 4. Validation
 
 A validator returns **errors** and **warnings**, each with an identifier, a line in the file, and the node id where one applies.
 
 - A block with one or more errors is not a trace: kalka shows its source as code with the errors beside it, and computes no divergences. The rule for making something an error is that the graph cannot be built without guessing, or that the divergences could not be computed as defined.
-- A block with only warnings is a trace: it is drawn, its divergences are computed, and the warnings are shown with it.
-- Neither errors nor warnings ever block a sync, a release, or any other operation. `kalka check` reports both as diagnostics (main specification 6.17): an error makes it exit 1, a warning 2.
+- A block with only warnings is a trace: it is drawn, its divergences are computed, and the warnings are shown with it. **Notes** are listed apart: facts worth a look, not mistakes.
+- None of them ever blocks a sync, a release, or any other operation. `kalka check` reports both as diagnostics (main specification 6.17): an error makes it exit 1, a warning 2, a note 0.
 
 Validation runs in the stages below. A stage runs only if the stages before it found no error; within a stage, all errors are collected.
 
@@ -150,18 +175,28 @@ The shared lexical warnings (S012 a word after the kind, S013 an unknown keyword
 | T004 | The steps of a lane fall into two or more groups that no `next` or `back` edge joins. Usually a forgotten `next`. |
 | T007 | More than 20 steps. |
 | T010 | Two ids differ only in letter case. |
-| T011 | A step's text longer than 100 characters, `why` longer than 300, or a label longer than 40. |
+| T011 | A step's or a condition's text longer than 100 characters, `why` longer than 300, or a label longer than 40. |
 | T012 | A live step outside the first lane realizes no live step and has no `why`. |
-| T014 | An id is named twice by one keyword of a step, or the same id under both `next` and `back`. Duplicates count once. |
+| T014 | An id, condition or term is named twice by one keyword of a step, or the same id under both `next` and `back`. Duplicates count once. |
 | T019 | A step has several `next` edges and only some have a label. |
 | T021 | A step realizes M directly and also through another step it realizes. The direct link is redundant. |
 | T022 | `ref` is not of the form `scheme:payload`. |
+| T025 | A condition is given a text twice. The second is ignored. |
+| T028 | A step both requires and ensures one condition. Usually a typo; if the step keeps it true, `why` says so. |
 
-Warnings about the block's place in the document, raised by the document validator, not the block validator:
+Warnings that need the rest of the document, raised by the document validator, not the block validator:
 
 | Id | Condition |
 |---|---|
 | T023 | The block has no heading above it, so its steps cannot be commented on. |
+| T026 | A `changes` value names no term of the glossary on the knowledge path. Not run when a document on that path is not here. |
+
+Notes:
+
+| Id | Condition |
+|---|---|
+| T024 | A `back` edge has no label. |
+| T027 | A condition has no text anywhere in the block. |
 
 ### 4.3 Messages
 
@@ -183,6 +218,8 @@ Divergences are computed from a valid block. An author cannot declare or suppres
 | `node` | The node the divergence is reported on. |
 | `nodes` | The other nodes involved, in the order the class defines. |
 | `lane` | For classes that compare two lanes, the other lane. |
+| `names` | For the contract classes (5.5), what the record is about: conditions, a goal, or an invariant and the terms changed. |
+| `detail` | The same in words, or a reader-dependent class's reason. |
 
 ### 5.1 Definitions used
 
@@ -223,7 +260,7 @@ Condition 2 means realizers that interleave (A1 ≺ B1 ≺ A2) are not reordered
 
 ### 5.3 Reader-dependent classes
 
-These depend on the reader's plugins and may differ between two people looking at the same file. They are listed after the graph classes.
+These depend on the reader's plugins and may differ between two people looking at the same file. They are listed last, after the classes of 5.2 and 5.5.
 
 **unresolved.** A live node whose `change` is not `new`, and either (a) it is in the last lane of a trace with two or more lanes and has no `ref`, or (b) it has a `ref`, in any lane, that no plugin resolves or that fails to resolve. Record: `node`, with the reason as detail.
 
@@ -261,6 +298,42 @@ for m in live, K strictly between lane(m) and the last lane:
 
 With at most 40 nodes every step is small; no optimisation is needed.
 
+The contract classes, after these, for a trace that uses `requires`, `ensures` or `changes`:
+
+```text
+for s in every lane, in flow order:
+    IN[s]  = {} if s is a start, else intersection of OUT[p] for p --next--> s
+    OUT[s] = IN[s] + ensures(s) if s in live, else IN[s]
+assumed[L] = requires of live nodes of L - ensures of live nodes of L
+
+for s in live, c in requires(s), c not in IN[s], c not in assumed[lane(s)]:
+    N = starts with a route to s that passes no live node ensuring c before s
+                                                                 unestablished(s, N, c)
+for m in live, L below lane(m), R = real(m, L) not empty:
+    miss = ensures(m) - union of ensures(r) for r in R
+    if miss not empty:                                           dropped(m, R, L, miss)
+for s in live, i in the invariants s could name in guards, i not in guards(s):
+    T = terms in changes(s) that the statement of i mentions
+    if T not empty:                                              unguarded-change(s, i, T)
+for g named in realizes by a live node of the first lane:
+    E = ends of routes from a start to an end that pass no live node realizing g
+    if E not empty:                                              partly-reached(first such node, E, g)
+```
+
+### 5.5 Contract classes
+
+These say whether what a step promises is carried through the flow and down to the code. They are computed only for a trace in which some step uses `requires`, `ensures` or `changes`; any other trace has none, so adding the keywords to the language changed no existing trace. They come after the classes of 5.2 and before those of 5.3. Three of them depend only on the block. **unguarded-change** also reads the glossary and the invariants of the knowledge path, at the versions pinned: every reader who holds those documents computes the same list, and one who does not has no such record and a diagnostic saying what is missing (R001, D001, P001 or P002).
+
+**unestablished.** A live step S requires a condition C that is neither in IN[S] nor assumed by its lane: the lane does establish C somewhere, but not on every route to S. One record per (S, C): `node` = S, `nodes` = the starts from which some route reaches S without passing, before S, a live step that ensures C, in block order, `names` = [C].
+
+**dropped.** A live node M and a lane L below it with real(M, L) not empty, where some condition M ensures is ensured by no node of real(M, L). One record per (M, L): `node` = M, `nodes` = real(M, L), `lane` = L, `names` = the missing conditions in the order M names them. Every link is there, and part of what M promises is not provided. Several realizers may each provide part. Only direct realizers count: with three lanes, code is checked against service and service against business, which chains. A link that skips a lane is a direct link too, so it is checked by the same rule, beside the record **skipped** gives.
+
+**unguarded-change.** A live step S that `changes` a term which the statement of an invariant I mentions, by its name or a form, and that does not name I in `guards`. I is any invariant `guards` could name: the document's own, `parent#<id>`, and `<domain>#<id>` on its domain path. An item of a `for` block counts with the text the plan gives it, in place of the text the node has, and an invariant the plan or a plan node above `retires` does not count. One record per (S, I): `node` = S, `names` = [I, then the terms]. For one S, the document's own invariants come first, then those of the plan nodes above, nearest first, then those of the domain nodes, root first.
+
+**partly-reached.** A goal G that live steps of the first lane name in `realizes`, and a route of that lane, from a start to an end, that passes none of them. Routes through removed nodes count; a removed node reaches nothing. One record per G: `node` = the first such step in block order, `nodes` = the ends of the routes that miss G, in block order, `names` = [G]. It is a question for the reviewer, not a fault: a branch such as "nobody is waiting" may rightly not reach G.
+
+**Order of the list.** By class in the order above; then by the block position of `node`; then by the position of `lane`; then in the order the step names the conditions or goals.
+
 ## 6. Extension and versioning
 
 ### 6.1 Unknown keywords
@@ -280,7 +353,7 @@ These keywords are reserved for later versions and must not be given another mea
 | `split`, `join` | attribute | Telling parallel flow from a choice. |
 | `detail` | attribute | A link to a block that expands this step. |
 | `data` | attribute | What a step passes to the next. |
-| `partial` | attribute | Saying a realization link covers part of its target. |
+| `partial` | attribute | Saying a realization link covers part of its target. Conditions already say which part, in a way kalka can check (5.5): write what the target promises under its `ensures`, and what each realizer provides under its own. |
 | `group` | attribute | Grouping steps inside a lane. |
 
 ### 6.3 Versions
@@ -290,6 +363,11 @@ These keywords are reserved for later versions and must not be given another mea
 - A later kalka may add warnings. It may not add errors that reject blocks valid under this document, nor change the definitions of section 5.2, without raising the format.
 - Tools that read divergence lists must accept class names they do not know.
 - Validity and divergences are computed on each reader's machine and stored nowhere, so two peers on different kalka versions may see different warnings for the same block. This is the same situation as unresolved and stale.
+
+### 6.4 Left out of conditions
+
+- **Undoing a condition.** Real flows undo facts: a hold expires. A keyword for it would make a condition's state depend on the last step that touched it. Without it the analysis only ever adds, so a new `ensures` can remove an *unestablished* record and never cause one on another step, and a reader can follow it by eye. A process that undoes a fact names the new fact: `ensures hold-expired`.
+- **Conditions shared between blocks,** or named by goals and invariants. A block is self-contained (section 7). This is a candidate for the language's next format.
 
 ## 7. Limits
 
@@ -303,8 +381,10 @@ These keywords are reserved for later versions and must not be given another mea
 | Step text length, advised | 100 characters | T011 |
 | `why` length, advised | 300 characters | T011 |
 | Label length, advised | 40 characters | T011 |
+| Condition name length | 32 characters | S016 |
+| Condition text length, advised | 100 characters | T011 |
 
-A block is self-contained: no construct names a step of another block. A process too large for one block is split under several headings, one block each (section 9).
+A block is self-contained: no construct names a step or a condition of another block. A process too large for one block is split under several headings, one block each (section 9).
 
 ## 8. Examples
 
@@ -546,6 +626,55 @@ Divergences:
 
 `C4` and `C6` are removed, so they are not reported, and `C3` precedes `C5` through `C4`. `C3` is new, so it is not unresolved although it has no `ref`.
 
+### 8.7 Conditions
+
+When a copy comes back, the business promises two things: the loan is closed, and the member at the head of the queue knows a copy waits for them. The code tells the queue head only on one arm of its branch.
+
+```trace
+lane business
+
+step B1: A member returns a copy
+  ensures returned: the loan is closed
+  ensures shelved: the desk knows where the copy goes
+  next B2: someone waits for the title
+  next B3: nobody waits
+step B2: The queue head is told the copy waits for them
+  requires returned
+  requires queued: the title has an open reservation
+  ensures notified: the queue head knows the copy waits
+  realizes G1
+step B3: The copy goes back on the shelf
+  requires returned
+
+lane code
+
+step C1: Record the return
+  realizes B1
+  ensures returned
+  next C2: queue not empty
+  next C3: queue empty
+step C2: Send the hold email
+  realizes B2
+  requires returned
+  ensures notified
+  next C4
+step C3: Mark the copy available
+  realizes B3
+  next C4
+step C4: Show the desk who was told
+  requires notified
+  why the desk answers when the member calls
+```
+
+Divergences:
+
+- `implementation-only:C4`
+- `unestablished:C4[C1]` (*notified* holds only on the arm through `C2`)
+- `dropped:B1[C1]@code` (no code step says where the copy goes: *shelved*)
+- `partly-reached:B2[B3]` (`G1` is not reached when nobody waits; here, rightly)
+
+The business lane assumes *queued*: no step of it establishes that the title has a reservation. With `changes loan` on `C1`, and an invariant "A copy is on at most one loan at a time" on the document's knowledge path, `C1` would also be an unguarded-change until it `guards` that invariant.
+
 ## 9. How to write a good trace (for agents)
 
 The same guidance is in `BLUEPRINT-REFERENCE.md`, the guide agents are given.
@@ -580,7 +709,7 @@ step C2: Email the first open reservation
 
 - Fence the block as `trace`.
 - A `lane <name>` line opens each lane, most abstract first; the steps of a lane follow it, in the order things happen.
-- `step <id>: <text>` is one step; its attributes are indented below it: `next`, `back`, `realizes`, `ref`, `guards`, `why`, `change`. Do not invent other keywords; one of your own must start with `x-`.
+- `step <id>: <text>` is one step; its attributes are indented below it: `next`, `back`, `realizes`, `ref`, `guards`, `requires`, `ensures`, `changes`, `why`, `change`. Do not invent other keywords; one of your own must start with `x-`.
 
 **Content**
 
@@ -600,6 +729,8 @@ step C2: Email the first open reservation
 - `realizes` names steps in lanes above. In three lanes, link each step to the lane directly above where you can; do not also link it to the top lane.
 - A step of the top lane that reaches a goal of the document names it with `realizes`: `realizes AC1`, or `realizes parent#G1` for a goal of the plan above.
 - A step that keeps an invariant true names it with `guards`: the document's own by id, the parent plan node's as `parent#<id>`, a domain's as `<domain>#<id>`. Put it on the step where the property is enforced, in the lowest lane that shows it.
+- When one step relies on what another did, name the fact: `ensures returned: the loan is closed` on the step that makes it true, `requires returned` on each step that needs it. Write the text once. Give a step of a lower lane the same names for what it provides of the step it realizes, so a promise nobody keeps shows as *dropped*. Leave out facts nobody relies on.
+- A step that modifies something the glossary names says so: `changes loan`. kalka then lists the invariants that mention it and that the step does not guard. Guard each one the step must keep; the rest are for the reviewer.
 - When the trace describes a plan, mark what the plan does: `change new`, `change modified` or `change removed`. Leave unchanged steps unmarked. Keep removed steps in the flow where they are today.
 - Aim for 20 steps or fewer in a block; 40 is the limit. For a larger process, put an overview block under one heading and one block per phase under its own heading, and repeat the last step of a phase as the first step of the next.
 

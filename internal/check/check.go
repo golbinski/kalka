@@ -60,6 +60,9 @@ type Result struct {
 	Context DomainContext
 	// Glossary is what the document's terms are linked against.
 	Glossary Glossary
+	// Divergences are the trace blocks' graph divergences, by trace index
+	// (see Divergences).
+	Divergences [][]bp.Divergence
 }
 
 // Document runs every rule on doc.
@@ -78,6 +81,9 @@ func Document(doc *bp.Document, o Options) Result {
 	ps = append(ps, qualifyProblems(doc, r.Context, r.Glossary)...)
 	ps = append(ps, invariantProblems(doc, r.Context, o.Domains)...)
 	ps = append(ps, planProblems(doc, o.Docs)...)
+	k := contractsIn(doc, r.Context, r.Glossary, o.Docs)
+	r.Divergences = k.divs
+	ps = append(ps, k.problems...)
 	if o.Plugins != nil {
 		ps = append(ps, refProblems(doc, o)...)
 	}

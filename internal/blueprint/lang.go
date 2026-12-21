@@ -25,6 +25,7 @@ const (
 	kwLabel               // a reference with an optional ": label"
 	kwTerm                // the name of a term, which may hold spaces
 	kwEnum                // one of a fixed set of words
+	kwCond                // a condition: an id with an optional ": text"
 )
 
 // keyword is one row of the keyword table.
@@ -131,6 +132,9 @@ var (
 			{name: "realizes", typ: kwRef, many: true},
 			{name: "ref", typ: kwRef},
 			{name: "guards", typ: kwRef, many: true},
+			{name: "requires", typ: kwCond, many: true},
+			{name: "ensures", typ: kwCond, many: true},
+			{name: "changes", typ: kwTerm, many: true},
 			{name: "why", typ: kwText},
 			{name: "change", typ: kwEnum, values: []string{ChangeNew, ChangeModified, ChangeRemoved}},
 		}},
@@ -141,7 +145,7 @@ var (
 type langAttr struct {
 	Keyword string
 	Value   string // the reference, or the text
-	Label   string // after ": " in a labelled reference
+	Label   string // after ": " in a labelled reference or a condition
 	Line    int
 }
 
@@ -543,9 +547,31 @@ func (p *langParser) attrLine(it *langItem, k *keyword, line int, rest string) {
 			return
 		}
 		a.Value, a.Label = ref, label
+	case kwCond:
+		name, text, hasText := strings.Cut(rest, ": ")
+		name, text = strings.TrimSpace(name), strings.TrimSpace(text)
+		if !hasText && strings.HasSuffix(name, ":") {
+			name, hasText = strings.TrimSuffix(name, ":"), true
+		}
+		switch {
+		case strings.Contains(name, " ") || name == "":
+			p.fail("S009", it.Name, line, "%s names one condition with no spaces, followed by \": \" and what holds where it is first named: %s returned: the loan is closed", k.name, k.name)
+			return
+		case utf8.RuneCountInString(name) > maxNodeID || !langIDRe.MatchString(name):
+			p.fail("S016", it.Name, line, "%s names a condition by an id, not %q: an id starts with a letter, uses only letters, digits, - and _, and has at most %d characters", k.name, name, maxNodeID)
+			return
+		case hasText && text == "":
+			p.fail("S007", it.Name, line, "the text after %s %s is empty; say what holds or drop the colon", k.name, name)
+			return
+		}
+		a.Value, a.Label = name, text
 	case kwEnum:
 		if !slices.Contains(k.values, rest) {
-			p.fail("S015", it.Name, line, "%s is %s, not %q", k.name, orList(k.values), rest)
+			hint := ""
+			if k.name == "change" {
+				hint = "; a glossary term the step changes goes under changes"
+			}
+			p.fail("S015", it.Name, line, "%s is %s, not %q%s", k.name, orList(k.values), rest, hint)
 			return
 		}
 	}

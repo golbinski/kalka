@@ -41,6 +41,10 @@ term lane: One level of a trace: business, then system, then code
 term step: One item of a lane, which may realize a step above it, guard an invariant and point at code
   form steps
 
+term condition: A named fact in a trace that one step ensures and another requires, compared by name only
+  form conditions
+  see step
+
 term reference: A name of an item, bare in its own document or qualified with parent# or a domain
   form references
 
@@ -83,7 +87,7 @@ term severity: How much a diagnostic asks of you: blocking, error, warning, unch
 invariant prose-is-not-coverage: Only the attributes of typed blocks claim, guard or realize; a reference in prose only links
   why a sentence cannot be checked, and a claim nobody can check is not one
 
-invariant one-name: A name means one thing in a document: goals, invariants, steps and terms share one set of names
+invariant one-name: A name means one thing in a document: goals, invariants, steps, conditions and terms share one set of names
 
 invariant computed-states: Claimed, unclaimed and every other state of an item are computed from what is written, never written down
   why a written state goes stale the day after it is written

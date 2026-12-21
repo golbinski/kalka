@@ -34,6 +34,7 @@ func TestSamples(t *testing.T) {
 		"lending/online-renewals.md":                          {"I004"},
 		"lending/hold-notices.md":                             {"G006", "G006"},
 		"lending/overdue-reminders.md":                        nil,
+		"lending/drop-box-returns.md":                         nil,
 		"library/team-lending-library-domain.md":              nil,
 		"library/team-lending-library.reservations-domain.md": nil,
 		"library/holds-on-return.md":                          {"P010"},

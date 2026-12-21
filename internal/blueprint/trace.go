@@ -45,8 +45,16 @@ const (
 	DivScattered          = "scattered"
 	DivReordered          = "reordered"
 	DivSkipped            = "skipped"
-	DivUnresolved         = "unresolved"
-	DivStale              = "stale"
+	// The contract classes (docs/trace.md 5.5), computed only for a trace
+	// that uses requires, ensures or changes. DivUnguardedChange needs the
+	// document's knowledge path, so the check package adds it.
+	DivUnestablished   = "unestablished"
+	DivDropped         = "dropped"
+	DivUnguardedChange = "unguarded-change"
+	DivPartlyReached   = "partly-reached"
+
+	DivUnresolved = "unresolved"
+	DivStale      = "stale"
 )
 
 // Trace is one trace block of the body. A block with errors has no nodes;
@@ -61,12 +69,19 @@ type Trace struct {
 	Section string `json:"section,omitempty"`
 	Title   string `json:"title,omitempty"`
 	// Nested is set for a block inside a list or block quote.
-	Nested      bool         `json:"nested,omitempty"`
-	Source      string       `json:"source"`
-	Lanes       []string     `json:"lanes,omitempty"`
-	Nodes       []TraceNode  `json:"nodes,omitempty"`
-	Errors      []TraceError `json:"errors,omitempty"`
-	Warnings    []TraceError `json:"warnings,omitempty"`
+	Nested   bool         `json:"nested,omitempty"`
+	Source   string       `json:"source"`
+	Lanes    []string     `json:"lanes,omitempty"`
+	Nodes    []TraceNode  `json:"nodes,omitempty"`
+	Errors   []TraceError `json:"errors,omitempty"`
+	Warnings []TraceError `json:"warnings,omitempty"`
+	// Notes are facts worth a look that are not mistakes (T024, T027).
+	Notes []TraceError `json:"notes,omitempty"`
+	// Conditions are the names the steps' requires and ensures use, in the
+	// order the block first names them; Assumes, per lane, those the lane
+	// needs and never establishes itself (docs/trace.md 3).
+	Conditions  []Condition  `json:"conditions,omitempty"`
+	Assumes     []Assumption `json:"assumes,omitempty"`
 	Divergences []Divergence `json:"divergences,omitempty"`
 }
 
@@ -88,6 +103,11 @@ type TraceNode struct {
 	// a goal of the document by id, or parent#<id> for one of a plan node
 	// above. The plan rules resolve them.
 	Goals []string `json:"goals,omitempty"`
+	// Requires and Ensures name the conditions that hold before the step
+	// runs and once it is done; Changes the glossary terms it modifies.
+	Requires []string `json:"requires,omitempty"`
+	Ensures  []string `json:"ensures,omitempty"`
+	Changes  []string `json:"changes,omitempty"`
 	// Line is the file line where the node starts.
 	Line int `json:"line"`
 }
@@ -120,8 +140,13 @@ type Divergence struct {
 	Node  string   `json:"node"`
 	Nodes []string `json:"nodes,omitempty"`
 	Lane  string   `json:"lane,omitempty"`
-	// Detail is set by the daemon for Unresolved and Stale.
+	// Detail says more in words: the reason for Unresolved and Stale, and
+	// for the contract classes what Names holds.
 	Detail string `json:"detail,omitempty"`
+	// Names are what a contract class is about: the conditions of
+	// unestablished and dropped, the goal of partly-reached, and for
+	// unguarded-change the invariant, then the terms changed.
+	Names []string `json:"names,omitempty"`
 }
 
 // Valid reports whether the block passed validation.
@@ -153,14 +178,14 @@ func (d *Document) HasNode(slug, id string) bool {
 }
 
 // HasAnchor reports whether an entry anchor (without §) names something
-// in the body: a heading, and for slug#id a trace node or an invariant
-// under it.
+// in the body: a heading, and for slug#id a trace node, a condition, an
+// invariant or a goal under it.
 func (d *Document) HasAnchor(anchor string) bool {
 	slug, id, hasID := strings.Cut(anchor, "#")
 	if !d.HasSection(slug) {
 		return false
 	}
-	return !hasID || d.HasNode(slug, id) || d.HasInvariant(slug, id) || d.HasGoal(slug, id)
+	return !hasID || d.HasNode(slug, id) || d.HasCondition(slug, id) || d.HasInvariant(slug, id) || d.HasGoal(slug, id)
 }
 
 // fence is a typed block's fence (trace, glossary, invariants, goals),
@@ -239,13 +264,13 @@ func (d *Document) buildTraces(fences []fence) {
 			t.Warnings = append(t.Warnings, TraceError{Code: "T023", Line: f.line, Message: "the block has no heading above it, so its steps cannot be commented on; put it under a heading"})
 		}
 		if t.Valid() {
-			t.Divergences = divergences(&t)
+			t.Divergences = append(divergences(&t), contractDivergences(&t)...)
 		}
 		d.traces = append(d.traces, t)
 	}
 	for _, t := range d.traces {
 		where := t.where()
-		for _, e := range append(append([]TraceError(nil), t.Errors...), t.Warnings...) {
+		for _, e := range slices.Concat(t.Errors, t.Warnings, t.Notes) {
 			d.problems = append(d.problems, e.problem(where, "step "))
 		}
 	}
@@ -331,6 +356,7 @@ func parseTrace(src string, fenceLine int, info, raw string) Trace {
 				}
 				n.Guards = append(n.Guards, g)
 			}
+			p.contracts(&n, it)
 			p.stepWarnings(&n, it)
 			raws = append(raws, n)
 		}
@@ -437,6 +463,9 @@ func parseTrace(src string, fenceLine int, info, raw string) Trace {
 		return t
 	}
 	p.graphWarnings()
+	p.conditionNotes()
+	t.Conditions = p.conds
+	t.Assumes = assumptions(&t)
 	return t
 }
 
@@ -444,6 +473,7 @@ func parseTrace(src string, fenceLine int, info, raw string) Trace {
 type traceParser struct {
 	t        *Trace
 	laneLine []int // file lines of the lane headers
+	conds    []Condition
 }
 
 func (p *traceParser) fail(code, node string, line int, format string, a ...any) {
@@ -452,6 +482,10 @@ func (p *traceParser) fail(code, node string, line int, format string, a ...any)
 
 func (p *traceParser) warn(code, node string, line int, format string, a ...any) {
 	p.t.Warnings = append(p.t.Warnings, TraceError{Code: code, Node: node, Line: line, Message: fmt.Sprintf(format, a...)})
+}
+
+func (p *traceParser) note(code, node string, line int, format string, a ...any) {
+	p.t.Notes = append(p.t.Notes, TraceError{Code: code, Node: node, Line: line, Message: fmt.Sprintf(format, a...)})
 }
 
 // edge adds a next or back edge; one named twice counts once (T014).
@@ -477,7 +511,7 @@ func (p *traceParser) ids(it langItem, kw string) []string {
 }
 
 // stepWarnings are the warnings that need only one step (T014, T011,
-// T022, T019).
+// T022, T019), and the note on an unlabelled back (T024).
 func (p *traceParser) stepWarnings(n *TraceNode, it langItem) {
 	for _, e := range n.Next {
 		if slices.ContainsFunc(n.Back, func(b TraceEdge) bool { return b.To == e.To }) {
@@ -501,7 +535,15 @@ func (p *traceParser) stepWarnings(n *TraceNode, it langItem) {
 	if labelled := countLabels(n.Next); len(n.Next) > 1 && labelled > 0 && labelled < len(n.Next) {
 		p.warn("T019", n.ID, n.Line, "only some of the next edges have a label; say when each one is taken")
 	}
-	_ = it
+	for _, e := range n.Back {
+		if e.Label == "" {
+			line := n.Line
+			if l, ok := it.lines("back")[e.To]; ok {
+				line = l
+			}
+			p.note("T024", n.ID, line, "back %s has no label; say when the flow stops returning, e.g. back %s: up to 3 times", e.To, e.To)
+		}
+	}
 }
 
 // nearest is the known keyword within two edits of k, if any.

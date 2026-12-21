@@ -177,7 +177,7 @@ var all = []Rule{
 		Why:     "An empty block says nothing; remove it or fill it.",
 		Wrong:   "```goals\n```", Right: "```goals\ngoal G1: The queue head learns that a copy is waiting\n```"},
 	{ID: "S018", Severity: Error, Title: "Name used twice",
-		Meaning: "Two items of the document have one name: goals, invariants, trace steps and terms share one set of names, so a reference names one thing. A term clashes with an id regardless of case. Two steps of one trace block are T009.",
+		Meaning: "Two items of the document have one name: goals, invariants, trace steps, conditions and terms share one set of names, so a reference names one thing. A term clashes with an id regardless of case. Two steps of one trace block are T009.",
 		Why:     "Every reference, `G1`, `parent#G1` or `library#L2`, resolves to one item, and comments are anchored to it.",
 		Wrong:   "goal G1: Members renew online\ninvariant G1: A renewal keeps the due date", Right: "goal G1: Members renew online\ninvariant N1: A renewal keeps the due date"},
 
@@ -228,6 +228,16 @@ var all = []Rule{
 		Why: "Plugins resolve references by scheme.", Wrong: "  ref src/loans/return.py", Right: "  ref gh:src/loans/return.py#L18-L52"},
 	{ID: "T023", Severity: Warning, Title: "Trace without a heading", Meaning: "The block has no heading above it, so its steps cannot be commented on.",
 		Why: "Step anchors are §<heading slug>#<id>.", Wrong: "(a trace before the first heading)", Right: "## Trace\n```trace"},
+	{ID: "T024", Severity: Note, Title: "Unlabelled back", Meaning: "A `back` edge has no label.",
+		Why: "An unlabelled retry is one nobody said will stop.", Wrong: "step C2: Send the hold email\n  back C2", Right: "step C2: Send the hold email\n  back C2: mail server busy, up to 3 times"},
+	{ID: "T025", Severity: Warning, Title: "Condition declared twice", Meaning: "A condition of `requires` or `ensures` is given a text a second time in the block; the second text is ignored.",
+		Why: "A condition is one fact; two texts would make it two.", Wrong: "  ensures returned: the loan is closed\n…\n  requires returned: the copy is back", Right: "  ensures returned: the loan is closed\n…\n  requires returned"},
+	{ID: "T026", Severity: Warning, Title: "changes names no term", Meaning: "A `changes` value matches no term, form or alias of the glossary on the document's knowledge path. Not run when a document on that path is not here.",
+		Why: "The step is checked against the invariants that mention the term; a word nobody defined is checked against nothing.", Wrong: "  changes loan record", Right: "  changes loan"},
+	{ID: "T027", Severity: Note, Title: "Condition without text", Meaning: "A condition is named in `requires` or `ensures` and no line of the block says what it means.",
+		Why: "kalka compares the name; a reader needs the sentence.", Wrong: "  ensures returned", Right: "  ensures returned: the loan is closed"},
+	{ID: "T028", Severity: Warning, Title: "Condition required and ensured", Meaning: "A step names one condition under both `requires` and `ensures`.",
+		Why: "Usually a typo: a step's own `ensures` never meets its `requires`. If the step keeps the condition true, say so in `why`.", Wrong: "  requires returned\n  ensures returned", Right: "  requires returned"},
 
 	// G: glossary blocks and term use.
 	{ID: "G001", Severity: Error, Title: "A word names two glossary entries",

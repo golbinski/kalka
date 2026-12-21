@@ -4,7 +4,7 @@
 // blueprints.
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { api, type Affected, type Doc, type Entry, type GoalNode, type InvariantRow, type Term } from './api'
-import { Matcher } from './glossary'
+import { Matcher, phraseKey } from './glossary'
 import { itemDef, linkPlain, termCounts, type ItemRef, type Linker } from './markdown'
 import { atHref, plural, traceHref } from './util'
 
@@ -17,7 +17,8 @@ export function useLink(): Linker | undefined {
 
 /** linkerOf links the glossary the daemon resolved, and every item a
  * reference may name: the invariants of the matrix, the goals of the
- * plan view (own, and those above as parent#), and the trace steps. Each
+ * plan view (own, and those above as parent#), and the trace steps and
+ * conditions. Each
  * hovers with its text, origin and state, and a click goes to it. */
 export function linkerOf(doc: Doc): Linker {
   const items = new Map<string, ItemRef>()
@@ -47,8 +48,32 @@ export function linkerOf(doc: Doc): Linker {
       items.set(s.id, { kind: 'step', text: s.text, origin: `trace ${t.index + 1}${t.title ? ` (${t.title})` : ''}, lane ${s.lane}`, href: traceHref(doc.rel, t.index) + '?node=' + encodeURIComponent(s.id) })
     }
   }
+  // After every step, so that a condition never takes a step's name.
+  for (const t of doc.traces) {
+    for (const c of t.conditions ?? []) {
+      if (items.has(c.name)) continue
+      items.set(c.name, { kind: 'condition', text: c.text ?? 'no text yet', origin: `trace ${t.index + 1}, condition`, href: traceHref(doc.rel, t.index) + '?node=' + encodeURIComponent(c.node) })
+    }
+  }
   const terms = doc.glossary.state === 'held' && doc.glossary.terms.length > 0 ? new Matcher(doc.glossary.terms) : undefined
   return { terms, items }
+}
+
+/** termFor is the glossary term a step's changes value names; a value may
+ * say its domain first, as library.reservations#hold. */
+export function termFor(link: Linker | undefined, value: string): { term: Term; alias: boolean; word: string } | undefined {
+  const cut = value.indexOf('#')
+  const domain = value.slice(0, Math.max(cut, 0))
+  const word = value.slice(cut + 1)
+  const key = phraseKey(word)
+  const all = link?.terms?.terms ?? []
+  for (const pool of domain ? [all.filter((t) => t.domain === domain), all] : [all]) {
+    const term = pool.find((t) => [t.term, ...(t.forms ?? [])].some((p) => phraseKey(p) === key))
+    if (term) return { term, alias: false, word }
+    const other = pool.find((t) => (t.aliases ?? []).some((p) => phraseKey(p) === key))
+    if (other) return { term: other, alias: true, word }
+  }
+  return undefined
 }
 
 /** showItem goes to a referenced item: its page, or its card here. */
@@ -173,7 +198,10 @@ export function TermsPanel({ doc }: { doc: Doc }) {
   const counts = useMemo(() => {
     if (!link?.terms) return new Map<number, number>()
     const texts = doc.sections.map((s) => s.markdown)
-    for (const t of doc.traces) for (const n of t.nodes ?? []) texts.push(n.text)
+    for (const t of doc.traces) {
+      for (const n of t.nodes ?? []) texts.push(n.text, ...(n.changes ?? []).map((v) => v.slice(v.indexOf('#') + 1)))
+      for (const c of t.conditions ?? []) if (c.text) texts.push(c.text)
+    }
     for (const r of doc.invariants) if (!r.domain && r.statement) texts.push(r.statement)
     return termCounts(texts, link.terms)
   }, [doc, link])

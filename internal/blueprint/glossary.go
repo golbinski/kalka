@@ -359,8 +359,8 @@ type TermUse struct {
 	// Qualifier is the domain written right before the word,
 	// library.reservations in library.reservations#hold, or "".
 	Qualifier string `json:"qualifier,omitempty"`
-	// Where: body, trace (a step's text), invariant (a statement) or goal
-	// (a goal's text).
+	// Where: body, trace (a step's text, what it changes, or a condition's
+	// text), invariant (a statement) or goal (a goal's text).
 	Where     string `json:"where"`
 	Node      string `json:"node,omitempty"`
 	Line      int    `json:"line"`
@@ -379,8 +379,8 @@ func qualifier(s string, at int) string {
 	return ""
 }
 
-// TermUses finds the terms in the document's prose, trace step texts,
-// invariant statements and goals, in that order.
+// TermUses finds the terms in the document's prose, trace steps (their
+// texts, the terms they change and their conditions' texts), invariant statements and goals, in that order.
 func (d *Document) TermUses(m *Matcher) []TermUse {
 	var out []TermUse
 	for i := range d.runs {
@@ -399,6 +399,12 @@ func (d *Document) TermUses(m *Matcher) []TermUse {
 	for _, t := range d.traces {
 		for _, n := range t.Nodes {
 			add("trace", n.ID, n.Text, n.Line)
+			for _, v := range n.Changes {
+				add("trace", n.ID, v, n.Line)
+			}
+		}
+		for _, c := range t.Conditions {
+			add("trace", c.Node, c.Text, c.Line)
 		}
 	}
 	for _, inv := range d.invariants {

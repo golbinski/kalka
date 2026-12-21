@@ -78,6 +78,7 @@ kalka invariants --domain samples/blueprints/lending/loans-domain.md samples/blu
 | `lending/online-renewals.md` | An opted-in plan on `lending/loans@v1`, released and approved: a `for loans` block proposing N1 to the domain, which `kalka check --verbose` reports as adopted (`A009`: "N1: adopted as loans#I7 in v2; reference it instead"); a trace whose steps `guards` two domain invariants and its own; and one gap on purpose: N2 is guarded by no step (`I004`). One divergence: B1 is unrealized. |
 | `lending/overdue-reminders.md` | A clean opted-in plan: a three-lane trace (business, service, store) of a planned change with `change new` and `removed`, a `back` loop and the divergences merged, expanded and skipped; own invariants; a critical section and operations. |
 | `lending/hold-notices.md` | A short plan that uses two aliases, "reservation" and "patron": a `G006` warning for each, with the term to write instead. |
+| `lending/drop-box-returns.md` | A plan whose trace says what each step needs, makes true and changes (`requires`, `ensures`, `changes`): each lane's flow is checked, and each contract divergence shows once: *told* is not established on every route to S4, *sorted* is dropped below B1, S2 changes `notice` and does not guard I6, and G1 is partly reached. The business lane assumes *waiting*. |
 
 ## library
 
@@ -145,7 +146,7 @@ Everything appears in *Blueprints · Personal* within a second. Then:
 5. Create `packaging`, publish `packaging-release-domain.md` first, then
    `windows-installer.md` and `windows-app-icon.md`, and copy or move
    documents between the two teams.
-6. Create `lending`, publish `loans-domain.md` and then the three plans;
+6. Create `lending`, publish `loans-domain.md` and then the four plans;
    open `online-renewals.md` and `hold-notices.md` to see the warnings and
    the invariants panel.
 7. Create `team-lending`, publish the two domain documents of `library/`

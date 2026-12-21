@@ -197,7 +197,7 @@ step C2: Send the hold email
 
 - Fence the block as `trace`.
 - A `lane <name>` line opens each lane, most abstract first; the steps of a lane follow it, in the order things happen. One lane is enough when there is one level to show.
-- `step <name>: <text>` is one step; its attributes are indented below it: `next`, `back`, `realizes`, `ref`, `guards`, `why`, `change`. Do not invent other keywords; one of your own must start with `x-`.
+- `step <name>: <text>` is one step; its attributes are indented below it: `next`, `back`, `realizes`, `ref`, `guards`, `requires`, `ensures`, `changes`, `why`, `change`. Do not invent other keywords; one of your own must start with `x-`.
 
 **Content**
 
@@ -217,6 +217,8 @@ step C2: Send the hold email
 - `realizes` names steps in lanes above. In three lanes, link each step to the lane directly above where you can; do not also link it to the top lane.
 - A step of the top lane that reaches a goal names it with `realizes`.
 - A step that keeps an invariant true names it with `guards`: the document's own by name, a plan node's above as `parent#<name>`, a domain's as `<domain>#<name>`. Put it on the step where the property is enforced, in the lowest lane that shows it.
+- When a step relies on what an earlier one did, name the fact: `ensures returned: the loan is closed` on the step that makes it true, `requires returned` on the one that needs it. Write the text once. Use the same name in a lower lane for the step that provides it. kalka then lists a fact not established on every route (*unestablished*) and a promise no lower step keeps (*dropped*). Leave out facts nobody relies on.
+- A step that modifies something the glossary names says so, `changes loan`. kalka lists the invariants that mention it and that the step does not guard (*unguarded-change*): add `guards` for each one the step must keep.
 - When the trace describes a plan, mark what the plan does: `change new`, `change modified` or `change removed`. Leave unchanged steps unmarked. Keep removed steps in the flow where they are today.
 - Aim for 20 steps or fewer in a block; 40 is the limit. For a larger process, put an overview block under one heading and one block per phase under its own heading, and repeat the last step of a phase as the first step of the next.
 
@@ -227,7 +229,7 @@ Reviewers' comments are attached to step names. When you change an existing trac
 - read the existing block first and keep the name of every step that is still the same step, even if its text changes or it moves;
 - give a new step a name not used in the document; do not renumber the others to make room;
 - do not give a deleted step's name to a different step: a comment on the old one would read as a comment on the new;
-- use a different prefix per lane and per block (`B1…`, `C1…`): steps share the document's one set of names.
+- use a different prefix per lane and per block (`B1…`, `C1…`): steps and conditions share the document's one set of names.
 
 **Check**
 
@@ -371,7 +373,7 @@ The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or e
 | `S015` | error | **Value not one of the allowed words.** A trace step's `change` is not `new`, `modified` or `removed`. |
 | `S016` | error | **Not an id.** The name of an invariant, goal or step is not an id: a letter, then letters, digits, `-` and `_`, at most 32 characters. An invariant in a `for` block may instead be named by the domain item it changes, `library.loans#L3`. |
 | `S017` | error | **Empty block.** A typed block has no items. |
-| `S018` | error | **Name used twice.** Two items of the document have one name: goals, invariants, trace steps and terms share one set of names, so a reference names one thing. A term clashes with an id regardless of case. Two steps of one trace block are T009. |
+| `S018` | error | **Name used twice.** Two items of the document have one name: goals, invariants, trace steps, conditions and terms share one set of names, so a reference names one thing. A term clashes with an id regardless of case. Two steps of one trace block are T009. |
 
 #### Trace blocks (T)
 
@@ -400,6 +402,11 @@ The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or e
 | `T021` | warning | **Redundant realizes.** A step realizes a step directly and also through another step it realizes. |
 | `T022` | warning | **ref is not scheme:payload.** `ref` is not of the form `scheme:payload`. |
 | `T023` | warning | **Trace without a heading.** The block has no heading above it, so its steps cannot be commented on. |
+| `T024` | note | **Unlabelled back.** A `back` edge has no label. |
+| `T025` | warning | **Condition declared twice.** A condition of `requires` or `ensures` is given a text a second time in the block; the second text is ignored. |
+| `T026` | warning | **changes names no term.** A `changes` value matches no term, form or alias of the glossary on the document's knowledge path. Not run when a document on that path is not here. |
+| `T027` | note | **Condition without text.** A condition is named in `requires` or `ensures` and no line of the block says what it means. |
+| `T028` | warning | **Condition required and ensured.** A step names one condition under both `requires` and `ensures`. |
 
 #### Glossary (G)
 

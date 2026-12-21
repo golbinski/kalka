@@ -198,14 +198,20 @@ type TraceView struct {
 }
 
 // refViews resolves the blueprint's references and builds the trace views.
-// done runs when background resolution has more to show.
-func (d *Node) refViews(doc *bp.Document, done func()) ([]TraceView, map[string]RefView) {
+// graph are the graph divergences by trace index (check.Result), nil when
+// only the reader's are wanted. done runs when background resolution has
+// more to show.
+func (d *Node) refViews(doc *bp.Document, graph [][]bp.Divergence, done func()) ([]TraceView, map[string]RefView) {
 	refs := d.refs.lookup(doc, doc.References(), done)
 	traces := doc.Traces()
 	out := make([]TraceView, 0, len(traces))
-	for _, t := range traces {
-		tv := TraceView{Trace: t, Graph: len(t.Divergences)}
-		tv.Divergences = append([]bp.Divergence(nil), t.Divergences...)
+	for i, t := range traces {
+		divs := t.Divergences
+		if graph != nil {
+			divs = graph[i]
+		}
+		tv := TraceView{Trace: t, Graph: len(divs)}
+		tv.Divergences = append([]bp.Divergence(nil), divs...)
 		if t.Valid() {
 			last := t.Lanes[len(t.Lanes)-1]
 			for _, n := range t.Nodes {

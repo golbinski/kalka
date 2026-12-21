@@ -236,7 +236,7 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 		v.Scope, v.Role, v.Self, v.Mismatch = ScopeProject, RoleReader, "", ""
 	}
 	rel := v.Rel
-	v.Traces, v.Refs = d.refViews(doc, func() { d.bus.Publish(BusEvent{Type: "refs", Data: map[string]string{"path": rel}}) })
+	v.Traces, v.Refs = d.refViews(doc, res.Divergences, func() { d.bus.Publish(BusEvent{Type: "refs", Data: map[string]string{"path": rel}}) })
 	v.LogLead = strings.TrimSpace(bp.Normalize(strings.Join(doc.Lead(), "")))
 
 	v.Kind, v.Keys = doc.Kind(), doc.Frontmatter().KalkaKeys()

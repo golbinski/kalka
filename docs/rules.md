@@ -70,7 +70,7 @@ The letter is the part of the document a rule is about; the severity says what t
 | `S015` | error | **Value not one of the allowed words.** A trace step's `change` is not `new`, `modified` or `removed`. |
 | `S016` | error | **Not an id.** The name of an invariant, goal or step is not an id: a letter, then letters, digits, `-` and `_`, at most 32 characters. An invariant in a `for` block may instead be named by the domain item it changes, `library.loans#L3`. |
 | `S017` | error | **Empty block.** A typed block has no items. |
-| `S018` | error | **Name used twice.** Two items of the document have one name: goals, invariants, trace steps and terms share one set of names, so a reference names one thing. A term clashes with an id regardless of case. Two steps of one trace block are T009. |
+| `S018` | error | **Name used twice.** Two items of the document have one name: goals, invariants, trace steps, conditions and terms share one set of names, so a reference names one thing. A term clashes with an id regardless of case. Two steps of one trace block are T009. |
 
 ## Trace blocks (T)
 
@@ -99,6 +99,11 @@ The letter is the part of the document a rule is about; the severity says what t
 | `T021` | warning | **Redundant realizes.** A step realizes a step directly and also through another step it realizes. |
 | `T022` | warning | **ref is not scheme:payload.** `ref` is not of the form `scheme:payload`. |
 | `T023` | warning | **Trace without a heading.** The block has no heading above it, so its steps cannot be commented on. |
+| `T024` | note | **Unlabelled back.** A `back` edge has no label. |
+| `T025` | warning | **Condition declared twice.** A condition of `requires` or `ensures` is given a text a second time in the block; the second text is ignored. |
+| `T026` | warning | **changes names no term.** A `changes` value matches no term, form or alias of the glossary on the document's knowledge path. Not run when a document on that path is not here. |
+| `T027` | note | **Condition without text.** A condition is named in `requires` or `ensures` and no line of the block says what it means. |
+| `T028` | warning | **Condition required and ensured.** A step names one condition under both `requires` and `ensures`. |
 
 ## Glossary (G)
 

@@ -11,6 +11,7 @@ import { STATUS_LABEL } from './groups'
 import { StateBadge } from './Goals'
 import { CARD_W, emptyExpansion, goalsLeadingTo, layoutGraph, type CardBox, type Expansion, type ItemBox } from './graphLayout'
 import { badgeText } from './Trace'
+import { groupDivs } from './traceLayout'
 import { atHref, docHref, graphHref, localTime, plural, traceHref } from './util'
 
 const STORE = 'kalka.graph.'
@@ -65,7 +66,7 @@ export function markerWords(g: Graph, n: GraphNode): string[] {
     if (m.startsWith('divergence:')) continue
     out.push(MARKER_WORDS[m] ?? m)
   }
-  for (const d of n.divergences ?? []) out.push(badgeText(d, stepTrace(g, n)))
+  for (const d of groupDivs(n.divergences ?? [])) out.push(badgeText(d, stepTrace(g, n)))
   return out
 }
 
@@ -73,7 +74,7 @@ export function markerWords(g: Graph, n: GraphNode): string[] {
 export function openText(g: Graph, o: OpenItem): string {
   const n = g.nodes.find((x) => x.id === o.node)
   if (n?.kind === 'step') {
-    const d = (n.divergences ?? []).find((x) => x.class === o.kind)
+    const d = groupDivs(n.divergences ?? []).find((x) => x.class === o.kind)
     if (d) return `step ${n.item}: ${badgeText(d, stepTrace(g, n))}`
   }
   return o.text

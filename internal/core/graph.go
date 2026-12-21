@@ -85,7 +85,7 @@ func (d *Node) graphWhere(doc *bp.Document) check.Where {
 // trace index: what the reader's plugins say.
 func (d *Node) readerDivergences(doc *bp.Document) map[int][]bp.Divergence {
 	out := map[int][]bp.Divergence{}
-	tvs, _ := d.refViews(doc, func() {})
+	tvs, _ := d.refViews(doc, nil, func() {})
 	for _, tv := range tvs {
 		if tv.Graph < len(tv.Divergences) {
 			out[tv.Index] = tv.Divergences[tv.Graph:]

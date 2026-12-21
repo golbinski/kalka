@@ -93,7 +93,7 @@ export interface Linker {
 /** ItemRef is what a reference to an item shows on hover, and where a
  * click goes: href, or the item's card on the page. */
 export interface ItemRef {
-  kind: 'goal' | 'invariant' | 'step'
+  kind: 'goal' | 'invariant' | 'step' | 'condition'
   text: string
   origin: string
   state?: string
@@ -120,10 +120,14 @@ type TokenCtor = new (type: string, tag: string, nesting: -1 | 0 | 1) => Token
 const esc = (s: string) => md.utils.escapeHtml(s)
 const wordCh = /[\p{L}\p{Nd}\p{M}#_-]/u
 
+// A condition named like an ordinary word (returned) is not linked in
+// running text: every use of the word would become a link.
+const plainWord = /^\p{L}+$/u
+
 // itemMatches finds the item refs in s as whole words.
-function itemMatches(s: string, refs: Map<string, unknown>): { start: number; end: number; ref: string }[] {
-  if (refs.size === 0) return []
-  const keys = [...refs.keys()].sort((a, b) => b.length - a.length)
+function itemMatches(s: string, refs: Map<string, ItemRef>): { start: number; end: number; ref: string }[] {
+  const keys = [...refs.keys()].filter((k) => refs.get(k)!.kind !== 'condition' || !plainWord.test(k)).sort((a, b) => b.length - a.length)
+  if (keys.length === 0) return []
   const re = new RegExp(keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g')
   const out: { start: number; end: number; ref: string }[] = []
   for (const m of s.matchAll(re)) {

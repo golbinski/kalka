@@ -166,7 +166,8 @@ function badges(e: Entry, version: number): Badge[] {
     out.push({
       label: 'section removed',
       warn: true,
-      why: e.node ? `The plan has no trace step ${e.node} under that heading any more.` : 'The section it was written on is no longer in the plan.',
+      // What is gone cannot say whether it was a step or a condition.
+      why: e.node ? `Nothing named ${e.node} is under that heading any more.` : 'The section it was written on is no longer in the plan.',
     })
   if (e.outdated && !e.orphaned)
     out.push({
@@ -271,6 +272,7 @@ export function EntryCard({
   const kids = replies.get(e.id) ?? []
   const [unfolded, setUnfolded] = useState(false)
   const [why, setWhy] = useState('')
+  const named = useLink()?.items?.get(e.node ?? '')?.kind ?? 'step'
   if (e.kind === 'release') return <VersionLine e={e} />
   if (e.kind === 'exported' && e.exported) return <ExportLine e={e} />
   if (e.kind === 'approved' && e.approved) return <ApprovalLine e={e} />
@@ -296,8 +298,9 @@ export function EntryCard({
           {shortName(e.author)}
         </span>
         {e.node && (
-          <span className="mono small muted" title={`on trace step ${e.node}`}>
-            #{e.node}
+          <span className="mono small muted" title={`on ${named === 'step' ? 'trace step' : named} ${e.node}`}>
+            {named === 'condition' && !e.orphaned ? 'on condition ' : '#'}
+            {e.node}
           </span>
         )}
         <time dateTime={e.timestamp} title={e.timestamp}>
@@ -355,6 +358,12 @@ export function EntryCard({
   )
 }
 
+// anchorKind is what the part after # in an anchor names.
+function anchorKind(doc: Doc, anchor: string): 'invariant' | 'condition' | 'step' {
+  if (doc.invariants.some((r) => !r.domain && `${r.section}#${r.id}` === anchor)) return 'invariant'
+  return doc.traces.some((t) => (t.conditions ?? []).some((c) => `${t.section}#${c.name}` === anchor)) ? 'condition' : 'step'
+}
+
 export function Composer({
   doc,
   draft,
@@ -410,13 +419,13 @@ export function Composer({
           <option value="deviation">Deviation</option>
         </select>
         {lockAnchor ? (
-          <span className="small muted anchor-fixed">on step {anchor.split('#')[1] ?? anchor}</span>
+          <span className="small muted anchor-fixed">on {anchorKind(doc, anchor)} {anchor.split('#')[1] ?? anchor}</span>
         ) : (
           <select value={anchor} onChange={(e) => setAnchor(e.target.value)} aria-label="Section">
             <option value="">The whole blueprint</option>
             {anchor.includes('#') && (
               <option value={anchor}>
-                {doc.invariants.some((r) => !r.domain && `${r.section}#${r.id}` === anchor) ? 'invariant' : 'step'} {anchor.split('#')[1]}
+                {anchorKind(doc, anchor)} {anchor.split('#')[1]}
               </option>
             )}
             {doc.headings.map((h) => (
@@ -563,7 +572,7 @@ export function Review({
     reload()
   }
 
-  // A section's composer also takes comments on its trace steps and invariants.
+  // A section's composer also takes comments on its trace steps, conditions and invariants.
   const composerFor = (anchor: string) =>
     draft && (draft.anchor === anchor || (anchor !== '' && draft.anchor.startsWith(anchor + '#'))) ? <Composer doc={doc} draft={draft} onCancel={() => setDraft(null)} onSaved={saved} /> : null
 

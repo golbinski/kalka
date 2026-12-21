@@ -155,6 +155,9 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 					if d.Lane != "" {
 						fmt.Fprintf(stdout, " in %s", d.Lane)
 					}
+					if d.Detail != "" {
+						fmt.Fprintf(stdout, ": %s", d.Detail)
+					}
 					fmt.Fprintln(stdout)
 				}
 			}
@@ -250,10 +253,11 @@ func checkPath(path string, opt check.Options) checkFile {
 		cf.Diagnostics = append(cf.Diagnostics, bp.NewProblem("B001", 0, msg))
 		return cf
 	}
-	cf.Diagnostics = check.Document(doc, opt).Problems
-	for _, t := range doc.Traces() {
+	res := check.Document(doc, opt)
+	cf.Diagnostics = res.Problems
+	for i, t := range doc.Traces() {
 		ti := traceInfo{Index: t.Index, Line: t.Line, Section: t.Section, Title: t.Title, Valid: t.Valid(),
-			Lanes: t.Lanes, Nodes: len(t.Nodes), Divergences: t.Divergences}
+			Lanes: t.Lanes, Nodes: len(t.Nodes), Divergences: res.Divergences[i]}
 		if ti.Divergences == nil {
 			ti.Divergences = []bp.Divergence{}
 		}

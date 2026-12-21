@@ -367,6 +367,11 @@ export interface TraceNode {
   guards?: string[]
   /** Goals of the document a step of the first lane realizes (spec 6.18). */
   goals?: string[]
+  /** Conditions that must hold before the step runs, and that hold once it is done. */
+  requires?: string[]
+  ensures?: string[]
+  /** Glossary words the step modifies, possibly qualified: library.reservations#hold. */
+  changes?: string[]
   line: number
 }
 
@@ -447,6 +452,10 @@ export type DivClass =
   | 'skipped'
   | 'unresolved'
   | 'stale'
+  | 'unestablished'
+  | 'dropped'
+  | 'unguarded-change'
+  | 'partly-reached'
 
 export interface Divergence {
   class: DivClass
@@ -454,6 +463,22 @@ export interface Divergence {
   nodes?: string[]
   lane?: string
   detail?: string
+  /** What a contract class is about: conditions, the goal, or the invariant then the terms changed. */
+  names?: string[]
+}
+
+/** A fact a trace block's steps name in requires and ensures; node is the first step that names it. */
+export interface Condition {
+  name: string
+  text?: string
+  node: string
+  line: number
+}
+
+/** What one lane takes from outside: conditions it needs and never establishes. */
+export interface Assumption {
+  lane: string
+  conditions: string[]
 }
 
 // TraceProblem is a validation error or warning (T001…).
@@ -475,6 +500,10 @@ export interface Trace {
   nodes?: TraceNode[]
   errors?: TraceProblem[]
   warnings?: TraceProblem[]
+  /** Facts worth a look that are not mistakes (T024, T027). */
+  notes?: TraceProblem[]
+  conditions?: Condition[]
+  assumes?: Assumption[]
   divergences: Divergence[]
   // graph is how many of divergences come from the graph alone.
   graph: number

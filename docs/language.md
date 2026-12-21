@@ -67,7 +67,7 @@ text      = any characters, not empty ;
 | | `term <term>: <definition>` | item | `form*`, `alias*`, `see*` |
 | | `retires <term>` | declaration, in a `for` block | none |
 | `trace` | `lane <name>` | section | none |
-| | `step <id>: <text>` | item | `next*`, `back*`, `realizes*`, `ref`, `guards*`, `why`, `change` |
+| | `step <id>: <text>` | item | `next*`, `back*`, `realizes*`, `ref`, `guards*`, `requires*`, `ensures*`, `changes*`, `why`, `change` |
 
 | Attribute | Value | Meaning |
 |---|---|---|
@@ -79,6 +79,9 @@ text      = any characters, not empty ;
 | `next`, `back` | ref, optional label | A following step, or a step the flow returns to. |
 | `ref` | ref | `scheme:payload`, resolved by a plugin. |
 | `guards` | ref | An invariant the step keeps true. |
+| `requires` | condition | A condition that must hold before the step runs: `<id>`, with `: <text>` where it is first named. |
+| `ensures` | condition | A condition that holds once the step is done, in the same form. |
+| `changes` | text | A glossary term the step modifies. |
 | `change` | `new`, `modified`, `removed` | What the plan does to the step. |
 
 ## 5. References
@@ -98,7 +101,7 @@ Every reference behaves the same wherever it is written, in a block or in prose:
 
 An id starts with a letter and uses letters, digits, `-` and `_`, at most 32 characters (S016).
 
-**One set of names.** Goals, invariants, trace steps and terms share one set of names in a document, so a reference names one thing: the same name twice is S018, a term clashing with an id regardless of case (terms match regardless of case), and two steps of one trace block are T009. Names of other documents are reached by qualified references (section 5) and never clash.
+**One set of names.** Goals, invariants, trace steps, conditions and terms share one set of names in a document, so a reference names one thing: the same name twice is S018, a term clashing with an id regardless of case (terms match regardless of case), and two steps of one trace block are T009. Names of other documents are reached by qualified references (section 5) and never clash.
 
 **Names, not numbers.** kalka gives no meaning to `G1` or `N1` and keeps no numbering: an id is a name like a term's. Reviewers' comments are anchored to `§<heading slug>#<id>`, so a comment stays with the name. A later release that gives the name another meaning marks the comment as written on an earlier version (B011), and a reference into a domain resolves at the version it pins, so a name the domain later reuses is read as a change of that item. When a newer version of a pinned domain changes or retires an item the plan uses, the checker lists each with the text before and after (R002).
 
@@ -200,6 +203,10 @@ step C2: Send the hold email
   realizes B2
   ref gh:src/holds/notify.py#L9-L40
 ```
+
+A step may also say what it needs and gives. `requires` and `ensures` name *conditions*, local facts of the block such as `ensures returned: the loan is closed`; `changes` names a glossary term the step modifies. kalka compares the names and walks the flow: it lists a condition not established on every route, a promise no lower step provides, an invariant that mentions a changed term and is not guarded, and a goal some route misses (`trace.md`, 5.5). It never reads a condition's text.
+
+An invariant always holds; a goal holds eventually, once a step reaches it; a condition holds locally, between the step that makes it true and the steps that need it.
 
 ## 8. Lexical rules
 

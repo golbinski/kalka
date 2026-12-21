@@ -201,3 +201,27 @@ func TestCheckIssueRules(t *testing.T) {
 		}
 	}
 }
+
+// A step that changes a term and skips the invariant about it is listed
+// with the other divergences, never as a diagnostic.
+func TestCheckUnguardedChange(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "plan.md")
+	body := "# Returns\n\n## Plan\n\n```glossary\nterm loan: One copy lent to one member\n```\n\n" +
+		"```invariants\ninvariant I1: A loan ends once\n```\n\n" +
+		"```trace\nlane code\nstep C1: Close\n  changes loan\n  next C2\nstep C2: Log\n  guards I1\n```\n"
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errs := runCLI("check", "--verbose", path)
+	if code != checkClean || !strings.Contains(out, "divergence: trace 1: unguarded-change C1: I1 (loan)\n") {
+		t.Fatalf("%d %s%s", code, out, errs)
+	}
+	_, out, _ = runCLI("check", "--json", path)
+	var res checkOutput
+	if err := json.Unmarshal([]byte(out), &res); err != nil {
+		t.Fatal(err)
+	}
+	if d := res.Files[0].Traces[0].Divergences; len(d) != 1 || d[0].Class != "unguarded-change" || strings.Join(d[0].Names, " ") != "I1 loan" {
+		t.Fatalf("%+v", d)
+	}
+}

@@ -1,0 +1,287 @@
+package check
+
+// The contract checks that need the knowledge path (docs/trace.md 5.5):
+// a step that changes a term and does not guard an invariant mentioning it
+// (unguarded-change), and a changes value that names no term (T026). The
+// other contract classes need only the block and come with the trace.
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	bp "github.com/golbinski/kalka/internal/blueprint"
+)
+
+// Divergences are the graph divergences of each of doc's trace blocks, by
+// trace index: those the block gives, and unguarded-change. The knowledge
+// path is read only when a step has changes.
+func Divergences(doc *bp.Document, o Options) [][]bp.Divergence {
+	if !usesChanges(doc) {
+		return contractsIn(doc, DomainContext{}, Glossary{}, nil).divs
+	}
+	c := domainContext(doc, o.Domains, o.Docs)
+	return contractsIn(doc, c, GlossaryOf(doc, c), o.Docs).divs
+}
+
+// contracts is what the knowledge path says about doc's traces; divs and
+// risks are by trace index.
+type contracts struct {
+	divs     [][]bp.Divergence
+	risks    [][]atRisk
+	problems []bp.Problem
+}
+
+// atRisk is an invariant a step may break: the step changes terms the
+// statement mentions and does not guard it.
+type atRisk struct {
+	step, ref, statement string
+	terms                []string
+}
+
+// pathInvariant is an invariant a step's guards can name.
+type pathInvariant struct {
+	ref, statement string
+	// node is the domain node whose words the statement is in, "" for the
+	// plan's own.
+	node string
+	// keys are the ways guards can name it, each counting.
+	keys []string
+	// item is the domain node's invariant this one is, "<node key>#<id>",
+	// so that a plan's text of it replaces the domain's; "" for a plan's.
+	item     string
+	mentions map[int]bool
+}
+
+func usesChanges(doc *bp.Document) bool {
+	return slices.ContainsFunc(doc.Traces(), func(t bp.Trace) bool {
+		return slices.ContainsFunc(t.Nodes, func(n bp.TraceNode) bool { return len(n.Changes) > 0 })
+	})
+}
+
+// contractsIn is contracts of doc read against c and g. It judges nothing
+// on partial knowledge: with a document of the path not here, a term or an
+// invariant could be missing.
+func contractsIn(doc *bp.Document, c DomainContext, g Glossary, docs Docs) contracts {
+	traces := doc.Traces()
+	out := contracts{divs: make([][]bp.Divergence, len(traces)), risks: make([][]atRisk, len(traces))}
+	for i := range traces {
+		out.divs[i] = traces[i].Divergences
+	}
+	if !usesChanges(doc) || !c.Complete() || g.State == GlossaryNotKept {
+		return out
+	}
+	path, missing, cycle := PlanPath(doc, docs)
+	if missing != "" || cycle {
+		return out
+	}
+	invs := pathInvariants(doc, c, path)
+	m := bp.NewMatcher(g.Terms)
+	for i := range invs {
+		invs[i].mentions = mentioned(m, invs[i].statement, invs[i].node)
+	}
+	for i := range traces {
+		t := &traces[i]
+		if !t.Valid() {
+			continue
+		}
+		var add []bp.Divergence
+		for _, s := range t.Nodes {
+			var changed []int
+			for _, v := range s.Changes {
+				hits := resolveTerm(c, g.Terms, v)
+				if len(hits) == 0 {
+					p := bp.NewProblem("T026", s.Line, fmt.Sprintf("trace %d, step %s: %s", t.Index+1, s.ID, noTerm(v, len(g.Terms) > 0)))
+					p.Node = s.ID
+					out.problems = append(out.problems, p)
+				}
+				changed = append(changed, hits...)
+			}
+			if !s.Live() || len(changed) == 0 {
+				continue
+			}
+			for _, v := range invs {
+				if slices.ContainsFunc(s.Guards, func(ref string) bool { return slices.Contains(v.keys, norm(ref)) }) {
+					continue
+				}
+				var names []string
+				for _, j := range changed {
+					if v.mentions[j] && !slices.Contains(names, g.Terms[j].Term) {
+						names = append(names, g.Terms[j].Term)
+					}
+				}
+				if len(names) == 0 {
+					continue
+				}
+				out.risks[i] = append(out.risks[i], atRisk{s.ID, v.ref, v.statement, names})
+				add = append(add, bp.Divergence{Class: bp.DivUnguardedChange, Node: s.ID,
+					Detail: fmt.Sprintf("%s (%s)", v.ref, strings.Join(names, ", ")), Names: append([]string{v.ref}, names...)})
+			}
+		}
+		if len(add) > 0 {
+			// After the classes the block gives, but partly-reached.
+			at := slices.IndexFunc(t.Divergences, func(d bp.Divergence) bool { return d.Class == bp.DivPartlyReached })
+			if at < 0 {
+				at = len(t.Divergences)
+			}
+			out.divs[i] = slices.Concat(t.Divergences[:at], add, t.Divergences[at:])
+		}
+	}
+	return out
+}
+
+// noTerm is T026's message for a changes value that names no term.
+func noTerm(v string, hasTerms bool) string {
+	switch k := bp.PhraseKey(v); {
+	case k == bp.ChangeNew || k == bp.ChangeModified || k == bp.ChangeRemoved:
+		return fmt.Sprintf("changes %s names no term; did you mean change %s?", v, k)
+	case !hasTerms:
+		return fmt.Sprintf("changes %s: the document has no glossary; name the domain in kalka_parent, or define %s in a glossary block", v, v[strings.LastIndex(v, "#")+1:])
+	}
+	return fmt.Sprintf("changes %s names no term of the glossary; write a term it has (or a form or alias of one), or define %s in a glossary block", v, v[strings.LastIndex(v, "#")+1:])
+}
+
+// resolveTerm are the terms a changes value names, by the term, a form or
+// an alias; domain# or team/domain# before the word picks one domain's.
+func resolveTerm(c DomainContext, terms []bp.Term, v string) []int {
+	domain := ""
+	if i := strings.LastIndex(v, "#"); i >= 0 {
+		team, name, ok := bp.ParseNode(v[:i])
+		if !ok || team != "" && c.nodes[key(team, name)] == nil {
+			return nil
+		}
+		domain, v = name, v[i+1:]
+	}
+	k := bp.PhraseKey(v)
+	var out []int
+	for j, t := range terms {
+		if (domain == "" || t.Domain == domain) && namedBy(t, k) {
+			out = append(out, j)
+		}
+	}
+	return out
+}
+
+// namedBy reports whether the phrase key is the term, one of its forms or
+// one of its aliases.
+func namedBy(t bp.Term, k string) bool {
+	is := func(p string) bool { return bp.PhraseKey(p) == k }
+	return is(t.Term) || slices.ContainsFunc(t.Forms, is) || slices.ContainsFunc(t.Aliases, is)
+}
+
+// mentioned are the terms a statement mentions, by name or form. A word of
+// several domains is, in node's statement, the one node or a domain above
+// it defines, when one does.
+func mentioned(m *bp.Matcher, s, node string) map[int]bool {
+	out := map[int]bool{}
+	for _, mt := range m.Match(s) {
+		q := ""
+		if mt.Start > 0 && s[mt.Start-1] == '#' {
+			q = qualifierOf(s[:mt.Start])
+		}
+		k := bp.PhraseKey(s[mt.Start:mt.End])
+		var all, near []int
+		for j, t := range m.Terms() {
+			t.Aliases = nil
+			if q != "" && t.Domain != q || !namedBy(t, k) {
+				continue
+			}
+			all = append(all, j)
+			if t.Domain != "" && (node == t.Domain || strings.HasPrefix(node, t.Domain+".")) {
+				near = append(near, j)
+			}
+		}
+		if len(near) > 0 {
+			all = near
+		}
+		for _, j := range all {
+			out[j] = true
+		}
+	}
+	return out
+}
+
+// pathInvariants are the invariants guards can name, in the order they are
+// reported: the document's own, those of the plan nodes above, nearest
+// first, then the domain nodes', root first.
+func pathInvariants(doc *bp.Document, c DomainContext, plan []*bp.Document) []pathInvariant {
+	var out []pathInvariant
+	at := map[string]int{} // domain item → its place in out
+	// domainKeys are the ways guards name a domain node's invariant.
+	domainKeys := func(team, name, id string) []string {
+		keys := []string{team + "/" + name + "#" + id}
+		if len(c.names[name]) <= 1 {
+			keys = append(keys, name+"#"+id)
+		}
+		return keys
+	}
+	// add appends a plan's invariant; in a for block, one whose id the
+	// node has is the node's, in the plan's words.
+	add := func(v bp.Invariant, ref, node string) {
+		in := pathInvariant{ref: ref, statement: v.Statement, node: node, keys: []string{ref}}
+		if team, name, ok := bp.ParseNode(v.For); ok {
+			if n := c.nodes[c.keyOf(team, name)]; n != nil && n.Invariant(v.ID) != nil {
+				in.item, in.node = c.keyOf(team, name)+"#"+v.ID, name
+				if i, had := at[in.item]; had {
+					out[i].keys = append(out[i].keys, ref)
+					return
+				}
+				at[in.item] = len(out)
+				t, _, _ := strings.Cut(c.keyOf(team, name), "/")
+				in.keys = append(in.keys, domainKeys(t, name, v.ID)...)
+			}
+		}
+		out = append(out, in)
+	}
+	for _, v := range doc.Invariants() {
+		add(v, v.ID, doc.DomainName())
+		if doc.IsDomain() {
+			// A domain document may name itself.
+			out[len(out)-1].keys = append(out[len(out)-1].keys, domainKeys(doc.Team(), doc.DomainName(), v.ID)...)
+		}
+	}
+	retired := map[string]bool{}
+	for _, d := range append(slices.Clone(plan), doc) {
+		for _, x := range d.Retires() {
+			if team, name, ok := bp.ParseNode(x.For); ok && x.Block == bp.InvariantsInfo {
+				retired[c.keyOf(team, name)+"#"+x.Ref] = true
+			}
+		}
+	}
+	// An id a nearer plan node has cannot be named further up.
+	shadowed := map[string]bool{}
+	for _, d := range slices.Backward(plan) {
+		for _, v := range d.Invariants() {
+			if !shadowed[v.ID] {
+				shadowed[v.ID] = true
+				add(v, bp.ParentRef+"#"+v.ID, "")
+			}
+		}
+	}
+	seen := map[string]bool{}
+	if doc.IsDomain() {
+		seen[key(doc.Team(), doc.DomainName())] = true
+	}
+	for _, p := range c.Paths {
+		for i, n := range p.Nodes {
+			team, name := p.Refs[i].Team, n.DomainName()
+			k := key(team, name)
+			if seen[k] {
+				continue
+			}
+			seen[k] = true
+			for _, v := range c.nodes[k].Invariants() {
+				item := k + "#" + v.ID
+				if _, had := at[item]; had || retired[item] {
+					continue
+				}
+				ref := name + "#" + v.ID
+				if len(c.names[name]) > 1 {
+					ref = team + "/" + ref
+				}
+				out = append(out, pathInvariant{ref: ref, statement: v.Statement, node: name, keys: domainKeys(team, name, v.ID)})
+			}
+		}
+	}
+	return out
+}

@@ -929,6 +929,89 @@ button.tnode.div:hover:not(:disabled) {
   font-weight: 500;
 }
 
+/* Contracts in traces: conditions and changed terms on the cards, one a
+   line, and each lane's assumptions under its name. A contract card is as
+   tall as its lines, so its hover text may leave it. */
+.tnode.contracts {
+  overflow: visible;
+}
+.tnode.contracts:hover {
+  z-index: 5;
+}
+.tnode.contracts .tnode-title {
+  line-height: 20px;
+}
+.tnode.contracts .tbadges {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.tnode.contracts .tbadge {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tchips {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+.tchip {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 18px;
+}
+.tchip-text {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tchip.hl {
+  border-color: var(--div);
+  background: var(--div-soft);
+  color: var(--div-ink);
+  box-shadow: 0 0 0 1px var(--div);
+}
+.tnode.hl {
+  outline: 3px dashed var(--div);
+  outline-offset: 5px;
+}
+.tassumes {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 36px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.tassume {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tnotes ul,
+.tsummary-assumes ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.tsummary-assumes,
+.tconds {
+  overflow-wrap: anywhere;
+}
+.tconds button {
+  margin-left: 8px;
+}
+
 .tinline {
   margin: 12px 0;
   padding: 12px;
