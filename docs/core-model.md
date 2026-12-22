@@ -468,11 +468,11 @@ What kalka claims about itself, over the model. **Checked by** says how each is 
 
 **K1. Every check ends.** A document denotes a finite structure, and each rule and divergence is a formula of first-order logic with transitive closure over it. Such formulas are decided in polynomial time, so the language is not Turing complete.
 *In words:* no document can make a check run forever.
-Checked by: argued. The costliest class is *reordered*. It compares pairs of steps in a lane, and for each lane below looks at pairs of their realizers: with `n` steps and `l` lanes at most `l · n⁴`, about 10 million comparisons at the limits of 40 steps and 5 lanes, and far fewer in practice, since one step's realizers are few. This is a statement about the formulas. X1 below is a place where the program does more work than its formula needs.
+Checked by: argued. The costliest class is *reordered*. It compares pairs of steps in a lane, and for each lane below looks at pairs of their realizers: with `n` steps and `l` lanes at most `l · n⁴`, about 10 million comparisons at the limits of 40 steps and 5 lanes, and far fewer in practice, since one step's realizers are few. This is a statement about the formulas, not about the program; that is K2.
 
 **K2. Every check's cost is bounded by the documented limits.**
 *In words:* a document within the limits is checked quickly.
-Checked by: Go benchmark, planned. It does **not** hold today, see X1.
+Checked by: Go, for goals that share goals (`TestSharedGoals`); a benchmark at the limits, planned.
 
 ### Determinism
 
@@ -575,17 +575,6 @@ What it cannot say, on purpose:
 Places where the model, the documents and the program disagree, each with a small example. Nothing here has been changed: which side is right is a decision for the owner of the rules. All were seen by running kalka unless marked *by reading*.
 
 ### The program does something the documents do not say
-
-**X1. Checking goals can take exponential time.** The goal tree and the search for circles (P009) follow every path through `realizes`, and visit a shared goal again on each. With two goals per level, each serving both goals of the level above:
-
-| Goals | Time to read and build the goal tree |
-|---|---|
-| 22 | 0.1 s |
-| 26 | 0.6 s |
-| 30 | 2.6 s |
-| 34 | 11 s |
-
-It about doubles with each level of two goals. No limit on the number of goals is documented or enforced. A received document can stall a reader's kalka this way.
 
 **X2. T021 (Redundant realizes) counts links through removed steps.** `N` realizes `M` and `K`; `K` realizes `M` and is `change removed`. T021 says to drop the link to `M`. Doing so gives *implementation-only* on `N` and *unrealized* on `M`, because divergences pass only through live steps. Apart from removed steps, dropping a redundant link can also turn a *scattered* record into a *reordered* one: the direct link was also evidence of order.
 

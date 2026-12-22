@@ -80,6 +80,9 @@ type GoalNode struct {
 	// Realizes are the goals a goal names.
 	Realizes  []string   `json:"realizes,omitempty"`
 	Claimants []GoalNode `json:"claimants,omitempty"`
+	// Repeat is set where a goal comes again: its claimants are listed only
+	// where the tree has it first.
+	Repeat bool `json:"repeat,omitempty"`
 }
 
 // Kinds of goal tree nodes.
@@ -91,12 +94,14 @@ const (
 // GoalTree is doc's goals that serve no other goal of the document, each
 // with what realizes it, recursively: its own goals and trace steps, and
 // the goals and steps of the documents below whose parent#<id> resolves
-// to it (spec 6.18). States are computed.
+// to it (spec 6.18). A goal that serves several is under each, and lists
+// its claimants the first time only (Repeat). States are computed.
 func GoalTree(doc *bp.Document, docs Docs) []GoalNode {
 	out := []GoalNode{}
+	w := &goalWalk{docs: docs, seen: map[string]bool{}, shown: map[string]string{}}
 	for _, g := range doc.Goals() {
 		if !realizesOwn(doc, g) {
-			out = append(out, goalNode(doc, g, docs, map[string]bool{}, 0, true))
+			out = append(out, w.node(doc, g, 0, true))
 		}
 	}
 	return out
@@ -121,12 +126,25 @@ func nodeOf(doc *bp.Document, own bool) GoalNode {
 	return n
 }
 
-// goalNode is g with its claimants. seen holds the goals on the way down
-// (doc id and goal id), so goals that realize each other (P009) end.
-func goalNode(doc *bp.Document, g bp.Goal, docs Docs, seen map[string]bool, depth int, own bool) GoalNode {
+// goalWalk builds one goal tree. seen holds the goals on the way down (doc
+// id and goal id), so goals that realize each other (P009) end; shown holds
+// the state of each goal already in the tree with its claimants.
+type goalWalk struct {
+	docs  Docs
+	seen  map[string]bool
+	shown map[string]string
+}
+
+// node is g with its claimants, or a repeat of it.
+func (w *goalWalk) node(doc *bp.Document, g bp.Goal, depth int, own bool) GoalNode {
+	docs, seen := w.docs, w.seen
 	n := nodeOf(doc, own)
 	n.Kind, n.ID, n.Text, n.Section, n.Line, n.Realizes = NodeGoal, g.ID, g.Text, g.Section, g.Line, g.Realizes
 	key := doc.KalkaID() + "#" + g.ID
+	if state, ok := w.shown[key]; ok {
+		n.State, n.Repeat = state, true
+		return n
+	}
 	seen[key] = true
 	defer delete(seen, key)
 	claims := func(d *bp.Document, ref string, own bool) {
@@ -141,7 +159,7 @@ func goalNode(doc *bp.Document, g bp.Goal, docs Docs, seen map[string]bool, dept
 				continue
 			}
 			if cg := d.Goal(c.ID); cg != nil && !seen[d.KalkaID()+"#"+cg.ID] && depth < maxDepth {
-				n.Claimants = append(n.Claimants, goalNode(d, *cg, docs, seen, depth+1, own))
+				n.Claimants = append(n.Claimants, w.node(d, *cg, depth+1, own))
 			}
 		}
 	}
@@ -169,14 +187,18 @@ func goalNode(doc *bp.Document, g bp.Goal, docs Docs, seen map[string]bool, dept
 	if len(n.Claimants) == 0 {
 		n.State = GoalUnclaimed
 	}
+	if depth < maxDepth { // at the limit the claimants are cut off
+		w.shown[key] = n.State
+	}
 	return n
 }
 
-// ownGoals are the nodes of doc's own goals in a tree, at any depth.
+// ownGoals are the nodes of doc's own goals in a tree, at any depth, each
+// once.
 func ownGoals(ns []GoalNode) []GoalNode {
 	var out []GoalNode
 	for _, n := range ns {
-		if n.Kind == NodeGoal && n.Own {
+		if n.Kind == NodeGoal && n.Own && !n.Repeat {
 			out = append(out, n)
 			out = append(out, ownGoals(n.Claimants)...)
 		}

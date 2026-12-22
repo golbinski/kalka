@@ -3,6 +3,7 @@
 // of the documents below, and trace steps of the first lane. kalka says
 // only what is written; "unclaimed" shows only where something is meant
 // to realize the goal (P010), never on the acceptance level.
+import type { ReactNode } from 'react'
 import { CodeWithNote, ItemRefLink, Linked } from './Aids'
 import type { Doc, GoalNode, GoalState } from './api'
 import { docHref, plural } from './util'
@@ -50,8 +51,21 @@ export function ownNodes(doc: Doc): GoalNode[] {
   return out
 }
 
-/** Claimants is the tree of what claims a goal, from other documents. */
-function Claimants({ doc, nodes }: { doc: Doc; nodes: GoalNode[] }) {
+const nodeKey = (n: GoalNode) => (n.doc ?? '') + ' ' + n.kind + ' ' + n.id
+
+/** fullNodes are the goals of the tree where it lists their claimants. */
+function fullNodes(ns: GoalNode[], out = new Map<string, GoalNode>()): Map<string, GoalNode> {
+  for (const n of ns) {
+    if (n.kind === 'goal' && !n.repeat && !out.has(nodeKey(n))) out.set(nodeKey(n), n)
+    fullNodes(n.claimants ?? [], out)
+  }
+  return out
+}
+
+/** claimants is the tree of what claims a goal, from other documents. A
+ * goal met again (drawn) says that it is shown above. It is a function, not
+ * a component, so that the block draws it in order in one go. */
+function claimants(doc: Doc, nodes: GoalNode[], full: Map<string, GoalNode>, drawn: Set<string>): ReactNode {
   const rels = new Map((doc.plan?.children ?? []).map((c) => [c.kalka_id, c.rel]))
   if (nodes.length === 0) return null
   return (
@@ -59,15 +73,18 @@ function Claimants({ doc, nodes }: { doc: Doc; nodes: GoalNode[] }) {
       {nodes.map((n) => {
         const rel = n.doc ? rels.get(n.doc) : undefined
         const where = (n.issue ? n.issue.replace(/^[a-z]+:/, '') + ' ' : '') + (n.title ?? '')
+        const below = (full.get(nodeKey(n))?.claimants ?? []).filter((c) => !c.own || !n.own)
+        const again = drawn.has(nodeKey(n))
+        drawn.add(nodeKey(n))
         return (
-          <li key={(n.doc ?? '') + n.kind + n.id}>
+          <li key={nodeKey(n)}>
             {n.state === 'claimed' && <StateBadge state={n.state} />} {n.kind === 'step' && <span className="muted small">step</span>} <span className="mono">{n.id}</span> <Linked text={n.text} />{' '}
             {!n.own && (
               <span className="muted small">
                 · {rel ? <a href={docHref(rel)}>{where}</a> : where}
               </span>
             )}
-            <Claimants doc={doc} nodes={(n.claimants ?? []).filter((c) => !c.own || !n.own)} />
+            {again && below.length > 0 ? <span className="muted small"> · shown above</span> : claimants(doc, below, full, drawn)}
           </li>
         )
       })}
@@ -92,6 +109,8 @@ export function GoalsBlock({
 }) {
   const items = ownNodes(doc).filter((n) => (n.line ?? 0) > line && (n.line ?? 0) < end)
   if (items.length === 0) return <CodeWithNote source={source} />
+  const full = fullNodes(doc.plan?.goals ?? [])
+  const drawn = new Set<string>()
   return (
     <div className="goals-block">
       {items.map((n) => {
@@ -128,7 +147,7 @@ export function GoalsBlock({
               <Linked text={n.text} />
             </div>
             {steps.length > 0 && <div className="small muted">Realized by trace step {steps.map((c) => c.id).join(', ')}</div>}
-            {others.length > 0 && <Claimants doc={doc} nodes={others} />}
+            {claimants(doc, others, full, drawn)}
           </div>
         )
       })}

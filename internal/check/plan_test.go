@@ -1,6 +1,7 @@
 package check
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -310,5 +311,65 @@ func TestCycleAbove(t *testing.T) {
 	got, r := c.check(t, "leaf.md", "P")
 	if got != "P003" || !strings.Contains(r.Problems[len(r.Problems)-1].Message, "above this document") {
 		t.Errorf("%q %+v", got, r.Problems)
+	}
+}
+
+// layered is a goals block of levels of two goals, each serving both goals
+// of the level above: the ways to the top double with every level.
+func layered(levels int) string {
+	var b strings.Builder
+	for l := range levels {
+		for _, side := range []string{"a", "b"} {
+			fmt.Fprintf(&b, "goal L%d%s: x\n", l, side)
+			if l > 0 {
+				fmt.Fprintf(&b, "  realizes L%da\n  realizes L%db\n", l-1, l-1)
+			}
+		}
+	}
+	return "# Plan\n\n" + goals(b.String())
+}
+
+// A goal that serves several is under each, with its claimants the first
+// time only, so the tree grows with the goals and not with the ways through
+// them.
+func TestSharedGoals(t *testing.T) {
+	d, _ := bp.Parse([]byte(layered(3)))
+	const first = "goal L0a=claimed[goal L1a=claimed[goal L2a=unclaimed goal L2b=unclaimed] goal L1b=claimed[goal L2a=unclaimed goal L2b=unclaimed]]"
+	const again = " goal L0b=claimed[goal L1a=claimed goal L1b=claimed]"
+	tree := GoalTree(d, nil)
+	if got := states(tree); got != first+again {
+		t.Errorf("tree %s", got)
+	}
+	if n := tree[0].Claimants[0]; n.Repeat {
+		t.Error("L1a is a repeat the first time")
+	}
+	if n := tree[1].Claimants[0]; !n.Repeat {
+		t.Error("L1a is no repeat the second time")
+	}
+
+	// 30 levels have about a billion ways to the top.
+	d, _ = bp.Parse([]byte(layered(30)))
+	n := 0
+	var walk func(ns []GoalNode)
+	walk = func(ns []GoalNode) {
+		for _, g := range ns {
+			n++
+			walk(g.Claimants)
+		}
+	}
+	walk(GoalTree(d, nil))
+	if n < 60 || n > 240 {
+		t.Errorf("%d nodes for 60 goals", n)
+	}
+	if got := ruleList(d.Problems(), "P009"); got != "" {
+		t.Errorf("rules %q", got)
+	}
+}
+
+// A shared goal nothing realizes is one P010, not one per goal it serves.
+func TestSharedGoalUnclaimedOnce(t *testing.T) {
+	d, _ := bp.Parse([]byte("# Plan\n\n" + goals("goal G1: x\ngoal G2: y\ngoal AC1: z\n  realizes G1\n  realizes G2\n") + "```trace\nlane a\nstep A1: x\n```\n"))
+	if got := ruleList(Document(d, Options{}).Problems, "P010"); got != "P010" {
+		t.Errorf("rules %q, want one P010", got)
 	}
 }

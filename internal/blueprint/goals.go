@@ -144,8 +144,9 @@ func (d *Document) buildGoals(fences []fence) {
 	}
 	// Own goals that realize each other in a circle, reported once, on
 	// the circle's first goal.
+	above := d.goalsAbove()
 	for _, g := range d.goals {
-		if path := d.goalCircle(g.ID); path != nil && g.ID == slices.MinFunc(path, d.goalOrder) {
+		if path := goalCircle(above, g.ID); path != nil && g.ID == slices.MinFunc(path, d.goalOrder) {
 			p := NewProblem("P009", g.Line, fmt.Sprintf("goal %s realizes itself through %v; a goal serves goals above it, so one of these realizes is the wrong way round", g.ID, path[1:]))
 			p.Node = g.ID
 			d.problems = append(d.problems, p)
@@ -158,26 +159,42 @@ func (d *Document) goalOrder(a, b string) int {
 	return d.Goal(a).Line - d.Goal(b).Line
 }
 
-// goalCircle is the path of own realizes from id back to id, or nil.
-func (d *Document) goalCircle(id string) []string {
-	var walk func(cur string, path []string) []string
-	walk = func(cur string, path []string) []string {
-		g := d.Goal(cur)
-		if g == nil {
-			return nil
-		}
+// goalsAbove are, per own goal, the own goals it realizes.
+func (d *Document) goalsAbove() map[string][]string {
+	above := make(map[string][]string, len(d.goals))
+	for _, g := range d.goals {
+		above[g.ID] = nil
+	}
+	for _, g := range d.goals {
 		for _, r := range g.Realizes {
 			ref, ok := ParseInvRef(r)
-			if !ok || ref.Domain != "" || d.Goal(ref.ID) == nil {
+			if !ok || ref.Domain != "" {
 				continue
 			}
-			if ref.ID == id {
+			if _, own := above[ref.ID]; own {
+				above[g.ID] = append(above[g.ID], ref.ID)
+			}
+		}
+	}
+	return above
+}
+
+// goalCircle is the path of own realizes from id back to id, or nil. Each
+// goal is entered once, however many goals share it: one that did not lead
+// back to id the first time does not on another way either.
+func goalCircle(above map[string][]string, id string) []string {
+	entered := map[string]bool{id: true}
+	var walk func(cur string, path []string) []string
+	walk = func(cur string, path []string) []string {
+		for _, up := range above[cur] {
+			if up == id {
 				return append(path, id)
 			}
-			if slices.Contains(path, ref.ID) {
+			if entered[up] {
 				continue
 			}
-			if p := walk(ref.ID, append(slices.Clone(path), ref.ID)); p != nil {
+			entered[up] = true
+			if p := walk(up, append(path, up)); p != nil {
 				return p
 			}
 		}

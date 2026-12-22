@@ -605,6 +605,8 @@ export interface GoalNode {
   /** The trace of a step. */
   trace?: number
   claimants?: GoalNode[]
+  /** The goal is in the tree before, and its claimants are listed there. */
+  repeat?: boolean
 }
 
 export interface PlanView {
