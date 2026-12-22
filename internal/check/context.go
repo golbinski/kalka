@@ -186,6 +186,8 @@ type InvariantLine struct {
 	Of        string   `json:"of"`
 	Statement string   `json:"statement"`
 	GuardedBy []string `json:"guarded_by,omitempty"`
+	// RemovedGuards are the steps guarding it that the plan removes.
+	RemovedGuards []string `json:"removed_guards,omitempty"`
 	// Full context only.
 	Why string `json:"why,omitempty"`
 	// Kind and For: what a plan's invariant is for the domain (local, new
@@ -634,8 +636,12 @@ func (x *ctx) marks(l *InvariantLine) {
 	for _, t := range x.doc.Traces() {
 		for _, n := range t.Nodes {
 			for _, g := range n.Guards {
-				if norm(g) == l.Ref && !slices.Contains(l.GuardedBy, n.ID) {
-					l.GuardedBy = append(l.GuardedBy, n.ID)
+				by := &l.GuardedBy
+				if !n.Live() {
+					by = &l.RemovedGuards
+				}
+				if norm(g) == l.Ref && !slices.Contains(*by, n.ID) {
+					*by = append(*by, n.ID)
 				}
 			}
 		}
@@ -1087,6 +1093,9 @@ func writeInvariant(b *strings.Builder, l InvariantLine, plan bool) {
 	}
 	if len(l.GuardedBy) > 0 {
 		notes = append(notes, strings.Join(l.GuardedBy, ", ")+" guards it")
+	}
+	if len(l.RemovedGuards) > 0 {
+		notes = append(notes, "guarded by "+strings.Join(l.RemovedGuards, ", ")+", which the plan removes")
 	}
 	if l.Kind != "" {
 		notes = append(notes, l.Kind+" for "+l.For)

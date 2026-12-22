@@ -147,7 +147,7 @@ A005   all r: Retire | r.item.holder in domainPath[r.holder] and r.item.holder.n
 ```text
 P010   { g: Goal | no (claims.g) and (traced[g.holder] or some below[g.holder]) }
          where claims = Goal<:realizes + live<:reachesGoal
-I004   { i: Invariant | traced[i.holder] and i not in i.holder.steps.guards }
+I004   { i: Invariant | traced[i.holder] and i not in (i.holder.steps & live).guards }
 G005   { t: Term | t.see not in visibleTerms[t.holder].words }
 G006   { u: use[p] | u.word in u.term.aliases }
 D007   { t: Term | no t.for and t.holder in Plan and some s: visibleTerms[t.holder] - t |
@@ -163,7 +163,7 @@ A006   { x: items with a for + Retire }  labelled
            new      otherwise
 ```
 
-*In words:* a goal nothing serves, where the document has a trace or documents below it that could (P010). An own invariant that no step guards (I004). A `see` that names no visible term (G005). Text that uses an alias (G006). A plan that repeats a term exactly as its path has it (D007). Two subdomains of one parent with the same term (D008). A word with two meanings on the paths, used without saying which (D009). A domain document that points at code (D011). What each item of a `for` block does to its node (A006).
+*In words:* a goal nothing serves, where the document has a trace or documents below it that could (P010). An own invariant that no live step guards (I004). A `see` that names no visible term (G005). Text that uses an alias (G006). A plan that repeats a term exactly as its path has it (D007). Two subdomains of one parent with the same term (D008). A word with two meanings on the paths, used without saying which (D009). A domain document that points at code (D011). What each item of a `for` block does to its node (A006).
 
 ## 5. Layer 3: traces
 
@@ -577,8 +577,6 @@ What it cannot say, on purpose:
 Places where the model, the documents and the program disagree, each with a small example. Nothing here has been changed: which side is right is a decision for the owner of the rules. All were seen by running kalka unless marked *by reading*.
 
 ### The program does something the documents do not say
-
-**X9. A removed step's guard counts.** The only step guarding `I1` is `change removed`. I004 is not reported. A removed step's `realizes` does not claim a goal, so the two rules treat removal differently. The model above follows the program.
 
 **X10. A changed domain invariant must be guarded by its own id.** In a block `for library`, the plan rewrites `L1`, and a step guards `library#L1`. I004 says that no step guards `L1`. The *unguarded-change* class accepts either name.
 

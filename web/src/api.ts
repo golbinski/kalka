@@ -416,7 +416,8 @@ export interface InvariantRow {
   section?: string
   line: number
   resolved: boolean
-  guarded_by: { trace: number; node: string; section?: string }[]
+  /** removed: the plan removes the step, so it guards nothing in the end. */
+  guarded_by: { trace: number; node: string; section?: string; removed?: boolean }[]
   gaps: 'unguarded'[]
   /** For a domain document: the held blueprints naming it. */
   referenced_by?: string[]

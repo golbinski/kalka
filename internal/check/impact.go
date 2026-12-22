@@ -2,6 +2,7 @@ package check
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
@@ -46,7 +47,7 @@ func Matrix(doc *bp.Document, c DomainContext, docs Docs) []Row {
 			r.Kind = ItemKind(v, c)
 		}
 		r.GuardedBy = doc.GuardedBy(v.ID)
-		if doc.TracesRead() && len(r.GuardedBy) == 0 {
+		if doc.TracesRead() && !slices.ContainsFunc(r.GuardedBy, func(n bp.TraceRefNode) bool { return !n.Removed }) {
 			r.Gaps = append(r.Gaps, "unguarded")
 		}
 		rows = append(rows, r.norm())

@@ -15,6 +15,10 @@ export function useLink(): Linker | undefined {
   return useContext(LinkContext)
 }
 
+/** guardNames are the steps guarding an invariant, those the plan removes
+ * marked. */
+const guardNames = (r: Pick<InvariantRow, 'guarded_by'>) => r.guarded_by.map((g) => g.node + (g.removed ? ' (removed)' : '')).join(', ')
+
 /** linkerOf links the glossary the daemon resolved, and every item a
  * reference may name: the invariants of the matrix, the goals of the
  * plan view (own, and those above as parent#), and the trace steps and
@@ -24,7 +28,7 @@ export function linkerOf(doc: Doc): Linker {
   const items = new Map<string, ItemRef>()
   for (const r of doc.invariants) {
     const origin = r.domain ? `domain ${r.domain}` : r.ref.startsWith('parent#') ? 'a plan node above' : r.for ? `this document, for ${r.for}` : 'this document'
-    const state = !r.resolved ? 'not found' : r.gaps.includes('unguarded') ? 'not guarded' : r.guarded_by.length > 0 ? `guarded by ${r.guarded_by.map((g) => g.node).join(', ')}` : undefined
+    const state = !r.resolved ? 'not found' : r.gaps.includes('unguarded') ? 'not guarded' : r.guarded_by.length > 0 ? `guarded by ${guardNames(r)}` : undefined
     items.set(r.ref, { kind: 'invariant', text: r.statement ?? '', origin, state })
   }
   const rels = new Map((doc.plan?.path ?? []).map((c) => [c.kalka_id, c]))
@@ -177,7 +181,7 @@ export function InvariantsPanel({ doc }: { doc: Doc }) {
                 {forBadge(r)} <Gaps r={r} />
                 <div>{r.statement ? <Linked text={r.statement} /> : <span className="muted">not found in {doc.glossary.ref ?? 'the domain'}</span>}</div>
               </td>
-              <td className="mono small">{r.guarded_by.length ? r.guarded_by.map((g) => g.node).join(', ') : <span className="muted">none</span>}</td>
+              <td className="mono small">{r.guarded_by.length ? guardNames(r) : <span className="muted">none</span>}</td>
               <td className="small">
                 {doc.domain
                   ? (r.referenced_by ?? []).join(', ') || <span className="muted">none here</span>
@@ -283,7 +287,7 @@ export function InvariantBlock({
               </div>
             )}
             <div className="small">
-              <b>Guarded by:</b> {r.guarded_by.length ? r.guarded_by.map((g) => g.node).join(', ') : <span className="muted">no trace step</span>}
+              <b>Guarded by:</b> {r.guarded_by.length ? guardNames(r) : <span className="muted">no trace step</span>}
             </div>
           </div>
         )

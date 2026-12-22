@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -193,7 +194,8 @@ func (d *Document) invariantBlock(p *langParser, f fence) []Invariant {
 
 // invariantChecks are the checks of spec 6.15 that need no other
 // document: guards naming the document's own invariants (I003), and its
-// own invariants no step guards where there is a trace (I004). A trace
+// own invariants no step guards where there is a trace (I004). A step
+// the plan removes keeps nothing true once it is carried out. A trace
 // with an error may hold the guard, so I004 waits until it is read.
 func (d *Document) invariantChecks() {
 	own := d.DomainName() // a domain document may name itself
@@ -208,7 +210,9 @@ func (d *Document) invariantChecks() {
 				if r.Domain != "" && r.Domain == own && (r.Team == "" || r.Team == d.Team()) {
 					r.Domain, r.Team = "", ""
 				}
-				guarded[r.String()] = true
+				if n.Live() {
+					guarded[r.String()] = true
+				}
 				if r.Domain == "" && d.Invariant(r.ID) == nil {
 					p := NewProblem("I003", n.Line, fmt.Sprintf("trace %d, node %s: guards %s, which is not an invariant of this document", t.Index+1, n.ID, g))
 					p.Node = n.ID
@@ -219,7 +223,13 @@ func (d *Document) invariantChecks() {
 	}
 	for _, v := range d.invariants {
 		if d.TracesRead() && !guarded[v.ID] {
-			d.invProblem("I004", v, "no trace step guards it; add guards %s to the steps that keep it true, or say in the text why none does", v.ID)
+			by := "no trace step guards it"
+			if gone := d.GuardedBy(v.ID); len(gone) == 1 {
+				by = "only " + gone[0].Node + " guards it, and the plan removes that step"
+			} else if len(gone) > 1 {
+				by = "only " + guardNames(gone) + " guard it, and the plan removes those steps"
+			}
+			d.invProblem("I004", v, "%s; add guards %s to the steps that keep it true, or say in the text why none does", by, v.ID)
 		}
 	}
 }
@@ -284,7 +294,7 @@ func (d *Document) HasInvariant(slug, id string) bool {
 	return v != nil && v.Section == slug
 }
 
-// GuardedBy are the trace steps that guard an invariant reference, as
+// GuardedBy are the trace steps, removed ones too, that guard an invariant reference, as
 // "trace index/node id".
 func (d *Document) GuardedBy(ref string) []TraceRefNode {
 	var out []TraceRefNode
@@ -297,7 +307,7 @@ func (d *Document) GuardedBy(ref string) []TraceRefNode {
 					gr.Domain = ""
 				}
 				if gr == r {
-					out = append(out, TraceRefNode{Trace: t.Index, Node: n.ID, Section: t.Section})
+					out = append(out, TraceRefNode{Trace: t.Index, Node: n.ID, Section: t.Section, Removed: !n.Live()})
 				}
 			}
 		}
@@ -310,4 +320,18 @@ type TraceRefNode struct {
 	Trace   int    `json:"trace"`
 	Node    string `json:"node"`
 	Section string `json:"section,omitempty"`
+	// Removed is set for a step with change removed: it guards nothing once
+	// the plan is carried out.
+	Removed bool `json:"removed,omitempty"`
+}
+
+// guardNames lists steps by their ids, each once.
+func guardNames(ns []TraceRefNode) string {
+	var out []string
+	for _, n := range ns {
+		if !slices.Contains(out, n.Node) {
+			out = append(out, n.Node)
+		}
+	}
+	return strings.Join(out, ", ")
 }

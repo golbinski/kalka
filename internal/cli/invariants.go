@@ -79,7 +79,11 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "  %s\n", st)
 			var g []string
 			for _, n := range r.GuardedBy {
-				g = append(g, n.Node)
+				name := n.Node
+				if n.Removed {
+					name += " (removed)"
+				}
+				g = append(g, name)
 			}
 			fmt.Fprintf(stdout, "    guarded by: %s\n", orNone(strings.Join(g, ", ")))
 			if len(r.Gaps) > 0 {

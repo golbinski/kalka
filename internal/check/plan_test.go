@@ -421,3 +421,44 @@ func TestBrokenTraceHoldsCoverageBack(t *testing.T) {
 		}
 	}
 }
+
+// A step the plan removes guards nothing once it is carried out: I004 says
+// so, and the lists still show where the rule was kept.
+func TestRemovedGuard(t *testing.T) {
+	plan := func(also string) *bp.Document {
+		d, _ := bp.Parse([]byte("# Plan\n\n```invariants\ninvariant N1: A member is told once\n```\n\n" +
+			"```trace\nlane business\nstep B1: Tell by phone\n  guards N1\n  change removed\n  next B2\nstep B2: Tell by mail\n" + also + "```\n"))
+		return d
+	}
+	for _, c := range []struct{ also, want, lists string }{
+		{"", "I004", "B1-"},
+		{"  guards N1\n", "", "B1- B2"},
+	} {
+		d := plan(c.also)
+		r := Document(d, Options{})
+		if got := ruleList(r.Problems, "I"); got != c.want {
+			t.Errorf("%q: rules %q, want %q", c.also, got, c.want)
+		}
+		for _, p := range r.Problems {
+			if p.Rule == "I004" && !strings.Contains(p.Message, "only B1 guards it, and the plan removes that step") {
+				t.Errorf("I004: %s", p.Message)
+			}
+		}
+		row := Matrix(d, r.Context, nil)[0]
+		var got []string
+		for _, n := range row.GuardedBy {
+			if n.Removed {
+				n.Node += "-"
+			}
+			got = append(got, n.Node)
+		}
+		if strings.Join(got, " ") != c.lists || slices.Contains(row.Gaps, "unguarded") != (c.want != "") {
+			t.Errorf("%q: row %+v", c.also, row)
+		}
+	}
+	// A guard on nothing is an error on a removed step too.
+	d, _ := bp.Parse([]byte("# Plan\n\n```trace\nlane business\nstep B1: x\n  guards N9\n  change removed\n```\n"))
+	if got := ruleList(d.Problems(), "I"); got != "I003" {
+		t.Errorf("rules %q", got)
+	}
+}

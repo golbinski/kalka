@@ -283,7 +283,7 @@ var all = []Rule{
 		Why:     "A guard on nothing is a review promise no one can check.",
 		Wrong:   "  guards library#L9", Right: "  guards library#L1"},
 	{ID: "I004", Severity: Warning, Title: "No trace step guards the invariant",
-		Meaning: "The document has a trace, and no step lists one of its own invariants under `guards`. Held back while a trace of the document has an error, since the guard may be in it. Another document's invariant is the plan's concern only where a step guards it.",
+		Meaning: "The document has a trace, and no step lists one of its own invariants under `guards`. A step with `change removed` does not count. Held back while a trace of the document has an error, since the guard may be in it. Another document's invariant is the plan's concern only where a step guards it.",
 		Why:     "The trace shows where each invariant is kept true; one guarded nowhere is a gap to review.",
 		Wrong:   "(no step has guards R1)", Right: "step C3: Create a hold for the queue head\n  guards library.reservations#R1"},
 	{ID: "I005", Severity: Note, Title: "Referenced invariant removed in a newer domain version",
