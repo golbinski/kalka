@@ -67,7 +67,8 @@ type Options struct {
 type Node struct {
 	// bg tracks work started in the background (rounds, takeovers after a
 	// log change) so Run returns only when it is done.
-	bg sync.WaitGroup
+	bg     sync.WaitGroup
+	served sync.WaitGroup // incoming sessions, which end with the connection
 	// installs serializes installing accepted transfers (spec 20.7), so
 	// the file and its release 1 appear as one step.
 	installs sync.Mutex
@@ -282,6 +283,7 @@ func (d *Node) Run(ctx context.Context) error {
 	}
 	abort()
 	sig.Wait()
+	d.served.Wait() // a session cut off here still writes what it holds
 	return nil
 }
 
@@ -482,7 +484,8 @@ func (d *Node) signalLoop(ctx context.Context) {
 			if err != nil {
 				break
 			}
-			go d.serve(c)
+			d.served.Add(1)
+			go func() { defer d.served.Done(); d.serve(c) }()
 		}
 		ep.Close()
 		_ = sig.Close()
