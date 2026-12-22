@@ -362,30 +362,43 @@ func (c DomainContext) termsOf(p DomainPath) []bp.Term {
 	return out
 }
 
-// addRules fills the terms' rules: the invariants of every node on the
-// paths, root first, each at the version it is read at, that mention them.
-func (c DomainContext) addRules(terms []bp.Term) {
+// addRules fills the terms' rules: the invariants doc is read against that
+// mention them, the domain nodes' first, root first, then those of the plan
+// nodes above, then its own. One the plan retires is none.
+func addRules(terms []bp.Term, doc *bp.Document, c DomainContext) {
 	m := bp.NewMatcher(terms)
-	seen := map[string]bool{}
+	var domain, above, own []pathInvariant
+	for _, v := range pathInvariants(doc, c, c.Plan) {
+		switch {
+		case v.item != "":
+			domain = append(domain, v)
+		case strings.HasPrefix(v.ref, bp.ParentRef+"#"):
+			above = append(above, v)
+		default:
+			own = append(own, v)
+		}
+	}
+	at := map[string]int{}
 	for _, p := range c.Paths {
-		for i := range p.Nodes {
-			n, _ := c.readAt(p, i)
+		for i, n := range p.Nodes {
 			k := key(p.Refs[i].Team, n.DomainName())
-			if !seen[k] {
-				seen[k] = true
-				rulesFrom(terms, m, n, c.label(p.Refs[i].Team, n.DomainName()), c.upTo(k))
+			for _, v := range c.nodes[k].Invariants() {
+				if _, ok := at[k+"#"+v.ID]; !ok {
+					at[k+"#"+v.ID] = len(at)
+				}
 			}
 		}
 	}
-}
-
-// rulesFrom adds a node's invariants to the rules of the terms they
-// mention. label is the node's name as references write it, words the nodes
-// whose words it is written in.
-func rulesFrom(terms []bp.Term, m *bp.Matcher, n *bp.Document, label string, words []string) {
-	for _, v := range n.Invariants() {
-		for j := range mentioned(m, v.Statement, words) {
-			terms[j].Rules = append(terms[j].Rules, bp.TermRule{Domain: label, ID: v.ID, Statement: v.Statement})
+	slices.SortStableFunc(domain, func(a, b pathInvariant) int { return at[a.item] - at[b.item] })
+	for _, v := range slices.Concat(domain, above, own) {
+		r := bp.TermRule{Ref: v.ref, Statement: v.statement}
+		if v.item != "" {
+			node, id, _ := strings.Cut(v.item, "#")
+			team, name, _ := strings.Cut(node, "/")
+			r.Changed, r.Ref = v.changed, c.label(team, name)+"#"+id
+		}
+		for j := range mentioned(m, v.statement, v.words) {
+			terms[j].Rules = append(terms[j].Rules, r)
 		}
 	}
 }

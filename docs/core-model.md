@@ -580,8 +580,6 @@ Places where the model, the documents and the program disagree, each with a smal
 
 ### The program does something the documents do not say
 
-**X15. A plan's own terms list no rules.** A blueprint with no domain has a term `copy` and an invariant mentioning it. The term's hover lists no invariant. language.md section 9 says it lists those on the path, which includes the plan.
-
 **X16. Ids that differ only in case.** `B1` and `b1` in one trace are a warning (T010). Goals `G1` and `g1`, or a goal and a step, are not reported. S018 disregards case only against terms.
 
 ### The documents disagree with each other or with the program

@@ -237,7 +237,7 @@ func TestWordOfTwoTeams(t *testing.T) {
 				}
 			}
 			for _, x := range r.Glossary.Terms {
-				if x.Term == "hold" && (len(x.Rules) != 1 || x.Rules[0].Domain != x.Domain) {
+				if x.Term == "hold" && (len(x.Rules) != 1 || !strings.HasPrefix(x.Rules[0].Ref, x.Domain+"#")) {
 					t.Errorf("%s hold: rules %+v", x.Domain, x.Rules)
 				}
 			}
@@ -311,7 +311,7 @@ func TestRulesOfASharedTerm(t *testing.T) {
 		for _, x := range r.Glossary.Terms {
 			var refs []string
 			for _, u := range x.Rules {
-				refs = append(refs, u.Domain+"#"+u.ID)
+				refs = append(refs, u.Ref)
 			}
 			got[x.Domain+"#"+x.Term] = strings.Join(refs, " ")
 		}

@@ -55,12 +55,14 @@ func splitNode(s string) (team, domain string) {
 	return "", s
 }
 
-// TermRule is an invariant that mentions a term: its domain, as Term.Domain
-// writes it, its id and its statement.
+// TermRule is an invariant that mentions a term. Ref names it as the
+// document writes it: L1 for its own, parent#L1 for a plan node's above,
+// <domain>#L1 for a domain node's. Changed says that the plan changes that
+// domain invariant: Statement is the plan's text.
 type TermRule struct {
-	Domain    string `json:"domain"`
-	ID        string `json:"id"`
+	Ref       string `json:"ref"`
 	Statement string `json:"statement"`
+	Changed   bool   `json:"changed,omitempty"`
 }
 
 // Glossary returns the terms of the document's valid glossary blocks, in

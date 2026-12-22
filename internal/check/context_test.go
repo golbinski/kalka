@@ -346,7 +346,7 @@ func TestTermContext(t *testing.T) {
 	d := parseFile(t, filepath.Join(lib, "return-creates-hold.md"))
 	o := Options{Domains: f.Tree(), Docs: f}
 	tc, err := TermContext(d, o, "checkout")
-	if err != nil || tc.Ref != "library#loan" || len(tc.Rules) != 2 || tc.Rules[0].ID != "L1" || tc.Rules[1].ID != "R2" {
+	if err != nil || tc.Ref != "library#loan" || len(tc.Rules) != 2 || tc.Rules[0].Ref != "library#L1" || tc.Rules[1].Ref != "library.reservations#R2" {
 		t.Fatalf("%v %+v", err, tc)
 	}
 	if md := TermMarkdown(tc); !strings.Contains(md, "- rules that mention it:\n  - library#L1: A copy is on at most one loan at a time\n  - library.reservations#R2: A loan of a copy") || !strings.Contains(md, "- forms: loans") {

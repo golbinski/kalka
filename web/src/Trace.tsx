@@ -497,7 +497,7 @@ function statementOf(doc: Doc | undefined, ref: string): string | undefined {
   const own = invariantOf(doc, ref)?.statement
   if (own) return own
   for (const term of doc?.glossary.terms ?? []) {
-    const r = term.rules?.find((x) => `${x.domain}#${x.id}` === ref)
+    const r = term.rules?.find((x) => x.ref === ref)
     if (r) return r.statement
   }
   return undefined

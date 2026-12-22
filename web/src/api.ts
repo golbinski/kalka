@@ -387,8 +387,8 @@ export interface Term {
   line: number
   /** The domain node that defines it, in a glossary put together from a domain path: its name, or <team>/<name> where two teams share it. */
   domain?: string
-  /** Invariants of domain nodes on the path whose statements mention it. */
-  rules?: { domain: string; id: string; statement: string }[]
+  /** Invariants on the path whose statements mention it, named as the document names them: a domain's, a plan's above (parent#), its own. changed: the plan's text of a domain's. */
+  rules?: { ref: string; statement: string; changed?: boolean }[]
 }
 
 /** The glossary a document is linked against. */

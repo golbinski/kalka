@@ -71,7 +71,7 @@ const doc = {
   refs: {},
   traces: [trace],
   invariants: [{ ref: 'L3', id: 'L3', statement: 'A closed loan is never reopened', resolved: true, gaps: [], guarded_by: [], line: 1 }],
-  glossary: { state: 'held', terms: [{ term: 'loan', definition: 'A copy lent to a member', domain: 'library', line: 1, rules: [{ domain: 'library', id: 'L4', statement: 'A loan has one copy' }] }] },
+  glossary: { state: 'held', terms: [{ term: 'loan', definition: 'A copy lent to a member', domain: 'library', line: 1, rules: [{ ref: 'library#L4', statement: 'A loan has one copy' }] }] },
 } as unknown as Doc
 
 describe('layout with contracts', () => {

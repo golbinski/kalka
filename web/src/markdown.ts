@@ -232,7 +232,7 @@ export function termDef(t: Term, alias = false): string {
   let def = (alias ? `An alias of “${t.term}”: ` : '') + t.definition + (t.for ? ` (for ${t.for})` : '')
   if (t.domain) def += ` — ${t.domain}`
   if ((t.rules ?? []).length > 0) def += '\nRules that mention it:'
-  for (const r of t.rules ?? []) def += `\n${r.domain}#${r.id}: ${r.statement}`
+  for (const r of t.rules ?? []) def += `\n${r.ref}: ${r.statement}${r.changed ? ' (as the plan changes it)' : ''}`
   return def
 }
 

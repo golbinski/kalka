@@ -512,3 +512,43 @@ func TestLongChains(t *testing.T) {
 		t.Errorf("goals: %q", got)
 	}
 }
+
+// A term lists the rules of the whole path that mention it: the domain's,
+// one the plan changes in its words, the plans' above, and its own.
+func TestTermRulesOfThePlan(t *testing.T) {
+	epic, story := "8d1c0f2a-4b7e-4c39-9a51-000000000001", "8d1c0f2a-4b7e-4c39-9a51-000000000002"
+	build := func(top string) planCase {
+		return plans(t, func(dir string) {
+			teamNode(t, dir, "lib", "library", "", 1, gloss("term loan: One copy lent\n")+invs("invariant L1: A loan lasts three weeks\ninvariant L2: A loan has one copy\ninvariant L3: A loan is free\n"))
+			change := ""
+			if top != "" {
+				change = invs("for library\ninvariant L1: A loan lasts two weeks\nretires L3\n")
+			}
+			planDoc(t, dir, "epic.md", epic, top, "kalka_team: lib\n", "Epic", gloss("term reminder: A message before the end\n")+invs("invariant N1: One reminder per loan\n")+change)
+			planDoc(t, dir, "story.md", story, epic, "kalka_team: lib\n", "Story", invs("invariant N2: No reminder for a lost copy\n"))
+		})
+	}
+	const l1, l2 = "library#L1: A loan lasts two weeks (as the plan changes it)", "library#L2: A loan has one copy"
+	for _, c := range []struct{ top, file, term, want string }{
+		{"lib/library@v1", "epic.md", "loan", l1 + "|" + l2 + "|N1: One reminder per loan"},
+		{"lib/library@v1", "epic.md", "reminder", "N1: One reminder per loan"},
+		{"lib/library@v1", "story.md", "loan", l1 + "|" + l2 + "|parent#N1: One reminder per loan"},
+		{"lib/library@v1", "story.md", "reminder", "parent#N1: One reminder per loan|N2: No reminder for a lost copy"},
+		{"", "epic.md", "reminder", "N1: One reminder per loan"},
+		{"", "story.md", "reminder", "parent#N1: One reminder per loan|N2: No reminder for a lost copy"},
+	} {
+		p := build(c.top)
+		tc, err := TermContext(docOf(t, p.dir, c.file), Options{Domains: p.f.Tree(), Docs: p.f}, c.term)
+		if err != nil {
+			t.Errorf("%s, %s of %q: %v", c.file, c.term, c.top, err)
+			continue
+		}
+		_, md, _ := strings.Cut(TermMarkdown(tc), "- rules that mention it:\n  - ")
+		if got := strings.ReplaceAll(strings.TrimSpace(md), "\n  - ", "|"); got != c.want {
+			t.Errorf("%s, %s of %q:\n got %s\nwant %s", c.file, c.term, c.top, got, c.want)
+		}
+		if c.term == "reminder" && tc.Ref != "reminder" {
+			t.Errorf("ref %q", tc.Ref)
+		}
+	}
+}

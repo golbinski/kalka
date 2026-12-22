@@ -91,7 +91,7 @@ func TestDomainTree(t *testing.T) {
 	}
 	// R2 mentions the inherited loan: shown on the term.
 	for _, x := range r.Glossary.Terms {
-		if x.Term == "loan" && !slices.ContainsFunc(x.Rules, func(r bp.TermRule) bool { return r.ID == "R2" && r.Domain == "library.reservations" }) {
+		if x.Term == "loan" && !slices.ContainsFunc(x.Rules, func(r bp.TermRule) bool { return r.Ref == "R2" }) {
 			t.Errorf("loan rules %+v", x.Rules)
 		}
 	}

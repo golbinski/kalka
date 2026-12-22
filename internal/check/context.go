@@ -816,7 +816,7 @@ func (x *ctx) terms() {
 	for i, t := range terms {
 		if x.doc.IsDomain() {
 			// Its own rules are in its own file.
-			t.Rules = slices.DeleteFunc(slices.Clone(t.Rules), func(r bp.TermRule) bool { return r.Domain == x.doc.DomainName() })
+			t.Rules = slices.DeleteFunc(slices.Clone(t.Rules), func(r bp.TermRule) bool { return !strings.Contains(r.Ref, "#") })
 		}
 		if used[i] || x.full {
 			x.c.Terms = append(x.c.Terms, termOf(t))
@@ -827,17 +827,25 @@ func (x *ctx) terms() {
 }
 
 func termOf(t bp.Term) ContextTerm {
-	return ContextTerm{Ref: t.Domain + "#" + t.Term, Term: t.Term, Definition: t.Definition, Aliases: t.Aliases, Rules: t.Rules}
+	ref := t.Term // a plan's own
+	if t.Domain != "" {
+		ref = t.Domain + "#" + ref
+	}
+	return ContextTerm{Ref: ref, Term: t.Term, Definition: t.Definition, Aliases: t.Aliases, Rules: t.Rules}
 }
 
-// TermContext is one term of doc's domain path, named by the term, a
+// TermContext is one term doc is read against, its domain path's or a
+// plan's, named by the term, a
 // form or an alias, qualified or not (--term): its definition, forms,
 // aliases and see, and the invariants that narrow it.
 func TermContext(doc *bp.Document, o Options, name string) (ContextTerm, error) {
 	x := &ctx{doc: doc, o: o, lens: LensOf(doc, o)}
 	terms := x.pathTerms()
+	if !doc.IsDomain() && len(x.lens.Domains.Paths) == 0 {
+		terms = GlossaryOf(doc, x.lens.Domains).Terms // the plan's
+	}
 	if len(terms) == 0 {
-		return ContextTerm{}, errors.New("the document has no domain path here, so it has no terms to ask for")
+		return ContextTerm{}, errors.New("no domain path of the document is here, and no plan on its path defines a term, so there is none to ask for")
 	}
 	q, word, ok := strings.Cut(name, "#")
 	if !ok {
@@ -855,12 +863,12 @@ func TermContext(doc *bp.Document, o Options, name string) (ContextTerm, error) 
 	}
 	switch len(hits) {
 	case 0:
-		return ContextTerm{}, fmt.Errorf("no term %q on the domain path", name)
+		return ContextTerm{}, fmt.Errorf("no term %q on the domain path or in the plan", name)
 	case 1:
 	default:
 		var refs []string
 		for _, h := range hits {
-			refs = append(refs, h.Domain+"#"+h.Term)
+			refs = append(refs, termOf(h).Ref)
 		}
 		return ContextTerm{}, fmt.Errorf("%q is a term of more than one domain; ask for %s", name, strings.Join(refs, " or "))
 	}
@@ -873,10 +881,9 @@ func TermContext(doc *bp.Document, o Options, name string) (ContextTerm, error) 
 func TermMarkdown(t ContextTerm) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Term %s\n\n", t.Ref)
-	for _, l := range AuthorityNote[:1] {
-		b.WriteString(l + "\n")
+	if strings.Contains(t.Ref, "#") {
+		b.WriteString(AuthorityNote[0] + "\n\n")
 	}
-	b.WriteString("\n")
 	fmt.Fprintf(&b, "%s: %s\n\n", t.Term, t.Definition)
 	if len(t.Forms) > 0 {
 		fmt.Fprintf(&b, "- forms: %s\n", strings.Join(t.Forms, ", "))
@@ -893,7 +900,11 @@ func TermMarkdown(t ContextTerm) string {
 		b.WriteString("- rules that mention it:\n")
 	}
 	for _, r := range t.Rules {
-		fmt.Fprintf(&b, "  - %s#%s: %s\n", r.Domain, r.ID, r.Statement)
+		note := ""
+		if r.Changed {
+			note = " (as the plan changes it)"
+		}
+		fmt.Fprintf(&b, "  - %s: %s%s\n", r.Ref, r.Statement, note)
 	}
 	return b.String()
 }

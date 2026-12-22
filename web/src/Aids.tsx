@@ -326,11 +326,12 @@ export function GlossaryBlock({ doc, line, end, source }: { doc: Doc; line: numb
               <div className="small muted">
                 Rules that mention it:{' '}
                 {t.rules!.map((r, i) => (
-                  <span key={r.domain + r.id}>
+                  <span key={r.ref}>
                     {i > 0 && ', '}
                     <span className="mono" title={r.statement}>
-                      {r.domain === doc.domain?.name ? r.id : `${r.domain}#${r.id}`}
+                      {r.ref}
                     </span>
+                    {r.changed && ' (changed by the plan)'}
                   </span>
                 ))}
               </div>

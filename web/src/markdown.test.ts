@@ -104,9 +104,13 @@ describe('the kalka language blocks', () => {
       definition: 'One copy lent to one member',
       line: 3,
       domain: 'library',
-      rules: [{ domain: 'library.reservations', id: 'R2', statement: 'A loan with a queue cannot be renewed' }],
+      rules: [
+        { ref: 'library.reservations#R2', statement: 'A loan with a queue cannot be renewed' },
+        { ref: 'library#L3', statement: 'A loan lasts a week', changed: true },
+        { ref: 'N1', statement: 'A loan is online' },
+      ],
     })
-    expect(def).toBe('One copy lent to one member — library\nRules that mention it:\nlibrary.reservations#R2: A loan with a queue cannot be renewed')
+    expect(def).toBe('One copy lent to one member — library\nRules that mention it:\nlibrary.reservations#R2: A loan with a queue cannot be renewed\nlibrary#L3: A loan lasts a week (as the plan changes it)\nN1: A loan is online')
   })
 })
 

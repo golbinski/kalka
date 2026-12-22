@@ -49,7 +49,9 @@ type pathInvariant struct {
 	keys []string
 	// item is the domain node's invariant this one is, "<node key>#<id>",
 	// so that a plan's text of it replaces the domain's; "" for a plan's.
-	item     string
+	item string
+	// changed: the statement is a plan's text of item.
+	changed  bool
 	mentions map[int]bool
 }
 
@@ -224,6 +226,7 @@ func pathInvariants(doc *bp.Document, c DomainContext, plan []*bp.Document) []pa
 					out[i].keys = append(out[i].keys, ref)
 					return
 				}
+				in.changed = true
 				at[in.item] = len(out)
 				t, _, _ := strings.Cut(c.keyOf(team, name), "/")
 				in.keys = append(in.keys, domainKeys(t, name, v.ID)...)
@@ -281,7 +284,7 @@ func pathInvariants(doc *bp.Document, c DomainContext, plan []*bp.Document) []pa
 				if len(c.names[name]) > 1 {
 					ref = team + "/" + ref
 				}
-				out = append(out, pathInvariant{ref: ref, statement: v.Statement, words: c.upTo(k), keys: domainKeys(team, name, v.ID)})
+				out = append(out, pathInvariant{ref: ref, statement: v.Statement, words: c.upTo(k), keys: domainKeys(team, name, v.ID), item: item})
 			}
 		}
 	}
