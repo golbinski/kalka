@@ -232,16 +232,21 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 	if s, ok := docs.(Searcher); ok && !s.Searched() {
 		searched = false
 	}
+	// unread is what else a plan node not here leaves out.
+	unread := ""
+	if len(doc.DomainRefs()) > 0 {
+		unread = "; the references to domain invariants were not checked, as the domains are the epic's"
+	}
 	switch {
 	case !hasParent:
 	case cycle:
 		out = append(out, bp.NewProblem("P003", parentLine, cycleMessage(doc, path)))
 	case missing != "" && !searched:
-		out = append(out, bp.NewProblem("P002", parentLine, "the plan nodes above were not looked up, only the files checked, so the rules that need them were not run; check with --domain <folder>"))
+		out = append(out, bp.NewProblem("P002", parentLine, "the plan nodes above were not looked up, only the files checked, so the rules that need them were not run; check with --domain <folder>"+unread))
 	case missing != "" && len(path) == 0:
-		out = append(out, bp.NewProblem("P001", parentLine, fmt.Sprintf("kalka_parent names %s, which is not here; check the document together with its parent, or fix the id", missing)))
+		out = append(out, bp.NewProblem("P001", parentLine, fmt.Sprintf("kalka_parent names %s, which is not here; check the document together with its parent, or fix the id%s", missing, unread)))
 	case missing != "":
-		out = append(out, bp.NewProblem("P001", parentLine, fmt.Sprintf("%q, a plan node above, names its parent %s, which is not here; the invariants inherited from above it were not checked", path[0].Title(), missing)))
+		out = append(out, bp.NewProblem("P001", parentLine, fmt.Sprintf("%q, a plan node above, names its parent %s, which is not here; the invariants inherited from above it were not checked%s", path[0].Title(), missing, unread)))
 	}
 	var parent *bp.Document
 	if len(path) > 0 && !cycle && path[len(path)-1].KalkaID() == doc.PlanParent() {

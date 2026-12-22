@@ -382,7 +382,7 @@ func (x *ctx) notHere() {
 			}
 		}
 	}
-	if l.Domains.Complete() {
+	if l.Domains.top != nil && l.Domains.Complete() {
 		for _, a := range x.doc.DomainRefs() {
 			n, amb := l.Domains.Lookup(a.Ref.Team, a.Ref.Domain)
 			switch {

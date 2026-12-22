@@ -279,7 +279,7 @@ var all = []Rule{
 		Why:     "A statement says in one sentence what holds; the reason goes under `why`.",
 		Wrong:   "invariant L1: (a paragraph)", Right: "invariant L1: A copy is on at most one loan at a time\n  why …"},
 	{ID: "I003", Severity: Error, Title: "Invariant reference does not resolve",
-		Meaning: "A `guards` line names an invariant that does not exist: an unknown id, `parent#<id>` that no plan node above has, or a domain that is not on the path from the pinned domain node to the root.",
+		Meaning: "A `guards` line names an invariant that does not exist: an unknown id, `parent#<id>` that no plan node above has, or a domain that is not on the path from the pinned domain node to the root. In a story whose epic is not here, references to domains are not judged.",
 		Why:     "A guard on nothing is a review promise no one can check.",
 		Wrong:   "  guards library#L9", Right: "  guards library#L1"},
 	{ID: "I004", Severity: Warning, Title: "No trace step guards the invariant",

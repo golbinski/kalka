@@ -578,8 +578,6 @@ Places where the model, the documents and the program disagree, each with a smal
 
 ### The program does something the documents do not say
 
-**X6. A missing epic gives a wrong error.** A story guards `library#L1` and its epic is not here. Besides P001 (Parent plan node not found), kalka reports I003: "the document rests on no domain version; add kalka_parent: …". The story does rest on one, through its epic, and must not name its own (P005).
-
 **X7. A broken trace makes every goal unclaimed.** A document's only trace has an error, so it has no steps. P010 (Goal unclaimed) then reports each goal with "no step of the trace realizes it". I004 (No trace step guards the invariant) counts valid traces only and stays silent.
 
 **X8. Half of T014 (Id named twice) cannot occur alone.** An id under both `next` and `back` always breaks T017 or T018 as well: a step cannot be both before and after another.

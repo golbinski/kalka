@@ -131,7 +131,11 @@ type DomainContext struct {
 	Paths []DomainPath
 	// Plan are the plan nodes above a blueprint, root first: their own
 	// words and invariants are on its knowledge path too.
-	Plan  []*bp.Document
+	Plan []*bp.Document
+	// top is the document whose kalka_parent names the domains: a top-level
+	// blueprint itself, a story's root epic. Nil for a story when a plan
+	// node above is not here, so its domains are not known.
+	top   *bp.Document
 	nodes map[string]*bp.Document
 	names map[string][]string // domain name → the keys of the nodes so named
 }
@@ -196,8 +200,10 @@ func domainContext(doc *bp.Document, ds Domains, docs Docs) DomainContext {
 			c.Paths = []DomainPath{ownPath(doc, ds)}
 		}
 	} else {
-		for _, r := range scopeOf(doc, docs) {
-			c.Paths = append(c.Paths, ResolvePath(r, ds))
+		if c.top = topOf(doc, docs); c.top != nil {
+			for _, r := range c.top.DomainRefsNamed() {
+				c.Paths = append(c.Paths, ResolvePath(r, ds))
+			}
 		}
 		c.Plan = planAncestors(doc, docs)
 	}
@@ -217,16 +223,16 @@ func domainContext(doc *bp.Document, ds Domains, docs Docs) DomainContext {
 	return c
 }
 
-// scopeOf are the domain pins a blueprint rests on (spec 6.18): a
-// top-level blueprint's own, in kalka_parent; a story's are its root
-// epic's, as released, followed up the plan tree. None when an epic
-// above is not here or the parents lead back (P001, P003 say so).
-func scopeOf(doc *bp.Document, docs Docs) []bp.DomainRef {
+// topOf is the document whose domain pins a blueprint rests on (spec
+// 6.18): itself at the top level; for a story its root epic, as released,
+// followed up the plan tree. Nil when an epic above is not here or the
+// parents lead back (P001 to P003 say so).
+func topOf(doc *bp.Document, docs Docs) *bp.Document {
 	seen := map[string]bool{}
 	for d := doc; ; {
 		up := d.PlanParent()
 		if up == "" {
-			return d.DomainRefsNamed()
+			return d
 		}
 		if seen[up] || docs == nil || len(seen) > 64 {
 			return nil

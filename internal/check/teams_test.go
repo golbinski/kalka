@@ -323,3 +323,58 @@ func TestRulesOfASharedTerm(t *testing.T) {
 		}
 	}
 }
+
+// A story's domains are its epic's: with the epic not here they are not
+// known, so a reference to one is not judged; an epic that names none is
+// where the pin is missing.
+func TestDomainRefOfAStory(t *testing.T) {
+	story := func(dir string) {
+		teamNode(t, dir, "lib", "library", "", 1, invs("invariant L1: A copy is on one loan\n"))
+		planDoc(t, dir, "story.md", storyID, epicID, "kalka_team: lib\n", "Story", "```trace\nlane business\nstep B1: Lend\n  guards library#L1\n  guards library#L9\n```\n")
+	}
+	epic := func(parent string) func(dir string) {
+		return func(dir string) {
+			story(dir)
+			planDoc(t, dir, "epic.md", epicID, parent, "kalka_team: lib\n", "Lending", "Text.\n")
+		}
+	}
+	for _, c := range []struct {
+		name  string
+		write func(dir string)
+		want  string
+		says  string
+	}{
+		{"epic not here", story, "P001", "references to domain invariants were not checked"},
+		{"its parent not here", epic(otherID), "P001", "references to domain invariants were not checked"},
+		{"epic names no domain", epic(""), "I003 I003", `its epic "Lending" rests on no domain version`},
+		{"epic names it", epic("lib/library@v1"), "I003", "library@v1 has no invariant L9"},
+	} {
+		p := plans(t, c.write)
+		raw, err := os.ReadFile(filepath.Join(p.dir, "story.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := bp.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := Document(d, Options{Domains: p.f.Tree(), Docs: p.f})
+		if got := ruleList(r.Problems, "PIRD"); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+		if !slices.ContainsFunc(r.Problems, func(p bp.Problem) bool { return strings.Contains(p.Message, c.says) }) {
+			t.Errorf("%s: %+v", c.name, r.Problems)
+		}
+		gaps := strings.Join(Context("story.md", d, Options{Domains: p.f.Tree(), Docs: p.f}, false).Gaps.NotHere, "\n")
+		if strings.Contains(gaps, "library#L1") != (c.name == "epic names no domain") {
+			t.Errorf("%s: gaps %s", c.name, gaps)
+		}
+	}
+	// Only the file: the plan nodes above were not looked up.
+	p := plans(t, story)
+	raw, _ := os.ReadFile(filepath.Join(p.dir, "story.md"))
+	d, _ := bp.Parse(raw)
+	if got := ruleList(Document(d, Options{}).Problems, "PIRD"); got != "P002" {
+		t.Errorf("only the file: %q", got)
+	}
+}

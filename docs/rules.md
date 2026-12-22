@@ -123,7 +123,7 @@ The letter is the part of the document a rule is about; the severity says what t
 |---|---|---|
 | `I001` | warning | **Too many invariants.** The document has more than 100 invariants; the rest are not read. |
 | `I002` | warning | **Statement too long.** An invariant's statement is longer than 300 characters. |
-| `I003` | error | **Invariant reference does not resolve.** A `guards` line names an invariant that does not exist: an unknown id, `parent#<id>` that no plan node above has, or a domain that is not on the path from the pinned domain node to the root. |
+| `I003` | error | **Invariant reference does not resolve.** A `guards` line names an invariant that does not exist: an unknown id, `parent#<id>` that no plan node above has, or a domain that is not on the path from the pinned domain node to the root. In a story whose epic is not here, references to domains are not judged. |
 | `I004` | warning | **No trace step guards the invariant.** The document has a trace, and no step lists one of its own invariants under `guards`. Another document's invariant is the plan's concern only where a step guards it. |
 | `I005` | note | **Referenced invariant removed in a newer domain version.** A blueprint references a domain invariant that a newer version of the domain no longer has. Also shown to the domain owner releasing that version, listing the held blueprints concerned. |
 

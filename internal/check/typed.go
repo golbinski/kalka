@@ -145,7 +145,8 @@ func matchCase(term, surface string) string {
 }
 
 // invariantProblems resolve the references to domain invariants (spec
-// 6.15): I003 for one that does not resolve, I005 for one a newer held
+// 6.15): I003 for one that does not resolve (not judged in a story whose
+// epic is not here: P001 to P003 say so), I005 for one a newer held
 // version of the pinned node no longer has. A version not held is R001 or
 // D001, once, elsewhere.
 func invariantProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Problem {
@@ -182,6 +183,9 @@ func invariantProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Probl
 		dom, amb := c.Lookup(a.Ref.Team, a.Ref.Domain)
 		k := c.keyOf(a.Ref.Team, a.Ref.Domain)
 		switch {
+		case !doc.IsDomain() && c.top == nil:
+		case c.top != nil && c.top != doc && len(c.Paths) == 0:
+			add("I003", a, "its epic %q rests on no domain version; add kalka_parent: <team>/%s@v<N> to the epic", c.top.Title(), a.Ref.Domain)
 		case len(c.Paths) == 0:
 			add("I003", a, "the document rests on no domain version; add kalka_parent: <team>/%s@v<N>", a.Ref.Domain)
 		case amb != nil:
