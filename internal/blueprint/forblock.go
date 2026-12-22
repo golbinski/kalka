@@ -1,5 +1,7 @@
 package blueprint
 
+import "strings"
+
 // `for` and `retires` (docs/language.md): what a blueprint does to the
 // domain. A block with `for <node>` is meant for that domain node: an
 // item with a name the node has changes that item, any other is new
@@ -50,6 +52,10 @@ func (d *Document) forDecls(p *langParser, items []langItem, block, code string)
 			if it.Keyword == "retires" {
 				if forNode == "" {
 					p.fail("A002", "", it.Line, "retires %s removes an item of a domain node; write it in a block that starts with for <domain node>", it.Text)
+					continue
+				}
+				if strings.Contains(it.Text, "#") {
+					p.fail("S016", "", it.Line, "%q is written as a reference; an item is named plainly%s", it.Text, p.plainly("retires", it.Text))
 					continue
 				}
 				if block == InvariantsInfo && !langIDRe.MatchString(it.Text) {

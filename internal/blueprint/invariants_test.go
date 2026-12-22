@@ -140,3 +140,29 @@ func TestDomainBlueprintKeywords(t *testing.T) {
 		t.Errorf("domain glossary: %q", got)
 	}
 }
+
+// An item is named plainly, in a for block too; the message says how.
+func TestNamedAsReference(t *testing.T) {
+	inv := func(body string) string { return "```invariants\n" + body + "```\n" }
+	gloss := func(body string) string { return "```glossary\n" + body + "```\n" }
+	for _, c := range []struct{ src, says string }{
+		{inv("for library\ninvariant library#L1: x\n"), "write invariant L1; the block is already for library"},
+		{inv("for lib/library\nretires lib/library#L1\n"), "write retires L1; the block is already for lib/library"},
+		{inv("invariant library#L1: x\n"), "write invariant L1"},
+		{gloss("for library\nterm library#queue head: x\n"), "write term queue head; the block is already for library"},
+		{gloss("for library\nretires library#loan\n"), "write retires loan; the block is already for library"},
+		{gloss("term library#loan: x\n"), "write term loan"},
+	} {
+		d, err := Parse([]byte("# P\n\n" + c.src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ok := false
+		for _, p := range d.Problems() {
+			ok = ok || p.Rule == "S016" && strings.HasSuffix(p.Message, c.says)
+		}
+		if !ok || len(d.Glossary())+len(d.Invariants())+len(d.Retires()) != 0 {
+			t.Errorf("%q: %+v", c.src, d.Problems())
+		}
+	}
+}

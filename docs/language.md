@@ -171,7 +171,7 @@ term queue head: The member whose reservation is first in the queue
   see member
 ```
 
-A term's name may hold spaces and ends at the first `: `. A word names one entry: the same term, form or alias in two entries is G001. A definition may continue on lines indented four spaces.
+A term's name may hold spaces, but no `#` (S016), and ends at the first `: `. A word names one entry: the same term, form or alias in two entries is G001. A definition may continue on lines indented four spaces.
 
 **Renaming a term.** There is no rename keyword. In a `for` block, write the new term, give the old word as an `alias` if people should stop using it (the checker then points it out, G006), and `retires` the old term:
 
@@ -227,7 +227,7 @@ An invariant always holds; a goal holds eventually, once a step reaches it; a co
 | S013 | warning | An unknown keyword, not starting with `x-`; ignored, with the nearest known one suggested. |
 | S014 | error | A keyword of multiplicity one written twice under one item. |
 | S015 | error | A value that is not one of the allowed words. |
-| S016 | error | An id that does not match the id grammar. |
+| S016 | error | An id that does not match the id grammar, or an invariant or term named as a reference, `library#L3`. |
 | S017 | error | A block with no items. |
 
 ## 9. Knowledge paths

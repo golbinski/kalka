@@ -210,7 +210,8 @@ var (
 // langParser reads one block; lines are file lines.
 type langParser struct {
 	lang   *blockLang
-	base   int // file line of the opening fence
+	base   int    // file line of the opening fence
+	node   string // the domain node a for line above names
 	errors []TraceError
 	warns  []TraceError
 }
@@ -472,6 +473,20 @@ func (p *langParser) unknown(line int, kw string, known []string) {
 	p.warn("S013", "", line, "%s", msg)
 }
 
+// plainly ends the message of an item named as a reference, library#L1:
+// the name to write, and the node a for line has already said.
+func (p *langParser) plainly(keyword, name string) string {
+	name = strings.TrimSpace(name[strings.LastIndex(name, "#")+1:])
+	if name == "" {
+		return ""
+	}
+	msg := fmt.Sprintf(": write %s %s", keyword, name)
+	if p.node != "" {
+		msg += "; the block is already for " + p.node
+	}
+	return msg
+}
+
 // headerLine reads what follows a header keyword.
 func (p *langParser) headerLine(h *header, line int, rest string) (langItem, bool) {
 	it := langItem{Keyword: h.name, Line: line}
@@ -492,6 +507,9 @@ func (p *langParser) headerLine(h *header, line int, rest string) (langItem, boo
 			p.fail("S009", "", line, "%s names one name with no spaces, such as %s %s; write one per line", h.name, h.name, strings.Fields(rest)[0])
 			return it, false
 		}
+		if h.name == "for" {
+			p.node = rest
+		}
 		it.Text = rest
 		return it, true
 	}
@@ -503,6 +521,9 @@ func (p *langParser) headerLine(h *header, line int, rest string) (langItem, boo
 	switch {
 	case !ok || name == "":
 		p.fail("S005", "", line, "a %s line is %s <name>: <text>, such as %s", h.name, h.name, p.example())
+		return it, false
+	case strings.Contains(name, "#") && (h.name == "invariant" || h.name == "term"):
+		p.fail("S016", name, line, "%q is written as a reference; an item is named plainly%s", name, p.plainly(h.name, name))
 		return it, false
 	case !h.spaced && (utf8.RuneCountInString(name) > maxNodeID || !langIDRe.MatchString(name)):
 		p.fail("S016", name, line, "%q is not an id: an id starts with a letter, uses only letters, digits, - and _, and has at most %d characters", name, maxNodeID)

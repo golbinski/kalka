@@ -582,8 +582,6 @@ Places where the model, the documents and the program disagree, each with a smal
 
 ### The documents disagree with each other or with the program
 
-**X19. S016 (Not an id) promises a form that is refused.** Its text says that an invariant in a `for` block may be named `library.loans#L3`. Written so, it is reported as S016. A003 (Blueprint-only keyword in a domain document) mentions the same form.
-
 **X20. Out-of-date passages** (*by reading*). trace.md 4.1 sends the reader to language.md section 5 for the lexical errors, which are in section 8, and counts "the version" (S012) among errors, though it is a warning. language.md section 8 leaves out S018 and allows an indentation of "0 or 2", while four spaces continue a text. specification.md's rationale for trace blocks says "the version is in the fence"; it is in the frontmatter.
 
 ### The rules and the wish that a domain owns its words

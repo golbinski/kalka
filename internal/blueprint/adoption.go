@@ -33,7 +33,7 @@ const (
 )
 
 // ProposalItem is one item of a proposal: its kind, its name in the
-// source (N1, library.loans#L3, renewal), the case, the base version a
+// source (N1, L3, renewal), the case, the base version a
 // change was written against, the hash of its normalized text, and the
 // text itself in the language's syntax.
 type ProposalItem struct {

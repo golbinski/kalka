@@ -371,7 +371,7 @@ The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or e
 | `S013` | warning | **Unknown keyword.** A line starts with a word that is not a keyword of the block and does not start with `x-`; the line, and for a header its attributes, is ignored. The message names the nearest keyword. |
 | `S014` | error | **Keyword written twice.** A keyword that takes one value (`why`, `ref`, `change`) appears twice under one item; the second is ignored. |
 | `S015` | error | **Value not one of the allowed words.** A trace step's `change` is not `new`, `modified` or `removed`. |
-| `S016` | error | **Not an id.** The name of an invariant, goal or step is not an id: a letter, then letters, digits, `-` and `_`, at most 32 characters. An invariant in a `for` block may instead be named by the domain item it changes, `library.loans#L3`. |
+| `S016` | error | **Not an id.** The name of an invariant, goal or step is not an id: a letter, then letters, digits, `-` and `_`, at most 32 characters. Or an invariant or a term is named as a reference, `library#L3`: in a `for` block, too, an item has its plain name, since the block says whose it is. |
 | `S017` | error | **Empty block.** A typed block has no items. |
 | `S018` | error | **Name used twice.** Two items of the document have one name: goals, invariants, trace steps, conditions and terms share one set of names, so a reference names one thing. A term clashes with an id regardless of case. Two steps of one trace block are T009. |
 
@@ -468,7 +468,7 @@ The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or e
 |---|---|---|
 | `A001` | error | **for misplaced.** `for` is not the first line of its block, or a block has two; the line is ignored. |
 | `A002` | error | **retires outside a for block.** A `retires` line is in a block without `for`; it is ignored. |
-| `A003` | warning | **Blueprint-only keyword in a domain document.** A domain document's glossary or invariants block uses `for`, `retires`, or an invariant named by a domain item, which say what a blueprint does to a domain; they are ignored. |
+| `A003` | warning | **Blueprint-only keyword in a domain document.** A domain document's glossary or invariants block uses `for` or `retires`, which say what a blueprint does to a domain; they are ignored. |
 | `A004` | error | **for names a node off the path.** A `for` block names a domain node that is neither on the blueprint's domain path nor a new child of a node on it; or it names a child that exists here already, off the path, which it would found a second time. A bare new child is in the blueprint's own team; one of that name in its parent's team is reported too. |
 | `A005` | error | **retires names nothing.** `retires` names an item the node of its `for` block does not have at the pinned version: an invariant by its id, a term by its name. |
 | `A006` | note | **What a for item does.** Each item of a `for` block, labelled by what it does to the node at the pinned version: new (a name the node does not have), changes (a name it has, with the text it has now), or retires (with the text it removes). |
