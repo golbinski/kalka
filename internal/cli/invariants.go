@@ -85,6 +85,9 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 				}
 				g = append(g, name)
 			}
+			if r.Was != "" {
+				fmt.Fprintf(stdout, "    the domain says: %s\n", r.Was)
+			}
 			fmt.Fprintf(stdout, "    guarded by: %s\n", orNone(strings.Join(g, ", ")))
 			if len(r.Gaps) > 0 {
 				fmt.Fprintf(stdout, "    gaps: %s\n", strings.Join(r.Gaps, ", "))

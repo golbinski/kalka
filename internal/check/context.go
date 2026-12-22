@@ -631,8 +631,18 @@ func (x *ctx) contracts() {
 	}
 }
 
-// marks say which steps of the focus guard an invariant.
+// marks say which steps of the focus guard an invariant, and whether the
+// focus changes it, in a block for its node.
 func (x *ctx) marks(l *InvariantLine) {
+	ref, _ := bp.ParseInvRef(l.Ref)
+	own := x.doc.ItemFor(ref)
+	if own != nil {
+		l.Kind, l.For = bp.ItemChanged, own.For
+	}
+	names := func(g string) bool {
+		r, _ := bp.ParseInvRef(g)
+		return r == ref || own != nil && (r == bp.InvRef{ID: own.ID} || x.doc.ItemFor(r) == own)
+	}
 	for _, t := range x.doc.Traces() {
 		for _, n := range t.Nodes {
 			for _, g := range n.Guards {
@@ -640,7 +650,7 @@ func (x *ctx) marks(l *InvariantLine) {
 				if !n.Live() {
 					by = &l.RemovedGuards
 				}
-				if norm(g) == l.Ref && !slices.Contains(*by, n.ID) {
+				if names(g) && !slices.Contains(*by, n.ID) {
 					*by = append(*by, n.ID)
 				}
 			}
@@ -1098,7 +1108,11 @@ func writeInvariant(b *strings.Builder, l InvariantLine, plan bool) {
 		notes = append(notes, "guarded by "+strings.Join(l.RemovedGuards, ", ")+", which the plan removes")
 	}
 	if l.Kind != "" {
-		notes = append(notes, l.Kind+" for "+l.For)
+		if plan {
+			notes = append(notes, l.Kind+" for "+l.For)
+		} else {
+			notes = append(notes, "the document changes it, in a block for "+l.For)
+		}
 	}
 	if len(notes) > 0 {
 		fmt.Fprintf(b, " (%s)", strings.Join(notes, "; "))

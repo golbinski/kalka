@@ -378,3 +378,43 @@ func TestDomainRefOfAStory(t *testing.T) {
 		t.Errorf("only the file: %q", got)
 	}
 }
+
+// An invariant a plan changes in a block for its node is one invariant,
+// under its id and the node's names for it.
+func TestChangedInvariantHasOneRow(t *testing.T) {
+	dir := t.TempDir()
+	teamNode(t, dir, "lib", "library", "", 1, invs("invariant L1: A hold lasts seven days\ninvariant L2: A copy is on one loan\n"))
+	f := NewFolder(dir)
+	for _, c := range []struct{ guard, want string }{
+		{"L1", ""}, {"library#L1", ""}, {"lib/library#L1", ""},
+		{"library#L2", "I004"},
+		{"library#N1", "I003 I004"},
+	} {
+		body := "```invariants\nfor library\ninvariant L1: A hold lasts three days\ninvariant N1: A hold is kept at one desk\n```\n\n" +
+			"```trace\nlane business\nstep B1: End the hold\n  guards " + c.guard + "\nstep B2: Move the copy\n  guards N1\n```\n"
+		if c.guard == "library#N1" {
+			body = strings.Replace(body, "  guards N1\n", "", 1)
+		}
+		d, err := bp.Parse([]byte("---\nkalka_team: lib\nkalka_parent: lib/library@v1\n---\n# Plan\n\n" + body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := Options{Domains: f.Tree(), Docs: f}
+		r := Document(d, o)
+		got := strings.Fields(ruleList(r.Problems, "I"))
+		slices.Sort(got)
+		if strings.Join(got, " ") != c.want {
+			t.Errorf("guards %s: %v, want %s", c.guard, got, c.want)
+		}
+		if strings.HasSuffix(c.guard, "L1") {
+			rows := Matrix(d, r.Context, f)
+			if len(rows) != 2 || rows[0].Was != "A hold lasts seven days" || len(rows[0].GuardedBy) != 1 || strings.Join(rows[0].Also, " ") != "lib/library#L1 library#L1" {
+				t.Errorf("guards %s: rows %+v", c.guard, rows)
+			}
+			md := Context("plan.md", d, o, false).Markdown()
+			if !strings.Contains(md, "library#L1: A hold lasts seven days (B1 guards it; the document changes it, in a block for library)") {
+				t.Errorf("guards %s: %s", c.guard, md)
+			}
+		}
+	}
+}

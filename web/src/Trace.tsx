@@ -2,7 +2,7 @@
 // divergences the daemon computed, and a side panel with node details.
 // Layout is computed in traceLayout.ts; nothing is saved.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { GuardsList, Linked, LinkContext, linkerOf, showItem, termFor, useLink } from './Aids'
+import { GuardsList, invariantOf, Linked, LinkContext, linkerOf, showItem, termFor, useLink } from './Aids'
 import { ownNodes } from './Goals'
 import type { Doc, Entry, RefView, Trace, TraceNode, TraceProblem } from './api'
 import { Composer, EntryCard } from './Review'
@@ -494,7 +494,7 @@ function withText(t: Trace, name: string): string {
 // statementOf is an invariant's statement: from the matrix, else from a
 // glossary term's rules.
 function statementOf(doc: Doc | undefined, ref: string): string | undefined {
-  const own = doc?.invariants.find((r) => r.ref === ref)?.statement
+  const own = invariantOf(doc, ref)?.statement
   if (own) return own
   for (const term of doc?.glossary.terms ?? []) {
     const r = term.rules?.find((x) => `${x.domain}#${x.id}` === ref)

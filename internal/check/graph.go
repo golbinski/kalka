@@ -602,7 +602,7 @@ func (b *graphBuilder) invariantNode(d *bp.Document, ref string) string {
 		return ""
 	}
 	switch {
-	case r.Domain == "":
+	case r.Domain == "" || d.ItemFor(r) != nil:
 		return b.cards[d] + "/invariant:" + r.ID
 	case r.IsParent():
 		for _, a := range b.up[d] {

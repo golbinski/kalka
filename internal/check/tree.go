@@ -281,6 +281,22 @@ func (c DomainContext) label(team, name string) string {
 	return name
 }
 
+// namesOf are the names a node's invariant has beside its id, for one the
+// plan changes in a block for the node: with the node's team, and without
+// it where that says one node.
+func (c DomainContext) namesOf(v bp.Invariant) []string {
+	team, name, _ := bp.ParseNode(v.For)
+	k := c.keyOf(team, name)
+	if k == "" {
+		return nil
+	}
+	out := []string{k + "#" + v.ID}
+	if len(c.names[name]) == 1 {
+		out = append(out, name+"#"+v.ID)
+	}
+	return out
+}
+
 // upTo are the labels of the nodes from the root to a node, on the first
 // path that has it: those whose words a text of the node is written in.
 func (c DomainContext) upTo(k string) []string {

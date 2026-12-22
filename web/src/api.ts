@@ -412,6 +412,9 @@ export interface InvariantRow {
   /** In a blueprint: local (the plan's own), or new to / changing the domain node `for` names. */
   kind?: 'local' | 'new' | 'changed'
   for?: string
+  /** For a changed one: the text the domain has, and the names it has there, which guards may use. */
+  was?: string
+  also?: string[]
   /** The heading it is under; its comment anchor is section#id. */
   section?: string
   line: number

@@ -194,6 +194,8 @@ func invariantProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Probl
 			add("I003", a, "%s is not on the path from the named domain to the root (%s); name an invariant of one of those domains", a.Ref.Node(), strings.Join(onPath, ", "))
 		case dom == nil:
 			// R001 or D001 says a version is not here.
+		case dom.Invariant(a.Ref.ID) == nil && doc.ItemFor(a.Ref) != nil:
+			add("I003", a, "%s@v%d has no invariant %s yet: it is new in this plan, so name it %s", a.Ref.Node(), dom.DomainVersion(), a.Ref.ID, a.Ref.ID)
 		case dom.Invariant(a.Ref.ID) == nil:
 			add("I003", a, "%s@v%d has no invariant %s", a.Ref.Node(), dom.DomainVersion(), a.Ref.ID)
 		case newer[k] != nil && newer[k].Invariant(a.Ref.ID) == nil:

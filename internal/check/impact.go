@@ -22,6 +22,10 @@ type Row struct {
 	// or changed (docs/language.md); For the domain node its block is for.
 	Kind string `json:"kind,omitempty"`
 	For  string `json:"for,omitempty"`
+	// Was is, for a changed one, the text the domain node has, and Also the
+	// names it has there: guards may use them too.
+	Was  string   `json:"was,omitempty"`
+	Also []string `json:"also,omitempty"`
 	// Section is the heading the invariant is under: its anchor is
 	// §<section>#<id>. Empty for a domain invariant.
 	Section string `json:"section,omitempty"`
@@ -45,6 +49,11 @@ func Matrix(doc *bp.Document, c DomainContext, docs Docs) []Row {
 		r := Row{Ref: v.ID, ID: v.ID, Statement: v.Statement, Why: v.Why, For: v.For, Section: v.Section, Line: v.Line, Resolved: true}
 		if !doc.IsDomain() {
 			r.Kind = ItemKind(v, c)
+			if r.Kind == bp.ItemChanged {
+				node, _ := c.LookupNode(v.For)
+				r.Was = nodeInvariant(node, v.ID).Statement
+				r.Also = c.namesOf(v)
+			}
 		}
 		r.GuardedBy = doc.GuardedBy(v.ID)
 		if doc.TracesRead() && !slices.ContainsFunc(r.GuardedBy, func(n bp.TraceRefNode) bool { return !n.Removed }) {
@@ -53,6 +62,9 @@ func Matrix(doc *bp.Document, c DomainContext, docs Docs) []Row {
 		rows = append(rows, r.norm())
 	}
 	for _, a := range doc.DomainRefs() {
+		if v := doc.ItemFor(a.Ref); v != nil && ItemKind(*v, c) == bp.ItemChanged {
+			continue // the plan's own row, by the domain's name for it
+		}
 		r := Row{Ref: a.Text, ID: a.Ref.ID, Domain: a.Ref.Domain, Line: a.Line}
 		if dom, _ := c.Lookup(a.Ref.Team, a.Ref.Domain); dom != nil {
 			if v := dom.Invariant(a.Ref.ID); v != nil {

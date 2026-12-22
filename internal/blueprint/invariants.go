@@ -198,7 +198,6 @@ func (d *Document) invariantBlock(p *langParser, f fence) []Invariant {
 // the plan removes keeps nothing true once it is carried out. A trace
 // with an error may hold the guard, so I004 waits until it is read.
 func (d *Document) invariantChecks() {
-	own := d.DomainName() // a domain document may name itself
 	guarded := map[string]bool{}
 	for _, t := range d.traces {
 		if !t.Valid() {
@@ -207,9 +206,7 @@ func (d *Document) invariantChecks() {
 		for _, n := range t.Nodes {
 			for _, g := range n.Guards {
 				r, _ := ParseInvRef(g)
-				if r.Domain != "" && r.Domain == own && (r.Team == "" || r.Team == d.Team()) {
-					r.Domain, r.Team = "", ""
-				}
+				r = d.ownRef(r)
 				if n.Live() {
 					guarded[r.String()] = true
 				}
@@ -294,19 +291,44 @@ func (d *Document) HasInvariant(slug, id string) bool {
 	return v != nil && v.Section == slug
 }
 
-// GuardedBy are the trace steps, removed ones too, that guard an invariant reference, as
+// ItemFor is the document's own invariant that a reference into a domain
+// means here: the one a block for that node gives, library#L1 for L1 in a
+// block for library. Nil when no block does.
+func (d *Document) ItemFor(r InvRef) *Invariant {
+	if r.Domain == "" || r.IsParent() {
+		return nil
+	}
+	for i := range d.invariants {
+		v := &d.invariants[i]
+		team, name, ok := ParseNode(v.For)
+		if ok && v.ID == r.ID && name == r.Domain && (team == "" || r.Team == "" || team == r.Team) {
+			return v
+		}
+	}
+	return nil
+}
+
+// ownRef is a reference to one of the document's own invariants by its id
+// alone: a domain document may name itself, and a plan names what it says
+// of a domain node by the node's name too. Any other is unchanged.
+func (d *Document) ownRef(r InvRef) InvRef {
+	if d.IsDomain() && r.Domain == d.DomainName() && (r.Team == "" || r.Team == d.Team()) || d.ItemFor(r) != nil {
+		return InvRef{ID: r.ID}
+	}
+	return r
+}
+
+// GuardedBy are the trace steps, removed ones too, that guard an invariant
+// reference, by any of the names it has in the document, as
 // "trace index/node id".
 func (d *Document) GuardedBy(ref string) []TraceRefNode {
 	var out []TraceRefNode
 	r, _ := ParseInvRef(ref)
+	r = d.ownRef(r)
 	for _, t := range d.traces {
 		for _, n := range t.Nodes {
 			for _, g := range n.Guards {
-				gr, _ := ParseInvRef(g)
-				if gr.Domain == d.DomainName() && d.IsDomain() {
-					gr.Domain = ""
-				}
-				if gr == r {
+				if gr, _ := ParseInvRef(g); d.ownRef(gr) == r {
 					out = append(out, TraceRefNode{Trace: t.Index, Node: n.ID, Section: t.Section, Removed: !n.Live()})
 				}
 			}

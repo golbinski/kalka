@@ -29,7 +29,9 @@ export function linkerOf(doc: Doc): Linker {
   for (const r of doc.invariants) {
     const origin = r.domain ? `domain ${r.domain}` : r.ref.startsWith('parent#') ? 'a plan node above' : r.for ? `this document, for ${r.for}` : 'this document'
     const state = !r.resolved ? 'not found' : r.gaps.includes('unguarded') ? 'not guarded' : r.guarded_by.length > 0 ? `guarded by ${guardNames(r)}` : undefined
-    items.set(r.ref, { kind: 'invariant', text: r.statement ?? '', origin, state })
+    const text = (r.statement ?? '') + (r.was ? `\nThe domain says: ${r.was}` : '')
+    items.set(r.ref, { kind: 'invariant', text, origin, state })
+    for (const name of r.also ?? []) items.set(name, { kind: 'invariant', text, origin, state, card: r.ref })
   }
   const rels = new Map((doc.plan?.path ?? []).map((c) => [c.kalka_id, c]))
   const walk = (ns: GoalNode[]) => {
@@ -96,8 +98,11 @@ export function showItem(ref: string, link?: Linker) {
     }
     return
   }
-  showInvariant(ref)
+  showInvariant(r?.card ?? ref)
 }
+
+/** invariantOf is the row a reference names, by any of its names. */
+export const invariantOf = (doc: Doc | undefined, ref: string) => doc?.invariants.find((r) => r.ref === ref || r.also?.includes(ref))
 
 /** Linked renders plain text with terms and invariant ids linked. */
 export function Linked({ text, className }: { text: string; className?: string }) {
@@ -281,6 +286,11 @@ export function InvariantBlock({
             <div className="inv-statement">
               <Linked text={r.statement ?? ''} />
             </div>
+            {r.was && (
+              <div className="small">
+                <b>The domain says:</b> {r.was}
+              </div>
+            )}
             {r.why && (
               <div className="small">
                 <b>Why:</b> {r.why}
@@ -374,7 +384,7 @@ export function GuardsList({ doc, guards }: { doc: Doc; guards?: string[] }) {
     <div className="mt2">
       <b>Guards:</b>{' '}
       {guards.map((g, i) => {
-        const r = doc.invariants.find((x) => x.ref === g)
+        const r = invariantOf(doc, g)
         return (
           <span key={g}>
             {i > 0 && ', '}

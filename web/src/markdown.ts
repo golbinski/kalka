@@ -98,6 +98,8 @@ export interface ItemRef {
   origin: string
   state?: string
   href?: string
+  /** Another name of an item of the page: the name its card has. */
+  card?: string
 }
 
 /** itemDef is an item reference's hover text. */
