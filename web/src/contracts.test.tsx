@@ -92,6 +92,11 @@ describe('layout with contracts', () => {
     expect(b2.y).toBe(b1.y + b1.h + (ROW - CARD_H))
   })
 
+  it('counts a condition a step ends as a chip', () => {
+    const ends = plain.nodes!.map((x) => (x.id === 'B1' ? { ...x, ends: ['returned'] } : x))
+    expect(layout({ ...plain, nodes: ends }).placed.get('B1')!.h).toBeGreaterThan(layout(plain).placed.get('B1')!.h)
+  })
+
   it('grows the last row of a stretched card that needs more', () => {
     const t: Trace = {
       ...plain,
@@ -123,6 +128,9 @@ describe('contract differences in words', () => {
     expect(badgeText(d[1], trace)).toBe('code drops notified')
     expect(badgeText(d[3], trace)).toBe('G1 not reached on every route?')
     expect(divCard(trace, d[0]).text).toBe('C2 needs returned (the loan is closed). The code lane provides it, but not on the way from C1 step C1.')
+    // A step that ends the condition is said to, whatever else misses it.
+    const ended: Trace = { ...trace, nodes: trace.nodes!.map((x) => (x.id === 'C1' ? { ...x, ensures: [], ends: ['returned'] } : x)) }
+    expect(divCard(ended, d[0]).text).toBe('C2 needs returned (the loan is closed). C1 step C1 ends it before.')
     expect(divCard(trace, d[1]).text).toContain('Every link exists, but part of what the step promises is not provided below: C2 step C2, in code, gives no notified.')
     expect(divCard(trace, d[3]).text).toBe('G1 is not reached when the flow ends at C4. Intended?')
   })

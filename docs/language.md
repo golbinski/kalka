@@ -67,7 +67,7 @@ text      = any characters, not empty ;
 | | `term <term>: <definition>` | item | `form*`, `alias*`, `see*` |
 | | `retires <term>` | declaration, in a `for` block | none |
 | `trace` | `lane <name>` | section | none |
-| | `step <id>: <text>` | item | `next*`, `back*`, `realizes*`, `ref`, `guards*`, `requires*`, `ensures*`, `changes*`, `why`, `change` |
+| | `step <id>: <text>` | item | `next*`, `back*`, `realizes*`, `ref`, `guards*`, `requires*`, `ensures*`, `ends*`, `changes*`, `why`, `change` |
 
 | Attribute | Value | Meaning |
 |---|---|---|
@@ -81,6 +81,7 @@ text      = any characters, not empty ;
 | `guards` | ref | An invariant the step keeps true. |
 | `requires` | condition | A condition that must hold before the step runs: `<id>`, with `: <text>` where it is first named. |
 | `ensures` | condition | A condition that holds once the step is done, in the same form. |
+| `ends` | condition | A condition that no longer holds once the step is done, in the same form. |
 | `changes` | text | A glossary term the step modifies. |
 | `change` | `new`, `modified`, `removed` | What the plan does to the step. |
 
@@ -204,7 +205,7 @@ step C2: Send the hold email
   ref gh:src/holds/notify.py#L9-L40
 ```
 
-A step may also say what it needs and gives. `requires` and `ensures` name *conditions*, local facts of the block such as `ensures returned: the loan is closed`; `changes` names a glossary term the step modifies. kalka compares the names and walks the flow: it lists a condition not established on every route, a promise no lower step provides, an invariant that mentions a changed term and is not guarded, and a goal some route misses (`trace.md`, 5.5). It never reads a condition's text.
+A step may also say what it needs and gives. `requires`, `ensures` and `ends` name *conditions*, local facts of the block such as `ensures returned: the loan is closed`, that a step needs, makes true or makes untrue; `changes` names a glossary term the step modifies. kalka compares the names and walks the flow: it lists a condition not established on every route or ended before it is needed, a promise no lower step provides, an invariant that mentions a changed term and is not guarded, and a goal some route misses (`trace.md`, 5.5). It never reads a condition's text.
 
 An invariant always holds; a goal holds eventually, once a step reaches it; a condition holds locally, between the step that makes it true and the steps that need it.
 

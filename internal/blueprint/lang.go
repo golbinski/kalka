@@ -134,6 +134,7 @@ var (
 			{name: "guards", typ: kwRef, many: true},
 			{name: "requires", typ: kwCond, many: true},
 			{name: "ensures", typ: kwCond, many: true},
+			{name: "ends", typ: kwCond, many: true},
 			{name: "changes", typ: kwTerm, many: true},
 			{name: "why", typ: kwText},
 			{name: "change", typ: kwEnum, values: []string{ChangeNew, ChangeModified, ChangeRemoved}},

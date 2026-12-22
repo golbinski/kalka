@@ -51,6 +51,31 @@ func TestContractDivergences(t *testing.T) {
 		{"before the branch", ty("code",
 			"C1 code a | ensures: held | next: [C2, C3]", "C2 code b | next: [C4]", "C3 code c | next: [C4]", "C4 code d | requires: held"),
 			nil},
+		// A step that ends it is named, and a start only where it is missing too.
+		{"ended on the way", ty("code",
+			"C1 code a | ensures: held | next: [C2]", "C2 code b | ends: held | next: [C3]", "C3 code c | requires: held"),
+			[]string{"unestablished:C3[C2]=held"}},
+		{"ended on one arm", ty("code",
+			"C1 code a | ensures: held | next: [C2, C3]", "C2 code b | ends: held | next: [C4]", "C3 code c | next: [C4]", "C4 code d | requires: held"),
+			[]string{"unestablished:C4[C2]=held"}},
+		{"ended and true again", ty("code",
+			"C1 code a | ensures: held | next: [C2]", "C2 code b | ends: held | next: [C3]", "C3 code c | ensures: held | next: [C4]", "C4 code d | requires: held"),
+			nil},
+		{"needed and ended by one step", ty("code",
+			"C1 code a | ensures: held | next: [C2]", "C2 code b | requires: held | ends: held"),
+			nil},
+		{"assumed, then ended", ty("code",
+			"C1 code a | next: [C2]", "C2 code b | ends: held | next: [C3]", "C3 code c | requires: held"),
+			[]string{"unestablished:C3[C2]=held"}},
+		{"ended by a removed step", ty("code",
+			"C1 code a | ensures: held | next: [C2]", "C2 code b | ends: held | change: removed | next: [C3]", "C3 code c | requires: held"),
+			nil},
+		{"ended and ensured", ty("code",
+			"C1 code a | ends: held | ensures: held | next: [C2]", "C2 code b | requires: held"),
+			nil},
+		{"missing and ended", ty("code",
+			"C1 code a | next: [C2]", "C2 code b | ends: held | next: [C3]", "C3 code c | requires: held", "C4 code d | ensures: held"),
+			[]string{"unestablished:C3[C1,C2]=held"}},
 		// Only the starts whose route misses it are named.
 		{"several starts", ty("code",
 			"C1 code a | ensures: held | next: [C3]", "C2 code b | next: [C3]", "C3 code c | requires: held"),
@@ -242,6 +267,12 @@ func TestEstablishedIsAllPaths(t *testing.T) {
 				if r.Intn(3) == 0 {
 					n.Ensures = append(n.Ensures, c)
 				}
+				if r.Intn(5) == 0 {
+					n.Ends = append(n.Ends, c)
+				}
+				if c == "a" && r.Intn(5) == 0 {
+					n.Requires = append(n.Requires, c)
+				}
 			}
 			if r.Intn(4) == 0 {
 				n.Change = ChangeRemoved
@@ -249,15 +280,18 @@ func TestEstablishedIsAllPaths(t *testing.T) {
 			tr.Nodes = append(tr.Nodes, n)
 		}
 		preds := predecessors(&tr)
-		// holds: every route from a start to s passes a live step ensuring c.
+		// holds: on every route from a start to s, c is assumed or a live
+		// step ensures it, and no live step after that ends it.
 		var holds func(s, c string) bool
 		holds = func(s, c string) bool {
 			if len(preds[s]) == 0 {
-				return false
+				return slices.Contains(assumed(&tr, "code"), c)
 			}
 			for _, p := range preds[s] {
 				n := tr.Node(p)
-				if !(n.Live() && slices.Contains(n.Ensures, c)) && !holds(p, c) {
+				switch {
+				case n.Live() && slices.Contains(n.Ensures, c):
+				case n.Live() && slices.Contains(n.Ends, c), !holds(p, c):
 					return false
 				}
 			}

@@ -39,7 +39,7 @@ pred quiet {
   no D004 and no D005 and no D010 and no G005 and no G006 and no D007 and no D008 and no D009
   no A006 and no P010 and no I004 and no D011
   no T003 and no T004 and no T012 and no T019 and no T021[R] and no T024
-  no T027 and no T028
+  no T027 and no T028 and no T029
 }
 pred noDivergence {
   no implementation_only[R] and no unrealized[R] and no merged[R] and no expanded[R]
@@ -53,7 +53,7 @@ pred noDivergence {
 run K5_silent {
   valid and quiet and noDivergence
   some Story and some pin and some see and some Step <: realizes and some Goal <: realizes and some back
-  some mentions and some changes and some requires and some guards and some reachesGoal and some Use
+  some mentions and some changes and some requires and some ends and some guards and some reachesGoal and some Use
 } for 4 but 6 Step, 6 Id, 8 Word, 8 Text, 5 Int, 3 seq expect 1
 
 -- An error fires with every other error rule kept: no rule only repeats others.
@@ -103,6 +103,7 @@ run K5_T021 { valid and some T021[R] } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 
 run K5_T024 { valid and some T024 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
 run K5_T027 { valid and some T027 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
 run K5_T028 { valid and some T028 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_T029 { valid and some T029 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
 run K5_implementation_only { valid and some implementation_only[R] } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
 run K5_unrealized { valid and some unrealized[R] } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
 run K5_merged { valid and some merged[R] } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
@@ -205,13 +206,13 @@ run K8_dropped_removed { some n, m: Step | newLink[n, m] and some dropped[R] - d
 one sig Pass { IN, OUT: Step -> Cond }
 pred pass {
   all s: Step, c: Cond {
-    s->c in Pass.IN iff (c.block = s.block and some next.s and (all p: next.s | p->c in Pass.OUT))
-    s->c in Pass.OUT iff (s->c in Pass.IN or (s in live and c in s.ensures))
+    s->c in Pass.IN iff (c.block = s.block and (no next.s implies c in assumed[s]) and (all p: next.s | p->c in Pass.OUT))
+    s->c in Pass.OUT iff ((s->c in Pass.IN and not (s in live and c in s.ends)) or (s in live and c in s.ensures))
   }
 }
 check K11 { valid and pass implies Pass.IN = established }
   for 1 but 6 Step, 7 Id, 1 Lane, 1 Cond, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 1 seq expect 0
-run K11_not_empty { valid and pass and some Pass.IN and some Step - live and some s: Step | not lone next.s }
+run K11_not_empty { valid and pass and some Pass.IN and some Step - live and some c: Cond | some ended[c] and some s: Step | not lone next.s }
   for 1 but 6 Step, 7 Id, 1 Lane, 1 Cond, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 1 seq expect 1
 
 ---- K12 to K14: the hierarchy ----

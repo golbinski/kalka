@@ -100,10 +100,11 @@ The letter is the part of the document a rule is about; the severity says what t
 | `T022` | warning | **ref is not scheme:payload.** `ref` is not of the form `scheme:payload`. |
 | `T023` | warning | **Trace without a heading.** The block has no heading above it, so its steps cannot be commented on. |
 | `T024` | warning | **Unlabelled back.** A `back` edge has no label. |
-| `T025` | warning | **Condition declared twice.** A condition of `requires` or `ensures` is given a text a second time in the block; the second text is ignored. |
+| `T025` | warning | **Condition declared twice.** A condition of `requires`, `ensures` or `ends` is given a text a second time in the block; the second text is ignored. |
 | `T026` | warning | **changes names no term.** A `changes` value matches no term, form or alias of the glossary on the document's knowledge path. Not run when a document on that path is not here. |
-| `T027` | note | **Condition without text.** A condition is named in `requires` or `ensures` and no line of the block says what it means. |
+| `T027` | note | **Condition without text.** A condition is named in `requires`, `ensures` or `ends` and no line of the block says what it means. |
 | `T028` | warning | **Condition required and ensured.** A step names one condition under both `requires` and `ensures`. |
+| `T029` | warning | **Condition ended and ensured.** A step names one condition under both `ends` and `ensures`. The condition counts as true after the step. |
 
 ## Glossary (G)
 

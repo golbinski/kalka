@@ -294,3 +294,11 @@ func TestContextContracts(t *testing.T) {
 		t.Errorf("context:\n%s", b)
 	}
 }
+
+// The context says which step ends a condition.
+func TestContextConditionEnded(t *testing.T) {
+	doc := parsed(t, "kalka_kind: blueprint\n", steps("step C1: a\n  ensures held: the copy waits\n  next C2\nstep C2: b\n  requires held\n  ends held\n"))
+	if md := Context("a.md", doc, Options{}, false).Markdown(); !strings.Contains(md, "- held: the copy waits (ensured by C1; required by C2; ended by C2)\n") {
+		t.Fatalf("context\n%s", md)
+	}
+}

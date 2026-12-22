@@ -3,11 +3,11 @@ module contracts
 open trace
 
 sig Cond { block: one Block, id: one Id, text: lone Text }
-sig Contracted in Step { requires, ensures: set Cond, changes: set Term }
+sig Contracted in Step { requires, ensures, ends: set Cond, changes: set Term }
 
 fact contracts {
   Contracted = Step                         -- these are fields of every Step
-  all s: Step | (s.requires + s.ensures).block in s.block and s.changes in visibleTerms[s.block.holder]
+  all s: Step | (s.requires + s.ensures + s.ends).block in s.block and s.changes in visibleTerms[s.block.holder]
 }
 
 -- S018 reads conditions too, so it is here.
@@ -28,11 +28,16 @@ fun provides[c: Cond]: set Step { live & ensures.c }
 fun start: set Step { { s: Step | no next.s } }
 fun end: set Step { { s: Step | no s.next } }
 fun openEdges[c: Cond]: Step -> Step { (Step - provides[c]) <: (Step <: next) }  -- the document's open[c]
-fun established: Step -> Cond { { s: Step, c: Cond | c.block = s.block and no start & s.*~(openEdges[c]) } }
 
 fun ofLane[s: Step]: set Step { live & block.(s.block) & lane.(s.lane) }
-fun assumed[s: Step]: set Cond { ofLane[s].requires - ofLane[s].ensures }
-fun unestablished: Step -> Cond { { s: live, c: s.requires - s.established | c not in assumed[s] } }
+fun assumed[s: Step]: set Cond { ofLane[s].requires - ofLane[s].ensures }  -- by the lane of s
+fun without[c: Cond]: set Step { { s: start | c not in assumed[s] } }
+fun ended[c: Cond]: set Step { { s: live | c in s.ends - s.ensures } }
+fun established: Step -> Cond {
+  { s: Step, c: Cond | c.block = s.block
+      and no without[c] & s.*~(openEdges[c]) and no ended[c] & s.^~(openEdges[c]) }
+}
+fun unestablished: Step -> Cond { { s: live, c: s.requires - s.established } }
 fun dropped[r: Step -> Step]: Step -> Lane {
   { m: live, l: m.lower | some real[r, m, l] and some m.ensures - real[r, m, l].ensures }
 }
@@ -46,3 +51,4 @@ fun partly_reached: set Goal {
 }
 fun T027: set Cond { { c: Cond | no c.text } }
 fun T028: set Step { { s: Step | some s.requires & s.ensures } }
+fun T029: set Step { { s: Step | some s.ends & s.ensures } }

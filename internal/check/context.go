@@ -71,6 +71,7 @@ type ContextCondition struct {
 	Text       string   `json:"text,omitempty"`
 	EnsuredBy  []string `json:"ensured_by"`
 	RequiredBy []string `json:"required_by"`
+	EndedBy    []string `json:"ended_by"`
 }
 
 // ContextAtRisk is an invariant a step does not guard although it changes
@@ -614,7 +615,7 @@ func (x *ctx) contracts() {
 		}
 		tc := ContextContract{Trace: t.Index + 1, Title: t.Title, Conditions: []ContextCondition{}, Assumes: append([]bp.Assumption{}, t.Assumes...), AtRisk: []ContextAtRisk{}}
 		for _, c := range t.Conditions {
-			cc := ContextCondition{Name: c.Name, Text: c.Text, EnsuredBy: []string{}, RequiredBy: []string{}}
+			cc := ContextCondition{Name: c.Name, Text: c.Text, EnsuredBy: []string{}, RequiredBy: []string{}, EndedBy: []string{}}
 			for _, n := range t.Nodes {
 				if n.Live() && slices.Contains(n.Ensures, c.Name) {
 					cc.EnsuredBy = append(cc.EnsuredBy, n.ID)
@@ -622,8 +623,11 @@ func (x *ctx) contracts() {
 				if n.Live() && slices.Contains(n.Requires, c.Name) {
 					cc.RequiredBy = append(cc.RequiredBy, n.ID)
 				}
+				if n.Live() && slices.Contains(n.Ends, c.Name) {
+					cc.EndedBy = append(cc.EndedBy, n.ID)
+				}
 			}
-			if len(cc.EnsuredBy)+len(cc.RequiredBy) > 0 {
+			if len(cc.EnsuredBy)+len(cc.RequiredBy)+len(cc.EndedBy) > 0 {
 				tc.Conditions = append(tc.Conditions, cc)
 			}
 		}
@@ -1102,6 +1106,9 @@ func (c AgentContext) writeContracts(b *strings.Builder) {
 			}
 			if len(k.RequiredBy) > 0 {
 				by = append(by, "required by "+strings.Join(k.RequiredBy, ", "))
+			}
+			if len(k.EndedBy) > 0 {
+				by = append(by, "ended by "+strings.Join(k.EndedBy, ", "))
 			}
 			fmt.Fprintf(b, " (%s)\n", strings.Join(by, "; "))
 		}

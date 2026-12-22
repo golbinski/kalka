@@ -47,7 +47,7 @@ const (
 	DivReordered          = "reordered"
 	DivSkipped            = "skipped"
 	// The contract classes (docs/trace.md 5.5), computed only for a trace
-	// that uses requires, ensures or changes. DivUnguardedChange needs the
+	// that uses requires, ensures, ends or changes. DivUnguardedChange needs the
 	// document's knowledge path, so the check package adds it.
 	DivUnestablished   = "unestablished"
 	DivDropped         = "dropped"
@@ -78,7 +78,7 @@ type Trace struct {
 	Warnings []TraceError `json:"warnings,omitempty"`
 	// Notes are facts worth a look that are not mistakes (T027).
 	Notes []TraceError `json:"notes,omitempty"`
-	// Conditions are the names the steps' requires and ensures use, in the
+	// Conditions are the names the steps' requires, ensures and ends use, in the
 	// order the block first names them; Assumes, per lane, those the lane
 	// needs and never establishes itself (docs/trace.md 3).
 	Conditions  []Condition  `json:"conditions,omitempty"`
@@ -108,7 +108,9 @@ type TraceNode struct {
 	// runs and once it is done; Changes the glossary terms it modifies.
 	Requires []string `json:"requires,omitempty"`
 	Ensures  []string `json:"ensures,omitempty"`
-	Changes  []string `json:"changes,omitempty"`
+	// Ends names the conditions that no longer hold once it is done.
+	Ends    []string `json:"ends,omitempty"`
+	Changes []string `json:"changes,omitempty"`
 	// Line is the file line where the node starts.
 	Line int `json:"line"`
 }

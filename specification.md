@@ -374,9 +374,10 @@ step I2: Extract and classify in one pass
 | `guards` | An invariant the step keeps true (6.15): the document's own by id, `parent#<id>` for an inherited one, `<domain>#<id>` for a domain node's. |
 | `requires` | A condition that must hold before the step runs: `<id>`, with `: <text>` where the block first says what it means. |
 | `ensures` | A condition that holds once the step is done, in the same form. |
+| `ends` | A condition that no longer holds once the step is done, in the same form. |
 | `changes` | A glossary term the step modifies. |
 
-A *condition* is a named fact local to the block. Conditions flow along `next` within a lane; one that a lane requires and never ensures is an *assumption* of the lane, shown with the trace. An invariant always holds, a goal holds eventually, a condition holds between the step that makes it true and those that need it. kalka compares names and never reads a condition's text.
+A *condition* is a named fact local to the block. Conditions flow along `next` within a lane; one that a lane requires and never ensures is an *assumption* of the lane, shown with the trace. An invariant always holds, a goal holds eventually, a condition holds from the step that makes it true until one that ends it. kalka compares names and never reads a condition's text.
 
 A keyword starting with `x-` belongs to the author and is ignored silently; any other unknown keyword is ignored with a warning naming the nearest known one (S013).
 
@@ -402,7 +403,7 @@ A keyword starting with `x-` belongs to the author and is ignored silently; any 
 | Unresolved | A live node not marked new with no `ref` in the least abstract lane of two or more, or whose `ref`, in any lane, has no plugin or fails to resolve. |
 | Stale | A plugin returned a warning for the node's `ref`. |
 
-The last two depend on the reader's plugins and may differ between peers. The four before them are computed only for a trace that uses `requires`, `ensures` or `changes`; unguarded-change needs the documents of the knowledge path and is left out when one is not here. The exact definitions and a reference algorithm are in `docs/trace.md`, section 5.
+The last two depend on the reader's plugins and may differ between peers. The four before them are computed only for a trace that uses `requires`, `ensures`, `ends` or `changes`; unguarded-change needs the documents of the knowledge path and is left out when one is not here. The exact definitions and a reference algorithm are in `docs/trace.md`, section 5.
 
 A trace shows that a mapping was claimed and that referenced code exists, not that the mapping is correct. The divergence list exists to make each claim quick for a reviewer to check.
 
@@ -641,7 +642,7 @@ Plans form a tree: a *plan node* (an epic, say) holds goals and invariants; the 
   | The focus | title, issue key, approval state and latest release, open structural items; the agent reads the document itself | its blocks, prose and frontmatter |
   | Plan ancestors' goals | the goals the focus realizes (`realizes parent#…` of its goals and steps), and upwards the goals those realize, level by level to the root | the other goals, by id on one line |
   | Plan ancestors' invariants | all, one line each: inherited, they bind the focus | `why` |
-  | Contracts | for a trace that uses them (6.10): each condition with its text and the steps that ensure and require it, what each lane assumes, and the invariants at risk from an unguarded change | nothing is said of a trace without them |
+  | Contracts | for a trace that uses them (6.10): each condition with its text and the steps that ensure, require and end it, what each lane assumes, and the invariants at risk from an unguarded change | nothing is said of a trace without them |
   | Domain invariants | all on the domain path, one line each, those the focus `guards` marked | `why` |
   | Domain terms | those *used*, each with its definition and aliases | the other terms, by name on one line |
 

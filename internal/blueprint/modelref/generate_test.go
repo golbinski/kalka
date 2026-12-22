@@ -98,6 +98,9 @@ func generate(c chooser) Trace {
 			if c.oneIn(4) {
 				s.Ensures = append(s.Ensures, k)
 			}
+			if c.oneIn(6) {
+				s.Ends = append(s.Ends, k)
+			}
 		}
 		if c.oneIn(4) {
 			s.Changes = append(s.Changes, terms[c(3)])
@@ -150,6 +153,7 @@ func clone(t Trace) Trace {
 		s.Realizes, s.Goals = slices.Clone(s.Realizes), slices.Clone(s.Goals)
 		s.Requires, s.Ensures = slices.Clone(s.Requires), slices.Clone(s.Ensures)
 		s.Changes, s.Guards = slices.Clone(s.Changes), slices.Clone(s.Guards)
+		s.Ends = slices.Clone(s.Ends)
 	}
 	return t
 }
@@ -225,6 +229,9 @@ func block(t Trace, extra ...string) string {
 			}
 			for _, c := range s.Ensures {
 				cond("ensures", c)
+			}
+			for _, c := range s.Ends {
+				cond("ends", c)
 			}
 			list("changes", s.Changes)
 			list("guards", s.Guards)

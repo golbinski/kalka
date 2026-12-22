@@ -45,7 +45,7 @@ func findings(tr bp.Trace) []Finding {
 		case "T003", "T004", "T027":
 			m := about.FindStringSubmatch(e.Message)
 			seen[Finding{e.Code, strings.Join(m[1:], "")}] = true
-		case "T007", "T012", "T019", "T021", "T024", "T028":
+		case "T007", "T012", "T019", "T021", "T024", "T028", "T029":
 			seen[Finding{e.Code, e.Node}] = true
 		}
 	}
@@ -117,7 +117,7 @@ func TestProgramIsModel(t *testing.T) {
 			t.Errorf("%s: only %d records", k, classes[k])
 		}
 	}
-	for _, k := range strings.Fields("T001 T002 T003 T004 T006 T007 T009 T012 T013 T015 T016 T017 T018 T019 T020 T021 T024 T027 T028") {
+	for _, k := range strings.Fields("T001 T002 T003 T004 T006 T007 T009 T012 T013 T015 T016 T017 T018 T019 T020 T021 T024 T027 T028 T029") {
 		if rules[k] < 5 {
 			t.Errorf("%s: only %d times", k, rules[k])
 		}
@@ -258,7 +258,8 @@ func TestNamesCarryNoMeaning(t *testing.T) {
 				shuffle(c, es)
 			}
 			shuffle(c, s.Guards)
-			s.Realizes, s.Requires, s.Ensures = rename(s.Realizes), rename(s.Requires), rename(s.Ensures)
+			s.Realizes, s.Requires = rename(s.Realizes), rename(s.Requires)
+			s.Ensures, s.Ends = rename(s.Ensures), rename(s.Ends)
 		}
 		_, before := read(t, document(tr))
 		_, after := read(t, document(named))
@@ -289,7 +290,7 @@ func TestConservativeExtension(t *testing.T) {
 		plain := clone(tr)
 		for i := range plain.Steps {
 			s := &plain.Steps[i]
-			s.Requires, s.Ensures, s.Changes = nil, nil, nil
+			s.Requires, s.Ensures, s.Ends, s.Changes = nil, nil, nil, nil
 		}
 		got, all := read(t, document(tr, "x-owner bob", "colour green"))
 		if !got.Valid() {

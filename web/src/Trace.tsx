@@ -14,7 +14,7 @@ import { termDef } from './markdown'
 import { plural, traceHref } from './util'
 
 const NEUTRAL = new Set(['unresolved', 'stale'])
-// The classes that come from requires, ensures and changes. One of them,
+// The classes that come from requires, ensures, ends and changes. One of them,
 // partly-reached, asks and finds no fault, so it leaves its step unmarked.
 const CONTRACT = new Set(['unestablished', 'dropped', 'unguarded-change', 'partly-reached'])
 const QUESTION = 'partly-reached'
@@ -124,7 +124,7 @@ function TermChip({ value, focusable, className, children }: { value: string; fo
   )
 }
 
-// Chips are a step's needs, gives and changes on its card, one a line.
+// Chips are a step's needs, gives, ends and changes on its card, one a line.
 function Chips({ t, n, lit }: { t: Trace; n: TraceNode; lit?: Set<string> }) {
   const text = (name: string) => t.conditions?.find((c) => c.name === name)?.text
   const cond = (word: string, name: string) => (
@@ -138,6 +138,7 @@ function Chips({ t, n, lit }: { t: Trace; n: TraceNode; lit?: Set<string> }) {
     <span className="tchips">
       {(n.requires ?? []).map((c) => cond('needs', c))}
       {(n.ensures ?? []).map((c) => cond('gives', c))}
+      {(n.ends ?? []).map((c) => cond('ends', c))}
       {(n.changes ?? []).map((v) => (
         <TermChip key={v} value={v} className="tchip">
           <span className="tchip-text">
@@ -452,10 +453,17 @@ export function divCard(t: Trace, d: Grouped, doc?: Doc): { head: string; title:
     }
     case 'unestablished': {
       const c = (d.names ?? [])[0] ?? d.detail ?? ''
+      const ends = (d.nodes ?? []).filter((x) => node(t, x)?.ends?.includes(c) && node(t, x)?.change !== 'removed')
+      const starts = (d.nodes ?? []).filter((x) => !ends.includes(x))
       return {
         head: `Not on every route · ${id}`,
         title: n?.text ?? id,
-        text: `${id} needs ${withText(t, c)}. The ${n?.lane} lane provides it, but not on the way from ${names(d.nodes).join(' or ')}.`,
+        text: `${id} needs ${withText(t, c)}. ${[
+          starts.length > 0 && `The ${n?.lane} lane provides it, but not on the way from ${names(starts).join(' or ')}.`,
+          ends.length > 0 && `${names(ends).join(' and ')} end${ends.length === 1 ? 's' : ''} it before.`,
+        ]
+          .filter(Boolean)
+          .join(' ')}`,
       }
     }
     case 'dropped':
@@ -763,6 +771,7 @@ function NodePanel({ t, doc, id, onClose, reload }: { t: Trace; doc: Doc; id: st
       </div>
       {conditions('Needs', n.requires)}
       {conditions('Gives', n.ensures)}
+      {conditions('Ends', n.ends)}
       {(n.changes ?? []).length > 0 && (
         <div className="mt2">
           <b>Changes:</b>{' '}

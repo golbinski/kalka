@@ -230,14 +230,16 @@ var all = []Rule{
 		Why: "Step anchors are §<heading slug>#<id>.", Wrong: "(a trace before the first heading)", Right: "## Trace\n```trace"},
 	{ID: "T024", Severity: Warning, Title: "Unlabelled back", Meaning: "A `back` edge has no label.",
 		Why: "An unlabelled retry is one nobody said will stop.", Wrong: "step C2: Send the hold email\n  back C2", Right: "step C2: Send the hold email\n  back C2: mail server busy, up to 3 times"},
-	{ID: "T025", Severity: Warning, Title: "Condition declared twice", Meaning: "A condition of `requires` or `ensures` is given a text a second time in the block; the second text is ignored.",
+	{ID: "T025", Severity: Warning, Title: "Condition declared twice", Meaning: "A condition of `requires`, `ensures` or `ends` is given a text a second time in the block; the second text is ignored.",
 		Why: "A condition is one fact; two texts would make it two.", Wrong: "  ensures returned: the loan is closed\n…\n  requires returned: the copy is back", Right: "  ensures returned: the loan is closed\n…\n  requires returned"},
 	{ID: "T026", Severity: Warning, Title: "changes names no term", Meaning: "A `changes` value matches no term, form or alias of the glossary on the document's knowledge path. Not run when a document on that path is not here.",
 		Why: "The step is checked against the invariants that mention the term; a word nobody defined is checked against nothing.", Wrong: "  changes loan record", Right: "  changes loan"},
-	{ID: "T027", Severity: Note, Title: "Condition without text", Meaning: "A condition is named in `requires` or `ensures` and no line of the block says what it means.",
+	{ID: "T027", Severity: Note, Title: "Condition without text", Meaning: "A condition is named in `requires`, `ensures` or `ends` and no line of the block says what it means.",
 		Why: "kalka compares the name; a reader needs the sentence.", Wrong: "  ensures returned", Right: "  ensures returned: the loan is closed"},
 	{ID: "T028", Severity: Warning, Title: "Condition required and ensured", Meaning: "A step names one condition under both `requires` and `ensures`.",
 		Why: "Usually a typo: a step's own `ensures` never meets its `requires`. If the step keeps the condition true, say so in `why`.", Wrong: "  requires returned\n  ensures returned", Right: "  requires returned"},
+	{ID: "T029", Severity: Warning, Title: "Condition ended and ensured", Meaning: "A step names one condition under both `ends` and `ensures`. The condition counts as true after the step.",
+		Why: "A step leaves a condition true or not. Where it stops for a while, that is a step of its own.", Wrong: "  ends held\n  ensures held", Right: "  ends held"},
 
 	// G: glossary blocks and term use.
 	{ID: "G001", Severity: Error, Title: "A word names two glossary entries",

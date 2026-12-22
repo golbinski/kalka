@@ -1,5 +1,5 @@
 -- Layer 3 of docs/core-model.md (section 5): traces. Nothing here can
--- read `requires`, `ensures` or `changes`: contracts.als declares them.
+-- read `requires`, `ensures`, `ends` or `changes`: contracts.als declares them.
 --
 -- Each divergence takes the links between live steps as an argument, `r`,
 -- where the document writes R, so that props.als can compare the links

@@ -7,15 +7,15 @@ import (
 )
 
 // Contracts in traces (docs/trace.md 3 and 5.5): what must hold before a
-// step runs (requires), what holds once it is done (ensures), and the
-// glossary terms it modifies (changes). kalka compares names and walks the
+// step runs (requires), what holds once it is done (ensures), what no
+// longer does (ends), and the glossary terms it modifies (changes). kalka compares names and walks the
 // graph; it never reads a condition's text.
 
 // advisedCondition is the advised length of a condition's text.
 const advisedCondition = 100
 
-// Condition is a fact the steps of a trace block name in requires and
-// ensures. It belongs to its block; the same name in two lanes is the same
+// Condition is a fact the steps of a trace block name in requires,
+// ensures and ends. It belongs to its block; the same name in two lanes is the same
 // fact at each lane's level.
 type Condition struct {
 	Name string `json:"name"`
@@ -44,11 +44,11 @@ func (t *Trace) Condition(name string) *Condition {
 	return nil
 }
 
-// UsesContracts reports whether a step has requires, ensures or changes.
+// UsesContracts reports whether a step has requires, ensures, ends or changes.
 // Without them a trace has none of the contract classes.
 func (t *Trace) UsesContracts() bool {
 	return slices.ContainsFunc(t.Nodes, func(n TraceNode) bool {
-		return len(n.Requires)+len(n.Ensures)+len(n.Changes) > 0
+		return len(n.Requires)+len(n.Ensures)+len(n.Ends)+len(n.Changes) > 0
 	})
 }
 
@@ -63,8 +63,8 @@ func (d *Document) HasCondition(slug, name string) bool {
 	return false
 }
 
-// contracts reads a step's requires, ensures and changes (T014, T011,
-// T025, T028).
+// contracts reads a step's requires, ensures, ends and changes (T014,
+// T011, T025, T028, T029).
 func (p *traceParser) contracts(n *TraceNode, it langItem) {
 	// In the order of the lines, whichever the keyword: a condition is
 	// declared where its name first has a text.
@@ -75,6 +75,8 @@ func (p *traceParser) contracts(n *TraceNode, it langItem) {
 			to = &n.Requires
 		case "ensures":
 			to = &n.Ensures
+		case "ends":
+			to = &n.Ends
 		default:
 			continue
 		}
@@ -102,6 +104,11 @@ func (p *traceParser) contracts(n *TraceNode, it langItem) {
 	for _, c := range n.Requires {
 		if slices.Contains(n.Ensures, c) {
 			p.warn("T028", n.ID, n.Line, "%s is both required and ensured; a step's own ensures never meets its requires, so keep one, or say in why that the step keeps it", c)
+		}
+	}
+	for _, c := range n.Ends {
+		if slices.Contains(n.Ensures, c) {
+			p.warn("T029", n.ID, n.Line, "%s is both ended and ensured; it holds once the step is done, so drop ends %s, or split the step where it does not hold in between", c, c)
 		}
 	}
 	for _, a := range it.all("changes") {
@@ -160,11 +167,14 @@ func assumed(t *Trace, lane string) []string {
 }
 
 // established is IN of docs/trace.md 3: for each node, the conditions
-// every route to it establishes. next has no cycles, so one pass in flow
-// order is enough; back edges take no part. A start has none, and a
-// removed node passes conditions through and adds none.
+// that hold on every route to it. next has no cycles, so one pass in flow
+// order is enough; back edges take no part. A start has those its lane
+// assumes, and a removed node passes conditions through and changes none.
 func established(t *Trace) map[string]map[string]bool {
-	preds := predecessors(t)
+	preds, takes := predecessors(t), map[string][]string{}
+	for _, a := range assumptions(t) {
+		takes[a.Lane] = a.Conditions
+	}
 	left, next := map[string]int{}, map[string][]string{}
 	var ready []string
 	for _, n := range t.Nodes {
@@ -181,6 +191,11 @@ func established(t *Trace) map[string]map[string]bool {
 		id := ready[0]
 		ready = ready[1:]
 		s := map[string]bool{}
+		if len(preds[id]) == 0 {
+			for _, c := range takes[t.Node(id).Lane] {
+				s[c] = true
+			}
+		}
 		for i, p := range preds[id] {
 			for c := range out[p] {
 				if i == 0 {
@@ -195,10 +210,13 @@ func established(t *Trace) map[string]map[string]bool {
 		}
 		in[id] = s
 		o := s
-		if n := t.Node(id); n.Live() && len(n.Ensures) > 0 {
+		if n := t.Node(id); n.Live() && len(n.Ensures)+len(n.Ends) > 0 {
 			o = map[string]bool{}
 			for c := range s {
 				o[c] = true
+			}
+			for _, c := range n.Ends {
+				delete(o, c)
 			}
 			for _, c := range n.Ensures {
 				o[c] = true
@@ -249,16 +267,21 @@ func contractDivergences(t *Trace) []Divergence {
 			continue
 		}
 		for _, c := range s.Requires {
-			if in[s.ID][c] || slices.Contains(takes[s.Lane], c) {
+			if in[s.ID][c] {
 				continue
 			}
-			// The starts from which a route misses c: back from s, never
-			// through a live step that ensures it.
+			// Where c is missing from: back from s, never through a live
+			// step that ensures it, to a start or to a step that ends it.
+			// A start of a lane that assumes c has it.
 			before := walk([]string{s.ID}, preds, func(id string) bool {
 				n := t.Node(id)
 				return id != s.ID && n.Live() && slices.Contains(n.Ensures, c)
 			})
-			add(DivUnestablished, s.ID, g.pick(func(id string) bool { return before[id] && len(preds[id]) == 0 }), "", c)
+			add(DivUnestablished, s.ID, g.pick(func(id string) bool {
+				n := t.Node(id)
+				return before[id] && (len(preds[id]) == 0 && !slices.Contains(takes[n.Lane], c) ||
+					id != s.ID && n.Live() && slices.Contains(n.Ends, c))
+			}), "", c)
 		}
 	}
 	for i := range t.Nodes {

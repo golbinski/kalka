@@ -367,9 +367,10 @@ export interface TraceNode {
   guards?: string[]
   /** Goals of the document a step of the first lane realizes (spec 6.18). */
   goals?: string[]
-  /** Conditions that must hold before the step runs, and that hold once it is done. */
+  /** Conditions that must hold before the step runs, that hold once it is done, and that no longer do. */
   requires?: string[]
   ensures?: string[]
+  ends?: string[]
   /** Glossary words the step modifies, possibly qualified: library.reservations#hold. */
   changes?: string[]
   line: number
@@ -473,7 +474,7 @@ export interface Divergence {
   names?: string[]
 }
 
-/** A fact a trace block's steps name in requires and ensures; node is the first step that names it. */
+/** A fact a trace block's steps name in requires, ensures and ends; node is the first step that names it. */
 export interface Condition {
   name: string
   text?: string

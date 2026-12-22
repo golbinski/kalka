@@ -286,7 +286,7 @@ The model gives the *sets*. The witnesses a record carries (`nodes`) and the ord
 
 ```text
 sig Cond { block: one Block, id: one Id, text: lone Text }
-sig Step { …, requires, ensures: set Cond, changes: set Term }
+sig Step { …, requires, ensures, ends: set Cond, changes: set Term }
 ```
 
 *In words:* a condition belongs to one block, and has a text or not.
@@ -295,17 +295,18 @@ sig Step { …, requires, ensures: set Cond, changes: set Term }
 fun provides[c: Cond] = { s: live | c in s.ensures }
 fun start             = { s: Step | no next.s }
 fun end               = { s: Step | no s.next }
+assumed[l: Lane]      = (live & lane.l).requires - (live & lane.l).ensures
+fun without[c: Cond]  = { s: start | c not in assumed[s.lane] }
+fun ended[c: Cond]    = { s: live | c in s.ends - s.ensures }
 fun open[c: Cond]     = (Step - provides[c]) <: next
 
-established           = { s: Step, c: Cond | no start & s.*~(open[c]) }
+established           = { s: Step, c: Cond | no without[c] & s.*~(open[c]) and no ended[c] & s.^~(open[c]) }
 ```
 
-*In words:* `c` is established at `s` when every route from a start to `s` passes, before `s`, a live step that ensures `c`. The formula says it by its opposite: going back from `s` along edges that leave steps not providing `c`, no start is ever reached. This is the definition by routes. trace.md, section 3, computes the same with one pass over `IN` and `OUT`; that the two agree is property K11.
+*In words:* a lane assumes what it requires and never ensures; that holds where the lane starts. `c` is established at `s` when on every route to `s` it is true at the start or made true on the way, and not ended after that. The formula says it by its opposite: going back from `s` along edges that leave steps not providing `c`, one reaches no start that is without `c`, and no step before `s` that ends it. A step that both ends and ensures `c` leaves it true. This is the definition by routes. trace.md, section 3, computes the same with one pass over `IN` and `OUT`; that the two agree is property K11.
 
 ```text
-assumed[l: Lane]  = (live & lane.l).requires - (live & lane.l).ensures
-
-unestablished     = { s: live, c: s.requires - s.established | c not in assumed[s.lane] }
+unestablished     = { s: live, c: s.requires - s.established }
 
 dropped           = { m: live, l below m.lane | some real[m, l] and
                       some m.ensures - real[m, l].ensures }
@@ -320,20 +321,20 @@ partly-reached    = { g: Goal | let p = { s: live | g in s.reachesGoal } |
 
 *In words, in the same order:*
 
-- **assumed:** what a lane requires and never ensures.
-- **unestablished:** a step requires a condition that its lane does provide, but not on every route to the step.
+- **unestablished:** a step requires a condition that is not true on every route to it: nothing on the route makes it true, or a step on it ends it.
 - **dropped:** a step has realizers in a lane, and none of them ensures something the step ensures.
 - **unguarded-change:** a step changes a term that an invariant it can name mentions, and does not guard it.
 - **partly-reached:** some route of the first lane, from a start to an end, passes no live step that reaches the goal.
 
-These sets are computed only for a block where some step uses `requires`, `ensures` or `changes`.
+These sets are computed only for a block where some step uses `requires`, `ensures`, `ends` or `changes`.
 
 ```text
 T025   a condition written with a text twice           T027   { c: Cond | no c.text }
 T026   a changes that finds no term                    T028   { s: Step | some s.requires & s.ensures }
+T029   { s: Step | some s.ends & s.ensures }
 ```
 
-*In words:* a condition defined twice (T025) or never (T027); a changed word that is no term (T026); a step that both needs and makes true one condition (T028).
+*In words:* a condition defined twice (T025) or never (T027); a changed word that is no term (T026); a step that both needs and makes true one condition (T028), or ends and makes true one (T029).
 
 ### What differs from a plain reading of the documents
 
@@ -422,6 +423,7 @@ The model names a few things the documents leave implicit:
 | `T026` | warning | changes names no term | model | Section 6. |
 | `T027` | note | Condition without text | model | Section 6. |
 | `T028` | warning | Condition required and ensured | model | Section 6. |
+| `T029` | warning | Condition ended and ensured | model | Section 6. |
 | `G001` | error | A word names two glossary entries | model | Section 4, facts. |
 | `G002` | error | Term too long | lexical | Length of a text. |
 | `G003` | warning | Too many terms | lexical | Length of a list. |
@@ -540,7 +542,7 @@ Checked by: argued; Alloy, each "only" as a check and each "both" by an example 
 *In words:* call a step what you like.
 Checked by: Go (`TestNamesCarryNoMeaning`). The condition on case is needed for T010 and S018. The order of `realizes`, `requires` and `ensures` does show: a record lists those in the order written.
 
-**K10. Conservative extension.** Removing every `x-` line, every unknown keyword and every `requires`, `ensures` and `changes` leaves the divergences of 5.2 unchanged.
+**K10. Conservative extension.** Removing every `x-` line, every unknown keyword and every `requires`, `ensures`, `ends` and `changes` leaves the divergences of 5.2 unchanged.
 *In words:* optional keywords never change what was reported before them.
 Checked by: argued, since no formula of 5.2 reads them. A golden file holds the results of the traces that existed before the contract keywords (`testdata/trace`). In the Alloy files the divergences are in `trace.als`, which cannot name the contract relations. Go, on random traces (`TestConservativeExtension`).
 
@@ -548,7 +550,7 @@ Checked by: argued, since no formula of 5.2 reads them. A golden file holds the 
 
 **K11. One pass equals all routes.** On every valid lane, `IN` as trace.md computes it is `established` as section 6 defines it.
 *In words:* the quick calculation gives the right answer.
-Checked by: Go, on 400 random lanes of up to 8 steps against a definition by routes (`TestEstablishedIsAllPaths`); Alloy. It is the classic result that, on a graph without cycles, a distributive analysis computes the meet over all paths.
+Checked by: Go, on 400 random lanes of up to 8 steps, with steps that end conditions, against a definition by routes (`TestEstablishedIsAllPaths`); Alloy. It is the classic result that, on a graph without cycles, a distributive analysis computes the meet over all paths.
 
 ### The hierarchy
 
@@ -575,7 +577,7 @@ What it cannot say, on purpose:
 | Data: values, types, the state of a thing | The language says what happens, not how it is stored. A text says it to people. |
 | Quantities and arithmetic | A limit such as "at most two renewals" is an invariant's text. kalka checks that it is guarded, not that it is true. |
 | Time and duration | `next` is order, not time. |
-| That a condition is not true, or stops being true | The analysis of a flow only ever adds, so a reader can follow it by eye (trace.md, 6.4). A step that undoes a condition is not noticed. |
+| That a step needs a condition not to be true | `requires` names what is true; the opposite is a fact with a name of its own (trace.md, 6.4). |
 | Links between trace blocks | A block is read on its own (trace.md, 7). |
 | How two arms of a branch are chosen, or that both run | Labels are for people; a branch is any set of `next` edges. |
 | That a goal is met or a test passes | kalka reports what is written; computed states never claim more. |
@@ -589,7 +591,7 @@ The files are in `formal/alloy/`, with the names of this document; `make formal`
 | Property | Command | Scope | Result |
 |---|---|---|---|
 | K5 | `K5_*_alone` (22), `K5_D003`, `K5_T016` | 3 of each, 4 Step | each error rule fires with all others kept; not D003 and T016, as K5 says |
-| K5 | the other `K5_*` (32) | 3 of each, 4 Step; 5 Step for *scattered*, 21 for T007 | each warning, note and divergence fires in a valid structure |
+| K5 | the other `K5_*` (33) | 3 of each, 4 Step; 5 Step for *scattered*, 21 for T007 | each warning, note and divergence fires in a valid structure |
 | K5 | `K5_silent` | 4 of each, 6 Step | a structure with something of every kind and no finding exists |
 | K6 | `K6_1` to `K6_5` | 1 Block, 1 to 5 Lane, 2 Step in each | found for each number |
 | K7 (a) | `K7a`, `K7a_reordered` | 6 Step, 4 Lane; 7 Step | holds; the reordered record the text speaks of exists |
@@ -601,7 +603,7 @@ The files are in `formal/alloy/`, with the names of this document; `make formal`
 | K13 | `K13` | 5 of each of layers 0 and 1, and Term | holds |
 | K14 | `K14` | 5 of each of layers 0 to 2 but Goal | holds |
 
-Alloy 6.2.0, 2026-12-22, all 80 commands.
+Alloy 6.2.0, 2026-12-22, all 81 commands.
 
 No check found a counterexample. As a control, the check of K7(a) finds one when T021 counts removed steps too.
 

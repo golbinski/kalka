@@ -13,7 +13,7 @@
 //   return to an earlier step, take no part in the order and are drawn
 //   around the right side of the lane, outside the forward edges.
 //
-// - A trace with requires, ensures or changes makes a row as tall as its
+// - A trace with requires, ensures, ends or changes makes a row as tall as its
 //   fullest card, and a lane's assumptions make room above the first row.
 //   Without those keywords every row is ROW and every card CARD_H.
 //
@@ -31,12 +31,12 @@ export const HEAD_H = 48 // lane title band above the first row
 export const LINE_H = 22 // one chip or badge line of a contract card
 export const ASSUME_LINE = 18 // one line of a lane's assumptions
 
-/** usesContracts reports whether a step has requires, ensures or changes. */
+/** usesContracts reports whether a step has requires, ensures, ends or changes. */
 export function usesContracts(t: Trace): boolean {
   return (t.nodes ?? []).some((n) => chipCount(n) > 0)
 }
 
-const chipCount = (n: TraceNode) => (n.requires?.length ?? 0) + (n.ensures?.length ?? 0) + (n.changes?.length ?? 0)
+const chipCount = (n: TraceNode) => (n.requires?.length ?? 0) + (n.ensures?.length ?? 0) + (n.ends?.length ?? 0) + (n.changes?.length ?? 0)
 
 /** A divergence, or the unguarded changes of one step taken together. */
 export type Grouped = Divergence & { merged?: Divergence[] }

@@ -27,6 +27,7 @@ type Step struct {
 	Realizes, Goals   []string
 	Change, Why       string
 	Requires, Ensures []string
+	Ends              []string
 	Changes, Guards   []string
 }
 
@@ -300,7 +301,7 @@ func Findings(t Trace) []Finding {
 		if _, all := labelled(s.Back); !all {
 			add("T024", s.ID)
 		}
-		for _, c := range append(slices.Clone(s.Requires), s.Ensures...) {
+		for _, c := range slices.Concat(s.Requires, s.Ensures, s.Ends) {
 			if NoText(c) && !named[c] {
 				named[c] = true
 				add("T027", c)
@@ -308,6 +309,9 @@ func Findings(t Trace) []Finding {
 		}
 		if slices.ContainsFunc(s.Requires, func(c string) bool { return slices.Contains(s.Ensures, c) }) {
 			add("T028", s.ID)
+		}
+		if slices.ContainsFunc(s.Ends, func(c string) bool { return slices.Contains(s.Ensures, c) }) {
+			add("T029", s.ID)
 		}
 	}
 	return out
@@ -462,7 +466,7 @@ func (m *model) inverted(a, b, l int) (rb, ra int, is bool) {
 
 func (m *model) contracts() []Record {
 	steps := m.t.Steps
-	if !slices.ContainsFunc(steps, func(s Step) bool { return len(s.Requires)+len(s.Ensures)+len(s.Changes) > 0 }) {
+	if !slices.ContainsFunc(steps, func(s Step) bool { return len(s.Requires)+len(s.Ensures)+len(s.Ends)+len(s.Changes) > 0 }) {
 		return nil
 	}
 	start := m.set(func(i int) bool { return !m.set(func(p int) bool { return m.next[p][i] }).some() })
@@ -473,12 +477,18 @@ func (m *model) contracts() []Record {
 	for i, s := range steps {
 		for _, c := range unique(s.Requires) {
 			provides := m.set(func(p int) bool { return m.live[p] && slices.Contains(steps[p].Ensures, c) })
-			// open[c], the edges that leave steps not providing c. The
-			// starts it still leads from are those c is not established by.
+			// open[c], the edges that leave steps not providing c. Back
+			// along them, c is established unless one comes to a start
+			// without c or, before i, to a step that ended it.
 			open := m.next.within(not(provides), all).closure()
-			from := m.set(func(p int) bool { return start[p] && (p == i || open[p][i]) })
-			assumed := !m.set(func(p int) bool { return provides[p] && m.lane(p) == m.lane(i) }).some()
-			if m.live[i] && from.some() && !assumed {
+			without := m.set(func(p int) bool { return start[p] && !m.assumed(m.lane(p), c) })
+			ended := m.set(func(p int) bool {
+				return m.live[p] && slices.Contains(steps[p].Ends, c) && !slices.Contains(steps[p].Ensures, c)
+			})
+			from := m.set(func(p int) bool {
+				return without[p] && (p == i || open[p][i]) || ended[p] && open[p][i]
+			})
+			if m.live[i] && from.some() {
 				out = append(out, Record{Class: "unestablished", Node: s.ID, Nodes: m.ids(from), Names: []string{c}})
 			}
 		}
@@ -530,6 +540,17 @@ func (m *model) contracts() []Record {
 		}
 	}
 	return out
+}
+
+// assumed says whether the live steps of lane l require c and none of them
+// ensures it.
+func (m *model) assumed(l int, c string) bool {
+	in := func(names func(Step) []string) bool {
+		return m.set(func(i int) bool {
+			return m.live[i] && m.lane(i) == l && slices.Contains(names(m.t.Steps[i]), c)
+		}).some()
+	}
+	return in(func(s Step) []string { return s.Requires }) && !in(func(s Step) []string { return s.Ensures })
 }
 
 func not(s set) set {
