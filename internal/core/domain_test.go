@@ -119,7 +119,7 @@ func TestDomainReleaseByNonOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	forged.SetFrontmatter(bp.KeyVersion, "2")
-	e, err := bp.NewRelease(forged, courier.email, courier.w.now(), 2, false, nil, "", courier.d.signerAt(cpath))
+	e, err := bp.NewRelease(forged, courier.email, courier.w.now(), 2, releaseID(forged, 1), false, nil, "", courier.d.signerAt(cpath))
 	if err != nil {
 		t.Fatal(err)
 	}

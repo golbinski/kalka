@@ -59,7 +59,7 @@ func TestProposalsOf(t *testing.T) {
 	d, _ := Parse([]byte(loansNode))
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	tick := func() time.Time { at = at.Add(time.Minute); return at }
-	r4, _ := NewRelease(d, "dana@example.org", tick(), 4, false, nil, "", signerOf(k))
+	r4, _ := NewRelease(d, "dana@example.org", tick(), 4, "", false, nil, "", signerOf(k))
 	d.AddEntry(r4)
 	item := ProposalItem{Kind: ItemInvariant, Name: "N1", Case: CaseNew, Text: "invariant N1: a", Hash: ItemHash("invariant N1: a")}
 	p1, _ := NewProposal(d, "olga@example.org", tick(), Proposal{Target: "library.loans", Direct: true, Items: []ProposalItem{item}}, signerOf(k))
@@ -74,7 +74,7 @@ func TestProposalsOf(t *testing.T) {
 	if len(ps) != 2 || ps[0].Superseded != p2.ID || ps[1].Decision == nil || ps[1].DecisionID != dec.ID || ps[1].Stamped != 0 || ps[1].Resolved() || ps[1].Outcome() != "accepted" {
 		t.Fatalf("states %+v", ps)
 	}
-	r5, _ := NewRelease(d, "dana@example.org", tick(), 5, false, []string{dec.ID}, "", signerOf(k))
+	r5, _ := NewRelease(d, "dana@example.org", tick(), 5, "", false, []string{dec.ID}, "", signerOf(k))
 	d.AddEntry(r5)
 	if ps = d.FileProposals(); ps[1].Stamped != 5 || !ps[1].Resolved() || ps[0].Open() {
 		t.Fatalf("after the release %+v", ps)

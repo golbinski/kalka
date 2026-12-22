@@ -31,7 +31,7 @@ func TestApprovalInGraphAndContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := time.Date(2026, 11, 25, 9, 0, 0, 0, time.UTC)
-	r, err := bp.NewRelease(d, "ewa@example.org", at, 1, false, nil, "", sign)
+	r, err := bp.NewRelease(d, "ewa@example.org", at, 1, "", false, nil, "", sign)
 	if err != nil {
 		t.Fatal(err)
 	}

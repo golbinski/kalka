@@ -34,7 +34,7 @@ func released(t *testing.T, teamDir, path string, doc *bp.Document, v int64) {
 	key := ed25519.NewKeyFromSeed(seed[:])
 	sign := bp.Signer{Fn: func(m []byte) []byte { return ed25519.Sign(key, m) }}
 	doc.SetFrontmatter(bp.KeyVersion, strconv.FormatInt(v, 10))
-	r, err := bp.NewRelease(doc, "ewa@example.org", time.Date(2026, 11, 25, 9, int(v), 0, 0, time.UTC), v, false, nil, "", sign)
+	r, err := bp.NewRelease(doc, "ewa@example.org", time.Date(2026, 11, 25, 9, int(v), 0, 0, time.UTC), v, "", false, nil, "", sign)
 	if err != nil {
 		t.Fatal(err)
 	}

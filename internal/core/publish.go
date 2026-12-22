@@ -296,7 +296,7 @@ func (d *Node) releaseLocked(f *store.File, doc *bp.Document, h *held, personal 
 	}
 	// Every kind carries its release number (spec 6.2).
 	doc.SetFrontmatter(bp.KeyVersion, strconv.FormatInt(v, 10))
-	e, err := bp.NewRelease(doc, addr.Canonical(d.self.Email), d.now(), v, false, o.incorporates, o.note, d.signerIn(h))
+	e, err := bp.NewRelease(doc, addr.Canonical(d.self.Email), d.now(), v, ch.Follows(), false, o.incorporates, o.note, d.signerIn(h))
 	if err != nil {
 		return res, false, err
 	}
@@ -419,9 +419,9 @@ func (d *Node) deleteLocked(h *held, f *store.File, ch merge.ReleaseChain, moved
 		if stub, err = stub.Reparse(); err != nil {
 			return err
 		}
-		e, err = bp.NewMoveTombstone(stub, addr.Canonical(d.self.Email), d.now(), v, moved, d.signerIn(h))
+		e, err = bp.NewMoveTombstone(stub, addr.Canonical(d.self.Email), d.now(), v, ch.Follows(), moved, d.signerIn(h))
 	} else {
-		e, err = bp.NewRelease(stub, addr.Canonical(d.self.Email), d.now(), v, true, nil, "", d.signerIn(h))
+		e, err = bp.NewRelease(stub, addr.Canonical(d.self.Email), d.now(), v, ch.Follows(), true, nil, "", d.signerIn(h))
 	}
 	if err != nil {
 		return err

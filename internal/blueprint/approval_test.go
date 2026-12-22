@@ -23,7 +23,7 @@ func (a *approvalDoc) tick() time.Time { a.now = a.now.Add(time.Minute); return 
 func (a *approvalDoc) release(by string) *Entry {
 	a.t.Helper()
 	a.v++
-	e, err := NewRelease(a.d, by, a.tick(), a.v, false, nil, "", signerOf(testKey(by)))
+	e, err := NewRelease(a.d, by, a.tick(), a.v, "", false, nil, "", signerOf(testKey(by)))
 	if err != nil {
 		a.t.Fatal(err)
 	}

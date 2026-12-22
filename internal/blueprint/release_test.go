@@ -60,7 +60,7 @@ func TestEntrySignatureV2(t *testing.T) {
 func TestReleaseEntry(t *testing.T) {
 	k := testKey("dana")
 	d := mustParse(t, relDoc)
-	e, err := NewRelease(d, "dana@example.org", time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC), 3, false,
+	e, err := NewRelease(d, "dana@example.org", time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC), 3, "a41b77c09e12f3d8e6a0b5c4d2e1f907", false,
 		[]string{"7c2e91ab04f300000000000000000000"}, "Added the invariant on redelivery attempts.", signerOf(k))
 	if err != nil {
 		t.Fatal(err)
@@ -71,7 +71,7 @@ func TestReleaseEntry(t *testing.T) {
 	again := mustParse(t, string(d.Bytes()))
 	got := again.Items()[0].Entry
 	r, ok := got.Release()
-	if !ok || r.Version != 3 || r.Plan != d.PlanHash() || r.Owner != "dana@example.org" || r.Deleted ||
+	if !ok || r.Version != 3 || r.Plan != d.PlanHash() || r.Owner != "dana@example.org" || r.Follows != "a41b77c09e12f3d8e6a0b5c4d2e1f907" || r.Deleted ||
 		len(r.Incorporates) != 1 || r.Note != "Added the invariant on redelivery attempts." {
 		t.Fatalf("release %+v %v\n%s", r, ok, d.Bytes())
 	}
@@ -86,14 +86,14 @@ func TestReleaseEntry(t *testing.T) {
 	if again.Team() != "parcels" || again.Deleted() {
 		t.Fatal("team keys")
 	}
-	tomb, _ := NewRelease(d, "dana@example.org", time.Now(), 4, true, nil, "", signerOf(k))
-	if r, _ := tomb.Release(); !r.Deleted || r.Version != 4 {
+	tomb, _ := NewRelease(d, "dana@example.org", time.Now(), 4, e.ID, true, nil, "", signerOf(k))
+	if r, _ := tomb.Release(); !r.Deleted || r.Follows != e.ID || r.Version != 4 {
 		t.Fatalf("tombstone %+v", r)
 	}
 	if _, err := Append(d, KindRelease, "dana@example.org", time.Now(), "", "", "", "v9 · plan:x", Signer{}); err == nil {
 		t.Fatal("hand-written release accepted")
 	}
-	if _, err := NewRelease(d, "dana@example.org", time.Now(), 1, false, nil, "", Signer{}); err == nil {
+	if _, err := NewRelease(d, "dana@example.org", time.Now(), 1, "", false, nil, "", Signer{}); err == nil {
 		t.Fatal("unsigned release")
 	}
 	for _, body := range []string{"v0 · plan:" + strings.Repeat("a", 64) + " · owner:a@b.c", "v1 · plan:abc · owner:a@b.c", "v1 · plan:" + strings.Repeat("a", 64)} {

@@ -138,7 +138,7 @@ it, and identified by a hash of its content. The kinds:
 | Kind | Written by | Counts when |
 |---|---|---|
 | `comment`, `deviation` | anyone, `kalka comment` | Its signature verifies under a term of this team |
-| `release` | the owner, on publish, release, approve over edits, handoff, promote, delete, move | It is the expected signer's release of the next version in the chain |
+| `release` | the owner, on publish, release, approve over edits, handoff, promote, delete, move | It is the expected signer's release of the next version in the chain, and follows the one before (or the reassignment) |
 | `approved` | the owner, `kalka approve` | It cites a release that counts, by its owner |
 | `budded` | `kalka seed` | Signed; links the seed it names |
 | `transfer`, `transfer-withdrawn` | the actor of a copy or a move | The destination's log accepts the transfer |

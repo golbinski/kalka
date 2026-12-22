@@ -20,17 +20,20 @@ const (
 
 // Release is the content of a release entry (spec 20.4):
 //
-//	v7 · plan:<64 hex> · owner:alice@corp.com[ · deleted]
+//	v7 · plan:<64 hex> · owner:alice@corp.com[ · follows:<32 hex>][ · deleted]
 //	incorporates: <32 hex>, <32 hex>
 //	Free text.
 //
 // Owner is the `kalka_owner:` of the released plan: the one who may sign the
-// next version. Deleted marks a tombstone (spec 20.6); Moved, on a
-// tombstone, the `<team name>/<kalka_id>` a move went to (20.7).
+// next version. Follows names what the release was made on: the release of
+// the version before, by its entry id, or the team log operation that made
+// its signer the owner (FollowsOp); empty for a first release. Deleted
+// marks a tombstone (spec 20.6); Moved, on a tombstone, the `<team name>/<kalka_id>` a move went to (20.7).
 type Release struct {
 	Version      int64
 	Plan         string
 	Owner        string
+	Follows      string
 	Deleted      bool
 	Moved        string
 	Incorporates []string
@@ -39,7 +42,7 @@ type Release struct {
 
 // releaseRe is the first line of a release. Trailing name:value tokens
 // a later kalka may add are signed with the body and ignored here.
-var releaseRe = regexp.MustCompile(`^v([1-9][0-9]{0,17}) · plan:([0-9a-f]{64}) · owner:(\S+)( · deleted(?: · moved:(\S+))?)?((?: · [a-z][a-z0-9-]{0,31}:\S+)*)$`)
+var releaseRe = regexp.MustCompile(`^v([1-9][0-9]{0,17}) · plan:([0-9a-f]{64}) · owner:(\S+)(?: · follows:([0-9a-f]{32}))?( · deleted(?: · moved:(\S+))?)?((?: · [a-z][a-z0-9-]{0,31}:\S+)*)$`)
 
 // Release parses a release entry's body.
 func (e *Entry) Release() (Release, bool) {
@@ -53,12 +56,12 @@ func (e *Entry) Release() (Release, bool) {
 		return r, false
 	}
 	r.Version, _ = strconv.ParseInt(m[1], 10, 64)
-	r.Plan, r.Owner, r.Deleted = m[2], m[3], m[4] != ""
-	if m[5] != "" {
-		if _, _, ok := ParseOrigin(m[5]); !ok {
+	r.Plan, r.Owner, r.Follows, r.Deleted = m[2], m[3], m[4], m[5] != ""
+	if m[6] != "" {
+		if _, _, ok := ParseOrigin(m[6]); !ok {
 			return Release{}, false
 		}
-		r.Moved = m[5]
+		r.Moved = m[6]
 	}
 	rest := lines[1:]
 	if len(rest) > 0 {
@@ -75,8 +78,20 @@ func (e *Entry) Release() (Release, bool) {
 	return r, true
 }
 
+// FollowsOp is how a release names the team log operation with the given
+// hash as what it follows.
+func FollowsOp(hash string) string {
+	if len(hash) > 32 {
+		return hash[:32]
+	}
+	return hash
+}
+
 func (r Release) body() string {
 	b := fmt.Sprintf("v%d · plan:%s · owner:%s", r.Version, r.Plan, r.Owner)
+	if r.Follows != "" {
+		b += " · follows:" + r.Follows
+	}
 	if r.Deleted {
 		b += " · deleted"
 		if r.Moved != "" {
@@ -94,17 +109,18 @@ func (r Release) body() string {
 
 // NewRelease builds a signed release of d's current plan as version v.
 // The plan hash and owner are taken from d; the caller adds the entry.
-func NewRelease(d *Document, author string, at time.Time, v int64, deleted bool, incorporates []string, note string, sign Signer) (*Entry, error) {
-	return newRelease(d, author, at, Release{Version: v, Deleted: deleted, Incorporates: incorporates, Note: note}, sign)
+// follows is what it was made on (Release.Follows).
+func NewRelease(d *Document, author string, at time.Time, v int64, follows string, deleted bool, incorporates []string, note string, sign Signer) (*Entry, error) {
+	return newRelease(d, author, at, Release{Version: v, Follows: follows, Deleted: deleted, Incorporates: incorporates, Note: note}, sign)
 }
 
 // NewMoveTombstone builds the signed tombstone release of a moved document
 // (spec 20.6, 20.7): version v, deleted, moved to `<team name>/<kalka_id>`.
-func NewMoveTombstone(d *Document, author string, at time.Time, v int64, moved string, sign Signer) (*Entry, error) {
+func NewMoveTombstone(d *Document, author string, at time.Time, v int64, follows, moved string, sign Signer) (*Entry, error) {
 	if _, _, ok := ParseOrigin(moved); !ok {
 		return nil, fmt.Errorf("moved:%s is not <team>/<kalka_id>", moved)
 	}
-	return newRelease(d, author, at, Release{Version: v, Deleted: true, Moved: moved}, sign)
+	return newRelease(d, author, at, Release{Version: v, Follows: follows, Deleted: true, Moved: moved}, sign)
 }
 
 func newRelease(d *Document, author string, at time.Time, r Release, sign Signer) (*Entry, error) {
@@ -117,6 +133,9 @@ func newRelease(d *Document, author string, at time.Time, r Release, sign Signer
 	}
 	if !sign.Ok() {
 		return nil, errors.New("a release must be signed")
+	}
+	if r.Follows != "" && !idRe.MatchString(r.Follows) {
+		return nil, fmt.Errorf("follows:%s is not 32 hex characters", r.Follows)
 	}
 	r.Plan, r.Owner = d.PlanHash(), d.Owner()
 	if !emailRe.MatchString(r.Owner) {

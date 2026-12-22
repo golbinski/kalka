@@ -84,19 +84,26 @@ source keep resolving.
 [teamlog.md](teamlog.md).
 
 **Releases and the chain.** A `release` entry, `v<N> · plan:<hash> ·
-owner:<email>`, makes version N official. The valid releases of a document
-form a chain; version N+1 counts when its signer is the *expected signer*:
+owner:<email> · follows:<32 hex>`, makes version N official. The valid
+releases of a document form a chain; version N+1 counts when it *follows*
+what stands at N and its signer is the *expected signer*:
 
 - the `owner` of an anchor with cut-off N, if there is one;
 - otherwise the owner the release of version N names;
 - for version 1 with no anchor at 0, the owner version 1 names.
 
+`follows` is the entry id of the release of version N that counts, or, at an
+anchor with cut-off N, the first 32 hex characters of the hash of its
+operation; version 1 with no anchor at 0 has none. So a release made on a
+version that was replaced stays void, also when its signer becomes the owner
+again.
+
 An **anchor** is an effective `reassign-document` (cut-off its `after`) or an
 effective `accept-transfer`: cut-off 0 for a copy, which starts a new chain,
 and N for a move, whose `transfer` entry carries `v:N`, so the moved document
 continues at N+1. An anchor restarts the chain: what lies below it cannot void
-what stands above it, and anything above its cut-off signed by anyone else is
-void. Two valid releases of one version are a dispute: neither counts until a
+what stands above it, and anything above its cut-off that does not follow from
+it is void. Two valid releases of one version are a dispute: neither counts until a
 team owner reassigns the document.
 
 **The plan** (frontmatter and body) is replaced when the chain's head names
@@ -119,7 +126,8 @@ on, and the Team view lists the document with the reason.
 - A release that changes the kind other than seed to blueprint, or renames a
   published domain.
 - A void release: signed by someone other than the expected signer, above a
-  tombstone, or above an anchor's cut-off by someone else.
+  tombstone, above an anchor's cut-off by someone else, or made on a release or
+  an anchor that does not count.
 - A pending transfer whose `transfer` entry does not verify against the
   destination's log, names another team, does not match the listed entries'
   `history`, or whose `v:N` is not the head of the carried releases

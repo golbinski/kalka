@@ -117,7 +117,7 @@ func TestReceiverRefusesIdentityChange(t *testing.T) {
 		forged, _ := bp.Parse(f.Doc.Bytes())
 		forged.SetFrontmatter(c.key, c.value)
 		forged.SetFrontmatter(bp.KeyVersion, "2")
-		e, err := bp.NewRelease(forged, depot.email, depot.w.now(), 2, false, nil, "", depot.d.signerAt(f.Path))
+		e, err := bp.NewRelease(forged, depot.email, depot.w.now(), 2, releaseID(forged, 1), false, nil, "", depot.d.signerAt(f.Path))
 		if err != nil {
 			t.Fatal(err)
 		}

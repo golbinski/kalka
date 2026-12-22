@@ -73,11 +73,35 @@ func planDoc(t *testing.T, owner, body string) *bp.Document {
 	return d
 }
 
-// release adds a signed release of d's plan by author.
+// release adds a signed release of d's plan by author, made on the last
+// release of the version before that d holds.
 func release(t *testing.T, d *bp.Document, author string, v int64, deleted bool, at time.Time) *bp.Document {
 	t.Helper()
+	return releaseOn(t, d, author, v, held(d, v-1), deleted, at)
+}
+
+// held is the id of the last release of version v in d, or "".
+func held(d *bp.Document, v int64) string {
+	id := ""
+	for _, e := range entries(d) {
+		if r, ok := e.Release(); ok && r.Version == v {
+			id = e.ID
+		}
+	}
+	return id
+}
+
+// anchor is a reassignment to owner after version v; its release follows
+// a.Op.
+func anchor(owner string, v int64) Anchor {
+	return Anchor{Owner: owner, After: v, Op: fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%s %d", owner, v)))}
+}
+
+// releaseOn is release naming what it follows.
+func releaseOn(t *testing.T, d *bp.Document, author string, v int64, follows string, deleted bool, at time.Time) *bp.Document {
+	t.Helper()
 	d = reparse(t, d) // work on a copy
-	e, err := bp.NewRelease(d, author, at, v, deleted, nil, "", sgn(author))
+	e, err := bp.NewRelease(d, author, at, v, bp.FollowsOp(follows), deleted, nil, "", sgn(author))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,12 +224,12 @@ func TestReassignmentAndCutOff(t *testing.T) {
 	v1 := release(t, planDoc(t, "dana@example.org", "First."), "dana@example.org", 1, false, tt0)
 	v2 := release(t, withPlan(t, v1, "dana@example.org", "Second."), "dana@example.org", 2, false, tt0.Add(time.Hour))
 	// dana is removed; bob saw v1 only: cut-off 1.
-	team.anchors[tkid] = []Anchor{{Owner: "bob@example.org", After: 1}}
+	team.anchors[tkid] = []Anchor{anchor("bob@example.org", 1)}
 	ch := Releases(entries(v2), tkid, team)
 	if head, _ := ch.Head(); head.Release.Version != 1 {
 		t.Fatalf("release above the cut-off counts: v%d", head.Release.Version)
 	}
-	bob2 := release(t, withPlan(t, v1, "bob@example.org", "Bob's."), "bob@example.org", 2, false, tt0.Add(2*time.Hour))
+	bob2 := releaseOn(t, withPlan(t, v1, "bob@example.org", "Bob's."), "bob@example.org", 2, team.anchors[tkid][0].Op, false, tt0.Add(2*time.Hour))
 	r := mustTeam(t, v2, bob2, team)
 	if !r.PlanFromIncoming {
 		t.Fatalf("reassigned owner's release refused: %v", Releases(entries(r.Doc), tkid, team).Void)
@@ -417,8 +441,13 @@ func TestForgedFirstReleaseFreezes(t *testing.T) {
 	if r.PlanFromIncoming || r.Doc.PlanHash() != v1.PlanHash() {
 		t.Fatal("forger's plan taken")
 	}
-	team.anchors[tkid] = []Anchor{{Owner: "dana@example.org", After: 0}}
+	team.anchors[tkid] = []Anchor{anchor("dana@example.org", 0)}
 	ch = Releases(entries(r.Doc), tkid, team)
+	if ch.Disputed || ch.NextSigner() != "dana@example.org" || len(ch.Releases) != 0 {
+		t.Fatalf("after the reassignment: %+v", ch)
+	}
+	again := releaseOn(t, r.Doc, "dana@example.org", 1, ch.Follows(), false, tt0.Add(time.Hour))
+	ch = Releases(entries(again), tkid, team)
 	if head, ok := ch.Head(); !ok || head.Entry.Author != "dana@example.org" || ch.Disputed {
 		t.Fatalf("reassignment did not settle it: %+v", ch)
 	}
@@ -430,10 +459,10 @@ func TestReassignedTwice(t *testing.T) {
 	team := newFakeTeam()
 	v1 := release(t, planDoc(t, "dana@example.org", "First."), "dana@example.org", 1, false, tt0)
 	// bob takes over at cut-off 1, releases 2 and 3; carol at cut-off 3.
-	b2 := release(t, withPlan(t, v1, "bob@example.org", "Bob's."), "bob@example.org", 2, false, tt0.Add(time.Hour))
+	b2 := releaseOn(t, withPlan(t, v1, "bob@example.org", "Bob's."), "bob@example.org", 2, anchor("bob@example.org", 1).Op, false, tt0.Add(time.Hour))
 	b3 := release(t, withPlan(t, b2, "bob@example.org", "Bob's again."), "bob@example.org", 3, false, tt0.Add(2*time.Hour))
-	c4 := release(t, withPlan(t, b3, "carol@example.org", "Carol's."), "carol@example.org", 4, false, tt0.Add(3*time.Hour))
-	team.anchors[tkid] = []Anchor{{Owner: "bob@example.org", After: 1}, {Owner: "carol@example.org", After: 3}}
+	c4 := releaseOn(t, withPlan(t, b3, "carol@example.org", "Carol's."), "carol@example.org", 4, anchor("carol@example.org", 3).Op, false, tt0.Add(3*time.Hour))
+	team.anchors[tkid] = []Anchor{anchor("bob@example.org", 1), anchor("carol@example.org", 3)}
 	ch := Releases(entries(c4), tkid, team)
 	if len(ch.Releases) != 4 || ch.Pending != nil || ch.Disputed || len(ch.Void) != 0 {
 		t.Fatalf("chain through two anchors: %d releases, void %v", len(ch.Releases), ch.Void)
@@ -447,7 +476,7 @@ func TestReassignedTwice(t *testing.T) {
 		t.Fatalf("pending %+v", ch.Pending)
 	}
 	// A gap below an anchor does not void what stands above it.
-	team.anchors[tkid] = []Anchor{{Owner: "carol@example.org", After: 3}}
+	team.anchors[tkid] = []Anchor{anchor("carol@example.org", 3)}
 	ch = Releases(entries(c4), tkid, team)
 	if head, _ := ch.Head(); head.Release.Version != 4 || len(ch.Releases) != 2 {
 		t.Fatalf("above the gap: %+v void %v", head.Release, ch.Void)
@@ -466,12 +495,12 @@ func TestDisputeEndedByReassignment(t *testing.T) {
 	if !ch.Disputed || len(ch.Releases) != 1 || ch.NextSigner() != "" {
 		t.Fatalf("not disputed: %+v", ch)
 	}
-	team.anchors[tkid] = []Anchor{{Owner: "bob@example.org", After: 1}}
+	team.anchors[tkid] = []Anchor{anchor("bob@example.org", 1)}
 	ch = Releases(entries(both), tkid, team)
 	if ch.Disputed || ch.Pending == nil || ch.NextSigner() != "bob@example.org" {
 		t.Fatalf("after the reassignment: %+v", ch)
 	}
-	bob2 := release(t, withPlan(t, both, "bob@example.org", "Settled."), "bob@example.org", 2, false, tt0.Add(2*time.Hour))
+	bob2 := releaseOn(t, withPlan(t, both, "bob@example.org", "Settled."), "bob@example.org", 2, team.anchors[tkid][0].Op, false, tt0.Add(2*time.Hour))
 	ch = Releases(entries(bob2), tkid, team)
 	if head, _ := ch.Head(); head.Entry.Author != "bob@example.org" || head.Release.Version != 2 || ch.Disputed {
 		t.Fatalf("settled: %+v %v", head, ch.Void)
@@ -485,7 +514,7 @@ func TestHugeVersionsAndGaps(t *testing.T) {
 	team := newFakeTeam()
 	v1 := release(t, planDoc(t, "dana@example.org", "First."), "dana@example.org", 1, false, tt0)
 	huge := release(t, withPlan(t, v1, "dana@example.org", "Far."), "dana@example.org", 999999999999999999, false, tt0.Add(time.Hour))
-	team.anchors[tkid] = []Anchor{{Owner: "bob@example.org", After: 1 << 62}}
+	team.anchors[tkid] = []Anchor{anchor("bob@example.org", 1<<62)}
 	start := time.Now()
 	ch := Releases(entries(huge), tkid, team)
 	if d := time.Since(start); d > time.Second {
@@ -499,12 +528,76 @@ func TestHugeVersionsAndGaps(t *testing.T) {
 	}
 	// A gap below an anchor: the anchor restarts the chain above it.
 	delete(team.anchors, tkid)
-	v3 := release(t, withPlan(t, v1, "bob@example.org", "Bob's."), "bob@example.org", 3, false, tt0.Add(2*time.Hour))
+	v3 := releaseOn(t, withPlan(t, v1, "bob@example.org", "Bob's."), "bob@example.org", 3, anchor("bob@example.org", 2).Op, false, tt0.Add(2*time.Hour))
 	if ch := Releases(entries(v3), tkid, team); len(ch.Releases) != 1 {
 		t.Fatalf("v3 above a gap counts: %+v", ch.Releases)
 	}
-	team.anchors[tkid] = []Anchor{{Owner: "bob@example.org", After: 2}}
+	team.anchors[tkid] = []Anchor{anchor("bob@example.org", 2)}
 	if ch := Releases(entries(v3), tkid, team); len(ch.Releases) != 2 || ch.Releases[1].Release.Version != 3 {
 		t.Fatalf("v3 at the anchor refused: %+v", ch.Void)
+	}
+}
+
+// A release made on a version that was replaced stays void when its signer
+// becomes the owner again: the document handed back is the one that counts.
+func TestReplacedReleaseStaysVoid(t *testing.T) {
+	team := newFakeTeam()
+	v1 := release(t, planDoc(t, "dana@example.org", "First."), "dana@example.org", 1, false, tt0)
+	d2 := release(t, withPlan(t, v1, "dana@example.org", "Dana's second."), "dana@example.org", 2, false, tt0.Add(time.Hour))
+	d3 := release(t, withPlan(t, d2, "dana@example.org", "Dana's third."), "dana@example.org", 3, false, tt0.Add(2*time.Hour))
+	a := anchor("bob@example.org", 1)
+	team.anchors[tkid] = []Anchor{a}
+	b2 := releaseOn(t, withPlan(t, v1, "dana@example.org", "Bob's, handed back."), "bob@example.org", 2, a.Op, false, tt0.Add(3*time.Hour))
+	r := mustTeam(t, d3, b2, team)
+	ch := Releases(entries(r.Doc), tkid, team)
+	if head, _ := ch.Head(); head.Release.Plan != b2.PlanHash() || ch.NextSigner() != "dana@example.org" || r.Doc.PlanHash() != b2.PlanHash() {
+		t.Fatalf("head %+v", head.Release)
+	}
+	if why := ch.Void[lastID(d3)]; why != "not made on the version 2 that counts" {
+		t.Fatalf("void %q", why)
+	}
+	// Without the reassignment dana's releases count again, and bob's not.
+	delete(team.anchors, tkid)
+	if head, _ := Releases(entries(r.Doc), tkid, team).Head(); head.Release.Plan != d3.PlanHash() {
+		t.Fatalf("head %+v", head.Release)
+	}
+}
+
+// One person signed a version twice: reassigning the document to that same
+// person settles it, since neither release was made on the reassignment.
+func TestDisputeSettledForTheSameOwner(t *testing.T) {
+	team := newFakeTeam()
+	v1 := release(t, planDoc(t, "dana@example.org", "First."), "dana@example.org", 1, false, tt0)
+	a2 := release(t, withPlan(t, v1, "dana@example.org", "Laptop copy."), "dana@example.org", 2, false, tt0.Add(time.Hour))
+	b2 := release(t, withPlan(t, v1, "dana@example.org", "Desktop copy."), "dana@example.org", 2, false, tt0.Add(time.Hour))
+	both := mustTeam(t, a2, b2, team).Doc
+	a := anchor("dana@example.org", 1)
+	team.anchors[tkid] = []Anchor{a}
+	ch := Releases(entries(both), tkid, team)
+	if ch.Disputed || ch.Pending == nil || ch.Follows() != bp.FollowsOp(a.Op) {
+		t.Fatalf("not settled: %+v", ch)
+	}
+	// Two releases made on the reassignment are a dispute again, not a
+	// release still to come.
+	x := releaseOn(t, withPlan(t, both, "dana@example.org", "One."), "dana@example.org", 2, a.Op, false, tt0.Add(2*time.Hour))
+	y := releaseOn(t, withPlan(t, both, "dana@example.org", "Two."), "dana@example.org", 2, a.Op, false, tt0.Add(2*time.Hour))
+	ch = Releases(append(entries(x), entries(y)...), tkid, team)
+	if !ch.Disputed || ch.Pending != nil || ch.NextSigner() != "" {
+		t.Fatalf("disputed again: %+v", ch)
+	}
+}
+
+// Equal releases of one version count as one, and the next may name either.
+func TestFollowsEitherOfEqualReleases(t *testing.T) {
+	team := newFakeTeam()
+	v1 := release(t, planDoc(t, "dana@example.org", "First."), "dana@example.org", 1, false, tt0)
+	x := release(t, withPlan(t, v1, "dana@example.org", "Second."), "dana@example.org", 2, false, tt0.Add(time.Hour))
+	y := release(t, withPlan(t, v1, "dana@example.org", "Second."), "dana@example.org", 2, false, tt0.Add(2*time.Hour))
+	for _, on := range []string{lastID(x), lastID(y)} {
+		both := mustTeam(t, x, y, team).Doc
+		v3 := releaseOn(t, withPlan(t, both, "dana@example.org", "Third."), "dana@example.org", 3, on, false, tt0.Add(3*time.Hour))
+		if head, _ := Releases(entries(v3), tkid, team).Head(); head.Release.Version != 3 {
+			t.Fatalf("made on %s: head v%d", on, head.Release.Version)
+		}
 	}
 }

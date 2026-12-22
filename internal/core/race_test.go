@@ -49,9 +49,29 @@ func raceTeam(t *testing.T) (string, []teamlog.Op) {
 
 const raceID = "6f1c2b9e-4d7a-4c3e-9b1a-2e5f8c7d6a41"
 
+// releaseID is the id of the release of version v in d, or "".
+func releaseID(d *bp.Document, v int64) string {
+	for _, e := range entriesOf(d) {
+		if r, ok := e.Release(); ok && r.Version == v {
+			return e.ID
+		}
+	}
+	return ""
+}
+
 // raceRelease is doc with body text and owner, released as version v by
-// author.
+// author, made on base's release of the version before.
 func raceRelease(t *testing.T, base *bp.Document, owner, text, author string, v int64) *bp.Document {
+	t.Helper()
+	follows := ""
+	if base != nil {
+		follows = releaseID(base, v-1)
+	}
+	return raceReleaseOn(t, base, owner, text, author, v, follows)
+}
+
+// raceReleaseOn is raceRelease naming what the release follows.
+func raceReleaseOn(t *testing.T, base *bp.Document, owner, text, author string, v int64, follows string) *bp.Document {
 	t.Helper()
 	raw := "---\nkalka_id: " + raceID + "\nkalka_owner: " + owner + "\nkalka_team: parcels\n---\n# Depot routing\n\n## Plan\n\n" + text + "\n"
 	d, err := bp.Parse([]byte(raw))
@@ -65,7 +85,7 @@ func raceRelease(t *testing.T, base *bp.Document, owner, text, author string, v 
 			}
 		}
 	}
-	e, err := bp.NewRelease(d, author, raceT0.Add(time.Duration(v)*time.Hour), v, false, nil, "", raceSigner(author))
+	e, err := bp.NewRelease(d, author, raceT0.Add(time.Duration(v)*time.Hour), v, bp.FollowsOp(follows), false, nil, "", raceSigner(author))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +197,7 @@ func TestReassignmentRaceEveryOrder(t *testing.T) {
 	marek := teamlog.Signer{Key: raceKey("marek@parcels.example"), Team: team}
 	op := marek.Reassign(teamlog.Heads(base), raceID, "ewa@parcels.example", "olga@parcels.example", 5, raceT0)
 	ewa6 := raceRelease(t, v, "ewa@parcels.example", "Route by van size.", "ewa@parcels.example", 6)
-	olga6 := raceRelease(t, v, "olga@parcels.example", "Route by depot load.", "olga@parcels.example", 6)
+	olga6 := raceReleaseOn(t, v, "olga@parcels.example", "Route by depot load.", "olga@parcels.example", 6, op.Hash())
 
 	chain, held := runRace(t, team, base, v, []any{op, ewa6, olga6}, []*bp.Document{ewa6, olga6})
 	if !strings.Contains(chain, "v6:olga@parcels.example:"+olga6.PlanHash()[:8]) || !strings.HasSuffix(chain, "next=olga@parcels.example") {
@@ -196,8 +216,8 @@ func TestConcurrentReassignmentsConverge(t *testing.T) {
 	heads := teamlog.Heads(base)
 	byMarek := teamlog.Signer{Key: raceKey("marek@parcels.example"), Team: team}.Reassign(heads, raceID, "ewa@parcels.example", "olga@parcels.example", 1, raceT0)
 	byZofia := teamlog.Signer{Key: raceKey("zofia@parcels.example"), Team: team}.Reassign(heads, raceID, "ewa@parcels.example", "zofia@parcels.example", 1, raceT0)
-	olga2 := raceRelease(t, v1, "olga@parcels.example", "Route by load.", "olga@parcels.example", 2)
-	zofia2 := raceRelease(t, v1, "zofia@parcels.example", "Route by van.", "zofia@parcels.example", 2)
+	olga2 := raceReleaseOn(t, v1, "olga@parcels.example", "Route by load.", "olga@parcels.example", 2, byMarek.Hash())
+	zofia2 := raceReleaseOn(t, v1, "zofia@parcels.example", "Route by van.", "zofia@parcels.example", 2, byZofia.Hash())
 
 	chain, held := runRace(t, team, base, v1, []any{byMarek, byZofia, olga2, zofia2}, []*bp.Document{olga2, zofia2})
 	st := mustReplay(t, team, append(append([]teamlog.Op(nil), base...), byMarek, byZofia))

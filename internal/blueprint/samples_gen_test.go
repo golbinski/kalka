@@ -69,7 +69,7 @@ func TestResignSamples(t *testing.T) {
 	releaseAndApproval := func(p *Document, es []*Entry) {
 		r, _ := es[0].Release()
 		a, _ := es[1].Approved()
-		p.AddEntry(must(NewRelease(p, es[0].Author, at(es[0]), 1, false, nil, r.Note, key(es[0].Author))))
+		p.AddEntry(must(NewRelease(p, es[0].Author, at(es[0]), 1, "", false, nil, r.Note, key(es[0].Author))))
 		p.AddEntry(must(NewApproval(p, es[1].Author, at(es[1]), 1, p.PlanHash(), a.Note, key(es[1].Author))))
 	}
 	for _, rel := range []string{"library/return-creates-hold.md", "library/hold-blocks-lending.md"} {
@@ -87,7 +87,8 @@ func TestResignSamples(t *testing.T) {
 	write("lending/online-renewals.md", bp)
 
 	r1, _ := des[0].Release()
-	v1.AddEntry(must(NewRelease(v1, des[0].Author, at(des[0]), 1, false, nil, r1.Note, key(des[0].Author))))
+	first := must(NewRelease(v1, des[0].Author, at(des[0]), 1, "", false, nil, r1.Note, key(des[0].Author)))
+	v1.AddEntry(first)
 	old, _ := des[1].Proposal()
 	pr := Proposal{Target: old.Target, SourceTeam: old.SourceTeam, SourceID: bp.KalkaID(), SourceVersion: 1, SourcePlan: bp.PlanHash(), Items: bp.ProposalItems(old.Target, v1)}
 	pe := must(NewProposal(v1, des[1].Author, at(des[1]), pr, key(des[1].Author)))
@@ -103,6 +104,6 @@ func TestResignSamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	r2, _ := des[3].Release()
-	d2.AddEntry(must(NewRelease(d2, des[3].Author, at(des[3]), 2, false, []string{de.ID}, r2.Note, key(des[3].Author))))
+	d2.AddEntry(must(NewRelease(d2, des[3].Author, at(des[3]), 2, first.ID, false, []string{de.ID}, r2.Note, key(des[3].Author))))
 	write("lending/loans-domain.md", d2)
 }

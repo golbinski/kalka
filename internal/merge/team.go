@@ -34,6 +34,9 @@ type Anchor struct {
 	Owner    string
 	After    int64
 	Transfer string
+	// Op is the hash of the operation: the release at After+1 names it as
+	// what it follows.
+	Op string
 }
 
 // VerifiedBy reports whether e carries a signature made under a term of
@@ -60,7 +63,8 @@ type ReleaseChain struct {
 	// with a reassignment.
 	Disputed bool
 	// Pending is set when the last anchor's owner has not released yet:
-	// the document is "reassigned to Owner, pending".
+	// the document is "reassigned to Owner, pending". It is not set while
+	// the document is disputed.
 	Pending *Anchor
 }
 
@@ -102,12 +106,28 @@ func (c ReleaseChain) NextSigner() string {
 	return head.Release.Owner
 }
 
+// Follows is what the next release must name as what it follows (spec
+// 20.4): the pending anchor's operation, else the head, or "" before any.
+func (c ReleaseChain) Follows() string {
+	if c.Pending != nil {
+		return bp.FollowsOp(c.Pending.Op)
+	}
+	if head, ok := c.Head(); ok {
+		return head.Entry.ID
+	}
+	return ""
+}
+
 // Releases computes the release chain over entries (spec 20.4, 19.5):
 //
 //   - version 1 is valid if signed by the owner it names (the publisher);
 //   - version n+1 is valid if signed by the owner version n names;
 //   - at an anchor with cut-off n, only its owner may sign n+1, and the
 //     chain restarts there whatever stands below;
+//   - every release names what it follows: the valid release of version n,
+//     the anchor's operation, or nothing for version 1 without an anchor.
+//     So a release made on a version that was replaced stays void, also
+//     when its signer becomes the owner again;
 //   - every release needs a signature under a term the team bound to its
 //     author;
 //   - nothing above a tombstone is valid, and nothing above a gap or a
@@ -157,6 +177,9 @@ func Releases(entries []*bp.Entry, kalkaID string, team Team) ReleaseChain {
 	}
 	sort.Slice(versions, func(i, j int) bool { return versions[i] < versions[j] })
 	prevOwner := ""
+	// prev holds the ids a release may name as what it follows: the valid
+	// releases of the version before (equal ones may be several).
+	prev := map[string]bool{"": true}
 	// broken says why the chain stands still until the next anchor.
 	broken := ""
 	deleted := false
@@ -170,6 +193,7 @@ func Releases(entries []*bp.Entry, kalkaID string, team Team) ReleaseChain {
 		want, anchored := prevOwner, false
 		if a, ok := anchors[v-1]; ok && !deleted {
 			want, anchored, broken = a.Owner, true, ""
+			prev = map[string]bool{bp.FollowsOp(a.Op): true}
 			c.Disputed = false
 			last = &a
 		}
@@ -187,6 +211,12 @@ func Releases(entries []*bp.Entry, kalkaID string, team Team) ReleaseChain {
 				c.Void[l.Entry.ID] = fmt.Sprintf("reassigned to %s from version %d", want, v)
 			case !anchored && want != "" && !bp.SameEmail(l.Entry.Author, want):
 				c.Void[l.Entry.ID] = fmt.Sprintf("only %s may release version %d", want, v)
+			case !prev[l.Release.Follows] && anchored:
+				c.Void[l.Entry.ID] = fmt.Sprintf("not made on the reassignment to %s from version %d", want, v)
+			case !prev[l.Release.Follows] && v == 1:
+				c.Void[l.Entry.ID] = "made on a reassignment that does not count"
+			case !prev[l.Release.Follows]:
+				c.Void[l.Entry.ID] = fmt.Sprintf("not made on the version %d that counts", v-1)
 			default:
 				ok = append(ok, l)
 			}
@@ -217,12 +247,16 @@ func Releases(entries []*bp.Entry, kalkaID string, team Team) ReleaseChain {
 		}
 		c.Releases = append(c.Releases, ok[0])
 		prevOwner = ok[0].Release.Owner
+		prev = map[string]bool{}
+		for _, l := range ok {
+			prev[l.Entry.ID] = true
+		}
 		deleted = ok[0].Release.Deleted
 		if last != nil && v == last.After+1 {
 			last = nil // the anchor's owner has released
 		}
 	}
-	if last != nil && !deleted {
+	if last != nil && !deleted && !c.Disputed {
 		c.Pending = last
 	}
 	return c

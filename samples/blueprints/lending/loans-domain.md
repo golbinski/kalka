@@ -100,7 +100,7 @@ item · invariant · N1 · new · hash:f64f03686db357ff
 decision · re:3c52d7651930d55e50c3d8c461773e4c · on:v1
 adopted · N1 · as:I7
 
-### release · dana@example.org · 2026-11-14T16:00:00Z · § · rev:d95c4720 · id:5f27877fd17832bf8681fddd72391b78 · sig:loB7i18zFWpR7gMNeV9Mg__WT3yZbMbKEmdt-xIgT7L0g5tdX6C4eiaj0NTlKTxlngkrpe9wFWu91ntyRMpcCQ
-v2 · plan:5ec944c0a8cd04fea370103a92ba43e68d6fd0af5ecb17a0049c94528482603c · owner:dana@example.org
+### release · dana@example.org · 2026-11-14T16:00:00Z · § · rev:d95c4720 · id:92103d578ec26ec5435299a7d582643d · sig:5n-DYAV7VQ9yHjedKWixbQUI_imWyFPAYu5ERBFc8v1D_M25DbvJKDaaMaP2q04RILLhKCRqfRE3k6M4dPikAA
+v2 · plan:5ec944c0a8cd04fea370103a92ba43e68d6fd0af5ecb17a0049c94528482603c · owner:dana@example.org · follows:e5bb486064b640f9b0b8411f9e33c6d4
 incorporates: 9b9003ceb049c79496d36ad5b719b670
 Adopted the online renewals rule as I7.

@@ -56,7 +56,7 @@ func TestTransferEntryRoundTrip(t *testing.T) {
 
 func TestMoveTombstoneRelease(t *testing.T) {
 	d := mustParse(t, relDoc)
-	e, err := NewMoveTombstone(d, "dana@example.org", time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC), 4, "library-desk/9c1d2e3f-0a4b-4c5d-8e6f-7a8b9c0d1e2f", signerOf(testKey("dana")))
+	e, err := NewMoveTombstone(d, "dana@example.org", time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC), 4, "", "library-desk/9c1d2e3f-0a4b-4c5d-8e6f-7a8b9c0d1e2f", signerOf(testKey("dana")))
 	if err != nil {
 		t.Fatal(err)
 	}

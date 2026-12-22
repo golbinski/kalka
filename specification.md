@@ -752,7 +752,7 @@ A team owner can make any member the owner of any document of the team, without 
 - Its `owner` is the only valid signer of version `after`+1. Everything else above `after` is void, whoever signed it and whenever (20.4). The team owner's decision wins.
 - The new owner's `kalka` releases version `after`+1 in their name as soon as it holds the operation; until then peers show "reassigned to <owner>, pending".
 - The previous and the new owner each get one notice when their `kalka` replays the operation.
-- **The race.** A former owner who releases version `after`+1 before learning of the reassignment has made a void release. A peer that took it first replaces it when the new owner's release arrives. Every peer holding the same operations and entries computes the same chain, in any order of arrival.
+- **The race.** A former owner who releases version `after`+1 before learning of the reassignment has made a void release. It stays void when the document later comes back to them. A peer that took it first replaces it when the new owner's release arrives. Every peer holding the same operations and entries computes the same chain, in any order of arrival.
 - Removing a member reassigns their documents to the remover (19.5).
 
 ### 7.4 Team owners acting on others' documents
@@ -1410,7 +1410,7 @@ Choices that are not obvious from the rules alone, and why they were made.
 16. **Team documents carry signed releases,** so whoever relays a document does not matter (20.4). Judging "body edits only by the owner" by the sender would refuse every relay.
 17. **"Removal wins; the senior owner wins a mutual removal."** A rule like "the lower hash wins" would let a removed owner undo the removal by back-dating an operation and grinding its hash (19.4).
 18. **Team owners act by taking a document over** (7.4). Letting a team owner do anything a document owner can would let two people sign one version and make disputes ordinary.
-19. **A reassignment cites the version its signer saw.** Document releases are not in the team log's graph, so "releases not causally before a reassignment" cannot be decided; everything above the cited version by anyone else is void, and every reassignment is an anchor (7.3, 20.4).
+19. **A reassignment cites the version its signer saw.** A release names the reassignment it follows, but not the other way round: document releases are not in the team log's graph, so "releases not causally before a reassignment" cannot be decided; everything above the cited version that does not follow from the reassignment is void, and every reassignment is an anchor (7.3, 20.4).
 20. **Location decides what replicates** (14). Choosing documents by the `kalka_team:` name anywhere in the folder would let two teams with one name leak into each other.
 21. **Countersigned history is attested, not verified.** The destination of a transfer cannot check source signatures; the badge says who vouches (20.7, 21).
 
@@ -1644,12 +1644,12 @@ Members trust each other through the team log: the keys it binds are the team's 
 
 ```
 ### release · ewa@example.org · 2026-11-20T09:00:00Z · § · rev:<8 hex> · id:<32 hex> · sig:<term>.<base64url>
-v7 · plan:<64 hex SHA-256 of the normalized frontmatter and body> · owner:ewa@example.org
+v7 · plan:<64 hex SHA-256 of the normalized frontmatter and body> · owner:ewa@example.org · follows:<32 hex>
 incorporates: 7c2e91ab04f3d81a6b0e55c2f9a41b77, a41b77c09e12f3d8e6a0b5c4d2e1f907
 Renamed "consignment" to "parcel"; added the invariant on redelivery attempts.
 ```
 
-- The first line is `v<N> · plan:<hash> · owner:<email>`, followed by ` · deleted` for a deletion and ` · deleted · moved:<team name>/<kalka_id>` for a move (20.6), and then by any number of ` · <name>:<value>` tokens a later `kalka` may add, which are signed with the body and otherwise ignored. `owner` is the `kalka_owner:` of the released plan: the one who may release the next version. `incorporates` and the note are optional.
+- The first line is `v<N> · plan:<hash> · owner:<email>`, then ` · follows:<32 hex>` for every release but a document's first, followed by ` · deleted` for a deletion and ` · deleted · moved:<team name>/<kalka_id>` for a move (20.6), and then by any number of ` · <name>:<value>` tokens a later `kalka` may add, which are signed with the body and otherwise ignored. `owner` is the `kalka_owner:` of the released plan: the one who may release the next version. `follows` names what the release was made on: the release of version N-1 by its entry id, or the anchor (below) that made its signer the owner by the first 32 hex characters of that operation's hash. `incorporates` and the note are optional.
 - The signature covers the entry's full digest, which includes the version, the plan hash and the owner. Every release needs a signature under a term of this team that bound its author (6.5).
 
 **The release chain.** The valid releases of a document form a chain. An *anchor* is an effective `reassign-document` of the document (its `after` and `owner`) or an effective `accept-transfer` for it (its `owner`, and the cut-off `v:N` of a move's `transfer` entry, 0 for a copy). The *expected signer* of version n+1 is:
@@ -1658,7 +1658,7 @@ Renamed "consignment" to "parcel"; added the invariant on redelivery attempts.
 - otherwise the owner that the valid release of version n names;
 - for version 1 with no anchor at 0: the owner that version 1 itself names (the publisher).
 
-A release of version n+1 counts if its signer is the expected signer and, unless an anchor has cut-off n, version n counts. So an anchor restarts the chain: a gap, a dispute or a void release below it does not void what stands above it, and everything above its cut-off signed by anyone else is void, whenever it was signed. That is the race rule of 7.3: a release is *causally before* a reassignment exactly when its version is at most the reassignment's `after`. Releases need not cite log heads, because the only question is whether the reassignment had seen the release. Nothing above a tombstone counts.
+A release of version n+1 counts if its signer is the expected signer and it *follows* what stands there: the anchor with cut-off n, if there is one; otherwise a release of version n that counts; for version 1 with no anchor at 0, nothing (it has no `follows`). So an anchor restarts the chain: a gap, a dispute or a void release below it does not void what stands above it, and everything above its cut-off that does not follow from it is void, whoever signed it and whenever. That is the race rule of 7.3: a release is *causally before* a reassignment exactly when its version is at most the reassignment's `after`. Because each release names what it follows, one made on a version that was replaced stays void for good. Without that, a former owner's void version 3 would count again as soon as the new owner handed the document back in version 2, although nobody had released it on that text. Nothing above a tombstone counts.
 
 A handoff (7.2) is a release naming another owner. A team owner acting on someone else's document reassigns it to themselves first (7.4), so there is exactly one expected signer for every version.
 
@@ -1669,7 +1669,7 @@ A handoff (7.2) is a release naming another owner. A team owner acting on someon
 1. One key signs two different releases of the same version: an identity key copied to a second machine, a restore from a backup, or bad intent. Picking one by hash would let that signer take a handed-off document back by grinding.
 2. Two members publish the same `kalka_id`, each naming themselves in version 1: a Personal file passed around by hand and published twice.
 
-Any team owner settles either with one reassignment, whose anchor restarts the chain.
+Any team owner settles either with one reassignment, whose anchor restarts the chain. It may name the person who signed both releases: neither follows the reassignment, so both stay void and that owner releases the version anew.
 
 **Last release withdrawn.** A release made by the `owner` of a reassignment that replay later discards (its signer lost an owner term concurrently) becomes void. Peers that took its plan keep the file, mark it "last release withdrawn", and take the next valid release they are offered.
 
