@@ -96,7 +96,7 @@ The letter is the part of the document a rule is about; the severity says what t
 | `T018` | error | **back goes forward.** `back` names a step that is neither the step itself nor one before it. |
 | `T019` | warning | **Some branches unlabelled.** A step has several `next` edges and only some have a label. |
 | `T020` | error | **realizes names a lower lane.** `realizes` names a step that is not in a lane above. |
-| `T021` | warning | **Redundant realizes.** A step realizes a step directly and also through another step it realizes. |
+| `T021` | warning | **Redundant realizes.** A step realizes a step directly and also through another step it realizes. Steps with `change removed` do not count. |
 | `T022` | warning | **ref is not scheme:payload.** `ref` is not of the form `scheme:payload`. |
 | `T023` | warning | **Trace without a heading.** The block has no heading above it, so its steps cannot be commented on. |
 | `T024` | note | **Unlabelled back.** A `back` edge has no label. |

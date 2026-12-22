@@ -213,11 +213,12 @@ T007   #Step > 20
 T012   { s: live | s.lane != first and no s.realizes & live and no s.why }
 T014   a target written twice under one keyword, or s.next & s.back
 T019   { s: Step | #s.next > 1 and some s.next & s.labelled and s.next not in s.labelled }
-T021   { s: Step, m: s.realizes | some k: s.realizes - m | m in k.^realizes }
+T021   { s: live, m: s.realizes & live | some k: (s.realizes & live) - m |
+         m in k.^(realizes :> live) }
 T024   { s: Step, b: s.back | b not in s.labelled }
 ```
 
-*In words:* a lane with no steps (T003), or whose steps no edges join into one piece (T004). More than twenty steps (T007). A live step below the first lane that realizes nothing and does not say why (T012). A target named twice (T014). A branch where only some arms say when they are taken (T019). A step that realizes another both directly and through a third (T021). A return with no condition (T024).
+*In words:* a lane with no steps (T003), or whose steps no edges join into one piece (T004). More than twenty steps (T007). A live step below the first lane that realizes nothing and does not say why (T012). A target named twice (T014). A branch where only some arms say when they are taken (T019). A live step that realizes another both directly and through a third, all of them live (T021). A return with no condition (T024).
 
 **Divergences of [trace.md](trace.md), 5.2.**
 
@@ -496,14 +497,14 @@ Checked by: Alloy, planned. One half-rule is already known to be dead: X8.
 *In words:* the rules never force a warning on an author.
 Checked by: Alloy, planned.
 
-**K7. Doing what a warning says creates no other finding.**
+**K7. Doing what a warning says creates no finding of the kinds named here.**
 
 - (a) Dropping the direct link that T021 calls redundant adds no *skipped*, *unrealized* or *implementation-only* record.
 - (b) Adding the `why` that T012 asks for changes no divergence.
 - (c) Labelling the `next` edges for T019, or the `back` edges for T024, changes no divergence.
 
 *In words:* following advice never makes things worse.
-Checked by: (b) and (c) argued, since no divergence reads `why` or a label; Alloy, planned. (a) is **false** today, see X2. It is true when "through another step" counts live steps only.
+Checked by: (b) and (c) argued, since no divergence reads `why` or a label; (a) argued, since T021 counts live steps only, so the way through the other step is one the divergences follow too; a Go test (`TestRedundantLinkBesideARemovedStep`) has the case of a removed step. Alloy, planned. The property names three classes on purpose: dropping a redundant link can turn a *scattered* record into a *reordered* one, because the direct link was also evidence of order.
 
 ### Monotonicity
 
@@ -575,8 +576,6 @@ What it cannot say, on purpose:
 Places where the model, the documents and the program disagree, each with a small example. Nothing here has been changed: which side is right is a decision for the owner of the rules. All were seen by running kalka unless marked *by reading*.
 
 ### The program does something the documents do not say
-
-**X2. T021 (Redundant realizes) counts links through removed steps.** `N` realizes `M` and `K`; `K` realizes `M` and is `change removed`. T021 says to drop the link to `M`. Doing so gives *implementation-only* on `N` and *unrealized* on `M`, because divergences pass only through live steps. Apart from removed steps, dropping a redundant link can also turn a *scattered* record into a *reordered* one: the direct link was also evidence of order.
 
 **X3. Terms are read at the first path's version, not the newer.** When two pinned domains reach one node at two versions, D004 says "it is read at v2", and language.md section 9 says the newer. Invariants are. The glossary keeps the definition of the path named first, here v1.
 

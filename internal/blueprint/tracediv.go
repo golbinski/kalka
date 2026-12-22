@@ -326,10 +326,14 @@ func (p *traceParser) graphWarnings() {
 	for _, n := range t.Nodes {
 		line[n.ID] = n.Line
 	}
+	// Live steps only: a link beside a removed step is the one that stays.
 	for _, n := range t.Nodes {
+		if !n.Live() {
+			continue
+		}
 		for _, m := range n.Realizes {
 			for _, k := range n.Realizes {
-				if k != m && g.closure(k, false)[m] {
+				if k != m && g.live(k) && g.closure(k, true)[m] {
 					p.warn("T021", n.ID, line[n.ID], "realizes %s directly and also through %s; drop the direct link to %s", m, k, m)
 					break
 				}

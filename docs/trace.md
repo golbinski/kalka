@@ -179,7 +179,7 @@ The shared lexical warnings (S012 a word after the kind, S013 an unknown keyword
 | T012 | A live step outside the first lane realizes no live step and has no `why`. |
 | T014 | An id, condition or term is named twice by one keyword of a step, or the same id under both `next` and `back`. Duplicates count once. |
 | T019 | A step has several `next` edges and only some have a label. |
-| T021 | A step realizes M directly and also through another step it realizes. The direct link is redundant. |
+| T021 | A step realizes M directly and also through another step it realizes. The direct link is redundant. Steps with `change removed` do not count. |
 | T022 | `ref` is not of the form `scheme:payload`. |
 | T025 | A condition is given a text twice. The second is ignored. |
 | T028 | A step both requires and ensures one condition. Usually a typo; if the step keeps it true, `why` says so. |

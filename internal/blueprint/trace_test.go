@@ -6,6 +6,7 @@ import (
 	"os"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -384,6 +385,27 @@ func TestTraceErrors(t *testing.T) {
 	tr = traceDoc(t, block(two+node("X", "")+node("Y", "next Q"))).Traces()[0]
 	if got := tr.Errors[0].Line; got != 9+6 {
 		t.Fatalf("error line %d, want 15", got)
+	}
+}
+
+// Beside a removed step the direct link is the one that stays, so T021
+// does not ask to drop it.
+func TestRedundantLinkBesideARemovedStep(t *testing.T) {
+	for _, c := range []struct {
+		change string
+		want   bool
+	}{{"modified", true}, {"removed", false}} {
+		src := ty("business, service, code", "B1 business a", "S1 service s | change: "+c.change+" | realizes: [B1]", "C1 code x | realizes: [S1, B1]")
+		tr := traceDoc(t, block(src)).Traces()[0]
+		if !tr.Valid() {
+			t.Fatalf("errors %+v", tr.Errors)
+		}
+		if n := tr.Node("S1"); n.Change != c.change {
+			t.Fatalf("S1 change %q, want %q", n.Change, c.change)
+		}
+		if got := slices.Contains(tcodes(tr.Warnings), "T021"); got != c.want {
+			t.Errorf("S1 %s: T021 %v, want %v", c.change, got, c.want)
+		}
 	}
 }
 

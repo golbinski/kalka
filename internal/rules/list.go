@@ -222,7 +222,7 @@ var all = []Rule{
 		Why: "A reader needs to know when each branch is taken.", Wrong: "  next C3: queue not empty\n  next C5", Right: "  next C3: queue not empty\n  next C5: queue empty"},
 	{ID: "T020", Severity: Error, Title: "realizes names a lower lane", Meaning: "`realizes` names a step that is not in a lane above.",
 		Why: "A step realizes the more abstract steps it implements.", Wrong: "step B1: …\n  realizes C1", Right: "step C1: …\n  realizes B1"},
-	{ID: "T021", Severity: Warning, Title: "Redundant realizes", Meaning: "A step realizes a step directly and also through another step it realizes.",
+	{ID: "T021", Severity: Warning, Title: "Redundant realizes", Meaning: "A step realizes a step directly and also through another step it realizes. Steps with `change removed` do not count.",
 		Why: "The direct link adds nothing and hides the structure.", Wrong: "step C1: …\n  realizes B1\n  realizes S1", Right: "step C1: …\n  realizes S1"},
 	{ID: "T022", Severity: Warning, Title: "ref is not scheme:payload", Meaning: "`ref` is not of the form `scheme:payload`.",
 		Why: "Plugins resolve references by scheme.", Wrong: "  ref src/loans/return.py", Right: "  ref gh:src/loans/return.py#L18-L52"},
