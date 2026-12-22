@@ -391,14 +391,14 @@ The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or e
 | `T010` | warning | **Ids differ only in case.** Two ids of the document, of goals, invariants, trace steps or conditions, differ only in letter case. They are two names; a reference is written in the letters of the one it means. |
 | `T011` | warning | **Text too long.** A step's text longer than 100 characters, `why` longer than 300, or a label longer than 40. |
 | `T012` | warning | **Step without why.** A live step outside the first lane realizes nothing and has no `why`. |
-| `T013` | error | **Unknown step named.** `next`, `back` or `realizes` names an id that is not a step of the block. |
+| `T013` | error | **Unknown step named.** `next`, `back` or `realizes` names an id that is not a step of the block, nor, for `realizes`, a goal. |
 | `T014` | warning | **Id named twice.** An id is named twice by one keyword of a step. |
 | `T015` | error | **Edge across lanes.** `next` or `back` names a step in another lane. |
 | `T016` | error | **Step follows itself.** `next` names the step itself. |
 | `T017` | error | **Cycle in next.** The `next` edges form a cycle. |
 | `T018` | error | **back goes forward.** `back` names a step that is neither the step itself nor one before it. |
 | `T019` | warning | **Some branches unlabelled.** A step has several `next` edges and only some have a label. |
-| `T020` | error | **realizes names a lower lane.** `realizes` names a step that is not in a lane above. |
+| `T020` | error | **realizes names nothing above.** `realizes` names a step that is not in a lane above, or a step below the first lane names a goal, `G1` or `parent#G1`. |
 | `T021` | warning | **Redundant realizes.** A step realizes a step directly and also through another step it realizes. Steps with `change removed` do not count. |
 | `T022` | warning | **ref is not scheme:payload.** `ref` is not of the form `scheme:payload`. |
 | `T023` | warning | **Trace without a heading.** The block has no heading above it, so its steps cannot be commented on. |

@@ -90,6 +90,20 @@ func (d *Document) GoalClaims() []GoalClaim {
 	return out
 }
 
+// goalNames are the goals the fences define: the trace blocks are read
+// before them, and a step of a lower lane may not name one (T020).
+func goalNames(fences []fence) map[string]bool {
+	out := map[string]bool{}
+	for _, f := range fences {
+		if f.word == GoalsInfo {
+			for _, it := range (&langParser{lang: goalsLang, base: f.line}).parse(f.source) {
+				out[it.Name] = true
+			}
+		}
+	}
+	return out
+}
+
 // buildGoals reads the goals blocks and checks what needs no other
 // document: the form of realizes, the goals of this document it names, and
 // goals that realize each other in a circle (spec 6.18).

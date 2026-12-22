@@ -405,7 +405,7 @@ The model names a few things the documents leave implicit:
 | `T017` | error | Cycle in next | model | Section 5, facts. |
 | `T018` | error | back goes forward | model | Section 5, facts. |
 | `T019` | warning | Some branches unlabelled | model | Section 5, warnings. |
-| `T020` | error | realizes names a lower lane | model | Section 5, facts. |
+| `T020` | error | realizes names nothing above | model | Section 5, facts. |
 | `T021` | warning | Redundant realizes | model | Section 5, warnings. |
 | `T022` | warning | ref is not scheme:payload | lexical | The form of a text. |
 | `T023` | warning | Trace without a heading | administrative | Where the block stands under headings, for comment anchors. |
@@ -581,8 +581,6 @@ Places where the model, the documents and the program disagree, each with a smal
 ### The program does something the documents do not say
 
 ### The documents disagree with each other or with the program
-
-**X18. A goal named from a lower lane.** trace.md 4.1 gives T020 for "a step that is not in a lane above" and T013 for an unknown name. The program gives T013 for `realizes G1` and T020 for `realizes parent#G1`: two rules for one mistake.
 
 **X19. S016 (Not an id) promises a form that is refused.** Its text says that an invariant in a `for` block may be named `library.loans#L3`. Written so, it is reported as S016. A003 (Blueprint-only keyword in a domain document) mentions the same form.
 

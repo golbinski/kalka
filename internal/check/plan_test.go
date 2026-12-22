@@ -200,7 +200,7 @@ func TestGoalsBlock(t *testing.T) {
 	// trace makes an unrealized goal a warning.
 	trace := "```trace\nlane a\nstep B1: x\n  realizes G1\nlane b\nstep C1: y\n  realizes B1\n```\n"
 	d, _ := bp.Parse([]byte("# Plan\n\n## Goals\n\n" + goals("goal G1: x\ngoal G2: y\n") + strings.Replace(trace, "  realizes B1\n", "  realizes B1\n  realizes G2\n", 1)))
-	if got := ruleList(d.Problems(), "T"); got != "T013" {
+	if got := ruleList(d.Problems(), "T"); got != "T020" {
 		t.Errorf("goal below the first lane: %q", got)
 	}
 	d, _ = bp.Parse([]byte("# Plan\n\n## Goals\n\n" + goals("goal G1: x\ngoal G2: y\n") + trace))

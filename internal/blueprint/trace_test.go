@@ -614,3 +614,23 @@ func TestIdsDifferInCase(t *testing.T) {
 		}
 	}
 }
+
+// A goal named below the first lane is T020 however it is written; a name
+// nothing has is T013.
+func TestGoalFromLowerLane(t *testing.T) {
+	for _, c := range []struct{ up, ref, rule, says string }{
+		{"  realizes G1\n", "G1", "T020", "such as A1, which realizes G1"},
+		{"  realizes parent#G1\n", "parent#G1", "T020", "such as A1, which realizes parent#G1"},
+		{"", "G1", "T020", "Name the step above that this one implements"},
+		{"", "Z9", "T013", "neither a step of this block nor a goal"},
+	} {
+		d := traceDoc(t, "```trace\nlane desk\nstep A1: x\n"+c.up+"lane code\nstep C1: y\n  realizes "+c.ref+"\n```\n\n```goals\ngoal G1: x\n```\n")
+		found := false
+		for _, e := range d.Traces()[0].Errors {
+			found = found || e.Code == c.rule && e.Node == "C1" && strings.HasSuffix(e.Message, c.says)
+		}
+		if !found || len(d.Traces()[0].Errors) != 1 {
+			t.Errorf("%s: %+v", c.ref, d.Traces()[0].Errors)
+		}
+	}
+}

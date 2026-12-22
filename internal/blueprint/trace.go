@@ -253,11 +253,12 @@ func findFences(root ast.Node, src []byte, lineAt func(int) int, base int, keep 
 // divergences. Its errors and warnings are diagnostics of the document; a
 // trace never blocks a sync (rules T…, which are not Blocks).
 func (d *Document) buildTraces(fences []fence) {
+	goals := goalNames(fences)
 	for _, f := range fences {
 		if f.word != TraceInfo {
 			continue
 		}
-		t := parseTrace(f.source, f.line, f.info, f.raw)
+		t := parseTrace(f.source, f.line, f.info, f.raw, goals)
 		t.Index, t.Line, t.Nested = len(d.traces), f.line, f.nested
 		if h := d.sectionHeading(f.line); h != nil {
 			t.Section, t.Title = h.Slug, h.Text
@@ -275,6 +276,16 @@ func (d *Document) buildTraces(fences []fence) {
 			d.problems = append(d.problems, e.problem(where, "step "))
 		}
 	}
+}
+
+// claimant ends T020's message with the step that realizes goal, if any.
+func claimant(steps []TraceNode, goal string) string {
+	for _, s := range steps {
+		if slices.Contains(s.Goals, goal) {
+			return ", such as " + s.ID + ", which realizes " + goal
+		}
+	}
+	return ""
 }
 
 // problem is the diagnostic of a block's error or warning; where names the
@@ -314,7 +325,7 @@ var refFormRe = regexp.MustCompile(`^[a-z][a-z0-9+.-]*:\S+$`)
 
 // parseTrace reads and validates one block (docs/trace.md, 4). The stages
 // run in order, each only if the ones before found no error.
-func parseTrace(src string, fenceLine int, info, raw string) Trace {
+func parseTrace(src string, fenceLine int, info, raw string, goals map[string]bool) Trace {
 	t := Trace{Source: src, Line: fenceLine}
 	lp := &langParser{lang: traceLang, base: fenceLine}
 	lp.fence(info, raw)
@@ -428,10 +439,10 @@ func parseTrace(src string, fenceLine int, info, raw string) Trace {
 			}
 			steps = append(steps, r)
 			switch {
-			case m == nil && strings.HasPrefix(r, ParentRef+"#"):
-				p.fail("T020", n.ID, n.Line, "realizes %s, a goal; only a step of the first lane realizes a goal, the others realize steps above them", r)
+			case m == nil && (goals[r] || strings.HasPrefix(r, ParentRef+"#")):
+				p.fail("T020", n.ID, n.Line, "realizes %s, a goal; only a step of the first lane realizes a goal. Name the step above that this one implements%s", r, claimant(raws, r))
 			case m == nil:
-				p.fail("T013", n.ID, n.Line, "realizes %s, which is not a step of this block, nor a goal (only a step of the first lane names goals)%s", r, CaseHint(r, "", maps.Keys(byID)))
+				p.fail("T013", n.ID, n.Line, "realizes %s, which is neither a step of this block nor a goal%s", r, CaseHint(r, "", maps.Keys(byID)))
 			case laneOf[m.Lane] >= laneOf[n.Lane]:
 				p.fail("T020", n.ID, n.Line, "realizes %s in lane %s, which is not above %s; realizes names steps of more abstract lanes", r, m.Lane, n.Lane)
 			}

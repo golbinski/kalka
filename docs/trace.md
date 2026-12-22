@@ -111,7 +111,7 @@ Edges cannot be marked. An edge is taken to exist after the plan when both its e
 
 **`guards`.** Names an invariant (main specification 6.15) the step keeps true: an id of an invariant of the same document, `parent#<id>` for one the document inherits from its parent plan node, or `<domain>#<id>` for an invariant of a domain node on the document's domain path. A reference that does not resolve is reported by the invariant rules (`I003`), not by the trace: it never makes the block invalid. `guards` takes no part in divergences; it decides which invariants count as guarded (`I004`).
 
-**`realizes` a goal.** A step of the first lane may name a goal with `realizes`: a goal of the same document by its id, or one of a plan node above as `parent#<id>`. It says the goal is reached at that step, and it claims the goal (main specification 6.18). A name that is no such goal is P008; from a step of a lower lane, a goal is T013, since a lower lane realizes the lane above it. A goal named this way takes no part in divergences; it closes the chain from a goal through the steps to the code.
+**`realizes` a goal.** A step of the first lane may name a goal with `realizes`: a goal of the same document by its id, or one of a plan node above as `parent#<id>`. It says the goal is reached at that step, and it claims the goal (main specification 6.18). A name that is no such goal is P008; from a step of a lower lane, a goal is T020, since a lower lane realizes the lane above it. A goal named this way takes no part in divergences; it closes the chain from a goal through the steps to the code.
 
 **Conditions.** `requires` and `ensures` name *conditions*: short facts, local to the block, that connect one step to the next. A condition's text says what holds. It is written once, after `: `, on any line that names the condition; every other line gives the name alone. If two lines give a text, the first in block order counts and the second is ignored (T025). A condition with no text anywhere is allowed (note T027). A condition may be named in any lane, and the same name in two lanes is the same fact, said at each lane's level: that is how a lane is checked against the one above it (section 5.5). kalka never reads the text; two conditions are the same only when they have the same name.
 
@@ -156,10 +156,10 @@ The lexical errors every typed block shares (S001 to S017: tabs, capitals, a col
 | T008 | 2 | More than 40 steps. |
 | T005 | 2 | A step comes before any `lane` line. |
 | T009 | 3 | Two steps have the same id. |
-| T013 | 4 | `next`, `back` or `realizes` names an id that is not a step of the block. |
+| T013 | 4 | `next`, `back` or `realizes` names an id that is not a step of the block, nor, for `realizes`, a goal. |
 | T015 | 4 | `next` or `back` names a step in another lane. |
 | T016 | 4 | `next` names the step itself. |
-| T020 | 4 | `realizes` names a step that is not in a lane above. |
+| T020 | 4 | `realizes` names a step that is not in a lane above, or a step below the first lane names a goal. |
 | T017 | 5 | The `next` edges form a cycle. The message names the steps on it. |
 | T018 | 5 | `back` names a step that is neither the step itself nor one that precedes it. |
 
