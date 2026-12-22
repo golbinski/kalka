@@ -211,3 +211,80 @@ func TestSharedNodeWordsAtTheNewerVersion(t *testing.T) {
 		}
 	}
 }
+
+// Two teams' domains of one name are two domains: a word both define
+// differently is written with its team (D009), as an invariant is (D010).
+func TestWordOfTwoTeams(t *testing.T) {
+	dir := t.TempDir()
+	teamNode(t, dir, "tl", "library", "", 1, gloss("term hold: A member's place in the queue for a title\nterm copy: One item on the shelf\n")+invs("invariant L1: A hold ends after a year\n"))
+	teamNode(t, dir, "pf", "library", "", 1, gloss("term hold: A copy kept at the desk for a member\nterm copy: One item on the shelf\n")+invs("invariant L1: A hold ends after a week\n"))
+	f := NewFolder(dir)
+	for _, pins := range []string{"[tl/library@v1, pf/library@v1]", "[pf/library@v1, tl/library@v1]"} {
+		for _, c := range []struct{ body, want string }{
+			{"A hold ends.\n", "D009"},
+			{"A library#hold ends.\n", "D009"},
+			{"An xx/library#hold ends.\n", "D009"},
+			{"A tl/library#hold ends, a pf/library#hold starts.\n", ""},
+			{"A copy is lent.\n", ""}, // both say the same
+		} {
+			r := teamPlan(t, f, "kalka_parent: "+pins+"\n", c.body)
+			if got := ruleList(r.Problems, "DG"); got != c.want {
+				t.Errorf("%s %q: %q, want %q", pins, c.body, got, c.want)
+			}
+			for _, p := range r.Problems {
+				if p.Rule == "D009" && !strings.Contains(p.Message, "pf/library#hold or tl/library#hold") {
+					t.Errorf("D009: %s", p.Message)
+				}
+			}
+			for _, x := range r.Glossary.Terms {
+				if x.Term == "hold" && (len(x.Rules) != 1 || x.Rules[0].Domain != x.Domain) {
+					t.Errorf("%s hold: rules %+v", x.Domain, x.Rules)
+				}
+			}
+		}
+		// changes takes one team's word, and only that team's rule is at risk.
+		r := teamPlan(t, f, "kalka_parent: "+pins+"\n", "```trace\nlane business\nstep B1: Keep it longer\n  changes pf/library#hold\n```\n")
+		if len(r.Divergences) != 1 || len(r.Divergences[0]) != 1 || !strings.HasPrefix(r.Divergences[0][0].Detail, "pf/library#L1") {
+			t.Errorf("%s: divergences %+v", pins, r.Divergences)
+		}
+	}
+	// The agent's context has both, each under its team's name.
+	d, err := bp.Parse([]byte("---\nkalka_team: tl\nkalka_parent: [tl/library@v1, pf/library@v1]\n---\n# Plan\n\nA tl/library#hold ends.\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := Context("plan.md", d, Options{Domains: f.Tree(), Docs: f}, false)
+	if len(c.Terms) == 0 || c.Terms[0].Ref != "tl/library#hold" {
+		t.Errorf("terms %+v", c.Terms)
+	}
+	var refs []string
+	for _, p := range c.Invariants.Domains {
+		for _, l := range p.Invariants {
+			refs = append(refs, l.Ref)
+		}
+	}
+	if got := strings.Join(refs, " "); got != "tl/library#L1 pf/library#L1" {
+		t.Errorf("invariants %q", got)
+	}
+}
+
+// The agent's context prints a shared node's invariants once, at the
+// version read, whichever path comes first.
+func TestContextReadsTheNewerVersion(t *testing.T) {
+	dir := t.TempDir()
+	teamNode(t, dir, "lib", "library", "", 1, invs("invariant L1: A hold lasts seven days\n"))
+	teamNode(t, dir, "lib", "library", "", 2, invs("invariant L1: A hold lasts three days\n"))
+	teamNode(t, dir, "lib", "library.desk", "lib/library@v1", 1, "")
+	teamNode(t, dir, "lib", "library.fines", "lib/library@v2", 1, "")
+	f := NewFolder(dir)
+	for _, pins := range []string{"[lib/library.desk@v1, lib/library.fines@v1]", "[lib/library.fines@v1, lib/library.desk@v1]"} {
+		d, err := bp.Parse([]byte("---\nkalka_team: lib\nkalka_parent: " + pins + "\n---\n# Plan\n\nA hold.\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		md := Context("plan.md", d, Options{Domains: f.Tree(), Docs: f}, false).Markdown()
+		if strings.Contains(md, "seven days") || strings.Count(md, "three days") != 1 || !strings.Contains(md, "library@v1 (read at v2), library.desk@v1") {
+			t.Errorf("%s:\n%s", pins, md)
+		}
+	}
+}

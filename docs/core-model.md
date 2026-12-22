@@ -578,8 +578,6 @@ Places where the model, the documents and the program disagree, each with a smal
 
 ### The program does something the documents do not say
 
-**X4. Two teams' terms of one name collapse into one.** A plan pins `tl/library@v1` and `pf/library@v1`, which define `hold` differently. The glossary compares only the domain's name, so it keeps the first `hold`. No D009 (Word needs qualifying) is reported and the text is linked to one of the two meanings.
-
 **X5. A shared term loses rules.** A plan pins `library.a` and `library.b`, both below `library`, and each has an invariant mentioning `loan`. The rules shown for `loan` include `library`'s and `library.a`'s, not `library.b`'s: only the first path's are kept.
 
 **X6. A missing epic gives a wrong error.** A story guards `library#L1` and its epic is not here. Besides P001 (Parent plan node not found), kalka reports I003: "the document rests on no domain version; add kalka_parent: …". The story does rest on one, through its epic, and must not name its own (P005).

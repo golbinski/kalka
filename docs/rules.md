@@ -155,7 +155,7 @@ The letter is the part of the document a rule is about; the severity says what t
 | `D006` | error | **Subdomain redefines a term.** A subdomain, or a blueprint's own glossary outside a `for` block, defines a term, form or alias that a domain on its path already defines. |
 | `D007` | note | **Term repeated as is.** A blueprint's own glossary defines a term the same way the domain path or a plan node above already does. |
 | `D008` | note | **Siblings share a term.** Two subdomains with the same parent define the same term the same way. |
-| `D009` | error | **Word needs qualifying.** The document names several domain nodes, two of them define the same word differently, and the text uses it without saying which: `library.reservations#hold`. |
+| `D009` | error | **Word needs qualifying.** The document names several domain nodes, two of them define the same word differently, and the text uses it without saying which: `library.reservations#hold`, or `platform/library#hold` where nodes of two teams share the name. |
 | `D010` | error | **Domain name needs its team.** A reference, `for` or `retires` names a domain node by its name alone, and nodes of two teams on the domain paths have that name. |
 | `D011` | warning | **Code reference in a domain document.** A trace step of a domain document has a `ref`. |
 

@@ -681,24 +681,30 @@ func (x *ctx) domainInvariants() {
 			ref = fmt.Sprintf("%s@v%d", x.doc.DomainName(), x.doc.DomainVersion())
 		}
 		dp := DomainPathCtx{Ref: ref, Nodes: []string{}, Invariants: []InvariantLine{}}
-		for _, n := range p.Nodes {
+		for i, n := range p.Nodes {
 			if x.doc.IsDomain() && n.DomainName() == x.doc.DomainName() {
 				continue // the focus itself
 			}
-			k := fmt.Sprintf("%s@v%d", n.DomainName(), n.DomainVersion())
+			label := x.lens.Domains.label(p.Refs[i].Team, n.DomainName())
+			k := fmt.Sprintf("%s@v%d", label, n.DomainVersion())
+			if at, superseded := x.lens.Domains.readAt(p, i); superseded {
+				// Its invariants are printed at the version read.
+				dp.Nodes = append(dp.Nodes, fmt.Sprintf("%s (read at v%d)", k, at.DomainVersion()))
+				continue
+			}
 			dp.Nodes = append(dp.Nodes, k)
 			if shown[k] {
 				continue
 			}
 			shown[k] = true
 			for _, v := range n.Invariants() {
-				dp.Invariants = append(dp.Invariants, x.line(n.DomainName()+"#"+v.ID, k, v))
+				dp.Invariants = append(dp.Invariants, x.line(label+"#"+v.ID, k, v))
 			}
 		}
 		if !x.doc.IsDomain() && x.o.Domains != nil {
 			if latest := x.o.Domains.Latest(p.Ref.Team, p.Ref.Domain); latest > p.Ref.Version {
 				newer := x.o.Domains.Version(p.Ref.Team, p.Ref.Domain, latest)
-				if what := touched(x.doc, x.lens.Domains.node(i), newer, g); len(what) > 0 {
+				if what := touched(x.doc, p.Ref.Team, x.lens.Domains.node(i), newer, g); len(what) > 0 {
 					dp.Newer = fmt.Sprintf("newer version available: v%d of %s/%s %s; the plan uses it", latest, p.Ref.Team, p.Ref.Domain, strings.Join(what, "; it also "))
 				}
 			}
@@ -747,7 +753,7 @@ func (x *ctx) terms() {
 			if !namedBy(t, k) {
 				continue
 			}
-			if qualifier == "" || t.Domain == qualifier {
+			if qualifier == "" || t.From(qualifier) {
 				used[j], hit = true, true
 			}
 		}
@@ -760,11 +766,7 @@ func (x *ctx) terms() {
 	}
 	match := func(s string) {
 		for _, mt := range m.Match(s) {
-			q := ""
-			if mt.Start > 0 && s[mt.Start-1] == '#' {
-				q = qualifierOf(s[:mt.Start])
-			}
-			pick(s[mt.Start:mt.End], q, mt.Term)
+			pick(s[mt.Start:mt.End], bp.Qualifier(s, mt.Start), mt.Term)
 		}
 	}
 	if x.doc.IsDomain() {
@@ -798,15 +800,6 @@ func (x *ctx) terms() {
 	}
 }
 
-// qualifierOf is the domain written right before a # at the end of s.
-func qualifierOf(s string) string {
-	s = strings.TrimSuffix(s, "#")
-	i := strings.LastIndexFunc(s, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-' || r == '.')
-	})
-	return s[i+1:]
-}
-
 func termOf(t bp.Term) ContextTerm {
 	return ContextTerm{Ref: t.Domain + "#" + t.Term, Term: t.Term, Definition: t.Definition, Aliases: t.Aliases, Rules: t.Rules}
 }
@@ -827,7 +820,7 @@ func TermContext(doc *bp.Document, o Options, name string) (ContextTerm, error) 
 	k := bp.PhraseKey(word)
 	var hits []bp.Term
 	for _, t := range terms {
-		if q != "" && t.Domain != q {
+		if q != "" && !t.From(q) {
 			continue
 		}
 		if namedBy(t, k) {

@@ -6,7 +6,11 @@
     { "term": "delivery", "definition": "Getting a parcel to its recipient" },
     { "term": "depot", "definition": "Where parcels wait for a courier" },
     { "term": "Straße", "definition": "A street, in an address" },
-    { "term": "loan", "definition": "One item lent to one member", "aliases": ["borrowing"] }
+    { "term": "loan", "definition": "One item lent to one member", "aliases": ["borrowing"] },
+    { "term": "rack", "definition": "Where the depot keeps parcels", "domain": "north/depot" },
+    { "term": "rack", "definition": "The frame on a bicycle", "domain": "south/depot" },
+    { "term": "slip", "definition": "The paper on a parcel", "domain": "depot.desk" },
+    { "term": "rack slip", "definition": "A label on a rack", "domain": "depot.desk" }
   ],
   "cases": [
     { "text": "The parcel waits at the depot.", "matches": [["parcel", 0, false], ["depot", 3, false]] },
@@ -27,6 +31,12 @@
     { "text": "the borrowing ends", "matches": [["borrowing", 5, true]] },
     { "text": "loan loans", "matches": [["loan", 5, false]] },
     { "text": "", "matches": [] },
-    { "text": "Ünits of parcels", "matches": [["parcels", 0, false]] }
+    { "text": "Ünits of parcels", "matches": [["parcels", 0, false]] },
+    { "text": "a rack", "matches": [["rack", 6, false]] },
+    { "text": "south/depot#rack and north/depot#rack", "matches": [["depot", 3, false], ["rack", 7, false], ["depot", 3, false], ["rack", 6, false]] },
+    { "text": "south/depot#rack slip", "matches": [["depot", 3, false], ["rack", 7, false], ["slip", 8, false]] },
+    { "text": "depot#rack, west/depot#rack", "matches": [["depot", 3, false], ["rack", 6, false], ["depot", 3, false], ["rack", 6, false]] },
+    { "text": "any/depot.desk#slip", "matches": [["depot", 3, false], ["slip", 8, false]] },
+    { "text": "x/y/south/depot#rack", "matches": [["depot", 3, false], ["rack", 7, false]] }
   ]
 }

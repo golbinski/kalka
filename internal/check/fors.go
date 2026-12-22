@@ -37,7 +37,7 @@ func pathWords(c DomainContext) map[string]defined {
 					continue // its words come with the path that has the newer
 				}
 				for _, t := range n.Glossary() {
-					put(n.DomainName()+"#"+t.Term, t)
+					put(c.label(p.Refs[i].Team, n.DomainName())+"#"+t.Term, t)
 				}
 			}
 		}

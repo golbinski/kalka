@@ -385,7 +385,7 @@ export interface Term {
   for?: string
   see?: string[]
   line: number
-  /** The domain node that defines it, in a glossary put together from a domain path. */
+  /** The domain node that defines it, in a glossary put together from a domain path: its name, or <team>/<name> where two teams share it. */
   domain?: string
   /** Invariants of domain nodes on the path whose statements mention it. */
   rules?: { domain: string; id: string; statement: string }[]

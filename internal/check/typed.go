@@ -46,7 +46,7 @@ func GlossaryOf(doc *bp.Document, c DomainContext) Glossary {
 		if len(c.Paths) == 1 {
 			terms = c.termsOf(c.Paths[0])
 		} else {
-			terms = termRules(doc.Glossary(), []*bp.Document{doc})
+			terms = termRules(doc.Glossary(), []*bp.Document{doc}, []string{doc.DomainName()})
 		}
 		g.Terms = terms
 		if len(terms) > 0 {

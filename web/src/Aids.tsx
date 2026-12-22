@@ -4,7 +4,7 @@
 // blueprints.
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { api, type Affected, type Doc, type Entry, type GoalNode, type InvariantRow, type Term } from './api'
-import { Matcher, phraseKey } from './glossary'
+import { isFrom, Matcher, phraseKey } from './glossary'
 import { itemDef, linkPlain, termCounts, type ItemRef, type Linker } from './markdown'
 import { atHref, plural, traceHref } from './util'
 
@@ -60,14 +60,14 @@ export function linkerOf(doc: Doc): Linker {
 }
 
 /** termFor is the glossary term a step's changes value names; a value may
- * say its domain first, as library.reservations#hold. */
+ * say its domain first, as library.reservations#hold or platform/library#hold. */
 export function termFor(link: Linker | undefined, value: string): { term: Term; alias: boolean; word: string } | undefined {
   const cut = value.indexOf('#')
   const domain = value.slice(0, Math.max(cut, 0))
   const word = value.slice(cut + 1)
   const key = phraseKey(word)
   const all = link?.terms?.terms ?? []
-  for (const pool of domain ? [all.filter((t) => t.domain === domain), all] : [all]) {
+  for (const pool of domain ? [all.filter((t) => isFrom(t, domain)), all] : [all]) {
     const term = pool.find((t) => [t.term, ...(t.forms ?? [])].some((p) => phraseKey(p) === key))
     if (term) return { term, alias: false, word }
     const other = pool.find((t) => (t.aliases ?? []).some((p) => phraseKey(p) === key))

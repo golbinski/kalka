@@ -42,9 +42,9 @@ type atRisk struct {
 // pathInvariant is an invariant a step's guards can name.
 type pathInvariant struct {
 	ref, statement string
-	// node is the domain node whose words the statement is in, "" for the
-	// plan's own.
-	node string
+	// words are the domain nodes whose words the statement is in, as
+	// Term.Domain writes them; none for the plan's own.
+	words []string
 	// keys are the ways guards can name it, each counting.
 	keys []string
 	// item is the domain node's invariant this one is, "<node key>#<id>",
@@ -78,7 +78,7 @@ func contractsIn(doc *bp.Document, c DomainContext, g Glossary, docs Docs) contr
 	invs := pathInvariants(doc, c, path)
 	m := bp.NewMatcher(g.Terms)
 	for i := range invs {
-		invs[i].mentions = mentioned(m, invs[i].statement, invs[i].node)
+		invs[i].mentions = mentioned(m, invs[i].statement, invs[i].words)
 	}
 	for i := range traces {
 		t := &traces[i]
@@ -144,18 +144,18 @@ func noTerm(v string, hasTerms bool) string {
 // resolveTerm are the terms a changes value names, by the term, a form or
 // an alias; domain# or team/domain# before the word picks one domain's.
 func resolveTerm(c DomainContext, terms []bp.Term, v string) []int {
-	domain := ""
+	node := ""
 	if i := strings.LastIndex(v, "#"); i >= 0 {
 		team, name, ok := bp.ParseNode(v[:i])
 		if !ok || team != "" && c.nodes[key(team, name)] == nil {
 			return nil
 		}
-		domain, v = name, v[i+1:]
+		node, v = v[:i], v[i+1:]
 	}
 	k := bp.PhraseKey(v)
 	var out []int
 	for j, t := range terms {
-		if (domain == "" || t.Domain == domain) && namedBy(t, k) {
+		if (node == "" || t.From(node)) && namedBy(t, k) {
 			out = append(out, j)
 		}
 	}
@@ -170,24 +170,20 @@ func namedBy(t bp.Term, k string) bool {
 }
 
 // mentioned are the terms a statement mentions, by name or form. A word of
-// several domains is, in node's statement, the one node or a domain above
-// it defines, when one does.
-func mentioned(m *bp.Matcher, s, node string) map[int]bool {
+// several domains is the one a node of words defines, when one does.
+func mentioned(m *bp.Matcher, s string, words []string) map[int]bool {
 	out := map[int]bool{}
 	for _, mt := range m.Match(s) {
-		q := ""
-		if mt.Start > 0 && s[mt.Start-1] == '#' {
-			q = qualifierOf(s[:mt.Start])
-		}
+		q := bp.Qualifier(s, mt.Start)
 		k := bp.PhraseKey(s[mt.Start:mt.End])
 		var all, near []int
 		for j, t := range m.Terms() {
 			t.Aliases = nil
-			if q != "" && t.Domain != q || !namedBy(t, k) {
+			if q != "" && !t.From(q) || !namedBy(t, k) {
 				continue
 			}
 			all = append(all, j)
-			if t.Domain != "" && (node == t.Domain || strings.HasPrefix(node, t.Domain+".")) {
+			if t.Domain != "" && slices.Contains(words, t.Domain) {
 				near = append(near, j)
 			}
 		}
@@ -217,11 +213,11 @@ func pathInvariants(doc *bp.Document, c DomainContext, plan []*bp.Document) []pa
 	}
 	// add appends a plan's invariant; in a for block, one whose id the
 	// node has is the node's, in the plan's words.
-	add := func(v bp.Invariant, ref, node string) {
-		in := pathInvariant{ref: ref, statement: v.Statement, node: node, keys: []string{ref}}
+	add := func(v bp.Invariant, ref string, words []string) {
+		in := pathInvariant{ref: ref, statement: v.Statement, words: words, keys: []string{ref}}
 		if team, name, ok := bp.ParseNode(v.For); ok {
 			if n := c.nodes[c.keyOf(team, name)]; n != nil && n.Invariant(v.ID) != nil {
-				in.item, in.node = c.keyOf(team, name)+"#"+v.ID, name
+				in.item, in.words = c.keyOf(team, name)+"#"+v.ID, c.upTo(c.keyOf(team, name))
 				if i, had := at[in.item]; had {
 					out[i].keys = append(out[i].keys, ref)
 					return
@@ -233,8 +229,12 @@ func pathInvariants(doc *bp.Document, c DomainContext, plan []*bp.Document) []pa
 		}
 		out = append(out, in)
 	}
+	var own []string
+	if doc.IsDomain() {
+		own = c.upTo(key(doc.Team(), doc.DomainName()))
+	}
 	for _, v := range doc.Invariants() {
-		add(v, v.ID, doc.DomainName())
+		add(v, v.ID, own)
 		if doc.IsDomain() {
 			// A domain document may name itself.
 			out[len(out)-1].keys = append(out[len(out)-1].keys, domainKeys(doc.Team(), doc.DomainName(), v.ID)...)
@@ -254,7 +254,7 @@ func pathInvariants(doc *bp.Document, c DomainContext, plan []*bp.Document) []pa
 		for _, v := range d.Invariants() {
 			if !shadowed[v.ID] {
 				shadowed[v.ID] = true
-				add(v, bp.ParentRef+"#"+v.ID, "")
+				add(v, bp.ParentRef+"#"+v.ID, nil)
 			}
 		}
 	}
@@ -279,7 +279,7 @@ func pathInvariants(doc *bp.Document, c DomainContext, plan []*bp.Document) []pa
 				if len(c.names[name]) > 1 {
 					ref = team + "/" + ref
 				}
-				out = append(out, pathInvariant{ref: ref, statement: v.Statement, node: name, keys: domainKeys(team, name, v.ID)})
+				out = append(out, pathInvariant{ref: ref, statement: v.Statement, words: c.upTo(k), keys: domainKeys(team, name, v.ID)})
 			}
 		}
 	}

@@ -35,6 +35,28 @@ export interface TermMatch {
   alias: boolean
 }
 
+// Letters a domain node's name may have, before the # of a qualified word.
+const nodeRe = /(?:([a-z0-9][a-z0-9-]*)\/)?([a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)*)$/
+
+/** qualifier is the domain node written right before offset at in s, as in
+ * library.fines#hold or platform/library#hold, or ''. */
+export function qualifier(s: string, at: number): string {
+  if (at === 0 || s[at - 1] !== '#') return ''
+  // Only the run before the # can be the name, so the search stays short.
+  let from = at - 1
+  while (from > 0 && /[a-z0-9./-]/.test(s[from - 1])) from--
+  return nodeRe.exec(s.slice(from, at - 1))?.[0] ?? ''
+}
+
+/** isFrom reports whether a qualifier, <domain> or <team>/<domain>, names
+ * the node that defines the term. */
+export function isFrom(t: Term, q: string): boolean {
+  const split = (n: string) => (n.includes('/') ? [n.slice(0, n.indexOf('/')), n.slice(n.indexOf('/') + 1)] : ['', n])
+  const [qt, qd] = split(q)
+  const [tt, td] = split(t.domain ?? '')
+  return qd !== '' && qd === td && (!qt || !tt || qt === tt)
+}
+
 export class Matcher {
   readonly terms: Term[]
   private phrases: Phrase[] = []
@@ -53,7 +75,9 @@ export class Matcher {
     return this.phrases.length === 0
   }
 
-  /** The terms in s: case-insensitive, whole words, longest first, never overlapping. */
+  /** The terms in s: case-insensitive, whole words, longest first, never
+   * overlapping. A word written with its domain, library.fines#hold, is that
+   * domain's when it defines it. */
   match(s: string): TermMatch[] {
     const out: TermMatch[] = []
     if (this.empty) return out
@@ -71,13 +95,18 @@ export class Matcher {
       if (isWord && !prevWord) {
         let best = -1
         let bi = -1
-        this.phrases.forEach((ph, pi) => {
-          const end = matchAt(cps, k, ph.chars)
-          if (end > best) {
-            best = end
-            bi = pi
-          }
-        })
+        const longest = (q: string) =>
+          this.phrases.forEach((ph, pi) => {
+            if (q && !isFrom(this.terms[ph.term], q)) return
+            const end = matchAt(cps, k, ph.chars)
+            if (end > best) {
+              best = end
+              bi = pi
+            }
+          })
+        const q = qualifier(s, offset(k))
+        if (q) longest(q)
+        if (bi < 0) longest('')
         if (bi >= 0) {
           const ph = this.phrases[bi]
           out.push({ start: offset(k), end: offset(best), term: ph.term, alias: ph.alias })

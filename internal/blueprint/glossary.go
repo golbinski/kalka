@@ -2,7 +2,6 @@ package blueprint
 
 import (
 	"fmt"
-	"regexp"
 	"sort"
 	"strings"
 	"unicode"
@@ -33,15 +32,31 @@ type Term struct {
 	See  []string `json:"see,omitempty"`
 	Line int      `json:"line"`
 	// Domain is the domain node that defines the term, set where a
-	// glossary is put together from a domain path (spec 6.16).
+	// glossary is put together from a domain path (spec 6.16): its name,
+	// or <team>/<name> where nodes of two teams on the paths share it.
 	Domain string `json:"domain,omitempty"`
 	// Rules are the invariants of domain nodes on the path whose
 	// statements mention the term.
 	Rules []TermRule `json:"rules,omitempty"`
 }
 
-// TermRule is an invariant that mentions a term: its domain, id and
-// statement.
+// From reports whether a qualifier, <domain> or <team>/<domain>, names the
+// node that defines the term.
+func (t Term) From(qualifier string) bool {
+	qt, qd := splitNode(qualifier)
+	tt, td := splitNode(t.Domain)
+	return qd != "" && qd == td && (qt == "" || tt == "" || qt == tt)
+}
+
+func splitNode(s string) (team, domain string) {
+	if team, domain, ok := strings.Cut(s, "/"); ok {
+		return team, domain
+	}
+	return "", s
+}
+
+// TermRule is an invariant that mentions a term: its domain, as Term.Domain
+// writes it, its id and its statement.
 type TermRule struct {
 	Domain    string `json:"domain"`
 	ID        string `json:"id"`
@@ -207,7 +222,8 @@ type TermMatch struct {
 }
 
 // Match finds the terms in s: case-insensitive, whole words, the longest
-// match at each position, never overlapping.
+// match at each position, never overlapping. A word written with its domain,
+// library.fines#hold, is that domain's when it defines it.
 func (m *Matcher) Match(s string) []TermMatch {
 	if m == nil || len(m.phrases) == 0 {
 		return nil
@@ -218,10 +234,11 @@ func (m *Matcher) Match(s string) []TermMatch {
 		r, size := utf8.DecodeRuneInString(s[i:])
 		if isWordRune(r) && (prev < 0 || !isWordRune(prev)) {
 			best, bi := -1, -1
-			for k, ph := range m.phrases {
-				if end := matchAt(s, i, ph.runes); end > best {
-					best, bi = end, k
-				}
+			if q := Qualifier(s, i); q != "" {
+				best, bi = m.longest(s, i, q)
+			}
+			if bi < 0 {
+				best, bi = m.longest(s, i, "")
 			}
 			if bi >= 0 {
 				out = append(out, TermMatch{Start: i, End: best, Term: m.phrases[bi].term, Alias: m.phrases[bi].alias})
@@ -234,6 +251,21 @@ func (m *Matcher) Match(s string) []TermMatch {
 		i += size
 	}
 	return out
+}
+
+// longest is the longest phrase at s[i:] and its end, or -1s; with a
+// qualifier, of the terms of the node it names.
+func (m *Matcher) longest(s string, i int, qualifier string) (end, phrase int) {
+	end, phrase = -1, -1
+	for k, ph := range m.phrases {
+		if qualifier != "" && !m.terms[ph.term].From(qualifier) {
+			continue
+		}
+		if e := matchAt(s, i, ph.runes); e > end {
+			end, phrase = e, k
+		}
+	}
+	return end, phrase
 }
 
 // matchAt is the end of ph matched at s[i:], or -1.
@@ -357,7 +389,8 @@ type TermUse struct {
 	Alias   bool   `json:"alias,omitempty"`
 	Surface string `json:"surface"`
 	// Qualifier is the domain written right before the word,
-	// library.reservations in library.reservations#hold, or "".
+	// library.reservations in library.reservations#hold, with its team when
+	// that is written too, or "".
 	Qualifier string `json:"qualifier,omitempty"`
 	// Where: body, trace (a step's text, what it changes, or a condition's
 	// text), invariant (a statement) or goal (a goal's text).
@@ -369,14 +402,28 @@ type TermUse struct {
 	EndColumn int    `json:"end_column,omitempty"`
 }
 
-var qualifierRe = regexp.MustCompile(`([a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)*)#$`)
-
-// qualifier is the domain name written right before offset at in s.
-func qualifier(s string, at int) string {
-	if m := qualifierRe.FindStringSubmatch(s[:at]); m != nil {
-		return m[1]
+// Qualifier is the domain node written right before offset at in s, as in
+// library.fines#hold or platform/library#hold, or "".
+func Qualifier(s string, at int) string {
+	if at == 0 || s[at-1] != '#' {
+		return ""
 	}
-	return ""
+	end := at - 1
+	start, slash := end, false
+	for start > 0 {
+		c := s[start-1]
+		if c == '/' && !slash {
+			slash = true
+		} else if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '.' && !slash) {
+			break
+		}
+		start--
+	}
+	node := strings.TrimLeft(s[start:end], "-./")
+	if _, _, ok := ParseNode(node); !ok {
+		return ""
+	}
+	return node
 }
 
 // TermUses finds the terms in the document's prose, trace steps (their
@@ -388,12 +435,12 @@ func (d *Document) TermUses(m *Matcher) []TermUse {
 		for _, x := range m.Match(r.text) {
 			l, c := r.src.pos(r.srcOffset(x.Start))
 			el, ec := r.src.pos(r.srcOffset(x.End))
-			out = append(out, TermUse{Term: x.Term, Alias: x.Alias, Surface: r.text[x.Start:x.End], Qualifier: qualifier(r.text, x.Start), Where: "body", Line: l, Column: c, EndLine: el, EndColumn: ec})
+			out = append(out, TermUse{Term: x.Term, Alias: x.Alias, Surface: r.text[x.Start:x.End], Qualifier: Qualifier(r.text, x.Start), Where: "body", Line: l, Column: c, EndLine: el, EndColumn: ec})
 		}
 	}
 	add := func(where, node, text string, line int) {
 		for _, x := range m.Match(text) {
-			out = append(out, TermUse{Term: x.Term, Alias: x.Alias, Surface: text[x.Start:x.End], Qualifier: qualifier(text, x.Start), Where: where, Node: node, Line: line})
+			out = append(out, TermUse{Term: x.Term, Alias: x.Alias, Surface: text[x.Start:x.End], Qualifier: Qualifier(text, x.Start), Where: where, Node: node, Line: line})
 		}
 	}
 	for _, t := range d.traces {

@@ -371,7 +371,7 @@ var all = []Rule{
 		Why:     "A word both branches mean the same by belongs in their common parent.",
 		Wrong:   "(library.reservations and library.fines both define title)", Right: "(define title in library)"},
 	{ID: "D009", Severity: Error, Title: "Word needs qualifying",
-		Meaning: "The document names several domain nodes, two of them define the same word differently, and the text uses it without saying which: `library.reservations#hold`.",
+		Meaning: "The document names several domain nodes, two of them define the same word differently, and the text uses it without saying which: `library.reservations#hold`, or `platform/library#hold` where nodes of two teams share the name.",
 		Why:     "That word is a bounded-context boundary; unqualified, a reader cannot tell which meaning is meant.",
 		Wrong:   "The hold expires after three days.", Right: "The library.reservations#hold expires after three days."},
 	{ID: "D010", Severity: Error, Title: "Domain name needs its team",

@@ -91,7 +91,7 @@ text      = any characters, not empty ;
 | `<id>` | an item of the same document | `realizes B1`, `realizes G1`, `guards N1` |
 | `parent#<id>` | a goal or invariant of the nearest plan node above that has that name: the parent (`kalka_parent`), else its parent, and so on | `realizes parent#G1`, `guards parent#E1` |
 | `[<team>/]<domain>#<id>` | an invariant of a domain node on the document's domain path; the team is needed only when nodes of two teams share the name (D010) | `guards library.reservations#R1`, `guards platform/library#L1` |
-| `<domain>#<term>` | a term, qualified, in prose, where two named domain nodes define it differently (D009) | `library.fines#hold` |
+| `[<team>/]<domain>#<term>` | a term, qualified, in prose, where two named domain nodes define it differently (D009); the team is needed only when nodes of two teams share the name | `library.fines#hold`, `platform/library#hold` |
 
 Every reference behaves the same wherever it is written, in a block or in prose: the app shows the item's text, where it comes from and its state on hover, and goes to it on a click. A reference in prose is only that: it links and says, and claims, guards or realizes nothing; only the attributes of typed blocks do.
 
@@ -239,7 +239,7 @@ A document reads its words and invariants from its *knowledge path*: every domai
 - **Plan nodes.** An epic's own terms and invariants are on its stories' path. A story redefining one is D006; repeating it unchanged is D007.
 - **The plan's own words.** Terms and invariants in blocks without `for` are the plan's: an implicit subdomain below its path that holds only for its work. They add; they never replace a word of the path (D006).
 - **Names.** A bare domain name resolves through the paths. Where nodes of two teams on them share a name, the reference needs its team, `platform/library#L1` (D010). A node off the paths is I003.
-- **Several nodes.** Where two pinned nodes define a word differently, a use of it is qualified, `library.fines#hold` (D009). A node two paths pin at different versions is read at the newer (D004), its words and its invariants alike: a word the newer version dropped is no word of the path.
+- **Several nodes.** Where two pinned nodes define a word differently, a use of it is qualified, `library.fines#hold`, with the team where nodes of two teams share the name, `platform/library#hold` (D009). A node two paths pin at different versions is read at the newer (D004), its words and its invariants alike: a word the newer version dropped is no word of the path.
 
 ## 10. Rules
 

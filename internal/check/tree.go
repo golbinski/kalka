@@ -266,6 +266,30 @@ func (c DomainContext) Complete() bool {
 	return true
 }
 
+// label is a node's name as a reference writes it: with its team where
+// nodes of two teams on the paths have the name (D010).
+func (c DomainContext) label(team, name string) string {
+	if len(c.names[name]) > 1 {
+		return key(team, name)
+	}
+	return name
+}
+
+// upTo are the labels of the nodes from the root to a node, on the first
+// path that has it: those whose words a text of the node is written in.
+func (c DomainContext) upTo(k string) []string {
+	for _, p := range c.Paths {
+		var out []string
+		for i, n := range p.Nodes {
+			out = append(out, c.label(p.Refs[i].Team, n.DomainName()))
+			if key(p.Refs[i].Team, n.DomainName()) == k {
+				return out
+			}
+		}
+	}
+	return nil
+}
+
 // readAt is the node a path holds at i, at the version it is read at: the
 // newest any path has (D004). superseded reports that the path's own is
 // older, so that its words are the newer version's to give.
@@ -295,10 +319,10 @@ func (c DomainContext) node(i int) *bp.Document {
 func (c DomainContext) termsOf(p DomainPath) []bp.Term {
 	var out []bp.Term
 	seen := map[string]bool{}
-	nodes := make([]*bp.Document, len(p.Nodes))
+	nodes, labels := make([]*bp.Document, len(p.Nodes)), make([]string, len(p.Nodes))
 	for i := range p.Nodes {
 		n, superseded := c.readAt(p, i)
-		nodes[i] = n
+		nodes[i], labels[i] = n, c.label(p.Refs[i].Team, n.DomainName())
 		if superseded {
 			continue
 		}
@@ -307,21 +331,22 @@ func (c DomainContext) termsOf(p DomainPath) []bp.Term {
 				continue
 			}
 			seen[bp.PhraseKey(t.Term)] = true
-			t.Domain = n.DomainName()
+			t.Domain = labels[i]
 			out = append(out, t)
 		}
 	}
-	return termRules(out, nodes)
+	return termRules(out, nodes, labels)
 }
 
 // termRules fills each term's rules: the invariants of the nodes whose
 // statements mention it, by its name or a form, as the text is linked.
-func termRules(terms []bp.Term, nodes []*bp.Document) []bp.Term {
+// labels are the nodes' names as references write them.
+func termRules(terms []bp.Term, nodes []*bp.Document, labels []string) []bp.Term {
 	for i := range terms {
 		terms[i].Rules = nil
 	}
 	m := bp.NewMatcher(terms)
-	for _, n := range nodes {
+	for i, n := range nodes {
 		for _, v := range n.Invariants() {
 			seen := map[int]bool{}
 			for _, x := range m.Match(v.Statement) {
@@ -329,7 +354,7 @@ func termRules(terms []bp.Term, nodes []*bp.Document) []bp.Term {
 					continue
 				}
 				seen[x.Term] = true
-				terms[x.Term].Rules = append(terms[x.Term].Rules, bp.TermRule{Domain: n.DomainName(), ID: v.ID, Statement: v.Statement})
+				terms[x.Term].Rules = append(terms[x.Term].Rules, bp.TermRule{Domain: labels[i], ID: v.ID, Statement: v.Statement})
 			}
 		}
 	}
@@ -473,22 +498,31 @@ func qualifyProblems(doc *bp.Document, c DomainContext, g Glossary) []bp.Problem
 	if doc.IsDomain() || len(c.Paths) < 2 || g.State != GlossaryHeld {
 		return nil
 	}
-	// Words with more than one meaning among the terms.
-	meanings := map[string]map[string]string{} // phrase → definition → domain
-	for _, t := range g.Terms {
-		for _, ph := range append([]string{t.Term}, t.Forms...) {
-			k := bp.PhraseKey(ph)
-			if meanings[k] == nil {
-				meanings[k] = map[string]string{}
+	// meanings are a word's definitions among the terms a qualifier leaves,
+	// each with the node that gives it.
+	meanings := func(word, qualifier string) map[string]string {
+		k, out := bp.PhraseKey(word), map[string]string{}
+		for _, t := range g.Terms {
+			if qualifier != "" && !t.From(qualifier) {
+				continue
 			}
-			meanings[k][bp.PhraseKey(t.Definition)] = t.Domain
+			for _, ph := range append([]string{t.Term}, t.Forms...) {
+				if bp.PhraseKey(ph) == k {
+					out[bp.PhraseKey(t.Definition)] = t.Domain
+				}
+			}
 		}
+		return out
 	}
 	m := bp.NewMatcher(g.Terms)
 	var out []bp.Problem
 	for _, u := range doc.TermUses(m) {
-		ds := meanings[bp.PhraseKey(u.Surface)]
-		if len(ds) < 2 || u.Qualifier != "" {
+		ds := meanings(u.Surface, u.Qualifier)
+		if _, name, ok := strings.Cut(u.Qualifier, "/"); ok && len(ds) == 0 {
+			// A team that has no such node leaves the bare name.
+			ds = meanings(u.Surface, name)
+		}
+		if len(ds) < 2 {
 			continue
 		}
 		var names []string
@@ -496,10 +530,6 @@ func qualifyProblems(doc *bp.Document, c DomainContext, g Glossary) []bp.Problem
 			names = append(names, d+"#"+u.Surface)
 		}
 		slices.Sort(names)
-		// Two versions of one domain differ (D004): not a word to qualify.
-		if names = slices.Compact(names); len(names) < 2 {
-			continue
-		}
 		p := bp.NewProblem("D009", u.Line, fmt.Sprintf("%q means different things in the named domains; write %s", u.Surface, strings.Join(names, " or ")))
 		p.Node = u.Node
 		if u.Column > 0 {

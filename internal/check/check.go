@@ -141,7 +141,7 @@ func domainRefProblems(doc *bp.Document, c DomainContext, g Glossary, ds Domains
 			if ds != nil {
 				newer = ds.Version(ref.Team, ref.Domain, latest)
 			}
-			for _, what := range touched(doc, node, newer, g) {
+			for _, what := range touched(doc, ref.Team, node, newer, g) {
 				out = append(out, bp.NewProblem("R002", line, fmt.Sprintf("v%d of %s/%s %s; the plan uses it and is written against v%d", latest, ref.Team, ref.Domain, what, ref.Version)))
 			}
 		}
@@ -149,11 +149,11 @@ func domainRefProblems(doc *bp.Document, c DomainContext, g Glossary, ds Domains
 	return out
 }
 
-// touched says, item by item, which terms and invariants of node the
+// touched says, item by item, which terms and invariants of team's node the
 // document uses that newer changes or retires, with the text before and
 // after; when either version is not available it cannot tell and says
 // so once.
-func touched(doc, node, newer *bp.Document, g Glossary) []string {
+func touched(doc *bp.Document, team string, node, newer *bp.Document, g Glossary) []string {
 	if node == nil || newer == nil {
 		return []string{"changes the domain"}
 	}
@@ -172,7 +172,7 @@ func touched(doc, node, newer *bp.Document, g Glossary) []string {
 		m := bp.NewMatcher(g.Terms)
 		for _, u := range doc.TermUses(m) {
 			t := g.Terms[u.Term]
-			if t.Domain != name {
+			if !t.From(key(team, name)) {
 				continue
 			}
 			switch n, ok := nt[bp.PhraseKey(t.Term)]; {
@@ -184,7 +184,7 @@ func touched(doc, node, newer *bp.Document, g Glossary) []string {
 		}
 	}
 	for _, a := range doc.DomainRefs() {
-		if a.Ref.Domain != name {
+		if a.Ref.Domain != name || a.Ref.Team != "" && a.Ref.Team != team {
 			continue
 		}
 		o, n := node.Invariant(a.Ref.ID), newer.Invariant(a.Ref.ID)
