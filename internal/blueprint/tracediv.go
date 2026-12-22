@@ -351,7 +351,12 @@ func (p *traceParser) graphWarnings() {
 			p.warn("T003", "", p.laneLine[li], "lane %s has no steps; give it steps or remove the lane line", l)
 			continue
 		}
-		if groups := g.groups(ids); len(groups) > 1 {
+		// A removed step still joins the steps around it, but steps that all
+		// go away need no edge to the others.
+		groups := slices.DeleteFunc(g.groups(ids), func(gr []string) bool {
+			return !slices.ContainsFunc(gr, func(id string) bool { return t.Node(id).Live() })
+		})
+		if len(groups) > 1 {
 			var parts []string
 			for _, gr := range groups {
 				parts = append(parts, strings.Join(gr, ", "))

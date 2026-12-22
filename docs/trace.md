@@ -172,7 +172,7 @@ The shared lexical warnings (S012 a word after the kind, S013 an unknown keyword
 | Id | Condition |
 |---|---|
 | T003 | A lane has no steps. |
-| T004 | The steps of a lane fall into two or more groups that no `next` or `back` edge joins. Usually a forgotten `next`. |
+| T004 | The steps of a lane fall into two or more groups that no `next` or `back` edge joins. Usually a forgotten `next`. A removed step joins the steps around it; a group of removed steps only does not count. |
 | T007 | More than 20 steps. |
 | T010 | Two ids of the document differ only in letter case: of steps and conditions, in this block or another, goals or invariants. |
 | T011 | A step's or a condition's text longer than 100 characters, `why` longer than 300, or a label longer than 40. |

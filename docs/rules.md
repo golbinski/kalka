@@ -79,7 +79,7 @@ The letter is the part of the document a rule is about; the severity says what t
 | `T001` | error | **Wrong number of lanes.** More than 5 lanes. A trace has 1 to 5, most abstract first; with one lane it tells a process once and has nothing to compare. |
 | `T002` | error | **Bad lane name.** A lane name is longer than 40 characters, or a lane is opened twice. |
 | `T003` | warning | **Empty lane.** A lane has no steps. |
-| `T004` | warning | **Lane in pieces.** The steps of a lane fall into groups that no `next` or `back` edge joins. |
+| `T004` | warning | **Lane in pieces.** The steps of a lane fall into groups that no `next` or `back` edge joins. A group of removed steps only does not count. |
 | `T005` | error | **Step before any lane.** A step comes before the first `lane` line. |
 | `T006` | error | **No steps.** The block has lanes and no steps. |
 | `T007` | warning | **Many steps.** More than 20 steps. |

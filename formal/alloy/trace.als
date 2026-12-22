@@ -62,7 +62,7 @@ pred I003 { all s: Step | s.guards in visibleInvariants[s.block.holder] }
 fun T003: Block -> Lane { { b: Block, l: b.lanes.elems | no lane.l & block.b } }
 fun flow: Step -> Step { (Step <: next) + back }
 fun T004: Block -> Lane {
-  { b: Block, l: Lane | some x, y: lane.l & block.b | y not in x.*(flow + ~flow) }
+  { b: Block, l: Lane | some x, y: live & lane.l & block.b | y not in x.*(flow + ~flow) }
 }
 fun T007: set Block { { b: Block | #stepsOf[b] > 20 } }
 fun T012: set Step { { s: live | s.lane != first[s] and no s.realizes & live and no s.why } }

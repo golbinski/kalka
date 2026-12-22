@@ -188,7 +188,7 @@ var all = []Rule{
 		Why: "Lanes are told apart by name; each lane's steps stand together under one lane line.", Wrong: "lane code\n…\nlane code", Right: "lane code\n…"},
 	{ID: "T003", Severity: Warning, Title: "Empty lane", Meaning: "A lane has no steps.",
 		Why: "It draws an empty column.", Wrong: "lane design\nlane code", Right: "(give design steps, or remove its lane line)"},
-	{ID: "T004", Severity: Warning, Title: "Lane in pieces", Meaning: "The steps of a lane fall into groups that no `next` or `back` edge joins.",
+	{ID: "T004", Severity: Warning, Title: "Lane in pieces", Meaning: "The steps of a lane fall into groups that no `next` or `back` edge joins. A group of removed steps only does not count.",
 		Why: "A `next` is probably missing.", Wrong: "step C1: …\nstep C2: …", Right: "step C1: …\n  next C2\nstep C2: …"},
 	{ID: "T005", Severity: Error, Title: "Step before any lane", Meaning: "A step comes before the first `lane` line.",
 		Why: "A step belongs to the lane above it.", Wrong: "step B1: …\nlane business", Right: "lane business\nstep B1: …"},

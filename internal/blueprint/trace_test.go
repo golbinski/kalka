@@ -470,6 +470,23 @@ func TestTraceWarnings(t *testing.T) {
 			}
 		})
 	}
+	// A lane in pieces is about the steps that stay: a removed step joins
+	// its neighbours, and alone it is no piece.
+	for _, c := range []struct {
+		name, src string
+		want      bool
+	}{
+		{"removed alone", ty("code", "C1 code x | next: [C2]", "C2 code y", "C3 code z | change: removed"), false},
+		{"two removed alone", ty("code", "C1 code x", "C3 code z | change: removed", "C4 code w | change: removed"), false},
+		{"through a removed step", ty("code", "C1 code x | next: [C3]", "C3 code z | change: removed | next: [C2]", "C2 code y"), false},
+		{"removed beside two pieces", ty("code", "C1 code x", "C2 code y", "C3 code z | change: removed"), true},
+		{"a piece with a removed step", ty("code", "C1 code x", "C3 code z | change: removed | next: [C2]", "C2 code y"), true},
+	} {
+		tr := traceDoc(t, block(c.src)).Traces()[0]
+		if got := slices.Contains(tcodes(tr.Warnings), "T004"); !tr.Valid() || got != c.want {
+			t.Errorf("%s: T004 %v, want %v: %+v %+v", c.name, got, c.want, tr.Errors, tr.Warnings)
+		}
+	}
 	// The suggestion names the keyword meant; x- keywords are the author's.
 	tr := traceDoc(t, block(ty("business, code", "B1 business a | x-owner: bob", "C1 code x | realises: [B1]"))).Traces()[0]
 	if len(tr.Warnings) != 2 || !strings.Contains(tr.Warnings[0].Message, "did you mean realizes?") || tr.Warnings[1].Code != "T012" {

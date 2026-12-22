@@ -217,7 +217,7 @@ T020   all s: Step, m: s.realizes | m.lane above s.lane
 
 ```text
 T003   { l: Lane | no lane.l }
-T004   { l: Lane | the steps of l are not one piece under *(next + ~next + back + ~back) }
+T004   { l: Lane | some a, b: live & lane.l | b not in a.*(next + ~next + back + ~back) }
 T007   #Step > 20
 T012   { s: live | s.lane != first and no s.realizes & live and no s.why }
 T014   a target written twice under one keyword
@@ -227,7 +227,7 @@ T021   { s: live, m: s.realizes & live | some k: (s.realizes & live) - m |
 T024   { s: Step, b: s.back | b not in s.labelled }
 ```
 
-*In words:* a lane with no steps (T003), or whose steps no edges join into one piece (T004). More than twenty steps (T007). A live step below the first lane that realizes nothing and does not say why (T012). A target named twice (T014). A branch where only some arms say when they are taken (T019). A live step that realizes another both directly and through a third, all of them live (T021). A return with no condition (T024).
+*In words:* a lane with no steps (T003), or whose live steps no edges join into one piece, through removed steps too (T004). More than twenty steps (T007). A live step below the first lane that realizes nothing and does not say why (T012). A target named twice (T014). A branch where only some arms say when they are taken (T019). A live step that realizes another both directly and through a third, all of them live (T021). A return with no condition (T024).
 
 **Divergences of [trace.md](trace.md), 5.2.**
 
