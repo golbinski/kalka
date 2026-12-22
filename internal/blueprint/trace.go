@@ -510,14 +510,9 @@ func (p *traceParser) ids(it langItem, kw string) []string {
 	return out
 }
 
-// stepWarnings are the warnings that need only one step (T014, T011,
+// stepWarnings are the warnings that need only one step (T011,
 // T022, T019), and the note on an unlabelled back (T024).
 func (p *traceParser) stepWarnings(n *TraceNode, it langItem) {
-	for _, e := range n.Next {
-		if slices.ContainsFunc(n.Back, func(b TraceEdge) bool { return b.To == e.To }) {
-			p.warn("T014", n.ID, n.Line, "%s is both a next and a back; keep one", e.To)
-		}
-	}
 	if utf8.RuneCountInString(n.Text) > advisedText {
 		p.warn("T011", n.ID, n.Line, "the text has %d characters; keep it under %d and put the rest in why or the prose", utf8.RuneCountInString(n.Text), advisedText)
 	}

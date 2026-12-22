@@ -212,7 +212,7 @@ T003   { l: Lane | no lane.l }
 T004   { l: Lane | the steps of l are not one piece under *(next + ~next + back + ~back) }
 T007   #Step > 20
 T012   { s: live | s.lane != first and no s.realizes & live and no s.why }
-T014   a target written twice under one keyword, or s.next & s.back
+T014   a target written twice under one keyword
 T019   { s: Step | #s.next > 1 and some s.next & s.labelled and s.next not in s.labelled }
 T021   { s: live, m: s.realizes & live | some k: (s.realizes & live) - m |
          m in k.^(realizes :> live) }
@@ -492,7 +492,7 @@ Checked by: Go differential test against a second implementation written from th
 
 **K5. Every rule can fire, and can stay silent.** For each rule there is a structure that triggers it and one that does not.
 *In words:* no rule is dead, and none is always on.
-Checked by: Alloy, planned. One half-rule is already known to be dead: X8.
+Checked by: Alloy, planned.
 
 **K6. A trace with no warnings exists for each number of lanes from 1 to 5.**
 *In words:* the rules never force a warning on an author.
@@ -577,8 +577,6 @@ What it cannot say, on purpose:
 Places where the model, the documents and the program disagree, each with a small example. Nothing here has been changed: which side is right is a decision for the owner of the rules. All were seen by running kalka unless marked *by reading*.
 
 ### The program does something the documents do not say
-
-**X8. Half of T014 (Id named twice) cannot occur alone.** An id under both `next` and `back` always breaks T017 or T018 as well: a step cannot be both before and after another.
 
 **X9. A removed step's guard counts.** The only step guarding `I1` is `change removed`. I004 is not reported. A removed step's `realizes` does not claim a goal, so the two rules treat removal differently. The model above follows the program.
 

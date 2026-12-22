@@ -409,6 +409,20 @@ func TestRedundantLinkBesideARemovedStep(t *testing.T) {
 	}
 }
 
+// A step under both next and back of another cannot be before and after
+// it: one error says so, with no warning beside it.
+func TestNextAndBackToOneStep(t *testing.T) {
+	for _, c := range []struct{ first, second, want string }{
+		{"B1 business a | next: [B2] | back: [B2]", "B2 business b", "T018"},
+		{"B1 business a | next: [B2]", "B2 business b | next: [B1] | back: [B1]", "T017"},
+	} {
+		tr := traceDoc(t, block(ty("business", c.first, c.second))).Traces()[0]
+		if got := strings.Join(tcodes(tr.Errors), " "); got != c.want || slices.Contains(tcodes(tr.Warnings), "T014") {
+			t.Errorf("%s: errors %s, warnings %v; want only %s", c.first, got, tcodes(tr.Warnings), c.want)
+		}
+	}
+}
+
 func TestTraceWarnings(t *testing.T) {
 	ok := func(extra ...string) string {
 		return ty("business, code", append([]string{"B1 business a"}, append([]string{"C1 code x | realizes: [B1]"}, extra...)...)...)

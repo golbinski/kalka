@@ -208,7 +208,7 @@ var all = []Rule{
 		Why: "A step that implements nothing above it needs a reason, or it is a gap.", Wrong: "step C5: Put the copy back on the shelf", Right: "step C5: Put the copy back on the shelf\n  why nobody is waiting, so the copy becomes available"},
 	{ID: "T013", Severity: Error, Title: "Unknown step named", Meaning: "`next`, `back` or `realizes` names an id that is not a step of the block.",
 		Why: "An edge to nothing cannot be drawn.", Wrong: "  next C9", Right: "  next C2"},
-	{ID: "T014", Severity: Warning, Title: "Id named twice", Meaning: "An id is named twice by one keyword of a step, or as both `next` and `back`.",
+	{ID: "T014", Severity: Warning, Title: "Id named twice", Meaning: "An id is named twice by one keyword of a step.",
 		Why: "It counts once; the second line is noise.", Wrong: "  next C2\n  next C2", Right: "  next C2"},
 	{ID: "T015", Severity: Error, Title: "Edge across lanes", Meaning: "`next` or `back` names a step in another lane.",
 		Why: "Order is within one level; `realizes` links levels.", Wrong: "step C1: …\n  next B2", Right: "step C1: …\n  realizes B2"},

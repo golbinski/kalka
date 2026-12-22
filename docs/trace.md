@@ -177,7 +177,7 @@ The shared lexical warnings (S012 a word after the kind, S013 an unknown keyword
 | T010 | Two ids differ only in letter case. |
 | T011 | A step's or a condition's text longer than 100 characters, `why` longer than 300, or a label longer than 40. |
 | T012 | A live step outside the first lane realizes no live step and has no `why`. |
-| T014 | An id, condition or term is named twice by one keyword of a step, or the same id under both `next` and `back`. Duplicates count once. |
+| T014 | An id, condition or term is named twice by one keyword of a step. Duplicates count once. |
 | T019 | A step has several `next` edges and only some have a label. |
 | T021 | A step realizes M directly and also through another step it realizes. The direct link is redundant. Steps with `change removed` do not count. |
 | T022 | `ref` is not of the form `scheme:payload`. |

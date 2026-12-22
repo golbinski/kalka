@@ -392,7 +392,7 @@ The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or e
 | `T011` | warning | **Text too long.** A step's text longer than 100 characters, `why` longer than 300, or a label longer than 40. |
 | `T012` | warning | **Step without why.** A live step outside the first lane realizes nothing and has no `why`. |
 | `T013` | error | **Unknown step named.** `next`, `back` or `realizes` names an id that is not a step of the block. |
-| `T014` | warning | **Id named twice.** An id is named twice by one keyword of a step, or as both `next` and `back`. |
+| `T014` | warning | **Id named twice.** An id is named twice by one keyword of a step. |
 | `T015` | error | **Edge across lanes.** `next` or `back` names a step in another lane. |
 | `T016` | error | **Step follows itself.** `next` names the step itself. |
 | `T017` | error | **Cycle in next.** The `next` edges form a cycle. |
