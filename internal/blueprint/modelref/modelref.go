@@ -1,0 +1,551 @@
+// Package modelref is a second implementation of a trace's rules and
+// divergences, written from docs/core-model.md, sections 5 and 6, and not
+// from the program: relations are tables of yes and no, and every set is
+// its formula, with no attempt to be quick. What the model leaves open, the
+// other nodes a record names and the order of the list, follows the
+// definitions of docs/trace.md, 5.2 and 5.5.
+//
+// Only tests use it: they compare it with the program (property K4). It
+// must not import the program or be changed to agree with it: where the
+// two differ, the document decides.
+package modelref
+
+import "slices"
+
+// Trace is a trace block as its author writes it.
+type Trace struct {
+	Lanes []string
+	Steps []Step
+	// Invariants are the document's own, in order.
+	Invariants []Invariant
+}
+
+// Step is one step, with its attributes in the order written.
+type Step struct {
+	ID, Lane          string
+	Next, Back        []Edge
+	Realizes, Goals   []string
+	Change, Why       string
+	Requires, Ensures []string
+	Changes, Guards   []string
+}
+
+// Edge is a next or back edge, with a label or none.
+type Edge struct{ To, Label string }
+
+// Invariant is an id and the terms its statement mentions.
+type Invariant struct {
+	ID       string
+	Mentions []string
+}
+
+// Record is a divergence.
+type Record struct {
+	Class, Node string
+	Nodes       []string
+	Lane        string
+	Names       []string
+}
+
+// Finding is a rule that a trace breaks and what it is about: a step, or
+// for T003 and T004 a lane, for T027 a condition, and for T007 nothing.
+type Finding struct{ Rule, On string }
+
+type (
+	set []bool   // of steps, by place in the block
+	rel [][]bool // from a step to a step
+)
+
+// model holds the relations of section 5 for one block.
+type model struct {
+	t                    Trace
+	n                    int
+	next, back, realizes rel
+	prec                 rel // ^next
+	live                 set
+	R                    rel // realizes between live steps
+	reach                rel // ^R
+	missing              bool
+}
+
+func newRel(n int) rel {
+	r := make(rel, n)
+	for i := range r {
+		r[i] = make([]bool, n)
+	}
+	return r
+}
+
+// closure is ^r.
+func (r rel) closure() rel {
+	c := newRel(len(r))
+	for i := range r {
+		copy(c[i], r[i])
+	}
+	for k := range c {
+		for i := range c {
+			for j := range c {
+				c[i][j] = c[i][j] || c[i][k] && c[k][j]
+			}
+		}
+	}
+	return c
+}
+
+func (r rel) converse() rel {
+	c := newRel(len(r))
+	for i := range r {
+		for j := range r {
+			c[j][i] = r[i][j]
+		}
+	}
+	return c
+}
+
+func (r rel) or(s rel) rel {
+	c := newRel(len(r))
+	for i := range r {
+		for j := range r {
+			c[i][j] = r[i][j] || s[i][j]
+		}
+	}
+	return c
+}
+
+// within is from <: r :> to.
+func (r rel) within(from, to set) rel {
+	c := newRel(len(r))
+	for i := range r {
+		for j := range r {
+			c[i][j] = from[i] && r[i][j] && to[j]
+		}
+	}
+	return c
+}
+
+func (m *model) set(keep func(i int) bool) set {
+	s := make(set, m.n)
+	for i := range s {
+		s[i] = keep(i)
+	}
+	return s
+}
+
+func (s set) some() bool { return slices.Contains(s, true) }
+
+func (s set) count() int {
+	n := 0
+	for _, in := range s {
+		if in {
+			n++
+		}
+	}
+	return n
+}
+
+func (m *model) ids(s set) []string {
+	var out []string
+	for i, in := range s {
+		if in {
+			out = append(out, m.t.Steps[i].ID)
+		}
+	}
+	return out
+}
+
+// find is the first step of the id, -1 for none.
+func (m *model) find(id string) int {
+	return slices.IndexFunc(m.t.Steps, func(s Step) bool { return s.ID == id })
+}
+
+func build(t Trace) *model {
+	m := &model{t: t, n: len(t.Steps)}
+	table := func(targets func(Step) []string) rel {
+		r := newRel(m.n)
+		for i, s := range t.Steps {
+			for _, id := range targets(s) {
+				if j := m.find(id); j >= 0 {
+					r[i][j] = true
+				} else {
+					m.missing = true
+				}
+			}
+		}
+		return r
+	}
+	m.next = table(func(s Step) []string { return targets(s.Next) })
+	m.back = table(func(s Step) []string { return targets(s.Back) })
+	m.realizes = table(func(s Step) []string { return s.Realizes })
+	m.prec = m.next.closure()
+	m.live = m.set(func(i int) bool { return t.Steps[i].Change != "removed" })
+	m.R = m.realizes.within(m.live, m.live)
+	m.reach = m.R.closure()
+	return m
+}
+
+func targets(es []Edge) []string {
+	var out []string
+	for _, e := range es {
+		out = append(out, e.To)
+	}
+	return out
+}
+
+func (m *model) lane(i int) int { return slices.Index(m.t.Lanes, m.t.Steps[i].Lane) }
+
+// real is what realizes step m in lane l, and up what step n realizes there.
+func (m *model) real(s, l int) set {
+	return m.set(func(i int) bool { return m.R[i][s] && m.lane(i) == l })
+}
+func (m *model) up(s, l int) set {
+	return m.set(func(i int) bool { return m.R[s][i] && m.lane(i) == l })
+}
+
+// Errors are the rules of severity error that the trace breaks, sorted and
+// each once. A trace with one is no trace: nothing else is computed for it.
+func Errors(t Trace) []string {
+	m := build(t)
+	broken := map[string]bool{
+		"T001": len(t.Lanes) < 1 || len(t.Lanes) > 5,
+		"T006": len(t.Steps) == 0,
+		"T008": len(t.Steps) > 40,
+		"T013": m.missing,
+	}
+	for i, l := range t.Lanes {
+		if slices.Index(t.Lanes, l) != i {
+			broken["T002"] = true
+		}
+	}
+	for i, s := range t.Steps {
+		if m.find(s.ID) != i {
+			broken["T009"] = true
+		}
+		if m.next[i][i] {
+			broken["T016"] = true
+		}
+		if m.prec[i][i] {
+			broken["T017"] = true
+		}
+		if len(s.Goals) > 0 && m.lane(i) != 0 {
+			broken["T020"] = true
+		}
+		for j := range t.Steps {
+			if (m.next[i][j] || m.back[i][j]) && m.lane(i) != m.lane(j) {
+				broken["T015"] = true
+			}
+			if m.back[i][j] && i != j && !m.prec[j][i] {
+				broken["T018"] = true
+			}
+			if m.realizes[i][j] && m.lane(j) >= m.lane(i) {
+				broken["T020"] = true
+			}
+		}
+	}
+	var out []string
+	for rule, is := range broken {
+		if is {
+			out = append(out, rule)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Findings are the warnings and notes of a valid trace.
+func Findings(t Trace) []Finding {
+	m := build(t)
+	var out []Finding
+	add := func(rule, on string) { out = append(out, Finding{rule, on}) }
+	flow := m.next.or(m.back)
+	joined := flow.or(flow.converse()).closure()
+	for l, name := range t.Lanes {
+		in := m.set(func(i int) bool { return m.lane(i) == l })
+		if !in.some() {
+			add("T003", name)
+		}
+		pieces := false
+		for a := range in {
+			for b := range in {
+				if in[a] && in[b] && m.live[a] && m.live[b] && a != b && !joined[a][b] {
+					pieces = true
+				}
+			}
+		}
+		if pieces {
+			add("T004", name)
+		}
+	}
+	if m.n > 20 {
+		add("T007", "")
+	}
+	named := map[string]bool{}
+	for i, s := range t.Steps {
+		if m.live[i] && m.lane(i) != 0 && !set(m.R[i]).some() && s.Why == "" {
+			add("T012", s.ID)
+		}
+		if some, all := labelled(s.Next); set(m.next[i]).count() > 1 && some && !all {
+			add("T019", s.ID)
+		}
+		redundant := false
+		for a := range t.Steps {
+			for k := range t.Steps {
+				if a != k && m.R[i][a] && m.R[i][k] && m.reach[k][a] {
+					redundant = true
+				}
+			}
+		}
+		if redundant {
+			add("T021", s.ID)
+		}
+		if _, all := labelled(s.Back); !all {
+			add("T024", s.ID)
+		}
+		for _, c := range append(slices.Clone(s.Requires), s.Ensures...) {
+			if NoText(c) && !named[c] {
+				named[c] = true
+				add("T027", c)
+			}
+		}
+		if slices.ContainsFunc(s.Requires, func(c string) bool { return slices.Contains(s.Ensures, c) }) {
+			add("T028", s.ID)
+		}
+	}
+	return out
+}
+
+// labelled says whether some of the steps the edges lead to, and whether
+// all of them, are in the model's set of that name.
+func labelled(es []Edge) (some, all bool) {
+	all = true
+	for _, e := range es {
+		has := slices.ContainsFunc(es, func(o Edge) bool { return o.To == e.To && o.Label != "" })
+		some, all = some || has, all && has
+	}
+	return some, all
+}
+
+// NoText says which conditions have no text: those whose name starts with x.
+// The others are written with one where they are first named.
+func NoText(cond string) bool { return cond[0] == 'x' }
+
+// Divergences are the records of a valid trace, in the order of
+// docs/trace.md, 5.2 and 5.5.
+func Divergences(t Trace) []Record {
+	m := build(t)
+	return append(m.graph(), m.contracts()...)
+}
+
+func (m *model) graph() []Record {
+	var out []Record
+	lanes, last := m.t.Lanes, len(m.t.Lanes)-1
+	id := func(i int) string { return m.t.Steps[i].ID }
+	// each runs over the live steps in block order.
+	each := func(do func(i int)) {
+		for i := range m.t.Steps {
+			if m.live[i] {
+				do(i)
+			}
+		}
+	}
+	each(func(n int) {
+		if m.lane(n) != 0 && !set(m.R[n]).some() {
+			out = append(out, Record{Class: "implementation-only", Node: id(n)})
+		}
+	})
+	each(func(s int) {
+		if m.lane(s) != last && !m.set(func(i int) bool { return m.R[i][s] }).some() {
+			out = append(out, Record{Class: "unrealized", Node: id(s)})
+		}
+	})
+	each(func(n int) {
+		for u := 0; u < m.lane(n); u++ {
+			up := m.up(n, u)
+			if up.count() < 2 {
+				continue
+			}
+			// up(N, U) is in the order written, each once.
+			var nodes []string
+			for _, r := range m.t.Steps[n].Realizes {
+				if up[m.find(r)] && !slices.Contains(nodes, r) {
+					nodes = append(nodes, r)
+				}
+			}
+			out = append(out, Record{Class: "merged", Node: id(n), Nodes: nodes, Lane: lanes[u]})
+		}
+	})
+	each(func(s int) {
+		for l := m.lane(s) + 1; l <= last; l++ {
+			if r := m.real(s, l); r.count() >= 2 {
+				out = append(out, Record{Class: "expanded", Node: id(s), Nodes: m.ids(r), Lane: lanes[l]})
+			}
+		}
+	})
+	each(func(s int) {
+		for l := m.lane(s) + 1; l <= last; l++ {
+			r := m.real(s, l)
+			if r.count() < 2 {
+				continue
+			}
+			x := slices.Index(m.set(func(x int) bool {
+				after := m.set(func(i int) bool { return r[i] && m.prec[i][x] }).some()
+				before := m.set(func(i int) bool { return r[i] && m.prec[x][i] }).some()
+				return m.live[x] && !r[x] && m.lane(x) == l && set(m.R[x]).some() && after && before
+			}), true)
+			if x >= 0 {
+				out = append(out, Record{Class: "scattered", Node: id(s), Nodes: append(m.ids(r), id(x)), Lane: lanes[l]})
+			}
+		}
+	})
+	inverted := make([]rel, len(lanes))
+	for l := range lanes {
+		inverted[l] = newRel(m.n)
+		each(func(a int) {
+			each(func(b int) {
+				_, _, is := m.inverted(a, b, l)
+				inverted[l][a][b] = is
+			})
+		})
+	}
+	each(func(a int) {
+		for l := range lanes {
+			each(func(b int) {
+				if !inverted[l][a][b] {
+					return
+				}
+				explained := m.set(func(c int) bool {
+					return m.live[c] && m.lane(c) == m.lane(a) && m.prec[a][c] && m.prec[c][b] &&
+						(inverted[l][a][c] || inverted[l][c][b])
+				}).some()
+				if !explained {
+					rb, ra, _ := m.inverted(a, b, l)
+					out = append(out, Record{Class: "reordered", Node: id(a), Nodes: []string{id(b), id(rb), id(ra)}, Lane: lanes[l]})
+				}
+			})
+		}
+	})
+	each(func(s int) {
+		for k := m.lane(s) + 1; k < last; k++ {
+			between := func(n int) bool {
+				return m.set(func(x int) bool { return m.live[x] && m.lane(x) == k && m.reach[n][x] && m.reach[x][s] }).some()
+			}
+			j := m.set(func(n int) bool { return m.R[n][s] && m.lane(n) > k && !between(n) })
+			if j.some() {
+				out = append(out, Record{Class: "skipped", Node: id(s), Nodes: m.ids(j), Lane: lanes[k]})
+			}
+		}
+	})
+	return out
+}
+
+// inverted says whether the pair a, b is inverted in lane l, with the first
+// steps that show it.
+func (m *model) inverted(a, b, l int) (rb, ra int, is bool) {
+	if m.lane(a) != m.lane(b) || m.lane(a) >= l || !m.prec[a][b] {
+		return 0, 0, false
+	}
+	as, bs := m.real(a, l), m.real(b, l)
+	for y := range bs {
+		for x := range as {
+			if !bs[y] || !as[x] || x == y {
+				continue
+			}
+			if m.prec[x][y] {
+				return 0, 0, false
+			}
+			if m.prec[y][x] && !is {
+				rb, ra, is = y, x, true
+			}
+		}
+	}
+	return rb, ra, is
+}
+
+func (m *model) contracts() []Record {
+	steps := m.t.Steps
+	if !slices.ContainsFunc(steps, func(s Step) bool { return len(s.Requires)+len(s.Ensures)+len(s.Changes) > 0 }) {
+		return nil
+	}
+	start := m.set(func(i int) bool { return !m.set(func(p int) bool { return m.next[p][i] }).some() })
+	end := m.set(func(i int) bool { return !set(m.next[i]).some() })
+	all := m.set(func(int) bool { return true })
+
+	var out []Record
+	for i, s := range steps {
+		for _, c := range unique(s.Requires) {
+			provides := m.set(func(p int) bool { return m.live[p] && slices.Contains(steps[p].Ensures, c) })
+			// open[c], the edges that leave steps not providing c. The
+			// starts it still leads from are those c is not established by.
+			open := m.next.within(not(provides), all).closure()
+			from := m.set(func(p int) bool { return start[p] && (p == i || open[p][i]) })
+			assumed := !m.set(func(p int) bool { return provides[p] && m.lane(p) == m.lane(i) }).some()
+			if m.live[i] && from.some() && !assumed {
+				out = append(out, Record{Class: "unestablished", Node: s.ID, Nodes: m.ids(from), Names: []string{c}})
+			}
+		}
+	}
+	for i, s := range steps {
+		for l := m.lane(i) + 1; l < len(m.t.Lanes); l++ {
+			r := m.real(i, l)
+			var miss []string
+			for _, c := range unique(s.Ensures) {
+				if !m.set(func(p int) bool { return r[p] && slices.Contains(steps[p].Ensures, c) }).some() {
+					miss = append(miss, c)
+				}
+			}
+			if m.live[i] && r.some() && len(miss) > 0 {
+				out = append(out, Record{Class: "dropped", Node: s.ID, Nodes: m.ids(r), Lane: m.t.Lanes[l], Names: miss})
+			}
+		}
+	}
+	for i, s := range steps {
+		for _, v := range m.t.Invariants {
+			var ts []string
+			for _, c := range unique(s.Changes) {
+				if slices.Contains(v.Mentions, c) {
+					ts = append(ts, c)
+				}
+			}
+			if m.live[i] && len(ts) > 0 && !slices.Contains(s.Guards, v.ID) {
+				out = append(out, Record{Class: "unguarded-change", Node: s.ID, Names: append([]string{v.ID}, ts...)})
+			}
+		}
+	}
+	var seen []string
+	for i, s := range steps {
+		for _, g := range unique(s.Goals) {
+			if !m.live[i] || slices.Contains(seen, g) {
+				continue
+			}
+			seen = append(seen, g)
+			misses := not(m.set(func(p int) bool { return m.live[p] && slices.Contains(steps[p].Goals, g) }))
+			route := m.next.within(misses, misses).closure()
+			ends := m.set(func(e int) bool {
+				return end[e] && misses[e] && m.set(func(b int) bool {
+					return start[b] && misses[b] && m.lane(b) == 0 && (b == e || route[b][e])
+				}).some()
+			})
+			if ends.some() {
+				out = append(out, Record{Class: "partly-reached", Node: s.ID, Nodes: m.ids(ends), Names: []string{g}})
+			}
+		}
+	}
+	return out
+}
+
+func not(s set) set {
+	out := make(set, len(s))
+	for i := range s {
+		out[i] = !s[i]
+	}
+	return out
+}
+
+func unique(xs []string) []string {
+	var out []string
+	for _, x := range xs {
+		if !slices.Contains(out, x) {
+			out = append(out, x)
+		}
+	}
+	return out
+}

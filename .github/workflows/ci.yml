@@ -107,6 +107,8 @@ jobs:
         run: go vet -tags desktop ./cmd/kalka-desktop ./internal/desktop
       - name: go test -race
         run: go test -race -count=1 ./...
+      - name: The program against the core model, in full
+        run: go test -count=1 ./internal/blueprint/modelref
       - name: Desktop shell tests
         if: runner.os != 'Linux'
         run: go test -tags desktop -count=1 ./cmd/kalka-desktop ./internal/desktop

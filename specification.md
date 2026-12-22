@@ -57,7 +57,7 @@ kalka works in four layers. Each has one home that describes it in full; this sp
 | 3. Documents: the `kalka_` keys, kinds, the one parent relation, the lifecycle, review log entries, the files on disk | [docs/documents.md](docs/documents.md) | 6, 7, 14 |
 | 4. Business language: terms, invariants, goals, traces, `for` blocks, knowledge paths, rules | [docs/language.md](docs/language.md), [docs/trace.md](docs/trace.md), [docs/rules.md](docs/rules.md) | 6.10, 6.12, 6.15–6.18, 6.21 |
 
-[docs/core-model.md](docs/core-model.md) restates layer 4 as one formal model, with the properties kalka claims about itself. It is informative.
+[docs/core-model.md](docs/core-model.md) restates layer 4 as one formal model, with the properties kalka claims about itself. Its sections on traces and contracts are binding, together with trace.md; the rest is informative.
 
 ---
 

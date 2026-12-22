@@ -26,6 +26,7 @@ desktop:
 
 test: test-web
 	go test -race ./...
+	go test ./internal/blueprint/modelref
 
 test-web:
 	cd web && npm test

@@ -2,7 +2,9 @@
 
 This document writes kalka's business language and document graph down as one formal model: sets of things, relations between them, and every rule as a condition over those. It is for people who change kalka's rules, and for tools that check them.
 
-It is **informative**. [language.md](language.md), [trace.md](trace.md), [documents.md](documents.md) and [rules.md](rules.md) define kalka; where this model reads differently, section 9 says so.
+**Sections 5 and 6**, traces and contracts, are **binding**, together with [trace.md](trace.md): they say when a trace is valid and which records it has, and the program is tested against them (section 8, K4). Neither goes before the other. Where they read differently, one of them has a mistake, and it is listed in section 9 until it is decided.
+
+**The rest is informative.** [language.md](language.md), [documents.md](documents.md) and [rules.md](rules.md) define kalka there; where this model reads differently, section 9 says so.
 
 You can read it without the formulas. Each one is followed by a sentence, marked *In words*, that says the same.
 
@@ -472,7 +474,7 @@ The model names a few things the documents leave implicit:
 
 ## 8. Properties
 
-What kalka claims about itself, over the model. **Checked by** says how each is meant to be verified. *Argued* means the reason is given here and nothing more; *planned* means that no such check exists yet.
+What kalka claims about itself, over the model. **Checked by** says how each is verified. *Argued* means the reason is given here and nothing more.
 
 ### Decidability and cost
 
@@ -482,19 +484,19 @@ Checked by: argued. The costliest class is *reordered*. It compares pairs of ste
 
 **K2. Every check's cost is bounded by the documented limits.**
 *In words:* a document within the limits is checked quickly.
-Checked by: Go, for goals that share goals (`TestSharedGoals`); a benchmark at the limits, planned.
+Checked by: Go, for goals that share goals (`TestSharedGoals`), and for a trace at the limits, 40 steps in 5 lanes with every link that may be there (`BenchmarkAtLimits`, about 0.1 seconds).
 
 ### Determinism
 
 **K3. The result depends on the content alone.** Validation and graph divergences, with their order, are a function of the block; for *unguarded-change* and T026, of the block and the documents of its knowledge path.
 *In words:* two people with the same files see the same list, in the same order.
-Checked by: Go, planned as a property test.
+Checked by: Go, for the divergences and warnings of a trace (`TestContentAlone`).
 
 ### Faithfulness
 
 **K4. The program reports exactly the model's sets.**
 *In words:* nothing extra, nothing missing.
-Checked by: Go differential test against a second implementation written from this document, planned.
+Checked by: Go, for sections 5 and 6 (`TestProgramIsModel`). `internal/blueprint/modelref` is a second implementation, written from this document as plain sets and relations. Its test compares every error, warning, note and divergence of 3000 random traces, and of as many with a change that may break a rule, with the program's, with the nodes and the order of the list. A trace with several errors may show only some, those that may follow from another being held back; the test asks that one is shown and none is made up. `go test -fuzz FuzzProgramIsModel ./internal/blueprint/modelref` looks further. T014 and T025 are outside, being about a line written twice. The rules of sections 3 and 4 are not compared.
 
 ### Consistency of the rules
 
@@ -513,7 +515,7 @@ Checked by: Alloy, with two steps in every lane, and without a divergence either
 - (c) Labelling the `next` edges for T019, or the `back` edges for T024, changes no divergence.
 
 *In words:* following advice never makes things worse.
-Checked by: (b) and (c) argued, since no divergence reads `why` or a label; (a) argued, since T021 counts live steps only, so the way through the other step is one the divergences follow too; a Go test (`TestRedundantLinkBesideARemovedStep`) has the case of a removed step. Alloy, for all three. The property names three classes on purpose: dropping a redundant link can turn a *scattered* record into a *reordered* one, because the direct link was also evidence of order.
+Checked by: (b) and (c) argued, since no divergence reads `why` or a label; (a) argued, since T021 counts live steps only, so the way through the other step is one the divergences follow too; a Go test (`TestRedundantLinkBesideARemovedStep`) has the case of a removed step. Alloy, for all three; Go, on the program (`TestFollowingAWarning`). The property names three classes on purpose: dropping a redundant link can turn a *scattered* record into a *reordered* one, because the direct link was also evidence of order.
 
 ### Monotonicity
 
@@ -536,11 +538,11 @@ Checked by: argued; Alloy, each "only" as a check and each "both" by an example 
 
 **K9. Names carry no meaning.** Renaming ids one to one, so that no two become equal regardless of case, renames the output and changes nothing else. The order of `next`, `back` and `guards` lines under a step does not change which records exist.
 *In words:* call a step what you like.
-Checked by: Go, planned. The condition on case is needed for T010 and S018. The order of `realizes`, `requires` and `ensures` does show: a record lists those in the order written.
+Checked by: Go (`TestNamesCarryNoMeaning`). The condition on case is needed for T010 and S018. The order of `realizes`, `requires` and `ensures` does show: a record lists those in the order written.
 
 **K10. Conservative extension.** Removing every `x-` line, every unknown keyword and every `requires`, `ensures` and `changes` leaves the divergences of 5.2 unchanged.
 *In words:* optional keywords never change what was reported before them.
-Checked by: argued, since no formula of 5.2 reads them. A golden file holds the results of the traces that existed before the contract keywords (`testdata/trace`). In the Alloy files the divergences are in `trace.als`, which cannot name the contract relations. Go, planned.
+Checked by: argued, since no formula of 5.2 reads them. A golden file holds the results of the traces that existed before the contract keywords (`testdata/trace`). In the Alloy files the divergences are in `trace.als`, which cannot name the contract relations. Go, on random traces (`TestConservativeExtension`).
 
 ### Correctness of the contracts analysis
 
