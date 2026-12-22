@@ -17,6 +17,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -128,9 +129,11 @@ type wailsUI struct {
 	// WebView2 is still starting, so a quit waits for it (see Quit).
 	webReady     chan struct{}
 	webReadyOnce sync.Once
+	leaving      atomic.Bool // Quit has asked the app to end
 }
 
-// webStartWait is how long a quit waits for a starting WebView.
+// webStartWait is how long a quit waits for a starting WebView. On a slow
+// machine it may start later still: then see failed.
 const webStartWait = 10 * time.Second
 
 func run(plan Plan, dir string, hidden bool, logw io.Writer) int {
@@ -157,8 +160,9 @@ func run(plan Plan, dir string, hidden bool, logw io.Writer) int {
 			ActivationPolicy: application.ActivationPolicyAccessory,
 			ApplicationShouldTerminateAfterLastWindowClosed: false,
 		},
-		Windows: application.WindowsOptions{DisableQuitOnLastWindowClosed: true},
-		Linux:   application.LinuxOptions{DisableQuitOnLastWindowClosed: true},
+		Windows:      application.WindowsOptions{DisableQuitOnLastWindowClosed: true},
+		Linux:        application.LinuxOptions{DisableQuitOnLastWindowClosed: true},
+		ErrorHandler: func(err error) { ui.failed(err, logw) },
 		// The system quitting (log out): stop the in-process daemon after
 		// its running rounds, without asking.
 		OnShutdown: func() {
@@ -337,6 +341,23 @@ func (u *wailsUI) Info(title, message string) {
 	application.InvokeAsync(func() { u.app.Dialog.Info().SetTitle(title).SetMessage(message).Show() })
 }
 
+// failed is Wails' error handler. A WebView that was still starting when the
+// app quit is reported as an error that ends the process with status 1; the
+// daemon has stopped by then and the user asked to quit, so it is a normal
+// end.
+func (u *wailsUI) failed(err error, logw io.Writer) {
+	if u.leaving.Load() {
+		select {
+		case <-u.webReady:
+		default:
+			fmt.Fprintf(logw, "shell: quit while the window was still starting (%v)\n", err)
+			os.Exit(0)
+		}
+	}
+	fmt.Fprintf(logw, "shell: %v\n", err)
+	fmt.Fprintf(os.Stderr, "shell: %v\n", err)
+}
+
 func (u *wailsUI) Quit() {
 	u.quitOnce.Do(func() {
 		go func() {
@@ -346,6 +367,7 @@ func (u *wailsUI) Quit() {
 			case <-u.webReady:
 			case <-time.After(webStartWait):
 			}
+			u.leaving.Store(true)
 			application.InvokeAsync(u.app.Quit)
 		}()
 	})

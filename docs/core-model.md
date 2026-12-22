@@ -569,7 +569,7 @@ What it cannot say, on purpose:
 | Data: values, types, the state of a thing | The language says what happens, not how it is stored. A text says it to people. |
 | Quantities and arithmetic | A limit such as "at most two renewals" is an invariant's text. kalka checks that it is guarded, not that it is true. |
 | Time and duration | `next` is order, not time. |
-| That a condition is not true, or stops being true | The analysis of a flow only ever adds, so a reader can follow it by eye (trace.md, 6.4). |
+| That a condition is not true, or stops being true | The analysis of a flow only ever adds, so a reader can follow it by eye (trace.md, 6.4). A step that undoes a condition is not noticed. |
 | Links between trace blocks | A block is read on its own (trace.md, 7). |
 | How two arms of a branch are chosen, or that both run | Labels are for people; a branch is any set of `next` edges. |
 | That a goal is met or a test passes | kalka reports what is written; computed states never claim more. |

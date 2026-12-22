@@ -366,7 +366,7 @@ These keywords are reserved for later versions and must not be given another mea
 
 ### 6.4 Left out of conditions
 
-- **Undoing a condition.** Real flows undo facts: a hold expires. A keyword for it would make a condition's state depend on the last step that touched it. Without it the analysis only ever adds, so a new `ensures` can remove an *unestablished* record and never cause one on another step, and a reader can follow it by eye. A process that undoes a fact names the new fact: `ensures hold-expired`.
+- **Undoing a condition.** Real flows undo facts: a hold expires. A keyword for it would make a condition's state depend on the last step that touched it. Without it the analysis only ever adds, so a new `ensures` can remove an *unestablished* record and never cause one on another step, and a reader can follow it by eye. kalka therefore does not notice that a step undoes a condition: one that an earlier step ensures counts as true to the end of the lane. A process that undoes a fact names the new fact, `ensures hold-expired`, and a later step that depends on the change requires the new one.
 - **Conditions shared between blocks,** or named by goals and invariants. A block is self-contained (section 7). This is a candidate for the language's next format.
 
 ## 7. Limits
@@ -729,7 +729,7 @@ step C2: Email the first open reservation
 - `realizes` names steps in lanes above. In three lanes, link each step to the lane directly above where you can; do not also link it to the top lane.
 - A step of the top lane that reaches a goal of the document names it with `realizes`: `realizes AC1`, or `realizes parent#G1` for a goal of the plan above.
 - A step that keeps an invariant true names it with `guards`: the document's own by id, the parent plan node's as `parent#<id>`, a domain's as `<domain>#<id>`. Put it on the step where the property is enforced, in the lowest lane that shows it.
-- When one step relies on what another did, name the fact: `ensures returned: the loan is closed` on the step that makes it true, `requires returned` on each step that needs it. Write the text once. Give a step of a lower lane the same names for what it provides of the step it realizes, so a promise nobody keeps shows as *dropped*. Leave out facts nobody relies on.
+- When one step relies on what another did, name the fact: `ensures returned: the loan is closed` on the step that makes it true, `requires returned` on each step that needs it. Write the text once. Give a step of a lower lane the same names for what it provides of the step it realizes, so a promise nobody keeps shows as *dropped*. Leave out facts nobody relies on. A fact once ensured counts as true to the end of the lane: when a step undoes it, let that step ensure a new fact and later steps require the new one.
 - A step that modifies something the glossary names says so: `changes loan`. kalka then lists the invariants that mention it and that the step does not guard. Guard each one the step must keep; the rest are for the reviewer.
 - When the trace describes a plan, mark what the plan does: `change new`, `change modified` or `change removed`. Leave unchanged steps unmarked. Keep removed steps in the flow where they are today.
 - Aim for 20 steps or fewer in a block; 40 is the limit. For a larger process, put an overview block under one heading and one block per phase under its own heading, and repeat the last step of a phase as the first step of the next.
