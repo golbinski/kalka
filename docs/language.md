@@ -235,7 +235,7 @@ An invariant always holds; a goal holds eventually, once a step reaches it; a co
 A document reads its words and invariants from its *knowledge path*: every domain node it rests on, up to the roots, then the plan nodes above it.
 
 - **The domain path.** A top-level blueprint rests on the domain nodes its `kalka_parent` pins; a story rests on its epic's. A node's parent is the version it pins, so a path is the chain from the pinned node to the root, each at the version pinned. Nodes are named `<team>/<domain>`: a tree may span teams.
-- **Inheritance.** A document may use every term and name every invariant of every node on its paths. A subdomain only adds: redefining an inherited word is D006, and narrowing one is an invariant that says it in the inherited words. A term's hover lists the invariants on the path that mention it.
+- **Inheritance.** A document may use every term and name every invariant of every node on its paths. A subdomain only adds: redefining an inherited word is D006, and narrowing one is an invariant that says it in the inherited words. A term's hover lists the invariants on the paths that mention it.
 - **Plan nodes.** An epic's own terms and invariants are on its stories' path. A story redefining one is D006; repeating it unchanged is D007.
 - **The plan's own words.** Terms and invariants in blocks without `for` are the plan's: an implicit subdomain below its path that holds only for its work. They add; they never replace a word of the path (D006).
 - **Names.** A bare domain name resolves through the paths. Where nodes of two teams on them share a name, the reference needs its team, `platform/library#L1` (D010). A node off the paths is I003.

@@ -288,3 +288,38 @@ func TestContextReadsTheNewerVersion(t *testing.T) {
 		}
 	}
 }
+
+// The rules of a term are those of every node the plan rests on, each once,
+// the shared parent's first, and a subdomain's rule goes with the word as
+// the subdomain means it.
+func TestRulesOfASharedTerm(t *testing.T) {
+	dir := t.TempDir()
+	loan := gloss("term loan: One copy lent to one member\n")
+	teamNode(t, dir, "lib", "library", "", 1, loan+invs("invariant L1: A loan has one member\n"))
+	teamNode(t, dir, "lib", "library", "", 2, gloss("term loan: One copy lent to one member\nterm slip: A note in a kept copy\n")+invs("invariant L1: A loan has one member and one slip\n"))
+	teamNode(t, dir, "lib", "library.desk", "lib/library@v1", 1, gloss("term slip: The paper a loan is printed on\n")+invs("invariant K1: A loan starts with a slip\n"))
+	teamNode(t, dir, "lib", "library.fines", "lib/library@v2", 1, invs("invariant F1: A loan returned late is fined\n"))
+	teamNode(t, dir, "lib", "library.shelf", "lib/library@v2", 1, invs("invariant S1: A copy on loan has no place\n"))
+	f := NewFolder(dir)
+	for pins, want := range map[string]string{
+		"[lib/library.fines@v1, lib/library.shelf@v1]": "library#L1 library.fines#F1 library.shelf#S1",
+		"[lib/library.shelf@v1, lib/library.fines@v1]": "library#L1 library.shelf#S1 library.fines#F1",
+		"[lib/library.desk@v1, lib/library.fines@v1]":  "library#L1 library.desk#K1 library.fines#F1",
+	} {
+		r := teamPlan(t, f, "kalka_parent: "+pins+"\n", "A loan ends.\n")
+		got := map[string]string{}
+		for _, x := range r.Glossary.Terms {
+			var refs []string
+			for _, u := range x.Rules {
+				refs = append(refs, u.Domain+"#"+u.ID)
+			}
+			got[x.Domain+"#"+x.Term] = strings.Join(refs, " ")
+		}
+		if got["library#loan"] != want {
+			t.Errorf("%s: loan has %q, want %q", pins, got["library#loan"], want)
+		}
+		if strings.Contains(pins, "desk") && (got["library.desk#slip"] != "library.desk#K1" || got["library#slip"] != "library#L1") {
+			t.Errorf("slip: %v", got)
+		}
+	}
+}

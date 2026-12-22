@@ -45,8 +45,10 @@ func GlossaryOf(doc *bp.Document, c DomainContext) Glossary {
 		var terms []bp.Term
 		if len(c.Paths) == 1 {
 			terms = c.termsOf(c.Paths[0])
+			c.addRules(terms)
 		} else {
-			terms = termRules(doc.Glossary(), []*bp.Document{doc}, []string{doc.DomainName()})
+			terms = slices.Clone(doc.Glossary())
+			rulesFrom(terms, bp.NewMatcher(terms), doc, doc.DomainName(), nil)
 		}
 		g.Terms = terms
 		if len(terms) > 0 {
@@ -79,6 +81,7 @@ func GlossaryOf(doc *bp.Document, c DomainContext) Glossary {
 			}
 		}
 	}
+	c.addRules(g.Terms)
 	// The plan's own words, and those of the plan nodes above it, are a
 	// leaf below the path (spec 6.16): linked together with it, never
 	// replacing a word the path defines.

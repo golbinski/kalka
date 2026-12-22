@@ -315,14 +315,12 @@ func (c DomainContext) node(i int) *bp.Document {
 // termsOf are a path's terms, root first, each with the node that defines
 // it; a term an ancestor already defines (D006) keeps the ancestor's. The
 // words of a node another path holds at a newer version come with that
-// path; its invariants, at the newer version, still give rules here.
+// path.
 func (c DomainContext) termsOf(p DomainPath) []bp.Term {
 	var out []bp.Term
 	seen := map[string]bool{}
-	nodes, labels := make([]*bp.Document, len(p.Nodes)), make([]string, len(p.Nodes))
 	for i := range p.Nodes {
 		n, superseded := c.readAt(p, i)
-		nodes[i], labels[i] = n, c.label(p.Refs[i].Team, n.DomainName())
 		if superseded {
 			continue
 		}
@@ -331,34 +329,40 @@ func (c DomainContext) termsOf(p DomainPath) []bp.Term {
 				continue
 			}
 			seen[bp.PhraseKey(t.Term)] = true
-			t.Domain = labels[i]
+			t.Domain = c.label(p.Refs[i].Team, n.DomainName())
+			t.Rules = nil
 			out = append(out, t)
 		}
 	}
-	return termRules(out, nodes, labels)
+	return out
 }
 
-// termRules fills each term's rules: the invariants of the nodes whose
-// statements mention it, by its name or a form, as the text is linked.
-// labels are the nodes' names as references write them.
-func termRules(terms []bp.Term, nodes []*bp.Document, labels []string) []bp.Term {
-	for i := range terms {
-		terms[i].Rules = nil
-	}
+// addRules fills the terms' rules: the invariants of every node on the
+// paths, root first, each at the version it is read at, that mention them.
+func (c DomainContext) addRules(terms []bp.Term) {
 	m := bp.NewMatcher(terms)
-	for i, n := range nodes {
-		for _, v := range n.Invariants() {
-			seen := map[int]bool{}
-			for _, x := range m.Match(v.Statement) {
-				if x.Alias || seen[x.Term] {
-					continue
-				}
-				seen[x.Term] = true
-				terms[x.Term].Rules = append(terms[x.Term].Rules, bp.TermRule{Domain: labels[i], ID: v.ID, Statement: v.Statement})
+	seen := map[string]bool{}
+	for _, p := range c.Paths {
+		for i := range p.Nodes {
+			n, _ := c.readAt(p, i)
+			k := key(p.Refs[i].Team, n.DomainName())
+			if !seen[k] {
+				seen[k] = true
+				rulesFrom(terms, m, n, c.label(p.Refs[i].Team, n.DomainName()), c.upTo(k))
 			}
 		}
 	}
-	return terms
+}
+
+// rulesFrom adds a node's invariants to the rules of the terms they
+// mention. label is the node's name as references write it, words the nodes
+// whose words it is written in.
+func rulesFrom(terms []bp.Term, m *bp.Matcher, n *bp.Document, label string, words []string) {
+	for _, v := range n.Invariants() {
+		for j := range mentioned(m, v.Statement, words) {
+			terms[j].Rules = append(terms[j].Rules, bp.TermRule{Domain: label, ID: v.ID, Statement: v.Statement})
+		}
+	}
 }
 
 // treeProblems are the domain-tree rules (D…) of a document.

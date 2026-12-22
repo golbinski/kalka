@@ -170,25 +170,27 @@ func namedBy(t bp.Term, k string) bool {
 }
 
 // mentioned are the terms a statement mentions, by name or form. A word of
-// several domains is the one a node of words defines, when one does.
+// several domains is, when nodes of words (root first) define it, the one of
+// the last that does.
 func mentioned(m *bp.Matcher, s string, words []string) map[int]bool {
 	out := map[int]bool{}
 	for _, mt := range m.Match(s) {
 		q := bp.Qualifier(s, mt.Start)
 		k := bp.PhraseKey(s[mt.Start:mt.End])
-		var all, near []int
+		var all []int
+		near, at := -1, -1
 		for j, t := range m.Terms() {
 			t.Aliases = nil
 			if q != "" && !t.From(q) || !namedBy(t, k) {
 				continue
 			}
 			all = append(all, j)
-			if t.Domain != "" && slices.Contains(words, t.Domain) {
-				near = append(near, j)
+			if w := slices.Index(words, t.Domain); w > at {
+				near, at = j, w
 			}
 		}
-		if len(near) > 0 {
-			all = near
+		if near >= 0 {
+			all = []int{near}
 		}
 		for _, j := range all {
 			out[j] = true
