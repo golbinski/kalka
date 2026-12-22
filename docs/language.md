@@ -156,7 +156,7 @@ term renewal: Another loan period for a copy already lent
 retires overdue slip
 ```
 
-Here `L3` is a name library.loans has, so the plan changes it; `N1` and `renewal` are new. To rename a term, write the new term with the old word as an `alias` if people should stop using it, and `retires` the old one. A `for` may also name a new child of a node on the path, `for library.renewals`: the items are then the first content of a subdomain to found. Bare, the new node is in the blueprint's own team; `platform/library.renewals` puts it in platform.
+Here `L3` is a name library.loans has, so the plan changes it; `N1` and `renewal` are new. To rename a term, write the new term with the old word as an `alias` if people should stop using it, and `retires` the old one. A `for` may also name a new child of a node on the path, `for library.renewals`: the items are then the first content of a subdomain to found. Bare, the new node is in the blueprint's own team; `platform/library.renewals` puts it in platform. A node of that name that exists there already, off the path, is A004, and so, for a bare name, is one in the parent's team.
 
 What the domain makes of the items is the domain owner's decision, recorded outside the language ([documents.md](documents.md), section 3). The checker says per item what became of it: adopted and released with its name there (A009), adopted (A008), declined with the reason (A010), or still open (A007). An adopted item keeps the plan's name unless the owner gives another. Once it is released, later plans reference it in the domain instead of repeating it.
 

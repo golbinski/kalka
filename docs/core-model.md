@@ -142,7 +142,7 @@ A004   all n: Node | n is the for of some item or the target of some Retire of p
 A005   all r: Retire | r.item.holder in domainPath[r.holder] and r.item.holder.node = r.target
 ```
 
-*In words:* one word names one entry in a document (G001), and one id names one item (S018). No document defines a word again that its path already defines (D006). A goal serves goals of its own document or of plan nodes above it (P007, P008), and never itself, directly or round a circle (P009). A plan never gives an inherited invariant's id to one of its own, and says nothing of a domain's item that a plan node above already adds, changes or retires (P011). A guard names an invariant the document can see (I003). A `for` block is for a node on the domain path, or for a child, not yet there, of one that is (A004), and what it retires exists there (A005).
+*In words:* one word names one entry in a document (G001), and one id names one item (S018). No document defines a word again that its path already defines (D006). A goal serves goals of its own document or of plan nodes above it (P007, P008), and never itself, directly or round a circle (P009). A plan never gives an inherited invariant's id to one of its own, and says nothing of a domain's item that a plan node above already adds, changes or retires (P011). A guard names an invariant the document can see (I003). A `for` block is for a node on the domain path, or for a child, not yet there, of one that is (A004; a child written without a team is the blueprint's own, and is refused too where the parent's team has one of that name), and what it retires exists there (A005).
 
 **Computed.** `traced[p]` means that `p` has a trace block, `below[p]` is `epic.p`, the documents that name `p` as their parent, and `use[p]` gives each term use the matcher found in `p`, with its word and whether it is qualified. A trace with an error is no trace of the model, and its steps are not known: while `p` has one, I004 is not computed for `p`, and while `p` or a document below it has one, neither is P010 for `p`.
 
@@ -579,8 +579,6 @@ What it cannot say, on purpose:
 Places where the model, the documents and the program disagree, each with a small example. Nothing here has been changed: which side is right is a decision for the owner of the rules. All were seen by running kalka unless marked *by reading*.
 
 ### The program does something the documents do not say
-
-**X14. A new child founded in the plan's own team is looked up in the parent's.** language.md 7.3 puts a bare `for library.renewals` in the blueprint's own team. A plan of team `prod`, resting on `pf/library`, writes it, and `prod/library.renewals` exists. A004 (for names a node off the path) should say that this founds it again, and does not: only `pf` is looked in.
 
 **X15. A plan's own terms list no rules.** A blueprint with no domain has a term `copy` and an invariant mentioning it. The term's hover lists no invariant. language.md section 9 says it lists those on the path, which includes the plan.
 

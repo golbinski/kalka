@@ -469,7 +469,7 @@ The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or e
 | `A001` | error | **for misplaced.** `for` is not the first line of its block, or a block has two; the line is ignored. |
 | `A002` | error | **retires outside a for block.** A `retires` line is in a block without `for`; it is ignored. |
 | `A003` | warning | **Blueprint-only keyword in a domain document.** A domain document's glossary or invariants block uses `for`, `retires`, or an invariant named by a domain item, which say what a blueprint does to a domain; they are ignored. |
-| `A004` | error | **for names a node off the path.** A `for` block names a domain node that is neither on the blueprint's domain path nor a new child of a node on it; or it names a child that exists here already, off the path, which it would found a second time. |
+| `A004` | error | **for names a node off the path.** A `for` block names a domain node that is neither on the blueprint's domain path nor a new child of a node on it; or it names a child that exists here already, off the path, which it would found a second time. A bare new child is in the blueprint's own team; one of that name in its parent's team is reported too. |
 | `A005` | error | **retires names nothing.** `retires` names an item the node of its `for` block does not have at the pinned version: an invariant by its id, a term by its name. |
 | `A006` | note | **What a for item does.** Each item of a `for` block, labelled by what it does to the node at the pinned version: new (a name the node does not have), changes (a name it has, with the text it has now), or retires (with the text it removes). |
 | `A007` | note | **Proposal open.** An item of a for block was proposed to its domain, and the owner has not decided yet. |

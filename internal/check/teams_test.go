@@ -522,3 +522,37 @@ func TestCycleMessages(t *testing.T) {
 		}
 	}
 }
+
+// A new child is looked for in the team it would be founded in: the
+// blueprint's own when bare, the one written otherwise.
+func TestFoundingTeam(t *testing.T) {
+	const again, other = "so this would found it again", "or write for app-a/library.renewals to found another one in app-a"
+	for _, c := range []struct{ held, ref, says string }{
+		{"", "library.renewals", ""},
+		{"", "app-a/library.renewals", ""},
+		{"", "pf/library.renewals", ""},
+		{"app-a", "library.renewals", "app-a/library.renewals exists (v1)"},
+		{"app-a", "app-a/library.renewals", again},
+		{"app-a", "pf/library.renewals", ""},
+		{"pf", "library.renewals", other},
+		{"pf", "app-a/library.renewals", ""},
+		{"pf", "pf/library.renewals", again},
+		{"", "app-a/desk.renewals", "no node of that name"},
+	} {
+		dir := t.TempDir()
+		teamNode(t, dir, "pf", "library", "", 1, "")
+		if c.held != "" {
+			teamNode(t, dir, c.held, "library.renewals", "pf/library@v1", 1, "")
+		}
+		r := teamPlan(t, NewFolder(dir), "kalka_parent: pf/library@v1\n", invs("for "+c.ref+"\ninvariant N1: x\n"))
+		var got string
+		for _, p := range r.Problems {
+			if p.Rule == "A004" {
+				got += p.Message
+			}
+		}
+		if (c.says == "") != (got == "") || !strings.Contains(got, c.says) {
+			t.Errorf("held in %q, for %s: %q", c.held, c.ref, got)
+		}
+	}
+}

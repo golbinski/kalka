@@ -194,6 +194,21 @@ func (c DomainContext) LookupNode(s string) (*bp.Document, []string) {
 	return c.Lookup(team, domain)
 }
 
+// FoundingParent is the node on the path that a new child, named by a for
+// block, goes under: one segment above it, in the child's team if that has
+// one, else in any. Nil when there is none, or several.
+func (c DomainContext) FoundingParent(team, child string) *bp.Document {
+	i := strings.LastIndex(child, ".")
+	if i <= 0 {
+		return nil
+	}
+	if up, _ := c.Lookup(team, child[:i]); up != nil {
+		return up
+	}
+	up, _ := c.Lookup("", child[:i])
+	return up
+}
+
 func domainContext(doc *bp.Document, ds Domains, docs Docs) DomainContext {
 	c := DomainContext{nodes: map[string]*bp.Document{}, names: map[string][]string{}}
 	if doc.IsDomain() {

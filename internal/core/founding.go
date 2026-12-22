@@ -42,8 +42,8 @@ func (d *Node) foundingOf(ref string, ctx check.DomainContext, h *held, bpf *sto
 	if i <= 0 {
 		return nil, fmt.Errorf("%s is a new root: a root domain is made by hand, not founded", node)
 	}
-	parent, amb := ctx.LookupNode(node[:i])
-	if amb != nil || parent == nil {
+	parent := ctx.FoundingParent(team, node)
+	if parent == nil {
 		return nil, fmt.Errorf("the parent %s is not on the domain path", node[:i])
 	}
 	fd := &founding{target: team + "/" + node, parent: fmt.Sprintf("%s/%s@v%d", parent.Team(), parent.DomainName(), parent.DomainVersion())}

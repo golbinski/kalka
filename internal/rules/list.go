@@ -397,7 +397,7 @@ var all = []Rule{
 		Why:     "A domain document says what its words mean and what holds now; its history is its versions.",
 		Wrong:   "for library\ninvariant L1: …", Right: "invariant L1: …"},
 	{ID: "A004", Severity: Error, Title: "for names a node off the path",
-		Meaning: "A `for` block names a domain node that is neither on the blueprint's domain path nor a new child of a node on it; or it names a child that exists here already, off the path, which it would found a second time.",
+		Meaning: "A `for` block names a domain node that is neither on the blueprint's domain path nor a new child of a node on it; or it names a child that exists here already, off the path, which it would found a second time. A bare new child is in the blueprint's own team; one of that name in its parent's team is reported too.",
 		Why:     "A plan changes only the domains it rests on; to touch another, add it to the top-level blueprint's `kalka_parent`.",
 		Wrong:   "for search   (kalka_parent pins only library)", Right: "kalka_parent: [team-lending/library@v3, team-lending/search@v2]"},
 	{ID: "A005", Severity: Error, Title: "retires names nothing",

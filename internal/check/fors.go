@@ -98,19 +98,28 @@ func forProblems(doc *bp.Document, c DomainContext, held Domains) []bp.Problem {
 		if n != nil {
 			continue
 		}
-		if i := strings.LastIndex(name, "."); i > 0 {
-			if up, _ := c.Lookup(team, name[:i]); up != nil {
-				t := team
-				if t == "" {
-					t = up.Team()
-				}
-				if held == nil || held.Latest(t, name) == 0 {
-					continue // a new child of a node on the path: founding it
-				}
-				offPath[f.Ref] = true
-				add("A004", f.Line, f.Ref, "for %s: %s exists (v%d) but is not on the domain path %s, so this would found it again; add its pin to the top-level blueprint's kalka_parent", f.Ref, name, held.Latest(t, name), pathList(c))
-				continue
+		if up := c.FoundingParent(team, name); up != nil {
+			own := team
+			if own == "" {
+				own = doc.Team()
 			}
+			if own == "" {
+				own = up.Team()
+			}
+			latest := func(t string) int64 {
+				if held == nil {
+					return 0
+				}
+				return held.Latest(t, name)
+			}
+			if v := latest(own); v > 0 {
+				offPath[f.Ref] = true
+				add("A004", f.Line, f.Ref, "for %s: %s/%s exists (v%d) but is not on the domain path %s, so this would found it again; add its pin to the top-level blueprint's kalka_parent", f.Ref, own, name, v, pathList(c))
+			} else if v := latest(up.Team()); team == "" && v > 0 {
+				offPath[f.Ref] = true
+				add("A004", f.Line, f.Ref, "for %s: %s/%s exists (v%d) but is not on the domain path %s; add its pin to the top-level blueprint's kalka_parent, or write for %s/%s to found another one in %s", f.Ref, up.Team(), name, v, pathList(c), own, name, own)
+			}
+			continue // else a new child of a node on the path: founding it
 		}
 		add("A004", f.Line, f.Ref, "for %s: no node of that name is on the domain path %s, nor is it a new child of one; add its domain to the top-level blueprint's kalka_parent", f.Ref, pathList(c))
 	}
