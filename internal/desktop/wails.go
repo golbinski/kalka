@@ -17,7 +17,6 @@ import (
 	"runtime"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -124,20 +123,16 @@ type wailsUI struct {
 	state    TrayState
 	noNotes  bool
 	quitOnce sync.Once
+	log      io.Writer
 	// webReady closes once the window's WebView has started. On Windows,
 	// Wails ends the process with status 1 when the app quits while
-	// WebView2 is still starting, so a quit waits for it (see Quit).
+	// WebView2 is still starting, and lets no handler change that.
 	webReady     chan struct{}
 	webReadyOnce sync.Once
-	leaving      atomic.Bool // Quit has asked the app to end
 }
 
-// webStartWait is how long a quit waits for a starting WebView. On a slow
-// machine it may start later still: then see failed.
-const webStartWait = 10 * time.Second
-
 func run(plan Plan, dir string, hidden bool, logw io.Writer) int {
-	ui := &wailsUI{webReady: make(chan struct{})}
+	ui := &wailsUI{webReady: make(chan struct{}), log: logw}
 	if runtime.GOOS != "windows" {
 		close(ui.webReady)
 	}
@@ -160,9 +155,8 @@ func run(plan Plan, dir string, hidden bool, logw io.Writer) int {
 			ActivationPolicy: application.ActivationPolicyAccessory,
 			ApplicationShouldTerminateAfterLastWindowClosed: false,
 		},
-		Windows:      application.WindowsOptions{DisableQuitOnLastWindowClosed: true},
-		Linux:        application.LinuxOptions{DisableQuitOnLastWindowClosed: true},
-		ErrorHandler: func(err error) { ui.failed(err, logw) },
+		Windows: application.WindowsOptions{DisableQuitOnLastWindowClosed: true},
+		Linux:   application.LinuxOptions{DisableQuitOnLastWindowClosed: true},
 		// The system quitting (log out): stop the in-process daemon after
 		// its running rounds, without asking.
 		OnShutdown: func() {
@@ -341,34 +335,29 @@ func (u *wailsUI) Info(title, message string) {
 	application.InvokeAsync(func() { u.app.Dialog.Info().SetTitle(title).SetMessage(message).Show() })
 }
 
-// failed is Wails' error handler. A WebView that was still starting when the
-// app quit is reported as an error that ends the process with status 1; the
-// daemon has stopped by then and the user asked to quit, so it is a normal
-// end.
-func (u *wailsUI) failed(err error, logw io.Writer) {
-	if u.leaving.Load() {
-		select {
-		case <-u.webReady:
-		default:
-			fmt.Fprintf(logw, "shell: quit while the window was still starting (%v)\n", err)
-			os.Exit(0)
-		}
-	}
-	fmt.Fprintf(logw, "shell: %v\n", err)
-	fmt.Fprintf(os.Stderr, "shell: %v\n", err)
-}
+// trayWait is how long a quit gives the tray icon to go.
+const trayWait = 2 * time.Second
 
+// Quit ends the shell. The daemon has stopped already. While the window is
+// still starting, Wails cannot quit (see webReady), and there is nothing
+// left for it to do but take the tray icon away: the process then ends here.
 func (u *wailsUI) Quit() {
 	u.quitOnce.Do(func() {
-		go func() {
-			// The daemon has stopped already; only the window may still be
-			// starting. Without WebView2 it never starts, hence the bound.
-			select {
-			case <-u.webReady:
-			case <-time.After(webStartWait):
-			}
-			u.leaving.Store(true)
+		select {
+		case <-u.webReady:
 			application.InvokeAsync(u.app.Quit)
+			return
+		default:
+		}
+		go func() {
+			gone := make(chan struct{})
+			application.InvokeAsync(func() { u.tray.Destroy(); close(gone) })
+			select {
+			case <-gone:
+			case <-time.After(trayWait):
+			}
+			fmt.Fprintln(u.log, "shell: quit while the window was still starting")
+			os.Exit(0)
 		}()
 	})
 }
