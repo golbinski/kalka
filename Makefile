@@ -1,7 +1,7 @@
 # The web UI is built into internal/ui/dist and embedded by `go build`.
 # Without `make web` the binary works but serves a "UI not built" page.
 
-.PHONY: all web build rendezvous desktop test test-web release clean
+.PHONY: all web build rendezvous desktop test test-web formal release clean
 
 all: web build
 
@@ -29,6 +29,11 @@ test: test-web
 
 test-web:
 	cd web && npm test
+
+# The Alloy checks of docs/core-model.md: needs Java and the Alloy jar
+# (formal/README.md), so it is no part of make test.
+formal:
+	go run ./tools/formal
 
 # Every artifact this host can build, in dist/: make release VERSION=0.2.0
 # Signing settings: see tools/release/signing.go (unsigned without them).

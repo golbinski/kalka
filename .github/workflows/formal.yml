@@ -1,0 +1,25 @@
+# The Alloy checks of docs/core-model.md (formal/README.md). They are run by
+# hand and before a change to the rules is settled, not on every push.
+name: Formal
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  alloy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+      - name: Alloy 6.2.0
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/alloy.jar" https://github.com/AlloyTools/org.alloytools.alloy/releases/download/v6.2.0/org.alloytools.alloy.dist.jar
+          echo "6b8c1cb5bc93bedfc7c61435c4e1ab6e688a242dc702a394628d9a9801edb78d  $RUNNER_TEMP/alloy.jar" | sha256sum -c
+      - name: The checks
+        run: go run ./tools/formal -alloy "$RUNNER_TEMP/alloy.jar" -solver minisat -j 4

@@ -38,7 +38,8 @@ sig Word { }                                -- a word or phrase, compared withou
 sig DomainName { up: lone DomainName }      -- the name with its last segment dropped
 sig Node { team: one Team, name: one DomainName }
 
-fact { no n: DomainName | n in n.^up }
+fact { no n: DomainName | n in n.^up
+       all disj a, b: Node | a.team != b.team or a.name != b.name }
 fun word[i: Id]: one Word                   -- the id read without case
 ```
 
@@ -75,6 +76,7 @@ fun knowledge[d: DomainVersion]  = domainPath[d]
 **Facts.**
 
 ```text
+all disj a, b: DomainVersion | a.node != b.node or a.n != b.n
 D003   no d: DomainVersion | d.node in d.^pin.node
 P003   no p: Plan | p in p.^epic
 D002   all d: DomainVersion | some d.pin implies d.pin.node.name in d.node.name.^up
@@ -103,7 +105,8 @@ sig Invariant { holder: one Holder, id: one Id, stmt: one Text, for: lone Node,
                 mentions: set Term }        -- by a word that is no alias; given by the matcher
 sig Goal      { holder: one Plan, id: one Id, realizes: set Goal }
 sig Retire    { holder: one Plan, target: one Node, item: one (Term + Invariant) }
-fact { all t: Term | t.aliases in t.words }
+fact { all t: Term | t.aliases in t.words
+       (Term + Invariant).for only on items of a Plan }
 ```
 
 *In words:* a term is reached by one or more words, some of which are aliases the text should not use. `for` is the domain node whose block the item is written in; without it the item is the plan's own.
@@ -111,7 +114,7 @@ fact { all t: Term | t.aliases in t.words }
 ```text
 fun visibleTerms[h: Holder]      = { t: Term      | t.holder in knowledge[h] }
 fun visibleInvariants[h: Holder] = { i: Invariant | i.holder in knowledge[h] }
-fun effective[p: Plan]           = visibleInvariants[p]
+fun effective[p: Holder]         = visibleInvariants[p]
       - { i: Invariant | some r: Retire | r.holder in planAbove[p] + p and r.item = i }
       - { i: Invariant | some j: visibleInvariants[p] |
               j.holder in Plan and j.for = i.holder.node and j.id = i.id and j != i }
@@ -132,6 +135,7 @@ D006   all t: Term | no t.for implies
          where repeats[t, s] = s.def = t.def and t.words in s.words and t.see in s.see
 P007   Goal.realizes in Goal                -- by the signature
 P008   all g: Goal | g.realizes.holder in g.holder + planAbove[g.holder]
+       and the same for the goals a step reaches, from the step's document
 P009   no g: Goal | g in g.^(realizes & same holder)
 P011   all p: Plan | no { i, j: Invariant |
          i.holder = p and j.holder in planAbove[p] and i.id = j.id and no i.for }
@@ -156,7 +160,7 @@ G005   { t: Term | t.see not in visibleTerms[t.holder].words }
 G006   { u: use[p] | u.word in u.term.aliases }
 D007   { t: Term | no t.for and some s: visibleTerms[t.holder] - t | s.holder != t.holder
            and repeats[t, s] }                             -- then D006 is not reported
-D008   { t: Term | some s: Term | s.holder.pin.node = t.holder.pin.node
+D008   { t: Term | some s: Term | some t.holder.pin and s.holder.pin.node = t.holder.pin.node
            and s.holder.node != t.holder.node and some s.words & t.words and s.def = t.def }
 D009   { u: use[p] | not qualified[u] and some disj s, t: visibleTerms[p] |
            u.word in s.words & t.words and s.def != t.def }
@@ -496,11 +500,11 @@ Checked by: Go differential test against a second implementation written from th
 
 **K5. Every rule can fire, and can stay silent.** For each rule there is a structure that triggers it and one that does not.
 *In words:* no rule is dead, and none is always on.
-Checked by: Alloy, planned.
+Checked by: Alloy, which also asks more of an error: that it can be the only one. Two never are. T016 is a case of T017, kept for its plainer message. D003 needs a link that D002 refuses, since names that only get longer never come back; its message shows the whole circle. Outside the check are what the relations cannot hold (P004, P005, P006, P007 and T013 by their form, T014 and T025 because a set holds a thing once, T026 because the word finds nothing) and the count of T008.
 
 **K6. A trace with no warnings exists for each number of lanes from 1 to 5.**
 *In words:* the rules never force a warning on an author.
-Checked by: Alloy, planned.
+Checked by: Alloy, with two steps in every lane, and without a divergence either.
 
 **K7. Doing what a warning says creates no finding of the kinds named here.**
 
@@ -509,7 +513,7 @@ Checked by: Alloy, planned.
 - (c) Labelling the `next` edges for T019, or the `back` edges for T024, changes no divergence.
 
 *In words:* following advice never makes things worse.
-Checked by: (b) and (c) argued, since no divergence reads `why` or a label; (a) argued, since T021 counts live steps only, so the way through the other step is one the divergences follow too; a Go test (`TestRedundantLinkBesideARemovedStep`) has the case of a removed step. Alloy, planned. The property names three classes on purpose: dropping a redundant link can turn a *scattered* record into a *reordered* one, because the direct link was also evidence of order.
+Checked by: (b) and (c) argued, since no divergence reads `why` or a label; (a) argued, since T021 counts live steps only, so the way through the other step is one the divergences follow too; a Go test (`TestRedundantLinkBesideARemovedStep`) has the case of a removed step. Alloy, for all three. The property names three classes on purpose: dropping a redundant link can turn a *scattered* record into a *reordered* one, because the direct link was also evidence of order.
 
 ### Monotonicity
 
@@ -526,7 +530,7 @@ Checked by: (b) and (c) argued, since no divergence reads `why` or a label; (a) 
 | unestablished, unguarded-change, partly-reached | unchanged | They do not read links between steps. |
 
 *In words:* it is safe to tell a reviewer that adding a missing link removes "no code yet"; it is not safe to say it can add nothing else.
-Checked by: argued; Alloy, planned.
+Checked by: argued; Alloy, each "only" as a check and each "both" by an example of either.
 
 ### Invariance
 
@@ -536,27 +540,27 @@ Checked by: Go, planned. The condition on case is needed for T010 and S018. The 
 
 **K10. Conservative extension.** Removing every `x-` line, every unknown keyword and every `requires`, `ensures` and `changes` leaves the divergences of 5.2 unchanged.
 *In words:* optional keywords never change what was reported before them.
-Checked by: argued, since no formula of 5.2 reads them. A golden file holds the results of the traces that existed before the contract keywords (`testdata/trace`). Go and Alloy, planned.
+Checked by: argued, since no formula of 5.2 reads them. A golden file holds the results of the traces that existed before the contract keywords (`testdata/trace`). In the Alloy files the divergences are in `trace.als`, which cannot name the contract relations. Go, planned.
 
 ### Correctness of the contracts analysis
 
 **K11. One pass equals all routes.** On every valid lane, `IN` as trace.md computes it is `established` as section 6 defines it.
 *In words:* the quick calculation gives the right answer.
-Checked by: Go, on 400 random lanes of up to 8 steps against a definition by routes (`TestEstablishedIsAllPaths`). Alloy, planned. It is the classic result that, on a graph without cycles, a distributive analysis computes the meet over all paths.
+Checked by: Go, on 400 random lanes of up to 8 steps against a definition by routes (`TestEstablishedIsAllPaths`); Alloy. It is the classic result that, on a graph without cycles, a distributive analysis computes the meet over all paths.
 
 ### The hierarchy
 
 **K12. Every knowledge path is finite and has no cycle,** given D003 and P003, **and a story's domain path is its epic's.**
 *In words:* looking upwards always ends, and a whole plan tree speaks one language.
-Checked by: argued: `rootPlan` of a story and of its epic are the same plan. Alloy, planned.
+Checked by: argued: `rootPlan` of a story and of its epic are the same plan. Alloy.
 
 **K13. A subdomain only extends its parent.** Without D006, `visibleTerms[d.pin] in visibleTerms[d]`, and no word of the parent has another definition in the child.
 *In words:* a word learned above never means something else below.
-Checked by: argued: `d.pin.*pin in d.*pin`, and D006 excludes a second definition: what it lets through repeats the entry. Alloy, planned.
+Checked by: argued: `d.pin.*pin in d.*pin`, and D006 excludes a second definition: what it lets through repeats the entry. Alloy.
 
 **K14. Adoption stays inside the plan's domains.** The node of a `for` block is on the domain path or one name segment below a node on it.
 *In words:* a plan cannot propose changes to a domain it does not rest on.
-Checked by: argued: this is A004. Alloy, planned.
+Checked by: argued: this is A004. Alloy.
 
 ### Expressiveness
 
@@ -575,6 +579,29 @@ What it cannot say, on purpose:
 | That a goal is met or a test passes | kalka reports what is written; computed states never claim more. |
 
 *In words:* kalka compares structure and names. Meaning stays with the people who write and review.
+
+### Results of the Alloy checks
+
+The files are in `formal/alloy/`, with the names of this document; `make formal` runs them ([formal/README.md](../formal/README.md)). A check says that no structure *up to the scope* breaks the property. It is evidence, not a proof: most mistakes in rules like these show in small structures.
+
+| Property | Command | Scope | Result |
+|---|---|---|---|
+| K5 | `K5_*_alone` (22), `K5_D003`, `K5_T016` | 3 of each, 4 Step | each error rule fires with all others kept; not D003 and T016, as K5 says |
+| K5 | the other `K5_*` (32) | 3 of each, 4 Step; 5 Step for *scattered*, 21 for T007 | each warning, note and divergence fires in a valid structure |
+| K5 | `K5_silent` | 4 of each, 6 Step | a structure with something of every kind and no finding exists |
+| K6 | `K6_1` to `K6_5` | 1 Block, 1 to 5 Lane, 2 Step in each | found for each number |
+| K7 (a) | `K7a`, `K7a_reordered` | 6 Step, 4 Lane; 7 Step | holds; the reordered record the text speaks of exists |
+| K7 (b), (c) | `K7bc`, `K7bc_not_empty` | 2 Block, 8 Step, 3 Lane | holds |
+| K8 | `K8_only` | 7 Step, 4 Lane | holds |
+| K8 | `K8_*_added`, `K8_*_removed` | 7 Step, 4 Lane | an example of each direction exists for the four classes marked both |
+| K11 | `K11`, `K11_not_empty` | 6 Step, 1 Lane, 1 Cond | holds; each condition is computed on its own, so one is enough |
+| K12 | `K12` | 5 of each of layers 0 and 1 | holds |
+| K13 | `K13` | 5 of each of layers 0 and 1, and Term | holds |
+| K14 | `K14` | 5 of each of layers 0 to 2 but Goal | holds |
+
+Alloy 6.2.0, 2026-12-22, all 80 commands.
+
+No check found a counterexample. As a control, the check of K7(a) finds one when T021 counts removed steps too.
 
 ## 9. Discrepancies
 

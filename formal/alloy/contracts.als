@@ -1,0 +1,48 @@
+-- Layer 3b of docs/core-model.md (section 6): contracts.
+module contracts
+open trace
+
+sig Cond { block: one Block, id: one Id, text: lone Text }
+sig Contracted in Step { requires, ensures: set Cond, changes: set Term }
+
+fact contracts {
+  Contracted = Step                         -- these are fields of every Step
+  all s: Step | (s.requires + s.ensures).block in s.block and s.changes in visibleTerms[s.block.holder]
+}
+
+-- S018 reads conditions too, so it is here.
+pred S018 {
+  no disj x, y: Goal + Invariant + Step + Cond |
+    idOf[x] = idOf[y] and holderOf[x] = holderOf[y] and not (x + y in Step and x.(Step <: block) = y.(Step <: block))
+  no x: Goal + Invariant + Step + Cond, t: Term |
+    holderOf[x] = t.holder and idOf[x].word in t.words
+}
+fun holderOf[x: Goal + Invariant + Step + Cond]: set Holder {
+  x.(Goal <: holder) + x.(Invariant <: holder) + (x.(Step <: block) + x.(Cond <: block)).holder
+}
+fun idOf[x: Goal + Invariant + Step + Cond]: set Id {
+  x.(Goal <: id) + x.(Invariant <: id) + x.(Step <: id) + x.(Cond <: id)
+}
+
+fun provides[c: Cond]: set Step { live & ensures.c }
+fun start: set Step { { s: Step | no next.s } }
+fun end: set Step { { s: Step | no s.next } }
+fun openEdges[c: Cond]: Step -> Step { (Step - provides[c]) <: (Step <: next) }  -- the document's open[c]
+fun established: Step -> Cond { { s: Step, c: Cond | c.block = s.block and no start & s.*~(openEdges[c]) } }
+
+fun ofLane[s: Step]: set Step { live & block.(s.block) & lane.(s.lane) }
+fun assumed[s: Step]: set Cond { ofLane[s].requires - ofLane[s].ensures }
+fun unestablished: Step -> Cond { { s: live, c: s.requires - s.established | c not in assumed[s] } }
+fun dropped[r: Step -> Step]: Step -> Lane {
+  { m: live, l: m.lower | some real[r, m, l] and some m.ensures - real[r, m, l].ensures }
+}
+fun unguarded_change: Step -> Invariant {
+  { s: live, i: effective[s.block.holder] - s.guards | some i.mentions & s.changes }
+}
+fun partly_reached: set Goal {
+  { g: Goal | let p = live & reachesGoal.g | some p and
+      some s: start - p | s.block in p.block and s.lane = first[s] and
+        some e: end - p | e in s.*((Step - p) <: (Step <: next) :> (Step - p)) }
+}
+fun T027: set Cond { { c: Cond | no c.text } }
+fun T028: set Step { { s: Step | some s.requires & s.ensures } }
