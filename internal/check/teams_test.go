@@ -4,6 +4,7 @@ package check
 // team's root, product teams' subdomains and blueprints below it.
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -553,6 +554,25 @@ func TestFoundingTeam(t *testing.T) {
 		}
 		if (c.says == "") != (got == "") || !strings.Contains(got, c.says) {
 			t.Errorf("held in %q, for %s: %q", c.held, c.ref, got)
+		}
+	}
+}
+
+// A plan's entry that only adds to one above has no effect: D006 says where
+// the addition goes. One that adds nothing is D007.
+func TestAddsToATerm(t *testing.T) {
+	dir := t.TempDir()
+	teamNode(t, dir, "lib", "library", "", 1, gloss("term loan: One copy lent\n  form loans\n"))
+	for _, c := range []struct{ entry, rule, says string }{
+		{"term loan: One copy lent\n", "D007", "adds nothing"},
+		{"term Loan: one copy  lent\n  form loans\n", "D007", "adds nothing"},
+		{"term loan: One copy lent\n  alias lending\n", "D006", "alias lending here has no effect; write the entry in a block for library"},
+		{"term loan: One copy lent\n  form lent\n", "D006", "form lent here has no effect"},
+		{"term loan: Something else\n", "D006", "already defined on the domain path"},
+	} {
+		r := teamPlan(t, NewFolder(dir), "kalka_parent: lib/library@v1\n", gloss(c.entry))
+		if got := ruleList(r.Problems, "D"); got != c.rule || !strings.Contains(fmt.Sprint(r.Problems), c.says) {
+			t.Errorf("%q: %s %v", c.entry, got, r.Problems)
 		}
 	}
 }

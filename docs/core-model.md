@@ -128,6 +128,8 @@ S018   within a holder, no two of Goal, Invariant, Step, Cond have one id,
        (two steps of one block: T009)
 D006   all t: Term | no t.for implies
          no s: visibleTerms[t.holder] - t | s.holder != t.holder and some s.words & t.words
+           and not repeats[t, s]
+         where repeats[t, s] = s.def = t.def and t.words in s.words and t.see in s.see
 P007   Goal.realizes in Goal                -- by the signature
 P008   all g: Goal | g.realizes.holder in g.holder + planAbove[g.holder]
 P009   no g: Goal | g in g.^(realizes & same holder)
@@ -142,7 +144,7 @@ A004   all n: Node | n is the for of some item or the target of some Retire of p
 A005   all r: Retire | r.item.holder in domainPath[r.holder] and r.item.holder.node = r.target
 ```
 
-*In words:* one word names one entry in a document (G001), and one id names one item (S018). No document defines a word again that its path already defines (D006). A goal serves goals of its own document or of plan nodes above it (P007, P008), and never itself, directly or round a circle (P009). A plan never gives an inherited invariant's id to one of its own, and says nothing of a domain's item that a plan node above already adds, changes or retires (P011). A guard names an invariant the document can see (I003). A `for` block is for a node on the domain path, or for a child, not yet there, of one that is (A004; a child written without a team is the blueprint's own, and is refused too where the parent's team has one of that name), and what it retires exists there (A005).
+*In words:* one word names one entry in a document (G001), and one id names one item (S018). No document defines a word again that its path already defines, except by repeating the entry unchanged (D006). A goal serves goals of its own document or of plan nodes above it (P007, P008), and never itself, directly or round a circle (P009). A plan never gives an inherited invariant's id to one of its own, and says nothing of a domain's item that a plan node above already adds, changes or retires (P011). A guard names an invariant the document can see (I003). A `for` block is for a node on the domain path, or for a child, not yet there, of one that is (A004; a child written without a team is the blueprint's own, and is refused too where the parent's team has one of that name), and what it retires exists there (A005).
 
 **Computed.** `traced[p]` means that `p` has a trace block, `below[p]` is `epic.p`, the documents that name `p` as their parent, and `use[p]` gives each term use the matcher found in `p`, with its word and whether it is qualified. A trace with an error is no trace of the model, and its steps are not known: while `p` has one, I004 is not computed for `p`, and while `p` or a document below it has one, neither is P010 for `p`.
 
@@ -152,8 +154,8 @@ P010   { g: Goal | no (claims.g) and (traced[g.holder] or some below[g.holder]) 
 I004   { i: Invariant | traced[i.holder] and i not in (i.holder.steps & live).guards }
 G005   { t: Term | t.see not in visibleTerms[t.holder].words }
 G006   { u: use[p] | u.word in u.term.aliases }
-D007   { t: Term | no t.for and t.holder in Plan and some s: visibleTerms[t.holder] - t |
-           some s.words & t.words and s.def = t.def }      -- then D006 is not reported
+D007   { t: Term | no t.for and some s: visibleTerms[t.holder] - t | s.holder != t.holder
+           and repeats[t, s] }                             -- then D006 is not reported
 D008   { t: Term | some s: Term | s.holder.pin.node = t.holder.pin.node
            and s.holder.node != t.holder.node and some s.words & t.words and s.def = t.def }
 D009   { u: use[p] | not qualified[u] and some disj s, t: visibleTerms[p] |
@@ -165,7 +167,7 @@ A006   { x: items with a for + Retire }  labelled
            new      otherwise
 ```
 
-*In words:* a goal nothing serves, where the document has a trace or documents below it that could (P010). An own invariant that no live step guards, by its id or, for one that changes a node's, by the node's name for it (I004). A `see` that names no visible term (G005). Text that uses an alias (G006). A plan that repeats a term exactly as its path has it (D007). Two subdomains of one parent with the same term (D008). A word with two meanings on the paths, used without saying which (D009). A domain document that points at code (D011). What each item of a `for` block does to its node (A006).
+*In words:* a goal nothing serves, where the document has a trace or documents below it that could (P010). An own invariant that no live step guards, by its id or, for one that changes a node's, by the node's name for it (I004). A `see` that names no visible term (G005). Text that uses an alias (G006). A document that repeats a term exactly as its path has it (D007). Two subdomains of one parent with the same term (D008). A word with two meanings on the paths, used without saying which (D009). A domain document that points at code (D011). What each item of a `for` block does to its node (A006).
 
 ## 5. Layer 3: traces
 
@@ -550,7 +552,7 @@ Checked by: argued: `rootPlan` of a story and of its epic are the same plan. All
 
 **K13. A subdomain only extends its parent.** Without D006, `visibleTerms[d.pin] in visibleTerms[d]`, and no word of the parent has another definition in the child.
 *In words:* a word learned above never means something else below.
-Checked by: argued: `d.pin.*pin in d.*pin`, and D006 excludes a second definition. Alloy, planned.
+Checked by: argued: `d.pin.*pin in d.*pin`, and D006 excludes a second definition: what it lets through repeats the entry. Alloy, planned.
 
 **K14. Adoption stays inside the plan's domains.** The node of a `for` block is on the domain path or one name segment below a node on it.
 *In words:* a plan cannot propose changes to a domain it does not rest on.
@@ -576,12 +578,4 @@ What it cannot say, on purpose:
 
 ## 9. Discrepancies
 
-Places where the model, the documents and the program disagree, each with a small example. Nothing here has been changed: which side is right is a decision for the owner of the rules. All were seen by running kalka unless marked *by reading*.
-
-### The program does something the documents do not say
-
-### The documents disagree with each other or with the program
-
-### The rules and the wish that a domain owns its words
-
-**X21. D006 and D007 differ for domains and plans.** A subdomain repeating a term with the same definition gets the error D006 (Subdomain redefines a term); a plan doing so gets the note D007 (Term repeated as is). The rules' texts say so; it may still be worth one answer.
+Places where the model, the documents and the program disagree are listed here, each with a small example, until the owner of the rules decides which side is right. None is open.

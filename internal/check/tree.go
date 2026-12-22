@@ -454,7 +454,7 @@ func treeProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Problem {
 }
 
 // nodeProblems are the rules of one domain node against its ancestors and
-// siblings: D006, D005, D008, G005.
+// siblings: D006, D007, D005, D008, G005.
 func nodeProblems(doc *bp.Document, p DomainPath, ds Domains) []bp.Problem {
 	var out []bp.Problem
 	name := doc.DomainName()
@@ -463,13 +463,13 @@ func nodeProblems(doc *bp.Document, p DomainPath, ds Domains) []bp.Problem {
 		anc = p.Nodes[:len(p.Nodes)-1]
 	}
 	// Words the ancestors define, with the node that defines each.
-	defined := map[string]string{}
+	above := map[string]defined{}
 	var ancTerms []bp.Term
 	for _, a := range anc {
 		for _, t := range a.Glossary() {
 			for _, ph := range append(append([]string{t.Term}, t.Forms...), t.Aliases...) {
-				if _, ok := defined[bp.PhraseKey(ph)]; !ok {
-					defined[bp.PhraseKey(ph)] = a.DomainName() + "#" + t.Term
+				if _, ok := above[bp.PhraseKey(ph)]; !ok {
+					above[bp.PhraseKey(ph)] = defined{a.DomainName() + "#" + t.Term, t}
 				}
 			}
 			tt := t
@@ -479,8 +479,16 @@ func nodeProblems(doc *bp.Document, p DomainPath, ds Domains) []bp.Problem {
 	}
 	for _, t := range doc.Glossary() {
 		for _, ph := range append(append([]string{t.Term}, t.Forms...), t.Aliases...) {
-			if where, ok := defined[bp.PhraseKey(ph)]; ok {
-				pr := bp.NewProblem("D006", t.Line, fmt.Sprintf("glossary, %s: %q is already defined above, as %s; a subdomain only adds words: drop it here, use another word, or narrow the inherited one with an invariant that mentions it", t.Term, ph, where))
+			if w, ok := above[bp.PhraseKey(ph)]; ok {
+				var pr bp.Problem
+				switch {
+				case repeats(t, w.term):
+					pr = bp.NewProblem("D007", t.Line, fmt.Sprintf("glossary, %s: %s defines it the same way; the entry here adds nothing and can go", t.Term, w.where))
+				case adding(t, w.term) != "":
+					pr = bp.NewProblem("D006", t.Line, fmt.Sprintf("glossary, %s: %s defines it the same way, and %s here has no effect; it belongs in the entry there: drop this one and ask the owner of that domain to add it", t.Term, w.where, adding(t, w.term)))
+				default:
+					pr = bp.NewProblem("D006", t.Line, fmt.Sprintf("glossary, %s: %q is already defined above, as %s; a subdomain only adds words: drop it here, use another word, or narrow the inherited one with an invariant that mentions it", t.Term, ph, w.where))
+				}
 				pr.Node = t.Term
 				out = append(out, pr)
 				break

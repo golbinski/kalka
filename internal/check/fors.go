@@ -6,6 +6,7 @@ package check
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
@@ -15,6 +16,36 @@ import (
 type defined struct {
 	where string // node#term, or the plan node's title
 	term  bp.Term
+}
+
+// repeats reports a term that says nothing more than of does: the same
+// word and definition, and no form, alias or see that of lacks (D007).
+func repeats(t, of bp.Term) bool {
+	return bp.PhraseKey(t.Term) == bp.PhraseKey(of.Term) && bp.PhraseKey(t.Definition) == bp.PhraseKey(of.Definition) && adds(t, of) == ""
+}
+
+// adds is the first form, alias or see of t that of lacks, as its line, or "".
+func adds(t, of bp.Term) string {
+	for _, l := range []struct {
+		keyword  string
+		has, had []string
+	}{{"form", t.Forms, of.Forms}, {"alias", t.Aliases, of.Aliases}, {"see", t.See, of.See}} {
+		for _, v := range l.has {
+			if !slices.ContainsFunc(l.had, func(o string) bool { return bp.PhraseKey(o) == bp.PhraseKey(v) }) {
+				return l.keyword + " " + v
+			}
+		}
+	}
+	return ""
+}
+
+// adding is the word D006 opens with where t only adds to of: what it adds,
+// which would be lost.
+func adding(t, of bp.Term) string {
+	if x := adds(t, of); x != "" && bp.PhraseKey(t.Term) == bp.PhraseKey(of.Term) && bp.PhraseKey(t.Definition) == bp.PhraseKey(of.Definition) {
+		return x
+	}
+	return ""
 }
 
 // pathWords maps each word (term, form, alias) defined on the knowledge
@@ -74,8 +105,12 @@ func forProblems(doc *bp.Document, c DomainContext, held Domains) []bp.Problem {
 			switch {
 			case !ok:
 				continue
-			case bp.PhraseKey(t.Term) == bp.PhraseKey(w.term.Term) && bp.PhraseKey(t.Definition) == bp.PhraseKey(w.term.Definition):
+			case repeats(t, w.term):
 				add("D007", t.Line, t.Term, "glossary, %s: %s defines it the same way; the entry here adds nothing and can go", t.Term, w.where)
+			case adding(t, w.term) != "" && strings.Contains(w.where, "#"):
+				add("D006", t.Line, t.Term, "glossary, %s: %s defines it the same way, and %s here has no effect; write the entry in a block for %s, which changes the domain's", t.Term, w.where, adding(t, w.term), strings.SplitN(w.where, "#", 2)[0])
+			case adding(t, w.term) != "":
+				add("D006", t.Line, t.Term, "glossary, %s: %s defines it the same way, and %s here has no effect; add it to the entry there", t.Term, w.where, adding(t, w.term))
 			case strings.Contains(w.where, "#"):
 				add("D006", t.Line, t.Term, "glossary, %s: %q is already defined on the domain path, as %s; the plan's own words only add: use that word, use another, or change it in a block for %s", t.Term, ph, w.where, strings.SplitN(w.where, "#", 2)[0])
 			default:

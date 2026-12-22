@@ -106,6 +106,8 @@ func TestDomainTreeRules(t *testing.T) {
 		name, file, dom, parent, body, want string
 	}{
 		{"redefines an inherited term", "a.md", "library.desk", "lending/library@v2", gloss("term loan: Something else\n"), "D006"},
+		{"repeats an inherited term", "a.md", "library.desk", "lending/library@v2", gloss("term loan: One copy lent to one member\n"), "D007"},
+		{"repeats one and adds an alias", "a.md", "library.desk", "lending/library@v2", gloss("term loan: One copy lent to one member\n  alias lending\n"), "D006"},
 		{"an inherited alias as a term", "a.md", "library.desk", "lending/library@v2", gloss("term patron: A sponsor\n"), "D006"},
 		{"an invariant on inherited terms", "a.md", "library.desk", "lending/library@v2", invs("invariant K1: A loan lasts at most three weeks\n"), ""},
 		{"see an inherited term", "a.md", "library.desk", "lending/library@v2", gloss("term desk: Where a member is served\n  see member\n"), ""},
