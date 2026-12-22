@@ -861,3 +861,54 @@ func TestDomainMove(t *testing.T) {
 		t.Fatalf("moved onto a held domain: %v", err)
 	}
 }
+
+// A document moved into a team can be deleted there: its tombstone keeps
+// the transfer entry, so every member can check its chain (spec 20.6).
+func TestMovedDocumentDeleted(t *testing.T) {
+	x := twoTeams(t)
+	_, path := x.lockersIn(t)
+	r, err := x.ewa.d.Move(path, "library-desk", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roundIn(t, x.ewa, x.jan, x.lib)
+	if _, err := x.jan.d.AcceptTransfer(r.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	roundIn(t, x.jan, x.ewa, x.lib)
+	if p, _ := x.ewa.fileIn(t, x.lib, r.ID); p == "" {
+		t.Fatal("ewa does not hold the accepted document")
+	}
+	p, _ := x.jan.fileIn(t, x.lib, r.ID)
+	if err := x.jan.d.Delete(p); err != nil {
+		t.Fatal(err)
+	}
+	// Ewa holds the document, Olga never did; then every pair once more.
+	roundIn(t, x.jan, x.ewa, x.lib)
+	roundIn(t, x.ewa, x.olga, x.lib)
+	roundIn(t, x.olga, x.jan, x.lib)
+	roundIn(t, x.ewa, x.jan, x.lib)
+	for _, n := range []*node{x.jan, x.ewa, x.olga} {
+		if live, _ := n.fileIn(t, x.lib, r.ID); live != "" {
+			t.Errorf("%s still holds the deleted document", n.email)
+		}
+		stub := tombstoneOf(t, n, x.lib, r.ID)
+		if stub == nil {
+			t.Errorf("%s has no tombstone", n.email)
+			continue
+		}
+		transfers := 0
+		for _, e := range entriesOf(stub) {
+			switch e.Kind {
+			case bp.KindTransfer:
+				transfers++
+			case bp.KindRelease:
+			default:
+				t.Errorf("%s: the tombstone keeps a %s entry", n.email, e.Kind)
+			}
+		}
+		if transfers != 1 {
+			t.Errorf("%s: the tombstone keeps %d transfer entries, want 1", n.email, transfers)
+		}
+	}
+}

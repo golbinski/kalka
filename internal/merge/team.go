@@ -341,10 +341,9 @@ func Docs(local, in *bp.Document, team Team) Result {
 	head, hasHead := ch.Head()
 	stub := hasHead && head.Release.Deleted && plan.PlanHash() == head.Release.Plan
 	if stub {
-		// A tombstone keeps its releases only (20.6).
-		inner := keep
-		keep = func(e *bp.Entry, fromLocal bool) bool { return e.Kind == bp.KindRelease && inner(e, fromLocal) }
-		res.Notes = append(res.Notes, "the document was deleted for the team; only its releases are kept")
+		inner, kept := keep, TombstoneKeeps(team, id)
+		keep = func(e *bp.Entry, fromLocal bool) bool { return kept(e) && inner(e, fromLocal) }
+		res.Notes = append(res.Notes, "the document was deleted for the team; only the entries of its release chain are kept")
 	}
 	lead, items, notes := assembleWith(plan, other, local, keep, verified)
 	res.Notes = append(res.Notes, notes...)
@@ -439,6 +438,29 @@ func Replica(d *bp.Document, team Team) (*bp.Document, error) {
 		it.Trailing = nil
 	}
 	return bp.Compose(src, src.EOL(), nil, items)
+}
+
+// TombstoneKeeps reports which entries a tombstone keeps (spec 20.6): the
+// releases and, for a document moved into the team, the accepted transfer
+// entry. That entry says at which version the chain starts here; without
+// it no peer could check the chain that leads to the tombstone.
+func TombstoneKeeps(team Team, kalkaID string) func(*bp.Entry) bool {
+	moved := map[string]bool{}
+	for _, a := range team.Anchors(kalkaID) {
+		if a.Transfer != "" {
+			moved[a.Transfer] = true
+		}
+	}
+	return func(e *bp.Entry) bool {
+		if e.Kind == bp.KindRelease {
+			return true
+		}
+		if e.Kind != bp.KindTransfer || !e.Valid() || !moved[e.Digest()] {
+			return false
+		}
+		t, ok := e.Transfer()
+		return ok && t.Mode == bp.ModeMove
+	}
 }
 
 // moveAnchor is the cut-off of an accepted transfer: the source version

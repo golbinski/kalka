@@ -1687,7 +1687,7 @@ Documents received from members are created in `<folder>/<team>/`, with the sani
 - Only a document's owner deletes it for the team: *Delete for the team* or `kalka delete <file>`. This makes a release with the next version, marked as a deletion, whose plan is a **stub**: the frontmatter and nothing else. The release decides that a document is deleted; no frontmatter key does.
 - It spreads like any release, and no release above a tombstone is valid. A tombstone beats any older copy, in both directions of a merge.
 - On each peer the file leaves the folder. The stub goes to `<folder>/<team>/.kalka/tombstones/<kalka_id>.md` and the last full copy to `<folder>/<team>/.kalka/trash/`. Replication reads the tombstone directory, so an offer of an older copy is answered with the tombstone.
-- The stub keeps only its release entries, the tombstone included, so that every peer can check the chain that leads to it; `approved` entries are dropped with the rest. This is the one place where valid entries are dropped (2).
+- The stub keeps only its release entries, the tombstone included, so that every peer can check the chain that leads to it. The stub of a document that was moved into the team (20.7) also keeps its accepted `transfer` entry, which names the version the chain continues from. `approved` entries are dropped with the rest. This is the one place where valid entries are dropped (2).
 - **A move's tombstone** (20.7) is the same, with `moved:<team name>/<kalka_id>` in the release line and `kalka_moved_to:` in the stub. The source team shows "moved to <team>" in place of the document.
 - Tombstones are kept forever; each is a few hundred bytes.
 - A plain file deletion is not a tombstone (14).

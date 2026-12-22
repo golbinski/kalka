@@ -114,7 +114,8 @@ Unreleased local edits that would be replaced are kept in `.kalka/trash/`.
 and sorted by `(timestamp, id)`. An entry enters the replica only when its
 signature verifies under a term of this team that bound its author, or it is
 attested by an accepted transfer. The merge is idempotent and commutative and
-never drops a valid entry; only a tombstone keeps just its releases.
+never drops a valid entry; only a tombstone keeps just its releases
+and, for a document moved into the team, the accepted `transfer` entry.
 
 ## 5. What a receiver refuses
 

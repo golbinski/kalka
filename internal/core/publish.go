@@ -427,6 +427,12 @@ func (d *Node) deleteLocked(h *held, f *store.File, ch merge.ReleaseChain, moved
 		return err
 	}
 	var items []*bp.Item
+	kept := merge.TombstoneKeeps(h.team(), doc.KalkaID())
+	for _, en := range entriesOf(doc) {
+		if en.Kind == bp.KindTransfer && kept(en) {
+			items = append(items, &bp.Item{Entry: en})
+		}
+	}
 	for _, l := range ch.Releases {
 		items = append(items, &bp.Item{Entry: l.Entry})
 	}
