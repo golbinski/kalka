@@ -149,7 +149,7 @@ The letter is the part of the document a rule is about; the severity says what t
 |---|---|---|
 | `D001` | unchecked | **Domain path not here.** A version on the path from a domain node to the root is not available, so the rules that need it were not run. |
 | `D002` | error | **Subdomain name not under its parent.** A domain node's name does not start with its parent's name and a dot. |
-| `D003` | error | **Domain parent cycle.** Following the domain nodes' `kalka_parent:` pins leads back to the node. |
+| `D003` | error | **Domain parent cycle.** Following the domain nodes' `kalka_parent:` pins leads back to the node, at any of its versions: a node is no part of itself. |
 | `D004` | warning | **Inconsistent ancestor versions.** Two domain nodes the document names pin different versions of a common ancestor; the message shows both paths. |
 | `D005` | note | **Parent domain newer.** A domain node pins an older version of its parent than the newest held. |
 | `D006` | error | **Subdomain redefines a term.** A subdomain, or a blueprint's own glossary outside a `for` block, defines a term, form or alias that a domain on its path already defines. |

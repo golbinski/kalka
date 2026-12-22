@@ -156,7 +156,8 @@ func (d *Document) domainProblems() []Problem {
 	if raw := d.get(KeyParent); raw != "" {
 		if pr, ok := ParseDomainRef(raw); !ok {
 			out = append(out, NewProblem("F010", d.fm.KeyLine(KeyParent), fmt.Sprintf("a domain node names its parent as <team>/<domain>@v<N>, such as team-lending/library@v2 (have %q)", raw)))
-		} else if domainNameRe.MatchString(v) && !strings.HasPrefix(v, pr.Domain+".") {
+		} else if own := pr.Domain == v && (d.Team() == "" || pr.Team == d.Team()); !own && domainNameRe.MatchString(v) && !strings.HasPrefix(v, pr.Domain+".") {
+			// A node that names itself is no misnamed subdomain: D003.
 			out = append(out, NewProblem("D002", d.fm.KeyLine(KeyDomain), fmt.Sprintf("a subdomain's name starts with its parent's: %s is not under %s; name it %s.<segment>", v, pr.Domain, pr.Domain)))
 		}
 	}

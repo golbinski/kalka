@@ -15,7 +15,8 @@ import (
 // DomainPath is the path from the root to one domain node, at the pinned
 // versions: Nodes[0] is the root, the last the node itself. Missing names
 // the first version on the way that is not available (Nodes then holds
-// the part below it); Cycle is set when the pins lead back. Refs are the
+// the part below it); Cycle is set when the pins lead back, by the pin
+// Back of Nodes[0]. Refs are the
 // nodes' pins, team, name and version, beside Nodes: a path may cross
 // teams (a domain team's root, a product team's subdomain below it).
 type DomainPath struct {
@@ -24,6 +25,7 @@ type DomainPath struct {
 	Refs    []bp.DomainRef
 	Missing *bp.DomainRef
 	Cycle   bool
+	Back    bp.DomainRef
 }
 
 // key names a node across teams.
@@ -74,7 +76,7 @@ func pathFrom(ref bp.DomainRef, node *bp.Document, ds Domains) DomainPath {
 	cur, curRef := node, ref
 	for cur != nil {
 		if k := key(curRef.Team, curRef.Domain); seen[k] {
-			p.Cycle = true
+			p.Cycle, p.Back = true, curRef
 			break
 		} else {
 			seen[k] = true
@@ -373,6 +375,31 @@ func rulesFrom(terms []bp.Term, m *bp.Matcher, n *bp.Document, label string, wor
 	}
 }
 
+// cycleOf is D003's message: which pin leads back, and where to mend it. A
+// document outside the circle can only wait for the domain's owner.
+func cycleOf(doc *bp.Document, p DomainPath) string {
+	at := p.Refs[0] // the node whose pin leads back
+	inside, back := false, key(p.Back.Team, p.Back.Domain)
+	for i := range p.Refs {
+		k := key(p.Refs[i].Team, p.Refs[i].Domain)
+		inside = inside || doc.IsDomain() && k == key(doc.Team(), doc.DomainName())
+		if k == back {
+			break // the nodes below only lead to the circle
+		}
+	}
+	if back == key(at.Team, at.Domain) {
+		if inside {
+			return fmt.Sprintf("%s names its own version %d as its parent; versions already follow each other, so remove kalka_parent", at.Domain, p.Back.Version)
+		}
+		return fmt.Sprintf("%s names its own version %d as its parent, which leads nowhere; the mistake is in the domain document of %s, where its owner removes kalka_parent", at, p.Back.Version, at.Domain)
+	}
+	msg := fmt.Sprintf("the domain pins lead back to %s: %s; a domain tree has one root", p.Back.Domain, p.String())
+	if !inside {
+		msg += "; the mistake is in those domain documents, not in this one"
+	}
+	return msg
+}
+
 // treeProblems are the domain-tree rules (D…) of a document.
 func treeProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Problem {
 	var out []bp.Problem
@@ -383,7 +410,7 @@ func treeProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Problem {
 	for _, p := range c.Paths {
 		switch {
 		case p.Cycle:
-			out = append(out, bp.NewProblem("D003", pin, fmt.Sprintf("the domain pins lead back to %s: %s; a domain tree has one root", p.Ref.Domain, p.String())))
+			out = append(out, bp.NewProblem("D003", pin, cycleOf(doc, p)))
 		case p.Missing != nil && len(p.Nodes) > 0:
 			out = append(out, bp.NewProblem("D001", pin, fmt.Sprintf("%s, on the path of %s to the root, is not kept here, so the rules that need it were not run", p.Missing, p.Ref)))
 		}
@@ -452,7 +479,7 @@ func nodeProblems(doc *bp.Document, p DomainPath, ds Domains) []bp.Problem {
 		}
 	}
 	// The parent is newer than the pin (D005).
-	if up, ok := doc.DomainParent(); ok && ds != nil {
+	if up, ok := doc.DomainParent(); ok && ds != nil && !(up.Domain == name && up.Team == doc.Team()) {
 		if l := ds.Latest(up.Team, up.Domain); l > up.Version {
 			out = append(out, bp.NewProblem("D005", doc.Frontmatter().KeyLine(bp.KeyParent), fmt.Sprintf("v%d of %s is available; this node extends v%d, and moves when its owner chooses", l, up.Domain, up.Version)))
 		}

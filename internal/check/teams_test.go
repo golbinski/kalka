@@ -481,3 +481,44 @@ func docOf(t *testing.T, dir, file string) *bp.Document {
 	}
 	return d
 }
+
+// D003 says which pin leads back, and to a reader outside the circle that
+// the mistake is in the domain's document.
+func TestCycleMessages(t *testing.T) {
+	self, loop := t.TempDir(), t.TempDir()
+	teamNode(t, self, "lib", "library", "", 1, "")
+	teamNode(t, self, "lib", "library", "lib/library@v1", 2, "")
+	teamNode(t, self, "lib", "library.desk", "lib/library@v2", 1, "")
+	teamNode(t, loop, "lib", "library", "lib/library.desk@v1", 1, "")
+	teamNode(t, loop, "lib", "library.desk", "lib/library@v1", 1, "")
+	teamNode(t, loop, "lib", "library.desk.till", "lib/library.desk@v1", 1, "")
+	const own = "library names its own version 1 as its parent; versions already follow each other, so remove kalka_parent"
+	const theirs = "the mistake is in the domain document of library"
+	const outside = "the mistake is in those domain documents, not in this one"
+	for _, c := range []struct {
+		dir, file, pin, says, not string
+	}{
+		{self, "lib-library-domain@v2.md", "", own, ""},
+		{self, "lib-library.desk-domain@v1.md", "", theirs, own},
+		{self, "", "lib/library@v2", theirs, own},
+		{loop, "lib-library.desk-domain@v1.md", "", "the domain pins lead back to library.desk", outside},
+		{loop, "lib-library.desk.till-domain@v1.md", "", outside, ""},
+		{loop, "", "lib/library.desk@v1", outside, ""},
+	} {
+		f := NewFolder(c.dir)
+		var r Result
+		if c.file != "" {
+			r = Document(docOf(t, c.dir, c.file), Options{Domains: f.Tree(), Docs: f})
+		} else {
+			r = teamPlan(t, f, "kalka_parent: "+c.pin+"\n", "Text.\n")
+		}
+		if got := ruleList(r.Problems, "D"); got != "D003" {
+			t.Errorf("%s%s: rules %q", c.file, c.pin, got)
+		}
+		for _, p := range r.Problems {
+			if p.Rule == "D003" && (!strings.Contains(p.Message, c.says) || c.not != "" && strings.Contains(p.Message, c.not)) {
+				t.Errorf("%s%s: %s", c.file, c.pin, p.Message)
+			}
+		}
+	}
+}
