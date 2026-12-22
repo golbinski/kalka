@@ -132,7 +132,9 @@ P007   Goal.realizes in Goal                -- by the signature
 P008   all g: Goal | g.realizes.holder in g.holder + planAbove[g.holder]
 P009   no g: Goal | g in g.^(realizes & same holder)
 P011   all p: Plan | no { i, j: Invariant |
-         i.holder = p and j.holder in planAbove[p] and i.id = j.id }
+         i.holder = p and j.holder in planAbove[p] and i.id = j.id and no i.for }
+       and no x of p, y of planAbove[p], each an item with a for or a Retire,
+         that are for one node and name one item
 I003   every written guards names a member of visibleInvariants[its document]
 A004   all n: Node | n is the for of some item or the target of some Retire of p implies
          n in domainPath[p].node or
@@ -140,7 +142,7 @@ A004   all n: Node | n is the for of some item or the target of some Retire of p
 A005   all r: Retire | r.item.holder in domainPath[r.holder] and r.item.holder.node = r.target
 ```
 
-*In words:* one word names one entry in a document (G001), and one id names one item (S018). No document defines a word again that its path already defines (D006). A goal serves goals of its own document or of plan nodes above it (P007, P008), and never itself, directly or round a circle (P009). A plan never gives an inherited invariant's id to another one (P011). A guard names an invariant the document can see (I003). A `for` block is for a node on the domain path, or for a child, not yet there, of one that is (A004), and what it retires exists there (A005).
+*In words:* one word names one entry in a document (G001), and one id names one item (S018). No document defines a word again that its path already defines (D006). A goal serves goals of its own document or of plan nodes above it (P007, P008), and never itself, directly or round a circle (P009). A plan never gives an inherited invariant's id to one of its own, and says nothing of a domain's item that a plan node above already adds, changes or retires (P011). A guard names an invariant the document can see (I003). A `for` block is for a node on the domain path, or for a child, not yet there, of one that is (A004), and what it retires exists there (A005).
 
 **Computed.** `traced[p]` means that `p` has a trace block, `below[p]` is `epic.p`, the documents that name `p` as their parent, and `use[p]` gives each term use the matcher found in `p`, with its word and whether it is qualified. A trace with an error is no trace of the model, and its steps are not known: while `p` has one, I004 is not computed for `p`, and while `p` or a document below it has one, neither is P010 for `p`.
 
@@ -434,7 +436,7 @@ The model names a few things the documents leave implicit:
 | `P008` | error | realizes names no such goal | model | Section 4, facts. |
 | `P009` | error | Goals realize each other in a circle | model | Section 4, facts. |
 | `P010` | warning | Goal unclaimed | model | Section 4, computed. |
-| `P011` | error | Inherited invariant redefined | model | Section 4, facts. |
+| `P011` | error | Inherited item redefined | model | Section 4, facts. |
 | `D001` | unchecked | Domain path not here | reader-dependent | A document is not here. |
 | `D002` | error | Subdomain name not under its parent | model | Section 3, facts. |
 | `D003` | error | Domain parent cycle | model | Section 3, facts. |
@@ -577,8 +579,6 @@ What it cannot say, on purpose:
 Places where the model, the documents and the program disagree, each with a small example. Nothing here has been changed: which side is right is a decision for the owner of the rules. All were seen by running kalka unless marked *by reading*.
 
 ### The program does something the documents do not say
-
-**X11. An epic and its story cannot both change one domain invariant.** Both have `L1` in a block `for library`. The story gets P011 (Inherited invariant redefined), whose advice, "give a new invariant a new id", would make it a different change.
 
 **X12. Two depths.** Following plan parents stops at 32 levels with P003 (Parent cycle), though there is none. Finding the domain path goes on to 64. The limit is not documented.
 

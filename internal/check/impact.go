@@ -26,6 +26,9 @@ type Row struct {
 	// names it has there: guards may use them too.
 	Was  string   `json:"was,omitempty"`
 	Also []string `json:"also,omitempty"`
+	// By is the title of the plan node above that changes a domain
+	// invariant: Statement is its text, Was the domain's.
+	By string `json:"by,omitempty"`
 	// Section is the heading the invariant is under: its anchor is
 	// §<section>#<id>. Empty for a domain invariant.
 	Section string `json:"section,omitempty"`
@@ -70,6 +73,9 @@ func Matrix(doc *bp.Document, c DomainContext, docs Docs) []Row {
 			if v := dom.Invariant(a.Ref.ID); v != nil {
 				r.Resolved = true
 				r.Statement, r.Why = v.Statement, v.Why
+				if up, by := c.changedAbove(a.Ref); up != nil {
+					r.Statement, r.Why, r.Was, r.By = up.Statement, up.Why, v.Statement, by.Title()
+				}
 			}
 		}
 		r.GuardedBy = doc.GuardedBy(a.Text)

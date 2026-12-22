@@ -188,6 +188,9 @@ type InvariantLine struct {
 	GuardedBy []string `json:"guarded_by,omitempty"`
 	// RemovedGuards are the steps guarding it that the plan removes.
 	RemovedGuards []string `json:"removed_guards,omitempty"`
+	// ChangedBy is the plan node above that changes a domain invariant:
+	// Statement is the text it gives.
+	ChangedBy string `json:"changed_by,omitempty"`
 	// Full context only.
 	Why string `json:"why,omitempty"`
 	// Kind and For: what a plan's invariant is for the domain (local, new
@@ -635,6 +638,9 @@ func (x *ctx) contracts() {
 // focus changes it, in a block for its node.
 func (x *ctx) marks(l *InvariantLine) {
 	ref, _ := bp.ParseInvRef(l.Ref)
+	if up, by := x.lens.Domains.changedAbove(ref); up != nil {
+		l.Statement, l.ChangedBy = up.Statement, x.docOf(by).Ref()
+	}
 	own := x.doc.ItemFor(ref)
 	if own != nil {
 		l.Kind, l.For = bp.ItemChanged, own.For
@@ -1106,6 +1112,9 @@ func writeInvariant(b *strings.Builder, l InvariantLine, plan bool) {
 	}
 	if len(l.RemovedGuards) > 0 {
 		notes = append(notes, "guarded by "+strings.Join(l.RemovedGuards, ", ")+", which the plan removes")
+	}
+	if l.ChangedBy != "" {
+		notes = append(notes, "as "+l.ChangedBy+" changes it")
 	}
 	if l.Kind != "" {
 		if plan {

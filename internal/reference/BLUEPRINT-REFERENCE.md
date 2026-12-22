@@ -444,7 +444,7 @@ The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or e
 | `P008` | error | **realizes names no such goal.** `realizes <id>`, on a goal or a step of the first lane of a trace, names no goal of its own document; or `realizes parent#<id>` names a goal no plan node above has. `parent#<id>` names the nearest plan node above with that goal; the parent must be here. |
 | `P009` | error | **Goals realize each other in a circle.** Following the `realizes` of a document's own goals leads back to the goal it started from. |
 | `P010` | warning | **Goal unclaimed.** Nothing realizes the goal, where something is meant to: the document has documents below it whose goals or steps could name it, or a trace whose first lane could. A document with neither is the acceptance level, and its goals get no warning. Held back while a trace of the document, or of one below it, has an error, since a step of it may realize the goal. Reported the same whether the document is a draft or approved. |
-| `P011` | error | **Inherited invariant redefined.** The document defines an invariant with the id of one it inherits from a plan node above it. |
+| `P011` | error | **Inherited item redefined.** The document defines an invariant with the id of one it inherits from a plan node above it. Or, in a `for` block, it adds, changes or retires an item of a domain node, an invariant or a term, of which a plan node above already says so. |
 
 #### Domain tree (D)
 

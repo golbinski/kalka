@@ -415,6 +415,8 @@ export interface InvariantRow {
   /** For a changed one: the text the domain has, and the names it has there, which guards may use. */
   was?: string
   also?: string[]
+  /** The title of the plan node above that changes a domain invariant. */
+  by?: string
   /** The heading it is under; its comment anchor is section#id. */
   section?: string
   line: number

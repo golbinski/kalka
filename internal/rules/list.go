@@ -332,9 +332,9 @@ var all = []Rule{
 		Meaning: "Nothing realizes the goal, where something is meant to: the document has documents below it whose goals or steps could name it, or a trace whose first lane could. A document with neither is the acceptance level, and its goals get no warning. Held back while a trace of the document, or of one below it, has an error, since a step of it may realize the goal. Reported the same whether the document is a draft or approved.",
 		Why:     "A goal nothing serves is a gap in the plan; it says only what is written, never whether anything is done, and never blocks a release or an approval.",
 		Wrong:   "goal G3: Members can see their queue position   # no story names it", Right: "(a story's goal or step: realizes parent#G3)"},
-	{ID: "P011", Severity: Error, Title: "Inherited invariant redefined",
-		Meaning: "The document defines an invariant with the id of one it inherits from a plan node above it.",
-		Why:     "A child may add invariants, never loosen or remove inherited ones; reusing the id would change what the parent promised.",
+	{ID: "P011", Severity: Error, Title: "Inherited item redefined",
+		Meaning: "The document defines an invariant with the id of one it inherits from a plan node above it. Or, in a `for` block, it adds, changes or retires an item of a domain node, an invariant or a term, of which a plan node above already says so.",
+		Why:     "A child may add invariants, never loosen or remove inherited ones; reusing the id would change what the parent promised. Of a domain's item one document of a plan tree speaks, so its owner gets one proposal.",
 		Wrong:   "(epic has E1)\ninvariant E1: A member may be notified twice", Right: "  guards parent#E1   # on the step that keeps it\ninvariant L5: (a new name for a new invariant)"},
 
 	// D: the domain tree (spec 6.12).

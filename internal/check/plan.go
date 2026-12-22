@@ -239,7 +239,7 @@ func children(docs Docs, id string) []*bp.Document {
 
 // planProblems are the plan-graph rules of doc (the P group, and I003
 // for parent#<id> invariants).
-func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
+func planProblems(doc *bp.Document, c DomainContext, docs Docs) []bp.Problem {
 	var out []bp.Problem
 	fm := doc.Frontmatter()
 	parentLine := fm.KeyLine(bp.KeyParent)
@@ -297,7 +297,9 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 		out = append(out, bp.NewProblem("P006", 1, "the document writes parent#<id> and has no kalka_parent; name the parent plan node with kalka_parent: <its kalka_id>"))
 	}
 	// Inherited invariants: parent#<id> resolves on the plan path; an own
-	// invariant may not reuse an inherited id (P011).
+	// invariant may not reuse an inherited id (P011). One of a domain is
+	// the domain's, whatever the plan nodes above call their own: there one
+	// document of a plan tree says what becomes of an item (P011 too).
 	if !cycle && len(path) > 0 {
 		inherited := map[string]*bp.Document{}
 		for _, a := range slices.Backward(path) {
@@ -308,12 +310,13 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 			}
 		}
 		for _, v := range doc.Invariants() {
-			if a, ok := inherited[v.ID]; ok {
+			if a, ok := inherited[v.ID]; ok && v.For == "" {
 				p := bp.NewProblem("P011", v.Line, fmt.Sprintf("invariant %s: %q already has an invariant %s, which this document inherits and may not loosen or remove; name it as parent#%s, and give a new invariant a new id", v.ID, a.Title(), v.ID, v.ID))
 				p.Node = v.ID
 				out = append(out, p)
 			}
 		}
+		out = append(out, changedTwice(doc, c, path)...)
 		if parent != nil && missing == "" {
 			for _, a := range doc.ParentRefs() {
 				if _, ok := inherited[a.Ref.ID]; !ok {
@@ -445,4 +448,109 @@ func cycleMessage(doc *bp.Document, path []*bp.Document) string {
 		}
 	}
 	return "following kalka_parent leads back to this document; the plan is a tree, so its root has no kalka_parent"
+}
+
+// domainItem is what a plan says of one item of a domain node, in a block
+// for it.
+type domainItem struct {
+	key  string // the node, and the item's id or term as matched
+	name string // the item as references write it
+	id   string // its id or term
+	node string // the node as the block names it
+	what string // bp.ItemNew, bp.ItemChanged or itemRetired
+	line int
+	term bool
+}
+
+const itemRetired = "retired"
+
+// domainItems are the items of doc's for blocks.
+func domainItems(doc *bp.Document, c DomainContext) []domainItem {
+	var out []domainItem
+	add := func(node, id string, line int, term, retired, held bool) {
+		team, name, ok := bp.ParseNode(node)
+		if !ok {
+			return
+		}
+		k := c.keyOf(team, name)
+		if c.nodes[k] == nil {
+			// A new child of a node on the path: in the plan's own team.
+			if team == "" {
+				team = doc.Team()
+			}
+			k = key(team, name)
+		}
+		it := domainItem{id: id, node: node, name: node + "#" + id, what: bp.ItemNew, line: line, term: term}
+		it.key = k + "#" + id
+		if term {
+			it.key = k + "#term " + bp.PhraseKey(id)
+		}
+		switch {
+		case retired:
+			it.what = itemRetired
+		case held:
+			it.what = bp.ItemChanged
+		}
+		out = append(out, it)
+	}
+	for _, v := range doc.Invariants() {
+		if v.For != "" {
+			add(v.For, v.ID, v.Line, false, false, ItemKind(v, c) == bp.ItemChanged)
+		}
+	}
+	for _, t := range doc.Glossary() {
+		if t.For != "" {
+			node, _ := c.LookupNode(t.For)
+			add(t.For, t.Term, t.Line, true, false, nodeTerm(node, t.Term) != nil)
+		}
+	}
+	for _, x := range doc.Retires() {
+		add(x.For, x.Ref, x.Line, x.Block != bp.InvariantsInfo, true, true)
+	}
+	return out
+}
+
+// changedTwice are the items of domain nodes that doc and a plan node above
+// it both add, change or retire: the domain's owner would get two answers
+// for one item (P011).
+func changedTwice(doc *bp.Document, c DomainContext, path []*bp.Document) []bp.Problem {
+	type above struct {
+		doc *bp.Document
+		domainItem
+	}
+	said := map[string]above{}
+	for _, a := range slices.Backward(path) {
+		for _, it := range domainItems(a, c) {
+			if _, ok := said[it.key]; !ok {
+				said[it.key] = above{a, it}
+			}
+		}
+	}
+	var out []bp.Problem
+	for _, it := range domainItems(doc, c) {
+		up, ok := said[it.key]
+		if !ok {
+			continue
+		}
+		kind, there := "invariant", ""
+		if it.term {
+			kind = "term"
+		}
+		switch {
+		case up.what == itemRetired:
+			there = fmt.Sprintf("already retires %s; say there what becomes of it", up.name)
+		case up.what == bp.ItemNew && it.term:
+			there = fmt.Sprintf("already adds %s to %s; change it there", up.id, up.node)
+		case up.what == bp.ItemNew:
+			there = fmt.Sprintf("already adds %s to %s; change it there, or guard it as parent#%s", up.id, up.node, up.id)
+		case it.term:
+			there = fmt.Sprintf("already changes %s; change it there", up.name)
+		default:
+			there = fmt.Sprintf("already changes %s; change it there, or guard it as %s", up.name, up.name)
+		}
+		p := bp.NewProblem("P011", it.line, fmt.Sprintf("%s %s: %q, a plan node above, %s", kind, it.id, up.doc.Title(), there))
+		p.Node = it.id
+		out = append(out, p)
+	}
+	return out
 }

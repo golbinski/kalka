@@ -418,3 +418,66 @@ func TestChangedInvariantHasOneRow(t *testing.T) {
 		}
 	}
 }
+
+// One document of a plan tree says what becomes of a domain's item (P011),
+// and the documents below it read the item as that one changes it.
+func TestDomainItemChangedTwice(t *testing.T) {
+	inv := func(s string) string { return "```invariants\nfor library\n" + s + "\n```\n\n" }
+	term := func(s string) string { return "```glossary\nfor library\n" + s + "\n```\n\n" }
+	const changed, retired = "invariant L1: A hold lasts three days", "retires L1"
+	for _, c := range []struct{ name, epic, story, want, says string }{
+		{"change, change", inv(changed), inv("invariant L1: Two days"), "P011", `"Shorter holds", a plan node above, already changes library#L1; change it there, or guard it as library#L1`},
+		{"retire, change", inv(retired), inv(changed), "P011", "already retires library#L1"},
+		{"change, retire", inv(changed), inv(retired), "P011", "already changes library#L1"},
+		{"add, add", inv("invariant N1: x"), inv("invariant N1: y"), "P011", "already adds N1 to library; change it there, or guard it as parent#N1"},
+		{"terms", term("term hold: Kept three days"), term("term Hold: Kept at the desk"), "P011", "term Hold: \"Shorter holds\", a plan node above, already changes library#hold; change it there"},
+		{"another item", inv(changed), inv("invariant L2: x"), "", ""},
+		{"the epic's own L1", invs("invariant L1: The epic's own"), inv(changed), "", ""},
+		{"an own id reused", invs("invariant E1: x"), invs("invariant E1: y"), "P011", "name it as parent#E1"},
+	} {
+		p := plans(t, func(dir string) {
+			teamNode(t, dir, "lib", "library", "", 1, gloss("term hold: A copy kept for a member\n")+invs("invariant L1: A hold lasts seven days\ninvariant L2: A copy is on one loan\n"))
+			planDoc(t, dir, "epic.md", epicID, "lib/library@v1", "kalka_team: lib\n", "Shorter holds", c.epic)
+			planDoc(t, dir, "story.md", storyID, epicID, "kalka_team: lib\n", "Desk", c.story)
+		})
+		d := docOf(t, p.dir, "story.md")
+		r := Document(d, Options{Domains: p.f.Tree(), Docs: p.f})
+		if got := ruleList(r.Problems, "PID"); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+		if c.says != "" && !slices.ContainsFunc(r.Problems, func(p bp.Problem) bool { return strings.Contains(p.Message, c.says) }) {
+			t.Errorf("%s: %+v", c.name, r.Problems)
+		}
+	}
+
+	p := plans(t, func(dir string) {
+		teamNode(t, dir, "lib", "library", "", 1, invs("invariant L1: A hold lasts seven days\n"))
+		planDoc(t, dir, "epic.md", epicID, "lib/library@v1", "kalka_team: lib\n", "Shorter holds", inv(changed))
+		planDoc(t, dir, "story.md", storyID, epicID, "kalka_team: lib\n", "Desk", "```trace\nlane business\nstep B1: End it\n  guards library#L1\n```\n")
+	})
+	d := docOf(t, p.dir, "story.md")
+	o := Options{Domains: p.f.Tree(), Docs: p.f}
+	r := Document(d, o)
+	if got := ruleList(r.Problems, "PID"); got != "" {
+		t.Errorf("rules %q", got)
+	}
+	if row := Matrix(d, r.Context, p.f)[0]; row.Statement != "A hold lasts three days" || row.Was != "A hold lasts seven days" || row.By != "Shorter holds" {
+		t.Errorf("row %+v", row)
+	}
+	if md := Context("story.md", d, o, false).Markdown(); strings.Contains(md, "seven days") || !strings.Contains(md, `library#L1: A hold lasts three days (B1 guards it; as "Shorter holds" changes it)`) {
+		t.Errorf("%s", md)
+	}
+}
+
+func docOf(t *testing.T, dir, file string) *bp.Document {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(dir, file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := bp.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}

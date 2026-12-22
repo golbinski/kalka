@@ -80,7 +80,7 @@ func Document(doc *bp.Document, o Options) Result {
 	ps = append(ps, termProblems(doc, r.Glossary)...)
 	ps = append(ps, qualifyProblems(doc, r.Context, r.Glossary)...)
 	ps = append(ps, invariantProblems(doc, r.Context, o.Domains)...)
-	ps = append(ps, planProblems(doc, o.Docs)...)
+	ps = append(ps, planProblems(doc, r.Context, o.Docs)...)
 	k := contractsIn(doc, r.Context, r.Glossary, o.Docs)
 	r.Divergences = k.divs
 	ps = append(ps, k.problems...)

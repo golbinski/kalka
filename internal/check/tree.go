@@ -281,6 +281,17 @@ func (c DomainContext) label(team, name string) string {
 	return name
 }
 
+// changedAbove is a domain invariant as the nearest plan node above changes
+// it, and that plan node; nil when none does.
+func (c DomainContext) changedAbove(r bp.InvRef) (*bp.Invariant, *bp.Document) {
+	for _, a := range slices.Backward(c.Plan) {
+		if v := a.ItemFor(r); v != nil && ItemKind(*v, c) == bp.ItemChanged {
+			return v, a
+		}
+	}
+	return nil, nil
+}
+
 // namesOf are the names a node's invariant has beside its id, for one the
 // plan changes in a block for the node: with the node's team, and without
 // it where that says one node.

@@ -27,7 +27,7 @@ const guardNames = (r: Pick<InvariantRow, 'guarded_by'>) => r.guarded_by.map((g)
 export function linkerOf(doc: Doc): Linker {
   const items = new Map<string, ItemRef>()
   for (const r of doc.invariants) {
-    const origin = r.domain ? `domain ${r.domain}` : r.ref.startsWith('parent#') ? 'a plan node above' : r.for ? `this document, for ${r.for}` : 'this document'
+    const origin = r.domain ? `domain ${r.domain}${r.by ? `, as “${r.by}” changes it` : ''}` : r.ref.startsWith('parent#') ? 'a plan node above' : r.for ? `this document, for ${r.for}` : 'this document'
     const state = !r.resolved ? 'not found' : r.gaps.includes('unguarded') ? 'not guarded' : r.guarded_by.length > 0 ? `guarded by ${guardNames(r)}` : undefined
     const text = (r.statement ?? '') + (r.was ? `\nThe domain says: ${r.was}` : '')
     items.set(r.ref, { kind: 'invariant', text, origin, state })
