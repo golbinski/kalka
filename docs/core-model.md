@@ -580,8 +580,6 @@ Places where the model, the documents and the program disagree, each with a smal
 
 ### The program does something the documents do not say
 
-**X16. Ids that differ only in case.** `B1` and `b1` in one trace are a warning (T010). Goals `G1` and `g1`, or a goal and a step, are not reported. S018 disregards case only against terms.
-
 ### The documents disagree with each other or with the program
 
 **X17. What happens to a block with an error.** specification.md, appendix point 15, says that a glossary or invariants block with an error is ignored as a whole. language.md section 10 says that the line is skipped. The program drops a whole glossary block, and skips only the line in goals and invariants blocks.

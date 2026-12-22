@@ -318,7 +318,7 @@ func (g *graph) inverted(a, b string, l int) ([2]string, bool) {
 }
 
 // graphWarnings are the warnings of a valid block that look at more than
-// one node (T003, T004, T007, T010, T012, T021).
+// one node (T003, T004, T007, T012, T021).
 func (p *traceParser) graphWarnings() {
 	t := p.t
 	g := newGraph(t)
@@ -366,15 +366,6 @@ func (p *traceParser) graphWarnings() {
 		if n.Live() && g.lane(n.ID) > 0 && !g.realizesLive(&n) && n.Why == "" {
 			p.warn("T012", n.ID, line[n.ID], "the step realizes nothing above it; add a why saying why it exists")
 		}
-	}
-	seen := map[string]string{}
-	for _, n := range t.Nodes {
-		k := strings.ToLower(n.ID)
-		if o, ok := seen[k]; ok {
-			p.warn("T010", n.ID, line[n.ID], "ids %s and %s differ only in letter case; rename one", o, n.ID)
-			continue
-		}
-		seen[k] = n.ID
 	}
 }
 

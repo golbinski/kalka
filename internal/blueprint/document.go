@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"iter"
 	"regexp"
 	"sort"
 	"strings"
@@ -735,11 +736,46 @@ func nameTwice(name string, first int) string {
 	return fmt.Sprintf("%s is already a name in this document (line %d); goals, invariants, trace steps, conditions and terms share one set of names, so a reference names one thing: give this one another name", name, first)
 }
 
+// CaseHint ends the message of a name nothing has, when one of names is the
+// same but for its letter case: prefix is what stands before it in a
+// reference, such as parent#.
+func CaseHint(name, prefix string, names iter.Seq[string]) string {
+	for n := range names {
+		if strings.EqualFold(n, name) {
+			return "; did you mean " + prefix + n + "?"
+		}
+	}
+	return ""
+}
+
+// GoalIDs are the ids of the document's goals.
+func (d *Document) GoalIDs() iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for _, g := range d.goals {
+			if !yield(g.ID) {
+				return
+			}
+		}
+	}
+}
+
+// InvariantIDs are the ids of the document's invariants.
+func (d *Document) InvariantIDs() iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for _, v := range d.invariants {
+			if !yield(v.ID) {
+				return
+			}
+		}
+	}
+}
+
 // nameProblems reports a name used by two kinds of item, or by steps or
 // conditions of two trace blocks (S018): goals, invariants, steps,
-// conditions and terms share one set of names in a document. Twice within one kind is reported where the
-// block is read (and within one trace block by T009). A term clashes with
-// an id regardless of case, as terms match.
+// conditions and terms share one set of names in a document. Twice within
+// one kind is reported where the block is read (and within one trace block
+// by T009). A term clashes with an id regardless of case, as terms match.
+// Two ids that differ only in case are two names, and a warning (T010).
 func (d *Document) nameProblems() {
 	type use struct {
 		name, kind  string
@@ -765,6 +801,7 @@ func (d *Document) nameProblems() {
 	}
 	sort.SliceStable(uses, func(i, j int) bool { return uses[i].line < uses[j].line })
 	ids, terms := map[string]use{}, map[string]use{}
+	folded := map[string]use{} // lower-cased id → the first written so
 	for _, u := range uses {
 		first, dup := ids[u.name]
 		if t, ok := terms[strings.ToLower(u.name)]; ok && (!dup || t.line < first.line) {
@@ -789,6 +826,15 @@ func (d *Document) nameProblems() {
 			}
 		} else if !dup {
 			ids[u.name] = u
+			k := strings.ToLower(u.name)
+			o, ok := folded[k]
+			if !ok {
+				folded[k] = u
+				continue
+			}
+			pr := NewProblem("T010", u.line, fmt.Sprintf("%s %s: differs only in letter case from %s %s (line %d); rename one", u.kind, u.name, o.kind, o.name, o.line))
+			pr.Node = u.name
+			d.problems = append(d.problems, pr)
 		}
 	}
 }

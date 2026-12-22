@@ -552,3 +552,20 @@ func TestTermRulesOfThePlan(t *testing.T) {
 		}
 	}
 }
+
+// A reference to a plan node above or to a domain in the wrong case says
+// which name is there.
+func TestCaseHints(t *testing.T) {
+	epic, story := "8d1c0f2a-4b7e-4c39-9a51-000000000001", "8d1c0f2a-4b7e-4c39-9a51-000000000002"
+	p := plans(t, func(dir string) {
+		teamNode(t, dir, "lib", "library", "", 1, invs("invariant L1: x\n"))
+		planDoc(t, dir, "epic.md", epic, "lib/library@v1", "kalka_team: lib\n", "Epic", goals("goal G1: x\n")+invs("invariant N1: x\n"))
+		planDoc(t, dir, "story.md", story, epic, "kalka_team: lib\n", "Story", "```trace\nlane desk\nstep A1: x\n  realizes parent#g1\n  guards parent#n1\n  guards library#l1\n```\n")
+	})
+	got := fmt.Sprint(Document(docOf(t, p.dir, "story.md"), Options{Domains: p.f.Tree(), Docs: p.f}).Problems)
+	for _, want := range []string{"did you mean parent#G1?", "did you mean parent#N1?", "did you mean library#L1?"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %s", want, got)
+		}
+	}
+}

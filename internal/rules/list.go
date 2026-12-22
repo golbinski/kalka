@@ -200,7 +200,7 @@ var all = []Rule{
 		Why: "Beyond that the drawing stops being readable.", Wrong: "(45 steps)", Right: "(one block per phase, each under its heading)"},
 	{ID: "T009", Severity: Error, Title: "Step id used twice", Meaning: "Two steps have the same id.",
 		Why: "Edges and comment anchors name steps by id.", Wrong: "step C1: …\nstep C1: …", Right: "step C1: …\nstep C2: …"},
-	{ID: "T010", Severity: Warning, Title: "Ids differ only in case", Meaning: "Two ids differ only in letter case.",
+	{ID: "T010", Severity: Warning, Title: "Ids differ only in case", Meaning: "Two ids of the document, of goals, invariants, trace steps or conditions, differ only in letter case. They are two names; a reference is written in the letters of the one it means.",
 		Why: "They are easy to confuse.", Wrong: "step c1: …\nstep C1: …", Right: "step C1: …\nstep C2: …"},
 	{ID: "T011", Severity: Warning, Title: "Text too long", Meaning: "A step's text longer than 100 characters, `why` longer than 300, or a label longer than 40.",
 		Why: "Steps are drawn in boxes.", Wrong: "step C1: (a paragraph)", Right: "step C1: Close the loan\n  why …"},

@@ -2,6 +2,7 @@ package blueprint
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -399,7 +400,7 @@ func parseTrace(src string, fenceLine int, info, raw string) Trace {
 			m := byID[e.To]
 			switch {
 			case m == nil:
-				p.fail("T013", n.ID, n.Line, "next names %s, which is not a step of this block", e.To)
+				p.fail("T013", n.ID, n.Line, "next names %s, which is not a step of this block%s", e.To, CaseHint(e.To, "", maps.Keys(byID)))
 			case m.Lane != n.Lane:
 				p.fail("T015", n.ID, n.Line, "next names %s in lane %s; next stays within one lane, use realizes across lanes", e.To, m.Lane)
 			case m.ID == n.ID:
@@ -410,7 +411,7 @@ func parseTrace(src string, fenceLine int, info, raw string) Trace {
 			m := byID[e.To]
 			switch {
 			case m == nil:
-				p.fail("T013", n.ID, n.Line, "back names %s, which is not a step of this block", e.To)
+				p.fail("T013", n.ID, n.Line, "back names %s, which is not a step of this block%s", e.To, CaseHint(e.To, "", maps.Keys(byID)))
 			case m.Lane != n.Lane:
 				p.fail("T015", n.ID, n.Line, "back names %s in lane %s; back stays within one lane", e.To, m.Lane)
 			}
@@ -430,7 +431,7 @@ func parseTrace(src string, fenceLine int, info, raw string) Trace {
 			case m == nil && strings.HasPrefix(r, ParentRef+"#"):
 				p.fail("T020", n.ID, n.Line, "realizes %s, a goal; only a step of the first lane realizes a goal, the others realize steps above them", r)
 			case m == nil:
-				p.fail("T013", n.ID, n.Line, "realizes %s, which is not a step of this block, nor a goal (only a step of the first lane names goals)", r)
+				p.fail("T013", n.ID, n.Line, "realizes %s, which is not a step of this block, nor a goal (only a step of the first lane names goals)%s", r, CaseHint(r, "", maps.Keys(byID)))
 			case laneOf[m.Lane] >= laneOf[n.Lane]:
 				p.fail("T020", n.ID, n.Line, "realizes %s in lane %s, which is not above %s; realizes names steps of more abstract lanes", r, m.Lane, n.Lane)
 			}

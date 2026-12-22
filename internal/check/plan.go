@@ -2,6 +2,7 @@ package check
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -285,7 +286,13 @@ func planProblems(doc *bp.Document, c DomainContext, docs Docs) []bp.Problem {
 			if c.Step {
 				what = fmt.Sprintf("trace %d, step", c.Trace+1)
 			}
-			p := bp.NewProblem("P008", c.Line, fmt.Sprintf("%s %s: realizes %s, and no plan node above, from %q up, has a goal %s", what, c.ID, c.Ref, parent.Title(), ref.ID))
+			hint := ""
+			for _, a := range slices.Backward(path) {
+				if hint == "" {
+					hint = bp.CaseHint(ref.ID, bp.ParentRef+"#", a.GoalIDs())
+				}
+			}
+			p := bp.NewProblem("P008", c.Line, fmt.Sprintf("%s %s: realizes %s, and no plan node above, from %q up, has a goal %s%s", what, c.ID, c.Ref, parent.Title(), ref.ID, hint))
 			p.Node = c.ID
 			out = append(out, p)
 		}
@@ -317,7 +324,7 @@ func planProblems(doc *bp.Document, c DomainContext, docs Docs) []bp.Problem {
 		if parent != nil && missing == "" {
 			for _, a := range doc.ParentRefs() {
 				if _, ok := inherited[a.Ref.ID]; !ok {
-					p := bp.NewProblem("I003", a.Line, fmt.Sprintf("%s: %q and the plan nodes above it have no invariant %s", a.Text, parent.Title(), a.Ref.ID))
+					p := bp.NewProblem("I003", a.Line, fmt.Sprintf("%s: %q and the plan nodes above it have no invariant %s%s", a.Text, parent.Title(), a.Ref.ID, bp.CaseHint(a.Ref.ID, bp.ParentRef+"#", maps.Keys(inherited))))
 					p.Node = a.Text
 					out = append(out, p)
 				}

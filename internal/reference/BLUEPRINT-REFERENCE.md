@@ -388,7 +388,7 @@ The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or e
 | `T007` | warning | **Many steps.** More than 20 steps. |
 | `T008` | error | **Too many steps.** More than 40 steps. |
 | `T009` | error | **Step id used twice.** Two steps have the same id. |
-| `T010` | warning | **Ids differ only in case.** Two ids differ only in letter case. |
+| `T010` | warning | **Ids differ only in case.** Two ids of the document, of goals, invariants, trace steps or conditions, differ only in letter case. They are two names; a reference is written in the letters of the one it means. |
 | `T011` | warning | **Text too long.** A step's text longer than 100 characters, `why` longer than 300, or a label longer than 40. |
 | `T012` | warning | **Step without why.** A live step outside the first lane realizes nothing and has no `why`. |
 | `T013` | error | **Unknown step named.** `next`, `back` or `realizes` names an id that is not a step of the block. |

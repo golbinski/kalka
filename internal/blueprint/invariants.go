@@ -211,7 +211,7 @@ func (d *Document) invariantChecks() {
 					guarded[r.String()] = true
 				}
 				if r.Domain == "" && d.Invariant(r.ID) == nil {
-					p := NewProblem("I003", n.Line, fmt.Sprintf("trace %d, node %s: guards %s, which is not an invariant of this document", t.Index+1, n.ID, g))
+					p := NewProblem("I003", n.Line, fmt.Sprintf("trace %d, node %s: guards %s, which is not an invariant of this document%s", t.Index+1, n.ID, g, CaseHint(r.ID, "", d.InvariantIDs())))
 					p.Node = n.ID
 					d.problems = append(d.problems, p)
 				}

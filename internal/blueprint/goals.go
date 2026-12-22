@@ -138,7 +138,11 @@ func (d *Document) buildGoals(fences []fence) {
 		if c.Step {
 			what = fmt.Sprintf("trace %d, step", c.Trace+1)
 		}
-		p := NewProblem("P008", c.Line, fmt.Sprintf("%s %s: realizes %s, which is not a goal of this document; a goal of a plan node above is parent#%s", what, c.ID, c.Ref, c.Ref))
+		hint := CaseHint(ref.ID, "", d.GoalIDs())
+		if hint == "" {
+			hint = "; a goal of a plan node above is parent#" + c.Ref
+		}
+		p := NewProblem("P008", c.Line, fmt.Sprintf("%s %s: realizes %s, which is not a goal of this document%s", what, c.ID, c.Ref, hint))
 		p.Node = c.ID
 		d.problems = append(d.problems, p)
 	}

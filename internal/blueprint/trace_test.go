@@ -437,7 +437,6 @@ func TestTraceWarnings(t *testing.T) {
 		{"empty lane", "", ty("business, service, code", "B1 business a", "C1 code x | realizes: [B1]"), "T003", ""},
 		{"disconnected lane", "", ty("business, code", "B1 business a | next: [B2]", "B2 business b", "C1 code x | realizes: [B1]", "C2 code y | realizes: [B2]"), "T004", "C2"},
 		{"no why", "", ok("C2 code retry"), "T012", "C2"},
-		{"case", "", ty("business, code", "B1 business a | next: [b1]", "b1 business b", "C1 code x | realizes: [B1, b1]"), "T010", "b1"},
 		{"ref form", "", ty("business, code", "B1 business a", `C1 code x | realizes: [B1] | ref: "src/a.go"`), "T022", "C1"},
 		{"some labels", "", ty("business, code", `B1 business a | next: {B2: "small", B3: ""}`, "B2 business b", "B3 business c",
 			"C1 code x | realizes: [B1, B2, B3]"), "T019", "B1"},
@@ -572,5 +571,46 @@ func TestOneLane(t *testing.T) {
 	}
 	if got := rulesOf(d, "TPS"); got != "" {
 		t.Errorf("rules %q", got)
+	}
+}
+
+// Ids of the whole document that differ only in case are T010, once per
+// spelling; a reference in the wrong case says which name is there.
+func TestIdsDifferInCase(t *testing.T) {
+	desk := func(lines string) string { return "```trace\nlane desk\n" + lines + "```\n\n" }
+	goal := func(id string) string { return "```goals\ngoal " + id + ": x\n```\n\n" }
+	inv := func(id string) string { return "```invariants\ninvariant " + id + ": x\n```\n\n" }
+	for _, c := range []struct{ name, src, says string }{
+		{"steps", desk("step B1: x\n  next b1\nstep b1: y\n"), "step b1: differs only in letter case from step B1 (line "},
+		{"steps of two traces", desk("step B1: x\n") + desk("step b1: y\n"), "step b1: differs"},
+		{"goals", goal("G1") + goal("g1"), "goal g1: differs"},
+		{"invariants", inv("N1") + inv("n1"), "invariant n1: differs"},
+		{"goal and step", goal("G1") + desk("step g1: x\n  realizes G1\n"), "step g1: differs only in letter case from goal G1"},
+		{"goal and invariant", goal("G1") + inv("g1"), "invariant g1: differs"},
+		{"condition and step", desk("step B1: x\n  ensures b1: done\n"), "condition b1: differs"},
+		{"none", goal("G1") + inv("N1") + desk("step B1: x\n  realizes G1\n  guards N1\n"), ""},
+	} {
+		var got []string
+		for _, p := range traceDoc(t, c.src).Problems() {
+			if p.Rule == "T010" {
+				got = append(got, p.Message)
+			}
+		}
+		if c.says == "" && len(got) != 0 || c.says != "" && (len(got) != 1 || !strings.Contains(got[0], c.says)) {
+			t.Errorf("%s: %q", c.name, got)
+		}
+	}
+	for _, c := range []struct{ rule, src, says string }{
+		{"P008", goal("G1") + desk("step B1: x\n  realizes g1\n"), "did you mean G1?"},
+		{"I003", inv("N1") + desk("step B1: x\n  guards n1\n"), "did you mean N1?"},
+		{"T013", desk("step B1: x\n  next b2\nstep B2: y\n"), "did you mean B2?"},
+	} {
+		found := false
+		for _, p := range traceDoc(t, c.src).Problems() {
+			found = found || p.Rule == c.rule && strings.HasSuffix(p.Message, c.says)
+		}
+		if !found {
+			t.Errorf("%s: no hint %q", c.rule, c.says)
+		}
 	}
 }

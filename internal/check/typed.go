@@ -197,7 +197,7 @@ func invariantProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Probl
 		case dom.Invariant(a.Ref.ID) == nil && doc.ItemFor(a.Ref) != nil:
 			add("I003", a, "%s@v%d has no invariant %s yet: it is new in this plan, so name it %s", a.Ref.Node(), dom.DomainVersion(), a.Ref.ID, a.Ref.ID)
 		case dom.Invariant(a.Ref.ID) == nil:
-			add("I003", a, "%s@v%d has no invariant %s", a.Ref.Node(), dom.DomainVersion(), a.Ref.ID)
+			add("I003", a, "%s@v%d has no invariant %s%s", a.Ref.Node(), dom.DomainVersion(), a.Ref.ID, bp.CaseHint(a.Ref.ID, a.Ref.Node()+"#", dom.InvariantIDs()))
 		case newer[k] != nil && newer[k].Invariant(a.Ref.ID) == nil:
 			n := newer[k]
 			add("I005", a, "v%d of %s no longer has %s; the plan relies on something the domain no longer promises", n.DomainVersion(), k, a.Ref.ID)

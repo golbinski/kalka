@@ -101,7 +101,7 @@ Every reference behaves the same wherever it is written, in a block or in prose:
 
 An id starts with a letter and uses letters, digits, `-` and `_`, at most 32 characters (S016).
 
-**One set of names.** Goals, invariants, trace steps, conditions and terms share one set of names in a document, so a reference names one thing: the same name twice is S018, a term clashing with an id regardless of case (terms match regardless of case), and two steps of one trace block are T009. Names of other documents are reached by qualified references (section 5) and never clash.
+**One set of names.** Goals, invariants, trace steps, conditions and terms share one set of names in a document, so a reference names one thing: the same name twice is S018, a term clashing with an id regardless of case (terms match regardless of case), and two steps of one trace block are T009. Two ids that differ only in letter case, `G1` and `g1`, are two names and a warning (T010). Names of other documents are reached by qualified references (section 5) and never clash.
 
 **Names, not numbers.** kalka gives no meaning to `G1` or `N1` and keeps no numbering: an id is a name like a term's. Reviewers' comments are anchored to `§<heading slug>#<id>`, so a comment stays with the name. A later release that gives the name another meaning marks the comment as written on an earlier version (B011), and a reference into a domain resolves at the version it pins, so a name the domain later reuses is read as a change of that item. When a newer version of a pinned domain changes or retires an item the plan uses, the checker lists each with the text before and after (R002).
 
