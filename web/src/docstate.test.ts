@@ -52,6 +52,12 @@ describe('docState', () => {
     expect(docState(doc({ owner_not_member: true, team_owner: true }))).toMatchObject({ tone: 'danger', head: 'No owner: jan is no longer a member' })
     expect(docState(doc({}, { transfer: { moving_to: 'parcels' } })).head).toBe('Being moved to parcels')
   })
+  it('says that the latest version has not arrived, and offers no release over it', () => {
+    const s = docState(doc({ releaser: 'ola@library.example', can_act: true, unreleased: true, text_missing: true }))
+    expect(s).toMatchObject({ tone: 'warn', head: 'Version 2 has not arrived here yet', primary: '' })
+    // An owner chosen since may go on with the text at hand.
+    expect(docState(doc({ can_act: true, unreleased: true, text_missing: true, reassigned_to: 'ola@library.example' })).primary).toBe('release')
+  })
   it('says a change of owner is pending', () => {
     expect(docState(doc({ reassigned_to: 'ola@library.example' })).sub).toMatch(/Changing owner to you/)
   })

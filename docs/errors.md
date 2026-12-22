@@ -74,6 +74,7 @@ A command that is refused fails with an error kind. With `--json` it prints `{"e
 | `in-personal` | The document is in Personal; publish it first. |
 | `not-shared` | The file lies in a team folder but is not a team document. |
 | `disputed` | Ownership is disputed; a team owner reassigns first. |
+| `text-missing` | A release refused: the latest version's text has not arrived on this computer (7.3). |
 | `domain-exists` | The team already holds a document for that domain. |
 | `not-approved` | A blueprint is proposed from its approved version; it has none. |
 | `domain-not-held` | No released document of that domain is held here. |

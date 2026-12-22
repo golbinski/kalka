@@ -18,6 +18,9 @@ const (
 	KindNotShared    = "not-shared"
 	KindDisputed     = "disputed"
 	KindDomainExists = "domain-exists"
+	// KindTextMissing: the latest version's text is not on this computer
+	// (spec 7.3).
+	KindTextMissing = "text-missing"
 	// Adoption (spec 6.21).
 	KindNotApproved     = "not-approved"
 	KindDomainNotHeld   = "domain-not-held"

@@ -965,9 +965,7 @@ func (d *Node) applyReplica(h *held, from string, off syncproto.TeamDoc) (bool, 
 			}
 			err = d.Store.Update(live, doc)
 			if errors.Is(err, fsutil.ErrChanged) {
-				if kept != "" {
-					_ = os.Remove(kept) // taken again on the next attempt
-				}
+				removeCopy(kept)
 				continue
 			}
 		} else {
@@ -984,6 +982,7 @@ func (d *Node) applyReplica(h *held, from string, off syncproto.TeamDoc) (bool, 
 			_, wasArchived = live.Doc.Archived()
 		}
 		path = d.placeArchived(h, path, wasArchived)
+		d.settleLocked(h, id, false)
 		d.notePushed(id)
 		d.dropPending(h, id)
 		var before *bp.Document
@@ -1029,7 +1028,7 @@ func (d *Node) writeTombstone(h *held, stub *bp.Document, live *store.File) erro
 	// A deletion for the team drops the versions; a move keeps them, so
 	// pins to the source keep resolving (spec 6.19, 20.6).
 	if stub.MovedTo() == "" {
-		if err := d.snaps(h).Drop(stub.KalkaID()); err != nil {
+		if err := errors.Join(d.snaps(h).Drop(stub.KalkaID()), aside(h).Drop(stub.KalkaID())); err != nil {
 			d.logf("dropping the versions of %s: %v", stub.KalkaID(), err)
 		}
 	}

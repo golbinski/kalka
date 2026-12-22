@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/golbinski/kalka/internal/addr"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/fsutil"
 	"github.com/golbinski/kalka/internal/merge"
+	"github.com/golbinski/kalka/internal/store"
 	"github.com/golbinski/kalka/internal/teamlog"
 )
 
@@ -139,7 +141,9 @@ func (d *Node) reassign(path, email, note string) (ReassignResult, error) {
 	if from == "" {
 		from = addr.Canonical(f.Doc.Owner())
 	}
-	if bp.SameEmail(from, email) && !ch.Disputed {
+	// The owner can be chosen again to settle a dispute, or to go on when
+	// the latest version's text is lost.
+	if _, here := d.officialText(h, f.Doc, ch); bp.SameEmail(from, email) && !ch.Disputed && here {
 		d.teams.mu.Unlock()
 		return ReassignResult{}, fmt.Errorf("%s already owns %s", email, d.rel(f.Path))
 	}
@@ -172,8 +176,10 @@ func (d *Node) reassign(path, email, note string) (ReassignResult, error) {
 // takeReassigned releases a document whose last anchor names the local
 // user, once the releases up to its cut-off are held (spec 7.3). It
 // releases the plan held, whatever it is: the new owner may publish any
-// text.
+// text. While the latest version's text is not here it waits: that text is
+// what the new owner takes over.
 func (d *Node) takeReassigned(h *held, id, note string) (PublishResult, bool) {
+	d.settle(h, id, false)
 	f, err := d.Store.FindIn(h.dir.Dir, id)
 	if err != nil || f == nil || f.Doc.Team() != h.dir.Name || f.Doc.Blocked() {
 		return PublishResult{}, false
@@ -203,6 +209,7 @@ func (d *Node) takeReassigned(h *held, id, note string) (PublishResult, bool) {
 // a document reassigned to the local user is released in their name, and
 // the previous and new owners hear of it.
 func (d *Node) afterLogChange(h *held) {
+	d.settleAll(h)
 	for id, as := range h.st.Reassigned {
 		if last := as[len(as)-1]; bp.SameEmail(last.Owner, d.self.Email) {
 			d.takeReassigned(h, id, "")
@@ -294,7 +301,16 @@ func (d *Node) keepDisplaced(h *held, live *bp.Document, merged *bp.Document, pa
 	}
 	for _, e := range entriesOf(merged) {
 		if r, ok := e.Release(); ok && r.Plan == lh {
-			return "" // a released plan: nothing is lost
+			// A released plan: a version that counts is kept with the
+			// others, one that does not is set aside.
+			raw, err := store.PlanOnly(live)
+			if _, counts := merge.Releases(entriesOf(merged), merged.KalkaID(), h.team()).VersionOf(lh); err == nil && !counts {
+				err = aside(h).Put(merged.KalkaID(), raw)
+			}
+			if err != nil {
+				d.logf("keeping the replaced text of %s: %v", path, err)
+			}
+			return ""
 		}
 	}
 	if err := mkTech(trashDir(h)); err != nil {
@@ -310,6 +326,13 @@ func (d *Node) keepDisplaced(h *held, live *bp.Document, merged *bp.Document, pa
 	d.notice(Notice{Kind: NoticeDisplaced, Title: live.Title(), Path: path, Team: h.dir.Name,
 		Message: fmt.Sprintf("your unreleased edits of “%s” were replaced by a release; a copy is in %s", live.Title(), d.rel(dst))})
 	return dst
+}
+
+// removeCopy drops a displaced copy whose file was not replaced after all.
+func removeCopy(path string) {
+	if path != "" {
+		_ = os.Remove(path)
+	}
 }
 
 // domainHolder names another published document of the team that claims
@@ -343,7 +366,7 @@ func (d *Node) TakeOverRelease(path, note string, incorporates []string) (Publis
 		return PublishResult{}, err
 	}
 	if r.Version == 0 {
-		return PublishResult{}, fmt.Errorf("reassigned %s to you; the release follows when the earlier releases arrive", d.rel(r.Path))
+		return PublishResult{}, fmt.Errorf("reassigned %s to you; the release follows when the earlier versions arrive. If nobody has them, release again: the text held here is used", d.rel(r.Path))
 	}
 	return PublishResult{Path: r.Path, Team: r.Team, Version: r.Version}, nil
 }

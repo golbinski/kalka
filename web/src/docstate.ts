@@ -67,6 +67,18 @@ export function docState(doc: Doc): DocState {
       primary: t.team_owner ? 'choose' : '',
     }
   }
+  if (t.text_missing) {
+    const mine = t.can_act && !!t.reassigned_to
+    return {
+      tone: 'warn',
+      head: `Version ${t.version} has not arrived here yet`,
+      sub: mine
+        ? 'You see another text. If nobody has it, release this text as the next version.'
+        : 'You see another text. It is replaced when a member who has the version is online.' +
+          (t.team_owner ? ' If nobody has it, change the owner: they can then release the text they have.' : ''),
+      primary: mine ? (dm ? 'domain-release' : 'release') : '',
+    }
+  }
   const pending = t.reassigned_to ? ` Changing owner to ${who(doc, t.reassigned_to)}: it completes when their kalka is online.` : ''
   const thing = dm ? `the ${dm.name} domain` : 'this'
   if (t.version === 0) {

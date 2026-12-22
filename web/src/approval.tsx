@@ -58,7 +58,7 @@ export function openItems(doc: Doc, errors = true): string[] {
  * there is nothing to approve. */
 export function approveRole(doc: Doc): '' | 'owner' | 'take-over' {
   const t = doc.team
-  if (!doc.approval || !t?.held || t.version === 0 || t.disputed || doc.domain || doc.seed || doc.transfer?.moving_to) return ''
+  if (!doc.approval || !t?.held || t.version === 0 || t.disputed || t.text_missing || doc.domain || doc.seed || doc.transfer?.moving_to) return ''
   if (doc.approval.state === 'approved' && !t.unreleased) return ''
   if (t.can_act && !t.reassigned_to) return 'owner'
   if (t.team_owner) return 'take-over'

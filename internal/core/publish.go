@@ -242,6 +242,17 @@ func (d *Node) releaseLocked(f *store.File, doc *bp.Document, h *held, personal 
 	if !bp.SameEmail(releaser, d.self.Email) {
 		return res, false, &Error{Kind: KindNotOwner, Msg: fmt.Sprintf("only %s, the owner, can release this document; a team owner can reassign it first", releaser)}
 	}
+	// Nothing is released over a version whose text is not here, except by
+	// an owner a team owner chose since: that is the way on when the text
+	// is lost (spec 7.3).
+	if _, here := d.officialText(h, doc, ch); !here && !personal {
+		if o.mode == modeAuto {
+			return res, false, errTaken
+		}
+		if ch.Pending == nil {
+			return res, false, textMissing(head.Release.Version)
+		}
+	}
 	// The kalka_ keys are kalka's: hand edits are not released (spec 6.20).
 	if released && (o.mode == modeRelease || o.mode == modeHandoff) {
 		if rel, ok := d.releasedOf(f.Path, doc, ch); ok {
@@ -325,8 +336,9 @@ func (d *Node) releaseLocked(f *store.File, doc *bp.Document, h *held, personal 
 	return res, false, nil
 }
 
-// errTaken: kalka's own release after a reassignment was already made.
-var errTaken = errors.New("already released by the new owner")
+// errTaken: kalka's own release after a reassignment was already made, or
+// waits for the latest version's text.
+var errTaken = errors.New("nothing to release for the new owner now")
 
 // publishTarget is the team a publish goes to, and whether the file lies in
 // Personal and so moves. A file in a team's folder belongs to that team;
@@ -497,6 +509,9 @@ type TeamDocState struct {
 	OwnerGone bool   `json:"owner_not_member,omitempty"`
 	LocalOnly int    `json:"local_only,omitempty"`
 	Void      int    `json:"void_releases,omitempty"`
+	// TextMissing: the file does not show the latest version, whose text
+	// has not arrived here.
+	TextMissing bool `json:"text_missing,omitempty"`
 	// TeamOwner is set when the local user is a team owner: they may
 	// reassign the document, or take it over to act on it (spec 7.4).
 	TeamOwner bool `json:"team_owner,omitempty"`
@@ -533,6 +548,8 @@ func (d *Node) teamDocState(path string, doc *bp.Document) *TeamDocState {
 	}
 	ts.CanAct = bp.SameEmail(ts.Releaser, d.self.Email) && !ch.Disputed
 	ts.Disputed, ts.Void = ch.Disputed, len(ch.Void)
+	_, here := d.officialText(h, doc, ch)
+	ts.TextMissing = !here
 	if ch.Pending != nil {
 		ts.Pending = ch.Pending.Owner
 	}

@@ -678,8 +678,8 @@ Every released version of every team document, whatever its kind, is kept, so th
 
 - **What a snapshot is.** The plan only: the frontmatter and the body as released, without the review log. It is a parseable document whose plan hash is the release's `plan:`.
 - **Where.** In the team folder, `<team>/.kalka/snapshots/`, by `kalka_id`, never beside the documents. Two storage formats, chosen per computer by the setting *Keep released versions in one archive per document* (22.2): on (the default), one zip per document, `<kalka_id>.zip`, with an entry `v<N>.md` per version; off, plain files `<kalka_id>/v<N>.md`. Readers accept both, even mixed. Changing the setting only changes how new versions are written. A snapshot of a version already kept in the other format replaces it.
-- **What is kept.** Only a version that matches a release that counts in the document's chain (20.4): the same version, the same plan hash. A version voided by a reassignment, or re-issued with another plan, is dropped and received again. A version is kept when the owner releases it, when a received document's head is that version, and when a member receives it on its own (20.3). A member who joins later receives the older versions from any member who keeps them.
-- **Deletion and moves.** A deletion for the team (20.6) drops every version of the document. A move keeps them under the source's id, so pins to the source keep resolving (20.7).
+- **What is kept.** Only a version that matches a release that counts in the document's chain (20.4): the same version, the same plan hash. A version voided by a reassignment, or re-issued with another plan, is not kept as that version any more; its text is set aside in `<team>/.kalka/void/<kalka_id>/<plan hash>.md`, on each computer that had it. It is not offered to anyone while it does not count. When it counts again, because the operation that voided it is itself discarded (19.4), it becomes a kept version again and replicates. A version is kept when the owner releases it, when a received document's head is that version, and when a member receives it on its own (20.3). A member who joins later receives the older versions from any member who keeps them.
+- **Deletion and moves.** A deletion for the team (20.6) drops every version of the document, and the texts set aside. A move keeps them under the source's id, so pins to the source keep resolving (20.7).
 - **What reads them.** A domain version (12.4, 18.2) is its snapshot, or the live document when it holds that version's plan. A parent or a child in the plan graph (6.18) is read as released: when its live file's plan differs from its latest release, that release's snapshot stands for it. The document being checked, and every Personal document, are read as they are on disk. Unreleased edits never stand for a version.
 - **Not documents.** Snapshots are never indexed, listed, linked or synced as documents. They replicate version by version (20.3).
 
@@ -754,6 +754,7 @@ A team owner can make any member the owner of any document of the team, without 
 - The previous and the new owner each get one notice when their `kalka` replays the operation.
 - **The race.** A former owner who releases version `after`+1 before learning of the reassignment has made a void release. It stays void when the document later comes back to them. A peer that took it first replaces it when the new owner's release arrives. Every peer holding the same operations and entries computes the same chain, in any order of arrival.
 - Removing a member reassigns their documents to the remover (19.5).
+- **A version whose text is not here.** A peer can know that a version counts before it has its text: the version may count again after it was void (6.19). Until the text arrives the document shows "version N has not arrived here yet", and a release or an approval is refused (`text-missing`), so that nobody releases another text over it unknowingly. A new owner's `kalka` waits with its own release too. If the text is lost, a team owner reassigns the document, and the new owner releases the text they have.
 
 ### 7.4 Team owners acting on others' documents
 
@@ -764,6 +765,8 @@ The reason is one signer per version: if the owner and every team owner could al
 ### 7.5 Displaced edits
 
 When replication replaces a local plan that is not the plan of any release (a former owner's unreleased edits after a reassignment, or a non-owner's stray edit), the displaced file is first written to `<folder>/<team>/.kalka/trash/<name>.displaced-<timestamp>.md`, and a notice names it. No question is asked, and the copy never returns to the index.
+
+The local plan is also replaced without a new release, when which versions count changes: a reassignment that voided the latest version is discarded, or the latest version's text arrives on its own (6.19). A file that shows a version that does not count, or an earlier one, or unreleased edits made on one of these, then takes the text of the latest version that counts. A replaced version is set aside (6.19) and unreleased edits go to the trash as above. While a reassignment waits for the new owner's release, the file keeps the voided text it shows, because that owner may release it.
 
 ---
 
@@ -1316,6 +1319,7 @@ One local API, used by the web UI (in the desktop window or a browser tab), the 
     .kalka/incoming/             pending transfers into the team (20.7)
     .kalka/snapshots/            released versions, by kalka_id (6.19)
     .kalka/tombstones/           tombstone stubs (20.6)
+    .kalka/void/                 texts of versions that do not count (6.19)
     .kalka/trash/                last copies and displaced edits (7.5, 20.6)
     archive/                     archived documents (10.5)
   library-desk/
@@ -1327,7 +1331,7 @@ One local API, used by the web UI (in the desktop window or a browser tab), the 
 - `personal` is a reserved team name. A member holds at most one team of a name (19.2), so a team's folder is `<folder>/<name>`, with no suffix.
 - Within its team folder a user may move a file into subfolders; documents are found by `kalka_id` within their scope, never by path. A copy or a move gets a new id (20.7), and links to the old id show "not held".
 - The full layout, with the formats of each file, is in [docs/documents.md](docs/documents.md).
-- Everything technical lies under `<team>/.kalka/` (`tombstones/`, `incoming/`, `snapshots/`, `trash/`), which kalka gives the hidden attribute on Windows, where a dot-folder is not hidden in Explorer.
+- Everything technical lies under `<team>/.kalka/` (`tombstones/`, `incoming/`, `snapshots/`, `void/`, `trash/`), which kalka gives the hidden attribute on Windows, where a dot-folder is not hidden in Explorer.
 - Watch `folder` recursively for `*.md`; ignore dotfiles and dot-directories (so `.kalka/`, and the snapshots in it, are never indexed). Debounce events (≈300 ms); editors save by rename.
 - Writes are atomic: temp file in the same directory, then rename; on Windows retry briefly on sharing violations (editors and antivirus hold files open).
 - Before writing, re-read the file; if it changed since it was read for this operation, redo the merge against the new content.

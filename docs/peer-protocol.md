@@ -108,7 +108,10 @@ team owner reassigns the document.
 
 **The plan** (frontmatter and body) is replaced when the chain's head names
 the incoming plan and has a higher version than the local plan's release.
-Unreleased local edits that would be replaced are kept in `.kalka/trash/`.
+Unreleased local edits that would be replaced are kept in `.kalka/trash/`. A
+released text that stops counting is kept in `.kalka/void/`: it can count again
+when the operation that voided it is discarded, and is then offered as a
+snapshot. When the head's text arrives as a snapshot, the file takes it.
 
 **Entries** are the union of both sides' valid entries, de-duplicated by id
 and sorted by `(timestamp, id)`. An entry enters the replica only when its

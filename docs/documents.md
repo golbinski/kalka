@@ -165,6 +165,7 @@ so the order entries arrive in changes nothing.
         <kalka_id>.zip         one archive per document, v<N>.md inside (default)
         <kalka_id>/v<N>.md     or plain files; both are read, even mixed
       tombstones/<kalka_id>.md the stub of a deleted or moved document
+      void/<kalka_id>/<plan hash>.md  texts of released versions that do not count
       incoming/<kalka_id>.md  pending transfers into the team
       trash/                  last copies and displaced edits
 ```

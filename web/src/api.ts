@@ -868,6 +868,8 @@ export interface TeamDocState {
   owner_not_member?: boolean
   local_only?: number
   void_releases?: number
+  /** The latest version's text has not arrived here; the file shows another. */
+  text_missing?: boolean
   /** You are a team owner: you may reassign, or take the document over (spec 7.4). */
   team_owner?: boolean
   domain?: string

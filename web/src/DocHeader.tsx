@@ -215,7 +215,7 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
               ? 'They become the owner at once and release the next version. You can still comment.'
               : 'As a team owner you choose the next owner; the current owner is not asked.'}
           </span>
-          <MemberSelect members={members} value={to} onChange={setTo} exclude={t.releaser && !t.disputed ? [t.releaser] : []} label="New owner" />
+          <MemberSelect members={members} value={to} onChange={setTo} exclude={t.releaser && !t.disputed && !t.text_missing ? [t.releaser] : []} label="New owner" />
           {handoff ? (
             <button type="submit" className="primary" {...act('doc.handoff')} disabled={busy || !to}>
               Make owner

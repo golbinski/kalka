@@ -388,6 +388,45 @@ func releasedButVoid(union []*bp.Entry, ch ReleaseChain, h string) bool {
 	return false
 }
 
+// GivesWay reports whether the plan doc shows gives way to the text of
+// the chain's head (spec 7.5): it is the plan of a release that does not
+// count, or of an earlier version, or unreleased edits made on either.
+// arrived says that the head's text has only just come, so nothing shown
+// before was built on it.
+//
+// While a reassignment waits for its owner's release, the plan of a
+// voided release stays: that owner may release it.
+func GivesWay(doc *bp.Document, ch ReleaseChain, arrived bool) bool {
+	head, ok := ch.Head()
+	h := doc.PlanHash()
+	if !ok || head.Release.Deleted || h == head.Release.Plan {
+		return false
+	}
+	if _, counts := ch.VersionOf(h); counts {
+		return true
+	}
+	entries := allEntries(doc)
+	if releasedButVoid(entries, ch, h) {
+		return arrived || ch.Pending == nil
+	}
+	// Unreleased edits: kalka_version names the version they are made on.
+	base, voided := doc.DomainVersion(), false
+	for _, e := range entries {
+		if r, ok := e.Release(); ok && r.Version == base {
+			if _, void := ch.Void[e.ID]; void {
+				voided = true
+			}
+		}
+	}
+	switch {
+	case base == head.Release.Version:
+		return arrived && voided
+	case base < head.Release.Version:
+		return arrived && base > 0
+	}
+	return voided && (arrived || ch.Pending == nil)
+}
+
 // baseVersion is the version an unreleased local plan builds on: the
 // highest valid release the local file already held.
 func baseVersion(local *bp.Document, ch ReleaseChain) int64 {
