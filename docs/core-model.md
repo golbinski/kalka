@@ -580,8 +580,6 @@ Places where the model, the documents and the program disagree, each with a smal
 
 ### The program does something the documents do not say
 
-**X12. Two depths.** Following plan parents stops at 32 levels with P003 (Parent cycle), though there is none. Finding the domain path goes on to 64. The limit is not documented.
-
 **X13. D003 (Domain parent cycle) is about nodes, not versions.** A node pinning an older version of itself is reported as a cycle, though following the pins ends. The rule's text says "leads back to the node", which fits; the model states it over nodes.
 
 **X14. A new child founded in the plan's own team is looked up in the parent's.** language.md 7.3 puts a bare `for library.renewals` in the blueprint's own team. A plan of team `prod`, resting on `pf/library`, writes it, and `prod/library.renewals` exists. A004 (for names a node off the path) should say that this founds it again, and does not: only `pf` is looked in.

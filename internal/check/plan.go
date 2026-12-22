@@ -35,17 +35,17 @@ const (
 // first. Cycle is set when kalka_parent leads back; Missing is the id of
 // the first parent not here.
 func PlanPath(doc *bp.Document, docs Docs) (path []*bp.Document, missing string, cycle bool) {
-	seen := map[string]bool{doc.KalkaID(): true}
-	cur := doc
-	for len(path) < maxDepth {
+	defer func() { slices.Reverse(path) }()
+	seen := map[string]bool{strings.ToLower(doc.KalkaID()): true}
+	for cur := doc; ; {
 		id := cur.PlanParent()
 		if id == "" {
 			return path, "", false
 		}
-		if seen[id] {
+		if seen[strings.ToLower(id)] {
 			return path, "", true
 		}
-		seen[id] = true
+		seen[strings.ToLower(id)] = true
 		var p *bp.Document
 		if docs != nil {
 			p = docs.ByID(id)
@@ -53,10 +53,9 @@ func PlanPath(doc *bp.Document, docs Docs) (path []*bp.Document, missing string,
 		if p == nil {
 			return path, id, false
 		}
-		path = append([]*bp.Document{p}, path...)
+		path = append(path, p)
 		cur = p
 	}
-	return path, "", true
 }
 
 // GoalNode is a goal in the goal tree, with what realizes it, or a trace
@@ -120,7 +119,7 @@ func goalTree(doc *bp.Document, docs Docs) []GoalNode {
 	w := &goalWalk{docs: docs, seen: map[string]bool{}, shown: map[string]string{}}
 	for _, g := range doc.Goals() {
 		if !realizesOwn(doc, g) {
-			out = append(out, w.node(doc, g, 0, true))
+			out = append(out, w.node(doc, g, true))
 		}
 	}
 	return out
@@ -155,7 +154,7 @@ type goalWalk struct {
 }
 
 // node is g with its claimants, or a repeat of it.
-func (w *goalWalk) node(doc *bp.Document, g bp.Goal, depth int, own bool) GoalNode {
+func (w *goalWalk) node(doc *bp.Document, g bp.Goal, own bool) GoalNode {
 	docs, seen := w.docs, w.seen
 	n := nodeOf(doc, own)
 	n.Kind, n.ID, n.Text, n.Section, n.Line, n.Realizes = NodeGoal, g.ID, g.Text, g.Section, g.Line, g.Realizes
@@ -177,38 +176,36 @@ func (w *goalWalk) node(doc *bp.Document, g bp.Goal, depth int, own bool) GoalNo
 				n.Claimants = append(n.Claimants, s)
 				continue
 			}
-			if cg := d.Goal(c.ID); cg != nil && !seen[d.KalkaID()+"#"+cg.ID] && depth < maxDepth {
-				n.Claimants = append(n.Claimants, w.node(d, *cg, depth+1, own))
+			if cg := d.Goal(c.ID); cg != nil && !seen[d.KalkaID()+"#"+cg.ID] {
+				n.Claimants = append(n.Claimants, w.node(d, *cg, own))
 			}
 		}
 	}
 	claims(doc, g.ID, own)
-	if docs != nil && doc.KalkaID() != "" && depth < maxDepth {
+	if docs != nil && doc.KalkaID() != "" {
 		// The documents below whose parent#<id> resolves here: no plan
 		// node between them and doc has a goal of that id.
-		var walk func(id string, level int)
-		walk = func(id string, level int) {
+		var walk func(id string)
+		walk = func(id string) {
 			for _, ch := range children(docs, id) {
-				if seen[ch.KalkaID()] || level > maxDepth {
+				if seen[ch.KalkaID()] {
 					continue
 				}
 				seen[ch.KalkaID()] = true
 				claims(ch, bp.ParentRef+"#"+g.ID, false)
 				if ch.Goal(g.ID) == nil && ch.KalkaID() != "" {
-					walk(ch.KalkaID(), level+1)
+					walk(ch.KalkaID())
 				}
 				delete(seen, ch.KalkaID())
 			}
 		}
-		walk(doc.KalkaID(), 0)
+		walk(doc.KalkaID())
 	}
 	n.State = GoalClaimed
 	if len(n.Claimants) == 0 {
 		n.State = GoalUnclaimed
 	}
-	if depth < maxDepth { // at the limit the claimants are cut off
-		w.shown[key] = n.State
-	}
+	w.shown[key] = n.State
 	return n
 }
 
@@ -442,9 +439,6 @@ func cycleMessage(doc *bp.Document, path []*bp.Document) string {
 			if strings.EqualFold(p.KalkaID(), path[0].PlanParent()) {
 				return fmt.Sprintf("following kalka_parent loops between %q and %q, above this document; the plan is a tree, so its root has no kalka_parent", path[0].Title(), p.Title())
 			}
-		}
-		if len(path) >= maxDepth {
-			return fmt.Sprintf("following kalka_parent goes deeper than %d levels; the plan is a tree, so its root has no kalka_parent", maxDepth)
 		}
 	}
 	return "following kalka_parent leads back to this document; the plan is a tree, so its root has no kalka_parent"

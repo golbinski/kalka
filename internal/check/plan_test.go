@@ -462,3 +462,53 @@ func TestRemovedGuard(t *testing.T) {
 		t.Errorf("rules %q", got)
 	}
 }
+
+// A long chain is no circle: plans, domains and goals are followed to
+// their ends, and a real circle is found at any depth.
+func TestLongChains(t *testing.T) {
+	const n = 100
+	id := func(i int) string { return fmt.Sprintf("8d1c0f2a-4b7e-4c39-9a51-%012d", i) }
+	chain := func(top string) planCase {
+		return plans(t, func(dir string) {
+			teamNode(t, dir, "lib", "library", "", 1, invs("invariant L1: x\n"))
+			for i := range n {
+				parent := top
+				if i > 0 {
+					parent = id(i - 1)
+				}
+				planDoc(t, dir, fmt.Sprintf("p%d.md", i), id(i), parent, "kalka_team: lib\n", fmt.Sprintf("Plan %d", i), "```trace\nlane a\nstep A1: x\n  guards library#L1\n```\n")
+			}
+		})
+	}
+	last := fmt.Sprintf("p%d.md", n-1)
+	for _, c := range []struct{ top, want string }{{"lib/library@v1", ""}, {id(n / 2), "P003"}, {id(n - 1), "P003"}} {
+		p := chain(c.top)
+		if got := ruleList(Document(docOf(t, p.dir, last), Options{Domains: p.f.Tree(), Docs: p.f}).Problems, "PIDR"); got != c.want {
+			t.Errorf("top %s: %q, want %q", c.top, got, c.want)
+		}
+	}
+
+	dir, name := t.TempDir(), "a"
+	teamNode(t, dir, "lib", name, "", 1, "")
+	for range 39 {
+		teamNode(t, dir, "lib", name+".b", "lib/"+name+"@v1", 1, "")
+		name += ".b"
+	}
+	f := NewFolder(dir)
+	r := teamPlan(t, f, "kalka_parent: lib/"+name+"@v1\n", "Text.\n")
+	if got := ruleList(r.Problems, "DR"); got != "" || len(r.Context.Paths[0].Nodes) != 40 {
+		t.Errorf("domains: %q, %d nodes", got, len(r.Context.Paths[0].Nodes))
+	}
+
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, "goal G%d: x\n", i)
+		if i > 0 {
+			fmt.Fprintf(&b, "  realizes G%d\n", i-1)
+		}
+	}
+	d, _ := bp.Parse([]byte("# Plan\n\n" + goals(b.String()) + fmt.Sprintf("```trace\nlane a\nstep A1: x\n  realizes G%d\n```\n", n-1)))
+	if got := ruleList(Document(d, Options{}).Problems, "P"); got != "" {
+		t.Errorf("goals: %q", got)
+	}
+}

@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react'
 import { CodeWithNote, ItemRefLink, Linked } from './Aids'
 import type { Doc, GoalNode, GoalState } from './api'
+import { goalNodes } from './goalTree'
 import { docHref, plural } from './util'
 
 const STATE: Record<GoalState, { label: string; title: string; tone: string }> = {
@@ -37,35 +38,34 @@ const shownState = (doc: Doc, n: GoalNode): GoalState | undefined => (n.state ==
  * top level and under its own goals, each once: a goal realizing two own
  * goals is under both. */
 export function ownNodes(doc: Doc): GoalNode[] {
-  const out: GoalNode[] = []
-  const seen = new Set<string>()
-  const walk = (ns: GoalNode[]) => {
-    for (const n of ns) {
-      if (!n.own || n.kind !== 'goal' || seen.has(n.kind + ' ' + n.id)) continue
-      seen.add(n.kind + ' ' + n.id)
-      out.push(n)
-      walk(n.claimants ?? [])
-    }
+  const out = new Map<string, GoalNode>()
+  // Below a goal of the document, the first time it comes.
+  const first = (n: GoalNode) => {
+    if (!n.own || n.kind !== 'goal' || out.has(n.id)) return false
+    out.set(n.id, n)
+    return true
   }
-  walk(doc.plan?.goals ?? [])
-  return out
+  for (const _ of goalNodes(doc.plan?.goals ?? [], first));
+  return [...out.values()]
 }
 
 const nodeKey = (n: GoalNode) => (n.doc ?? '') + ' ' + n.kind + ' ' + n.id
 
 /** fullNodes are the goals of the tree where it lists their claimants. */
-function fullNodes(ns: GoalNode[], out = new Map<string, GoalNode>()): Map<string, GoalNode> {
-  for (const n of ns) {
-    if (n.kind === 'goal' && !n.repeat && !out.has(nodeKey(n))) out.set(nodeKey(n), n)
-    fullNodes(n.claimants ?? [], out)
-  }
+function fullNodes(ns: GoalNode[]): Map<string, GoalNode> {
+  const out = new Map<string, GoalNode>()
+  for (const n of goalNodes(ns)) if (n.kind === 'goal' && !n.repeat && !out.has(nodeKey(n))) out.set(nodeKey(n), n)
   return out
 }
 
+// How many levels of other documents' goals a card draws below its goal.
+const DRAWN_LEVELS = 32
+
 /** claimants is the tree of what claims a goal, from other documents. A
- * goal met again (drawn) says that it is shown above. It is a function, not
+ * goal met again (drawn) says that it is shown above, and one below the last
+ * level drawn that there is more. It is a function, not
  * a component, so that the block draws it in order in one go. */
-function claimants(doc: Doc, nodes: GoalNode[], full: Map<string, GoalNode>, drawn: Set<string>): ReactNode {
+function claimants(doc: Doc, nodes: GoalNode[], full: Map<string, GoalNode>, drawn: Set<string>, level = 1): ReactNode {
   const rels = new Map((doc.plan?.children ?? []).map((c) => [c.kalka_id, c.rel]))
   if (nodes.length === 0) return null
   return (
@@ -84,7 +84,11 @@ function claimants(doc: Doc, nodes: GoalNode[], full: Map<string, GoalNode>, dra
                 · {rel ? <a href={docHref(rel)}>{where}</a> : where}
               </span>
             )}
-            {again && below.length > 0 ? <span className="muted small"> · shown above</span> : claimants(doc, below, full, drawn)}
+            {below.length > 0 && (again || level >= DRAWN_LEVELS) ? (
+              <span className="muted small"> · {again ? 'shown above' : 'more below'}</span>
+            ) : (
+              claimants(doc, below, full, drawn, level + 1)
+            )}
           </li>
         )
       })}

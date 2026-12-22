@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
 import type { Doc, GoalNode } from './api'
-import { GoalsBlock } from './Goals'
+import { GoalsBlock, ownNodes } from './Goals'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -27,5 +27,21 @@ it('shows a shared goal in full first, then as shown above', async () => {
   expect(cards[1]).toContain('S1')
   expect(cards[1]).toContain('shown above')
   expect(cards[1]).not.toContain('told once')
+  act(() => root.unmount())
+})
+
+it('stops drawing after 32 levels of other documents, and finds every own goal', async () => {
+  let deep: GoalNode = { kind: 'goal', id: 'D40', text: 'the last', state: 'unclaimed', doc: 'd40' }
+  for (let i = 39; i > 0; i--) deep = { kind: 'goal', id: `D${i}`, text: 't', state: 'claimed', doc: `d${i}`, claimants: [deep] }
+  let chain = own('G5000', 5001, [deep])
+  for (let i = 4999; i > 0; i--) chain = own(`G${i}`, i + 1, [chain])
+  const doc = { rel: 'epic.md', entries: [], problems: [], invariants: [], traces: [], refs: {}, glossary: { state: 'none', terms: [] }, plan: { path: [], children: [], goals: [chain] } } as unknown as Doc
+  expect(ownNodes(doc)).toHaveLength(5000)
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  await act(async () => root.render(<GoalsBlock doc={doc} line={5000} end={5002} source="" />))
+  expect(host.textContent).toContain('D32')
+  expect(host.textContent).toContain('more below')
+  expect(host.textContent).not.toContain('D33')
   act(() => root.unmount())
 })

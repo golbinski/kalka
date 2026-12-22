@@ -3,8 +3,9 @@
 // drawn in the body, and what a domain release would mean for held
 // blueprints.
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { api, type Affected, type Doc, type Entry, type GoalNode, type InvariantRow, type Term } from './api'
+import { api, type Affected, type Doc, type Entry, type InvariantRow, type Term } from './api'
 import { isFrom, Matcher, phraseKey } from './glossary'
+import { goalNodes } from './goalTree'
 import { itemDef, linkPlain, termCounts, type ItemRef, type Linker } from './markdown'
 import { atHref, plural, traceHref } from './util'
 
@@ -34,20 +35,16 @@ export function linkerOf(doc: Doc): Linker {
     for (const name of r.also ?? []) items.set(name, { kind: 'invariant', text, origin, state, card: r.ref })
   }
   const rels = new Map((doc.plan?.path ?? []).map((c) => [c.kalka_id, c]))
-  const walk = (ns: GoalNode[]) => {
-    for (const n of ns) {
-      if (n.kind === 'goal') {
-        const key = n.own ? n.id : 'parent#' + n.id
-        if (!items.has(key)) {
-          const above = n.doc ? rels.get(n.doc) : undefined
-          const origin = n.own ? 'this document' : above ? `${above.issue ? above.issue.replace(/^[a-z]+:/, '') + ' ' : ''}${above.title}` : 'a plan node above'
-          items.set(key, { kind: 'goal', text: n.text, origin, state: n.state, href: !n.own && above?.rel ? atHref(above.rel, 'goal-' + n.id) : undefined })
-        }
+  for (const n of goalNodes(doc.plan?.goals ?? [])) {
+    if (n.kind === 'goal') {
+      const key = n.own ? n.id : 'parent#' + n.id
+      if (!items.has(key)) {
+        const above = n.doc ? rels.get(n.doc) : undefined
+        const origin = n.own ? 'this document' : above ? `${above.issue ? above.issue.replace(/^[a-z]+:/, '') + ' ' : ''}${above.title}` : 'a plan node above'
+        items.set(key, { kind: 'goal', text: n.text, origin, state: n.state, href: !n.own && above?.rel ? atHref(above.rel, 'goal-' + n.id) : undefined })
       }
-      walk(n.claimants ?? [])
     }
   }
-  walk(doc.plan?.goals ?? [])
   for (const t of doc.traces) {
     for (const s of t.nodes ?? []) {
       if (items.has(s.id)) continue

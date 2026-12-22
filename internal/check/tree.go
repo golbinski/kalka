@@ -12,9 +12,6 @@ import (
 // with kalka_parent, so one pin names a whole path from the root. A
 // document is read against the paths of the domain nodes it names.
 
-// maxDepth bounds a path, so a cycle or a very deep tree cannot run away.
-const maxDepth = 32
-
 // DomainPath is the path from the root to one domain node, at the pinned
 // versions: Nodes[0] is the root, the last the node itself. Missing names
 // the first version on the way that is not available (Nodes then holds
@@ -76,14 +73,14 @@ func pathFrom(ref bp.DomainRef, node *bp.Document, ds Domains) DomainPath {
 	seen := map[string]bool{}
 	cur, curRef := node, ref
 	for cur != nil {
-		if k := key(curRef.Team, curRef.Domain); seen[k] || len(p.Nodes) >= maxDepth {
+		if k := key(curRef.Team, curRef.Domain); seen[k] {
 			p.Cycle = true
 			break
 		} else {
 			seen[k] = true
 		}
-		p.Nodes = append([]*bp.Document{cur}, p.Nodes...)
-		p.Refs = append([]bp.DomainRef{curRef}, p.Refs...)
+		p.Nodes = append(p.Nodes, cur)
+		p.Refs = append(p.Refs, curRef)
 		up, ok := cur.DomainParent()
 		if !ok {
 			break
@@ -99,6 +96,8 @@ func pathFrom(ref bp.DomainRef, node *bp.Document, ds Domains) DomainPath {
 		}
 		cur, curRef = next, up
 	}
+	slices.Reverse(p.Nodes)
+	slices.Reverse(p.Refs)
 	return p
 }
 
@@ -205,7 +204,7 @@ func domainContext(doc *bp.Document, ds Domains, docs Docs) DomainContext {
 				c.Paths = append(c.Paths, ResolvePath(r, ds))
 			}
 		}
-		c.Plan = planAncestors(doc, docs)
+		c.Plan, _, _ = PlanPath(doc, docs)
 	}
 	for _, p := range c.Paths {
 		for i, n := range p.Nodes {
@@ -228,38 +227,14 @@ func domainContext(doc *bp.Document, ds Domains, docs Docs) DomainContext {
 // followed up the plan tree. Nil when an epic above is not here or the
 // parents lead back (P001 to P003 say so).
 func topOf(doc *bp.Document, docs Docs) *bp.Document {
-	seen := map[string]bool{}
-	for d := doc; ; {
-		up := d.PlanParent()
-		if up == "" {
-			return d
-		}
-		if seen[up] || docs == nil || len(seen) > 64 {
-			return nil
-		}
-		seen[up] = true
-		if d = docs.ByID(up); d == nil {
-			return nil
-		}
-	}
-}
-
-// planAncestors are the plan nodes above doc held here, root first; it
-// stops where one is not here or the parents lead back.
-func planAncestors(doc *bp.Document, docs Docs) []*bp.Document {
-	if docs == nil {
+	path, missing, cycle := PlanPath(doc, docs)
+	switch {
+	case missing != "" || cycle:
 		return nil
+	case len(path) == 0:
+		return doc
 	}
-	var out []*bp.Document
-	seen := map[string]bool{}
-	for d := doc; d.PlanParent() != "" && !seen[d.PlanParent()] && len(out) < 64; {
-		seen[d.PlanParent()] = true
-		if d = docs.ByID(d.PlanParent()); d == nil {
-			break
-		}
-		out = append([]*bp.Document{d}, out...)
-	}
-	return out
+	return path[0]
 }
 
 // Complete reports whether every path is complete.
