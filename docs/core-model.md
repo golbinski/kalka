@@ -582,8 +582,6 @@ Places where the model, the documents and the program disagree, each with a smal
 
 ### The documents disagree with each other or with the program
 
-**X17. What happens to a block with an error.** specification.md, appendix point 15, says that a glossary or invariants block with an error is ignored as a whole. language.md section 10 says that the line is skipped. The program drops a whole glossary block, and skips only the line in goals and invariants blocks.
-
 **X18. A goal named from a lower lane.** trace.md 4.1 gives T020 for "a step that is not in a lane above" and T013 for an unknown name. The program gives T013 for `realizes G1` and T020 for `realizes parent#G1`: two rules for one mistake.
 
 **X19. S016 (Not an id) promises a form that is refused.** Its text says that an invariant in a `for` block may be named `library.loans#L3`. Written so, it is reported as S016. A003 (Blueprint-only keyword in a domain document) mentions the same form.

@@ -243,4 +243,4 @@ A document reads its words and invariants from its *knowledge path*: every domai
 
 ## 10. Rules
 
-A line with a lexical error is reported and skipped; a trace block with one is shown as code. Each block's own rules (G, I, P, T), those of `for` blocks and adoption (A) and the rules across documents (D, R) are listed in [`rules.md`](rules.md); [`errors.md`](errors.md) says what each severity asks of you.
+A line with a lexical error is reported and skipped, and the rest of its goals, invariants or glossary block is read; a trace block with one is not read and is shown as code. Each block's own rules (G, I, P, T), those of `for` blocks and adoption (A) and the rules across documents (D, R) are listed in [`rules.md`](rules.md); [`errors.md`](errors.md) says what each severity asks of you.

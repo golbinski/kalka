@@ -1459,7 +1459,7 @@ Decisions taken where the design left a choice, with the reason.
 12. **A plan answers only for what it writes.** Its own invariants, the ones its steps guard, and its `for` items; a domain invariant it merely mentions is not its concern, and there is no keyword to declare one.
 13. **`guards` resolves as every invariant reference does.** It names domain invariants as `<domain>#<id>` against the versions on the domain path; a domain document may name its own invariants with or without its domain name.
 14. **A reference wins over a term.** Where an invariant reference such as `delivery#I3` contains a glossary term, the page links the reference.
-15. **Typed blocks with errors are not read.** A glossary or invariants block with an error other than a duplicate is ignored as a whole and shown as code, as a trace block is; duplicates drop only the later entry, so one mistake does not hide a glossary.
+15. **One broken line does not hide a block.** In a goals, invariants or glossary block a line with an error is reported and skipped, and so is the later of two entries with one name; the others are read. A trace block with an error is not read at all and is shown as code: a flow with a step missing would be drawn wrong.
 16. **`G007` and `I005` at release list each blueprint once per word or invariant.** They are notes for the owner and never stop the release.
 17. **Doctor has a `skip` state.** A check that cannot run because an earlier one failed says so instead of failing twice; it does not change the exit code.
 18. **No doctor check for a start-at-login setting.** kalka keeps no such setting apart from the system's entry (22.2), so doctor reports an entry it cannot read or that runs a missing program, never one that is merely off.

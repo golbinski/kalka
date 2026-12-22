@@ -69,7 +69,8 @@ type TermRule struct {
 // order (spec 6.16). A blueprint's own are a leaf below its domain path.
 func (d *Document) Glossary() []Term { return d.glossary }
 
-// buildGlossary reads the glossary blocks (spec 6.16).
+// buildGlossary reads the glossary blocks (spec 6.16). A term with an error
+// is left out, and the others stay.
 func (d *Document) buildGlossary(fences []fence) {
 	seen := map[string]string{} // lower-cased phrase → the term it names
 	n := 0
@@ -82,7 +83,6 @@ func (d *Document) buildGlossary(fences []fence) {
 		p := &langParser{lang: glossaryLang, base: f.line}
 		terms := d.glossaryBlock(p, f)
 		// Across blocks and within one: a term, form or alias names one entry.
-		var keep []Term
 		for _, t := range terms {
 			clash := ""
 			for _, ph := range append(append([]string{t.Term}, t.Forms...), t.Aliases...) {
@@ -98,10 +98,7 @@ func (d *Document) buildGlossary(fences []fence) {
 			for _, ph := range append(append([]string{t.Term}, t.Forms...), t.Aliases...) {
 				seen[PhraseKey(ph)] = t.Term
 			}
-			keep = append(keep, t)
-		}
-		if len(p.errors) == 0 || len(keep) > 0 && onlyCode(p.errors, "G001") {
-			d.glossary = append(d.glossary, keep...)
+			d.glossary = append(d.glossary, t)
 		}
 		d.blockProblems(what, "", p.errors, p.warns)
 	}
@@ -127,15 +124,6 @@ func (d *Document) buildGlossary(fences []fence) {
 			}
 		}
 	}
-}
-
-func onlyCode(es []TraceError, code string) bool {
-	for _, e := range es {
-		if e.Code != code {
-			return false
-		}
-	}
-	return true
 }
 
 // glossaryBlock reads one block: term lines with their attributes, and

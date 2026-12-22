@@ -67,6 +67,8 @@ func TestGlossaryBlocks(t *testing.T) {
 		{"term twice across blocks", g("term loan: a\n") + "\n" + g("term Loan: b\n"), 1, "G001"},
 		{"alias names another entry", g("term loan: a\nterm lending: b\n  alias loan\n"), 1, "G001"},
 		{"missing definition", g("term loan:\n"), 0, ""},
+		{"a broken line among good ones", g("term loan: a\nterm copy\nterm shelf: b\n"), 2, ""},
+		{"too long among good ones", g("term loan: a\nterm " + strings.Repeat("a", 61) + ": x\n"), 1, "G002"},
 		{"unknown keyword and see", g("term loan: a\n  defintion b\n  see fine\n"), 1, "G005"},
 		{"too long", g("term " + strings.Repeat("a", 61) + ": x\n"), 0, "G002"},
 	} {
