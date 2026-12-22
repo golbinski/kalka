@@ -193,16 +193,15 @@ func (d *Document) invariantBlock(p *langParser, f fence) []Invariant {
 
 // invariantChecks are the checks of spec 6.15 that need no other
 // document: guards naming the document's own invariants (I003), and its
-// own invariants no step guards where there is a trace (I004).
+// own invariants no step guards where there is a trace (I004). A trace
+// with an error may hold the guard, so I004 waits until it is read.
 func (d *Document) invariantChecks() {
 	own := d.DomainName() // a domain document may name itself
 	guarded := map[string]bool{}
-	hasTrace := false
 	for _, t := range d.traces {
 		if !t.Valid() {
 			continue
 		}
-		hasTrace = true
 		for _, n := range t.Nodes {
 			for _, g := range n.Guards {
 				r, _ := ParseInvRef(g)
@@ -219,10 +218,22 @@ func (d *Document) invariantChecks() {
 		}
 	}
 	for _, v := range d.invariants {
-		if hasTrace && !guarded[v.ID] {
+		if d.TracesRead() && !guarded[v.ID] {
 			d.invProblem("I004", v, "no trace step guards it; add guards %s to the steps that keep it true, or say in the text why none does", v.ID)
 		}
 	}
+}
+
+// TracesRead reports whether the document has a trace and none has an
+// error: only then does an item no step names say something.
+func (d *Document) TracesRead() bool {
+	return len(d.traces) > 0 && !d.HasBrokenTrace()
+}
+
+// HasBrokenTrace reports whether a trace has an error, so that its steps
+// are not known.
+func (d *Document) HasBrokenTrace() bool {
+	return slices.ContainsFunc(d.traces, func(t Trace) bool { return !t.Valid() })
 }
 
 func (d *Document) invProblem(rule string, v Invariant, format string, a ...any) {

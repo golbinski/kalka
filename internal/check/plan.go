@@ -95,8 +95,27 @@ const (
 // with what realizes it, recursively: its own goals and trace steps, and
 // the goals and steps of the documents below whose parent#<id> resolves
 // to it (spec 6.18). A goal that serves several is under each, and lists
-// its claimants the first time only (Repeat). States are computed.
+// its claimants the first time only (Repeat). States are computed; a goal nothing read
+// claims has none while a trace that could realize it has an error.
 func GoalTree(doc *bp.Document, docs Docs) []GoalNode {
+	out := goalTree(doc, docs)
+	if len(brokenTraces(doc, docs)) > 0 {
+		var hold func(ns []GoalNode)
+		hold = func(ns []GoalNode) {
+			for i := range ns {
+				if ns[i].State == GoalUnclaimed {
+					ns[i].State = ""
+				}
+				hold(ns[i].Claimants)
+			}
+		}
+		hold(out)
+	}
+	return out
+}
+
+// goalTree is GoalTree with every state as read.
+func goalTree(doc *bp.Document, docs Docs) []GoalNode {
 	out := []GoalNode{}
 	w := &goalWalk{docs: docs, seen: map[string]bool{}, shown: map[string]string{}}
 	for _, g := range doc.Goals() {
@@ -323,8 +342,19 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 	if !below && !traced {
 		return out
 	}
-	for _, n := range ownGoals(GoalTree(doc, docs)) {
+	broken := brokenTraces(doc, docs)
+	var held []string
+	first := 0
+	for _, n := range ownGoals(goalTree(doc, docs)) {
 		if n.State != GoalUnclaimed {
+			continue
+		}
+		if len(broken) > 0 {
+			// A step not read may realize it.
+			held = append(held, n.ID)
+			if first == 0 {
+				first = n.Line
+			}
 			continue
 		}
 		var msg string
@@ -340,6 +370,40 @@ func planProblems(doc *bp.Document, docs Docs) []bp.Problem {
 		p.Node = n.ID
 		out = append(out, p)
 	}
+	// The document's own trace shows its error; one below is named here.
+	var names []string
+	for _, d := range broken {
+		if d != doc {
+			names = append(names, fmt.Sprintf("%q", d.Title()))
+		}
+	}
+	if len(held) > 0 && len(names) > 0 {
+		out = append(out, bp.NewProblem("P002", first, fmt.Sprintf("a trace of %s, below this document, has an error, so whether its steps realize %s was not checked; fix the trace there", strings.Join(names, " and of "), strings.Join(held, ", "))))
+	}
+	return out
+}
+
+// brokenTraces are doc and the documents below it that have a trace with
+// an error: its steps are not known, and one may realize a goal of doc.
+func brokenTraces(doc *bp.Document, docs Docs) []*bp.Document {
+	var out []*bp.Document
+	seen := map[string]bool{}
+	var walk func(d *bp.Document)
+	walk = func(d *bp.Document) {
+		if d.HasBrokenTrace() {
+			out = append(out, d)
+		}
+		if docs == nil || d.KalkaID() == "" || seen[d.KalkaID()] {
+			return
+		}
+		seen[d.KalkaID()] = true
+		for _, ch := range children(docs, d.KalkaID()) {
+			if !seen[ch.KalkaID()] {
+				walk(ch)
+			}
+		}
+	}
+	walk(doc)
 	return out
 }
 

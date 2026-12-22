@@ -39,10 +39,6 @@ type Row struct {
 // Matrix is the invariants matrix of doc, read against the domain paths
 // of Result.Context.
 func Matrix(doc *bp.Document, c DomainContext, docs Docs) []Row {
-	hasTrace := false
-	for _, t := range doc.Traces() {
-		hasTrace = hasTrace || t.Valid()
-	}
 	rows := []Row{}
 	for _, v := range doc.Invariants() {
 		r := Row{Ref: v.ID, ID: v.ID, Statement: v.Statement, Why: v.Why, For: v.For, Section: v.Section, Line: v.Line, Resolved: true}
@@ -50,7 +46,7 @@ func Matrix(doc *bp.Document, c DomainContext, docs Docs) []Row {
 			r.Kind = ItemKind(v, c)
 		}
 		r.GuardedBy = doc.GuardedBy(v.ID)
-		if hasTrace && len(r.GuardedBy) == 0 {
+		if doc.TracesRead() && len(r.GuardedBy) == 0 {
 			r.Gaps = append(r.Gaps, "unguarded")
 		}
 		rows = append(rows, r.norm())

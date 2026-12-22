@@ -328,7 +328,8 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
 }
 
 // planLine sums up the document's place in the plan graph: how many of
-// its goals are claimed or unclaimed, and its children (spec 6.18).
+// its goals are claimed or unclaimed, and its children (spec 6.18). A goal
+// has no state while a trace that could realize it has an error.
 function planLine(doc: Doc): string {
   const p = doc.plan!
   const goals = p.goals.filter((g) => g.kind === 'goal')
@@ -336,7 +337,7 @@ function planLine(doc: Doc): string {
   if (goals.length > 0) {
     const n = (s: string) => goals.filter((g) => g.state === s).length
     const by = ['unclaimed', 'claimed'].filter((s) => n(s) > 0).map((s) => `${n(s)} ${s}`)
-    parts.push(`${plural(goals.length, 'goal')}: ${by.join(', ')}`)
+    parts.push(plural(goals.length, 'goal') + (by.length > 0 ? ': ' + by.join(', ') : ''))
   }
   if (p.children.length > 0) parts.push(plural(p.children.length, 'child', 'children'))
   return parts.join(' · ') || 'Part of a plan.'

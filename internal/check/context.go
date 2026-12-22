@@ -580,10 +580,14 @@ func (x *ctx) unclaimed() {
 		u.Of, u.Why = x.docOf(parent).Ref(), "only the files given were read"
 	default:
 		u.Of, u.LookedFor = x.docOf(parent).Ref(), true
-		for _, n := range GoalTree(parent, x.o.Docs) {
+		for _, n := range goalTree(parent, x.o.Docs) {
 			if n.State == GoalUnclaimed {
 				u.Goals = append(u.Goals, bp.ParentRef+"#"+n.ID)
 			}
+		}
+		if b := brokenTraces(parent, x.o.Docs); len(u.Goals) > 0 && len(b) > 0 {
+			u.LookedFor, u.Goals = false, []string{}
+			u.Why = fmt.Sprintf("a trace of %s has an error", x.docOf(b[0]).Ref())
 		}
 	}
 	x.c.Gaps.Unclaimed = u

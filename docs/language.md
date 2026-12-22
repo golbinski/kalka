@@ -135,7 +135,7 @@ invariant N1: A copy on hold is never put back on the shelf
   why the queue head would lose it
 ```
 
-A plan answers for its own invariants, for the invariants its trace steps `guards` (its own, `parent#<id>` or `<domain>#<id>`), and for the items of its `for` blocks (7.3); nothing else counts. Where it has a trace, an own invariant no step guards is I004. How an invariant is tested belongs to the tests, not to the plan: kalka cannot check such a claim, so the language has no keyword for it.
+A plan answers for its own invariants, for the invariants its trace steps `guards` (its own, `parent#<id>` or `<domain>#<id>`), and for the items of its `for` blocks (7.3); nothing else counts. Where it has a trace, an own invariant no step guards is I004; the rule waits while a trace has an error. How an invariant is tested belongs to the tests, not to the plan: kalka cannot check such a claim, so the language has no keyword for it.
 
 ### 7.3 What a plan does to its domains
 

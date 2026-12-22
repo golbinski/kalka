@@ -124,7 +124,7 @@ The letter is the part of the document a rule is about; the severity says what t
 | `I001` | warning | **Too many invariants.** The document has more than 100 invariants; the rest are not read. |
 | `I002` | warning | **Statement too long.** An invariant's statement is longer than 300 characters. |
 | `I003` | error | **Invariant reference does not resolve.** A `guards` line names an invariant that does not exist: an unknown id, `parent#<id>` that no plan node above has, or a domain that is not on the path from the pinned domain node to the root. In a story whose epic is not here, references to domains are not judged. |
-| `I004` | warning | **No trace step guards the invariant.** The document has a trace, and no step lists one of its own invariants under `guards`. Another document's invariant is the plan's concern only where a step guards it. |
+| `I004` | warning | **No trace step guards the invariant.** The document has a trace, and no step lists one of its own invariants under `guards`. Held back while a trace of the document has an error, since the guard may be in it. Another document's invariant is the plan's concern only where a step guards it. |
 | `I005` | note | **Referenced invariant removed in a newer domain version.** A blueprint references a domain invariant that a newer version of the domain no longer has. Also shown to the domain owner releasing that version, listing the held blueprints concerned. |
 
 ## Plan graph and goals (P)
@@ -132,7 +132,7 @@ The letter is the part of the document a rule is about; the severity says what t
 | Rule | Severity | What it means |
 |---|---|---|
 | `P001` | error | **Parent plan node not found.** `kalka_parent:` names a document that is not here, or a plan node further up names one that is not. |
-| `P002` | unchecked | **Plan graph not checked.** Only the files checked were read, with no folder to look plan nodes up in, and a parent, an ancestor or the children the rules need are not among them, so those rules were not run. |
+| `P002` | unchecked | **Plan graph not checked.** Only the files checked were read, with no folder to look plan nodes up in, and a parent, an ancestor or the children the rules need are not among them, so those rules were not run. Or a document below has a trace with an error, so whether its steps realize a goal is not known. |
 | `P003` | error | **Parent cycle.** Following `kalka_parent:` from the document leads back to it. |
 | `P004` | error | **Two parent plan nodes.** `kalka_parent:` names more than one plan node; only the first is followed. |
 | `P005` | error | **Story names domains.** `kalka_parent:` names a parent plan node and domain pins too. A story takes its epic's domains and names none of its own; the pins are ignored. |
@@ -140,7 +140,7 @@ The letter is the part of the document a rule is about; the severity says what t
 | `P007` | error | **realizes names something other than a goal.** A goal's `realizes` names neither a goal of its own document (`G1`) nor one of a plan node above (`parent#G1`). |
 | `P008` | error | **realizes names no such goal.** `realizes <id>`, on a goal or a step of the first lane of a trace, names no goal of its own document; or `realizes parent#<id>` names a goal no plan node above has. `parent#<id>` names the nearest plan node above with that goal; the parent must be here. |
 | `P009` | error | **Goals realize each other in a circle.** Following the `realizes` of a document's own goals leads back to the goal it started from. |
-| `P010` | warning | **Goal unclaimed.** Nothing realizes the goal, where something is meant to: the document has documents below it whose goals or steps could name it, or a trace whose first lane could. A document with neither is the acceptance level, and its goals get no warning. Reported the same whether the document is a draft or approved. |
+| `P010` | warning | **Goal unclaimed.** Nothing realizes the goal, where something is meant to: the document has documents below it whose goals or steps could name it, or a trace whose first lane could. A document with neither is the acceptance level, and its goals get no warning. Held back while a trace of the document, or of one below it, has an error, since a step of it may realize the goal. Reported the same whether the document is a draft or approved. |
 | `P011` | error | **Inherited invariant redefined.** The document defines an invariant with the id of one it inherits from a plan node above it. |
 
 ## Domain tree (D)

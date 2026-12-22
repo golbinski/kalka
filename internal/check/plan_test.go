@@ -373,3 +373,51 @@ func TestSharedGoalUnclaimedOnce(t *testing.T) {
 		t.Errorf("rules %q, want one P010", got)
 	}
 }
+
+// A trace with an error may hold what a goal or an invariant waits for, so
+// P010 and I004 wait until it is read; a document says which one below it
+// is broken (P002).
+func TestBrokenTraceHoldsCoverageBack(t *testing.T) {
+	const items = "```invariants\ninvariant N1: A member is told once\n```\n\n"
+	trace := func(next string) string {
+		return "```trace\nlane business\nstep B1: Tell the member\n  realizes G1\n  next " + next + "\nstep B2: List who was told\n```\n\n"
+	}
+	valid := "```trace\nlane business\nstep A1: Something else\n```\n"
+	for _, c := range []struct{ name, body, want string }{
+		{"read", trace("B2"), "P010 I004"},
+		{"broken", trace("B9"), ""},
+		{"broken beside a valid one", trace("B9") + valid, ""},
+	} {
+		d, _ := bp.Parse([]byte("# Plan\n\n" + goals("goal G1: x\ngoal G2: y\n") + items + c.body))
+		r := Document(d, Options{})
+		if got := ruleList(r.Problems, "PI"); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+		if gap := slices.Contains(Matrix(d, r.Context, nil)[0].Gaps, "unguarded"); gap != (c.want != "") {
+			t.Errorf("%s: unguarded %v", c.name, gap)
+		}
+		if got := states(GoalTree(d, nil)); (got == "goal G1 goal G2") != (c.want == "") {
+			t.Errorf("%s: tree %s", c.name, got)
+		}
+	}
+
+	for _, c := range []struct{ name, next, want string }{{"read", "B2", "P010"}, {"broken", "B9", "P002"}} {
+		p := plans(t, func(dir string) {
+			planDoc(t, dir, "epic.md", epicID, "", "", "Holds", goals(epicGoals))
+			planDoc(t, dir, "story.md", storyID, epicID, "", "Return creates a hold", "Text.\n")
+			planDoc(t, dir, "leaf.md", leafID, storyID, "", "Hold record", strings.Replace(trace(c.next), "realizes G1", "realizes parent#G1", 1))
+		})
+		got, r := p.check(t, "epic.md", "P")
+		if got != c.want {
+			t.Errorf("%s below: %q, want %q", c.name, got, c.want)
+		}
+		if c.next == "B9" && !slices.ContainsFunc(r.Problems, func(p bp.Problem) bool {
+			return strings.Contains(p.Message, `a trace of "Hold record", below this document, has an error`)
+		}) {
+			t.Errorf("%+v", r.Problems)
+		}
+		if u := contextIn(t, p.dir, "story.md", false).Gaps.Unclaimed; u.LookedFor != (c.next == "B2") {
+			t.Errorf("%s: unclaimed of the parent %+v", c.name, u)
+		}
+	}
+}
