@@ -31,7 +31,11 @@ func pathWords(c DomainContext) map[string]defined {
 	}
 	if c.Complete() {
 		for _, p := range c.Paths {
-			for _, n := range p.Nodes {
+			for i := range p.Nodes {
+				n, superseded := c.readAt(p, i)
+				if superseded {
+					continue // its words come with the path that has the newer
+				}
 				for _, t := range n.Glossary() {
 					put(n.DomainName()+"#"+t.Term, t)
 				}

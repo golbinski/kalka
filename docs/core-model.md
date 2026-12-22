@@ -65,11 +65,12 @@ fun domainPath[d: DomainVersion] = d.*pin
 fun planAbove[p: Plan]           = p.^epic
 fun rootPlan[p: Plan]            = p.*epic & TopPlan
 fun domainPath[p: Plan]          = rootPlan[p].pins.*pin
-fun knowledge[p: Plan]           = domainPath[p] + planAbove[p] + p
+fun newest[s: set DomainVersion] = { d: s | no e: s | e.node = d.node and e.n > d.n }
+fun knowledge[p: Plan]           = newest[domainPath[p]] + planAbove[p] + p
 fun knowledge[d: DomainVersion]  = domainPath[d]
 ```
 
-*In words:* a domain version's path is itself and everything it pins, up to the root. A plan's domain path is that of the plan node at the top of its tree. What a document may use, its knowledge path, is its domain path, the plan nodes above it, and itself.
+*In words:* a domain version's path is itself and everything it pins, up to the root. A plan's domain path is that of the plan node at the top of its tree. What a document may use, its knowledge path, is its domain path, with a node reached at several versions at the newest only, the plan nodes above it, and itself.
 
 **Facts.**
 
@@ -576,8 +577,6 @@ What it cannot say, on purpose:
 Places where the model, the documents and the program disagree, each with a small example. Nothing here has been changed: which side is right is a decision for the owner of the rules. All were seen by running kalka unless marked *by reading*.
 
 ### The program does something the documents do not say
-
-**X3. Terms are read at the first path's version, not the newer.** When two pinned domains reach one node at two versions, D004 says "it is read at v2", and language.md section 9 says the newer. Invariants are. The glossary keeps the definition of the path named first, here v1.
 
 **X4. Two teams' terms of one name collapse into one.** A plan pins `tl/library@v1` and `pf/library@v1`, which define `hold` differently. The glossary compares only the domain's name, so it keeps the first `hold`. No D009 (Word needs qualifying) is reported and the text is linked to one of the two meanings.
 

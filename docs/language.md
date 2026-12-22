@@ -239,7 +239,7 @@ A document reads its words and invariants from its *knowledge path*: every domai
 - **Plan nodes.** An epic's own terms and invariants are on its stories' path. A story redefining one is D006; repeating it unchanged is D007.
 - **The plan's own words.** Terms and invariants in blocks without `for` are the plan's: an implicit subdomain below its path that holds only for its work. They add; they never replace a word of the path (D006).
 - **Names.** A bare domain name resolves through the paths. Where nodes of two teams on them share a name, the reference needs its team, `platform/library#L1` (D010). A node off the paths is I003.
-- **Several nodes.** Where two pinned nodes define a word differently, a use of it is qualified, `library.fines#hold` (D009). A node two paths pin at different versions is read at the newer (D004).
+- **Several nodes.** Where two pinned nodes define a word differently, a use of it is qualified, `library.fines#hold` (D009). A node two paths pin at different versions is read at the newer (D004), its words and its invariants alike: a word the newer version dropped is no word of the path.
 
 ## 10. Rules
 

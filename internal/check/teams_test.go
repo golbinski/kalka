@@ -6,6 +6,7 @@ package check
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -167,5 +168,46 @@ func TestAcrossTeamsDeterministic(t *testing.T) {
 	b := teamPlan(t, NewFolder(dir), "kalka_parent: app-a/library.desk@v1\n", "")
 	if ruleList(a.Problems, "DIRG") != ruleList(b.Problems, "DIRG") || a.Context.Paths[0].String() != b.Context.Paths[0].String() {
 		t.Error("results differ")
+	}
+}
+
+// The words of a shared node are the newer version's, whichever domain
+// kalka_parent names first: a changed definition, an alias that became a
+// term and a word that was dropped.
+func TestSharedNodeWordsAtTheNewerVersion(t *testing.T) {
+	dir := t.TempDir()
+	teamNode(t, dir, "lib", "library", "", 1, gloss("term hold: A member's place in the queue for a title\n  alias booking\nterm card: The paper card of a member\n"))
+	teamNode(t, dir, "lib", "library", "", 2, gloss("term hold: A copy kept at the desk for a member\nterm booking: A member's place in the queue for a title\nterm slip: A note in a kept copy\n"))
+	teamNode(t, dir, "lib", "library.desk", "lib/library@v1", 1, gloss("term slip: The paper a loan is printed on\n"))
+	teamNode(t, dir, "lib", "library.fines", "lib/library@v2", 1, gloss("term fine: What a late member owes\n"))
+	f := NewFolder(dir)
+	for _, pins := range []string{"[lib/library.desk@v1, lib/library.fines@v1]", "[lib/library.fines@v1, lib/library.desk@v1]"} {
+		// card is free to define again; hold is repeated as v2 has it.
+		r := teamPlan(t, f, "kalka_parent: "+pins+"\n", "A booking becomes a hold.\n\n"+
+			gloss("term card: The plastic card of a member\nterm hold: A copy kept at the desk for a member\n"))
+		if got := ruleList(r.Problems, "DG"); got != "D004 D007" {
+			t.Errorf("%s: rules %q", pins, got)
+		}
+		var got []string
+		for _, x := range r.Glossary.Terms {
+			got = append(got, x.Domain+"#"+x.Term+": "+x.Definition)
+		}
+		slices.Sort(got)
+		want := []string{
+			"#card: The plastic card of a member",
+			"library#booking: A member's place in the queue for a title",
+			"library#hold: A copy kept at the desk for a member",
+			"library#slip: A note in a kept copy",
+			"library.desk#slip: The paper a loan is printed on",
+			"library.fines#fine: What a late member owes",
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s:\n%s", pins, strings.Join(got, "\n"))
+		}
+		// The subdomain's word and the newer parent's differ: D009.
+		r = teamPlan(t, f, "kalka_parent: "+pins+"\n", "Print the slip.\n")
+		if got := ruleList(r.Problems, "D"); got != "D004 D009" {
+			t.Errorf("%s: slip gives %q", pins, got)
+		}
 	}
 }

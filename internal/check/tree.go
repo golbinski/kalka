@@ -266,6 +266,14 @@ func (c DomainContext) Complete() bool {
 	return true
 }
 
+// readAt is the node a path holds at i, at the version it is read at: the
+// newest any path has (D004). superseded reports that the path's own is
+// older, so that its words are the newer version's to give.
+func (c DomainContext) readAt(p DomainPath, i int) (n *bp.Document, superseded bool) {
+	n = c.nodes[key(p.Refs[i].Team, p.Nodes[i].DomainName())]
+	return n, n != p.Nodes[i] && n.DomainVersion() > p.Nodes[i].DomainVersion()
+}
+
 // Node is the pinned node of the first path, the document R002 and I005
 // compare with newer versions.
 func (c DomainContext) node(i int) *bp.Document {
@@ -281,11 +289,19 @@ func (c DomainContext) node(i int) *bp.Document {
 }
 
 // termsOf are a path's terms, root first, each with the node that defines
-// it; a term an ancestor already defines (D006) keeps the ancestor's.
-func termsOf(p DomainPath) []bp.Term {
+// it; a term an ancestor already defines (D006) keeps the ancestor's. The
+// words of a node another path holds at a newer version come with that
+// path; its invariants, at the newer version, still give rules here.
+func (c DomainContext) termsOf(p DomainPath) []bp.Term {
 	var out []bp.Term
 	seen := map[string]bool{}
-	for _, n := range p.Nodes {
+	nodes := make([]*bp.Document, len(p.Nodes))
+	for i := range p.Nodes {
+		n, superseded := c.readAt(p, i)
+		nodes[i] = n
+		if superseded {
+			continue
+		}
 		for _, t := range n.Glossary() {
 			if seen[bp.PhraseKey(t.Term)] {
 				continue
@@ -295,7 +311,7 @@ func termsOf(p DomainPath) []bp.Term {
 			out = append(out, t)
 		}
 	}
-	return termRules(out, p.Nodes)
+	return termRules(out, nodes)
 }
 
 // termRules fills each term's rules: the invariants of the nodes whose

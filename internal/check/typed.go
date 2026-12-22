@@ -44,7 +44,7 @@ func GlossaryOf(doc *bp.Document, c DomainContext) Glossary {
 		g := Glossary{State: GlossaryNone, Own: true, Ref: fmt.Sprintf("%s@v%d", doc.DomainName(), doc.DomainVersion())}
 		var terms []bp.Term
 		if len(c.Paths) == 1 {
-			terms = termsOf(c.Paths[0])
+			terms = c.termsOf(c.Paths[0])
 		} else {
 			terms = termRules(doc.Glossary(), []*bp.Document{doc})
 		}
@@ -70,7 +70,7 @@ func GlossaryOf(doc *bp.Document, c DomainContext) Glossary {
 	seen := map[string]bool{}
 	words := map[string]bool{}
 	for _, p := range c.Paths {
-		for _, t := range termsOf(p) {
+		for _, t := range c.termsOf(p) {
 			k := t.Domain + "#" + bp.PhraseKey(t.Term)
 			if !seen[k] {
 				seen[k] = true
