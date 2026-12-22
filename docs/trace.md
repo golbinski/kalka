@@ -146,7 +146,7 @@ Validation runs in the stages below. A stage runs only if the stages before it f
 
 ### 4.1 Errors
 
-The lexical errors every typed block shares (S001 to S017: tabs, capitals, a colon after a keyword, indentation, an incomplete header line, an empty value, a keyword on the wrong level, a reference with spaces, drift into Gherkin or YAML, comments, the version, a bad id) are defined in language.md, section 5. A block with one of them is not a trace. The errors particular to traces:
+The lexical errors every typed block shares (S001 to S011 and S014 to S017: tabs, capitals, a colon after a keyword, indentation, an incomplete header line, an empty value, a keyword on the wrong level, a reference with spaces, drift into Gherkin or YAML, comments, a keyword written twice, a word that is not allowed, a bad id, an empty block) are defined in language.md, section 8. A block with one of them is not a trace. The errors particular to traces:
 
 | Id | Stage | Condition |
 |---|---|---|

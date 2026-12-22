@@ -582,8 +582,6 @@ Places where the model, the documents and the program disagree, each with a smal
 
 ### The documents disagree with each other or with the program
 
-**X20. Out-of-date passages** (*by reading*). trace.md 4.1 sends the reader to language.md section 5 for the lexical errors, which are in section 8, and counts "the version" (S012) among errors, though it is a warning. language.md section 8 leaves out S018 and allows an indentation of "0 or 2", while four spaces continue a text. specification.md's rationale for trace blocks says "the version is in the fence"; it is in the frontmatter.
-
 ### The rules and the wish that a domain owns its words
 
 **X21. D006 and D007 differ for domains and plans.** A subdomain repeating a term with the same definition gets the error D006 (Subdomain redefines a term); a plan doing so gets the note D007 (Term repeated as is). The rules' texts say so; it may still be worth one answer.

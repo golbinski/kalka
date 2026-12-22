@@ -215,7 +215,7 @@ An invariant always holds; a goal holds eventually, once a step reaches it; a co
 | S001 | error | A tab. Fix: two spaces. |
 | S002 | error | A keyword with capitals. Fix: lower case. |
 | S003 | error | A colon after a keyword. Fix: drop it. |
-| S004 | error | An indentation other than 0 or 2 spaces. |
+| S004 | error | An indentation other than 0 or 2 spaces, or 4 to continue the text above. |
 | S005 | error | A header line without its parts: `step <id>: <text>`, `lane <name>`, `for <node>`. |
 | S006 | error | An attribute line with no item above it. |
 | S007 | error | A keyword with no value. |
@@ -229,6 +229,7 @@ An invariant always holds; a goal holds eventually, once a step reaches it; a co
 | S015 | error | A value that is not one of the allowed words. |
 | S016 | error | An id that does not match the id grammar, or an invariant or term named as a reference, `library#L3`. |
 | S017 | error | A block with no items. |
+| S018 | error | A name used twice in the document (section 6). |
 
 ## 9. Knowledge paths
 
