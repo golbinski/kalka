@@ -2,7 +2,7 @@
 
 This document writes kalka's business language and document graph down as one formal model: sets of things, relations between them, and every rule as a condition over those. It is for people who change kalka's rules, and for tools that check them.
 
-It is **informative**. [language.md](language.md), [trace.md](trace.md), [documents.md](documents.md) and [rules.md](rules.md) define kalka; where this model reads differently, section 8 says so.
+It is **informative**. [language.md](language.md), [trace.md](trace.md), [documents.md](documents.md) and [rules.md](rules.md) define kalka; where this model reads differently, section 9 says so.
 
 You can read it without the formulas. Each one is followed by a sentence, marked *In words*, that says the same.
 
@@ -411,7 +411,7 @@ The model names a few things the documents leave implicit:
 | `T021` | warning | Redundant realizes | model | Section 5, warnings. |
 | `T022` | warning | ref is not scheme:payload | lexical | The form of a text. |
 | `T023` | warning | Trace without a heading | administrative | Where the block stands under headings, for comment anchors. |
-| `T024` | note | Unlabelled back | model | Section 5, notes. |
+| `T024` | warning | Unlabelled back | model | Section 5, warnings. |
 | `T025` | warning | Condition declared twice | model | Section 6. |
 | `T026` | warning | changes names no term | model | Section 6. |
 | `T027` | note | Condition without text | model | Section 6. |

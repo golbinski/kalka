@@ -402,7 +402,7 @@ The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or e
 | `T021` | warning | **Redundant realizes.** A step realizes a step directly and also through another step it realizes. Steps with `change removed` do not count. |
 | `T022` | warning | **ref is not scheme:payload.** `ref` is not of the form `scheme:payload`. |
 | `T023` | warning | **Trace without a heading.** The block has no heading above it, so its steps cannot be commented on. |
-| `T024` | note | **Unlabelled back.** A `back` edge has no label. |
+| `T024` | warning | **Unlabelled back.** A `back` edge has no label. |
 | `T025` | warning | **Condition declared twice.** A condition of `requires` or `ensures` is given a text a second time in the block; the second text is ignored. |
 | `T026` | warning | **changes names no term.** A `changes` value matches no term, form or alias of the glossary on the document's knowledge path. Not run when a document on that path is not here. |
 | `T027` | note | **Condition without text.** A condition is named in `requires` or `ensures` and no line of the block says what it means. |

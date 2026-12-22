@@ -228,7 +228,7 @@ var all = []Rule{
 		Why: "Plugins resolve references by scheme.", Wrong: "  ref src/loans/return.py", Right: "  ref gh:src/loans/return.py#L18-L52"},
 	{ID: "T023", Severity: Warning, Title: "Trace without a heading", Meaning: "The block has no heading above it, so its steps cannot be commented on.",
 		Why: "Step anchors are §<heading slug>#<id>.", Wrong: "(a trace before the first heading)", Right: "## Trace\n```trace"},
-	{ID: "T024", Severity: Note, Title: "Unlabelled back", Meaning: "A `back` edge has no label.",
+	{ID: "T024", Severity: Warning, Title: "Unlabelled back", Meaning: "A `back` edge has no label.",
 		Why: "An unlabelled retry is one nobody said will stop.", Wrong: "step C2: Send the hold email\n  back C2", Right: "step C2: Send the hold email\n  back C2: mail server busy, up to 3 times"},
 	{ID: "T025", Severity: Warning, Title: "Condition declared twice", Meaning: "A condition of `requires` or `ensures` is given a text a second time in the block; the second text is ignored.",
 		Why: "A condition is one fact; two texts would make it two.", Wrong: "  ensures returned: the loan is closed\n…\n  requires returned: the copy is back", Right: "  ensures returned: the loan is closed\n…\n  requires returned"},

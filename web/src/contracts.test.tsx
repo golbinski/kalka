@@ -37,7 +37,7 @@ const trace: Trace = {
   warnings: [{ code: 'T026', line: 3, message: 'no such term' }],
   notes: [
     { code: 'T027', line: 6, message: 'condition notified has no text' },
-    { code: 'T024', line: 7, message: 'back has no label' },
+    { code: 'T027', line: 7, message: 'condition told has no text' },
   ],
   divergences: [
     { class: 'unestablished', node: 'C2', nodes: ['C1'], names: ['returned'] },

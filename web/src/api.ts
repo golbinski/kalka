@@ -506,7 +506,7 @@ export interface Trace {
   nodes?: TraceNode[]
   errors?: TraceProblem[]
   warnings?: TraceProblem[]
-  /** Facts worth a look that are not mistakes (T024, T027). */
+  /** Facts worth a look that are not mistakes (T027). */
   notes?: TraceProblem[]
   conditions?: Condition[]
   assumes?: Assumption[]

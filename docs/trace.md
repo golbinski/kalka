@@ -181,6 +181,7 @@ The shared lexical warnings (S012 a word after the kind, S013 an unknown keyword
 | T019 | A step has several `next` edges and only some have a label. |
 | T021 | A step realizes M directly and also through another step it realizes. The direct link is redundant. Steps with `change removed` do not count. |
 | T022 | `ref` is not of the form `scheme:payload`. |
+| T024 | A `back` edge has no label: nothing says when the flow stops returning. |
 | T025 | A condition is given a text twice. The second is ignored. |
 | T028 | A step both requires and ensures one condition. Usually a typo; if the step keeps it true, `why` says so. |
 
@@ -195,7 +196,6 @@ Notes:
 
 | Id | Condition |
 |---|---|
-| T024 | A `back` edge has no label. |
 | T027 | A condition has no text anywhere in the block. |
 
 ### 4.3 Messages

@@ -163,15 +163,15 @@ step B2: The queue head is told
 	if !slices.Equal(n.Requires, []string{"returned", "queued"}) || !slices.Equal(n.Ensures, []string{"returned", "told"}) || !slices.Equal(n.Changes, []string{"queue head"}) {
 		t.Fatalf("step %+v", n)
 	}
-	if got := strings.Join(tcodes(tr.Warnings), " "); got != "T025 T011 T014 T028 T014" {
+	if got := strings.Join(tcodes(tr.Warnings), " "); got != "T025 T011 T014 T028 T014 T024" {
 		t.Fatalf("warnings %s: %+v", got, tr.Warnings)
 	}
-	if got := strings.Join(tcodes(tr.Notes), " "); got != "T024 T027" {
+	if got := strings.Join(tcodes(tr.Notes), " "); got != "T027" {
 		t.Fatalf("notes %s", got)
 	}
 	// Notes are diagnostics of severity note: they fail no check.
 	for _, p := range d.Problems() {
-		if (p.Rule == "T024" || p.Rule == "T027") && p.Severity != Note {
+		if p.Rule == "T027" && p.Severity != Note {
 			t.Errorf("%s is %s", p.Rule, p.Severity)
 		}
 	}

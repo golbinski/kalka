@@ -76,7 +76,7 @@ type Trace struct {
 	Nodes    []TraceNode  `json:"nodes,omitempty"`
 	Errors   []TraceError `json:"errors,omitempty"`
 	Warnings []TraceError `json:"warnings,omitempty"`
-	// Notes are facts worth a look that are not mistakes (T024, T027).
+	// Notes are facts worth a look that are not mistakes (T027).
 	Notes []TraceError `json:"notes,omitempty"`
 	// Conditions are the names the steps' requires and ensures use, in the
 	// order the block first names them; Assumes, per lane, those the lane
@@ -522,8 +522,8 @@ func (p *traceParser) ids(it langItem, kw string) []string {
 	return out
 }
 
-// stepWarnings are the warnings that need only one step (T011,
-// T022, T019), and the note on an unlabelled back (T024).
+// stepWarnings are the warnings that need only one step (T011, T019,
+// T022, T024).
 func (p *traceParser) stepWarnings(n *TraceNode, it langItem) {
 	if utf8.RuneCountInString(n.Text) > advisedText {
 		p.warn("T011", n.ID, n.Line, "the text has %d characters; keep it under %d and put the rest in why or the prose", utf8.RuneCountInString(n.Text), advisedText)
@@ -548,7 +548,7 @@ func (p *traceParser) stepWarnings(n *TraceNode, it langItem) {
 			if l, ok := it.lines("back")[e.To]; ok {
 				line = l
 			}
-			p.note("T024", n.ID, line, "back %s has no label; say when the flow stops returning, e.g. back %s: up to 3 times", e.To, e.To)
+			p.warn("T024", n.ID, line, "back %s has no label; say when the flow stops returning, e.g. back %s: up to 3 times", e.To, e.To)
 		}
 	}
 }
