@@ -34,7 +34,7 @@ type Glossary struct {
 // domain, its own blocks.
 func GlossaryOf(doc *bp.Document, c DomainContext) Glossary {
 	if !doc.IsDomain() && len(c.Paths) == 0 {
-		g := Glossary{State: GlossaryNone, Terms: planTerms(doc, c, map[string]bool{})}
+		g := Glossary{State: GlossaryNone, Terms: planTerms(append(slices.Clone(c.Plan), doc), map[string]bool{})}
 		addRules(g.Terms, doc, c)
 		if len(g.Terms) > 0 {
 			g.State, g.Own = GlossaryHeld, true
@@ -84,7 +84,7 @@ func GlossaryOf(doc *bp.Document, c DomainContext) Glossary {
 	// The plan's own words, and those of the plan nodes above it, are a
 	// leaf below the path (spec 6.16): linked together with it, never
 	// replacing a word the path defines.
-	g.Terms = append(g.Terms, planTerms(doc, c, words)...)
+	g.Terms = append(g.Terms, planTerms(append(slices.Clone(c.Plan), doc), words)...)
 	addRules(g.Terms, doc, c)
 	return g.norm()
 }
@@ -208,9 +208,9 @@ func invariantProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Probl
 
 // planTerms are the words of the plan nodes above doc, root first, then
 // its own, each once and none that words already holds.
-func planTerms(doc *bp.Document, c DomainContext, words map[string]bool) []bp.Term {
+func planTerms(docs []*bp.Document, words map[string]bool) []bp.Term {
 	var out []bp.Term
-	for _, d := range append(slices.Clone(c.Plan), doc) {
+	for _, d := range docs {
 		for _, t := range d.Glossary() {
 			if k := bp.PhraseKey(t.Term); !words[k] {
 				words[k] = true

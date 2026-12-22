@@ -740,11 +740,14 @@ func (x *ctx) domainInvariants() {
 }
 
 // pathTerms are the terms the focus is read against: those of its domain
-// paths; for a domain document, its ancestors' only. None for a document
-// naming no domain: its own glossary stays in its file.
+// paths and plans; for a domain document, its ancestors' only. For a plan
+// that rests on no domain, those of the plan nodes above it: its own
+// glossary stays in its file.
 func (x *ctx) pathTerms() []bp.Term {
 	if !x.doc.IsDomain() && len(x.lens.Domains.Paths) == 0 {
-		return nil
+		terms := planTerms(x.lens.Domains.Plan, map[string]bool{})
+		addRules(terms, x.doc, x.lens.Domains)
+		return terms
 	}
 	g := GlossaryOf(x.doc, x.lens.Domains)
 	if g.State != GlossaryHeld {

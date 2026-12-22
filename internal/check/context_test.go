@@ -359,3 +359,30 @@ func TestTermContext(t *testing.T) {
 		t.Error("an unknown term")
 	}
 }
+
+// A story whose epic names no domain still gets the epic's terms; its own
+// stay in its file.
+func TestContextTermsOfPlansWithoutDomain(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, front, body string) {
+		t.Helper()
+		body = strings.ReplaceAll("---\nkalka_kind: blueprint\nkalka_team: lib\n"+front+"---\n"+body, "~~~", "```")
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const id = "8d1c0f2a-4b7e-4c39-9a51-000000000001"
+	write("epic.md", "kalka_id: "+id+"\n", "# Reminders\n\n~~~glossary\nterm reminder: A message sent before a loan ends\nterm quiet hours: The time from 21:00 to 8:00\n~~~\n")
+	write("story.md", "kalka_parent: "+id+"\n", "# Story\n\nSend the reminder by e-mail. A bounce is logged.\n\n~~~glossary\nterm bounce: An e-mail that comes back\n~~~\n")
+	c := contextIn(t, dir, "story.md", false)
+	if got := termRefs(c); !slices.Equal(got, []string{"reminder"}) || !slices.Equal(c.TermsLeftOut, []string{"quiet hours"}) {
+		t.Errorf("terms %v, left out %v", got, c.TermsLeftOut)
+	}
+	if got := termRefs(contextIn(t, dir, "story.md", true)); !slices.Equal(got, []string{"reminder", "quiet hours"}) {
+		t.Errorf("in full: %v", got)
+	}
+	// The epic itself has nothing above it.
+	if c := contextIn(t, dir, "epic.md", false); len(c.Terms)+len(c.TermsLeftOut) > 0 {
+		t.Errorf("the epic: %v %v", c.Terms, c.TermsLeftOut)
+	}
+}
