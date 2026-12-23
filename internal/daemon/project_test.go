@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -210,5 +211,56 @@ func TestDaemonOpensProjects(t *testing.T) {
 	}
 	if _, err := n.d.OpenProject(filepath.Join(a, "holds-on-return.md")); err == nil {
 		t.Fatal("a file is no project folder")
+	}
+}
+
+// A browser sends a host's cookies to every port, so opening one page must
+// not replace the sign-in of another: the main page, a project opened from
+// it, and one served on its own by `kalka view`, whose token differs (the
+// invariant own-cookie of design/blueprints/project-folders).
+func TestPagesKeepTheirSignIn(t *testing.T) {
+	n := newWorld(t).node("ida@library.example")
+	opened, err := n.d.OpenProject(projectFolder(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := NewProject(ProjectOptions{Dir: projectFolder(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { p.ServeProject(ctx, ln); close(done) }()
+	defer func() { cancel(); <-done }()
+
+	jar, _ := cookiejar.New(nil) // like a browser's: one set for all ports
+	browser := &http.Client{Jar: jar}
+	pages := []struct{ name, url string }{
+		{"the main page", n.d.URL()},
+		{"a project opened from it", opened},
+		{"a project on its own", "http://" + ln.Addr().String() + "/?token=" + p.Token()},
+	}
+	for i := range 2 * len(pages) { // each opened again after all the others
+		pg := pages[i%len(pages)]
+		resp, err := browser.Get(pg.url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		for _, other := range pages[:min(i+1, len(pages))] {
+			base, _, _ := strings.Cut(other.url, "?")
+			resp, err := browser.Get(base + "api/status")
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("opening %s signed out %s: %d", pg.name, other.name, resp.StatusCode)
+			}
+		}
 	}
 }
