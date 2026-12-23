@@ -299,13 +299,7 @@ func (d *Node) foundingViews(doc *bp.Document) []FoundingView {
 				v.SourceRel, v.SourceTitle = d.rel(f.Path), f.Doc.Title()
 			}
 		}
-		if v.Open {
-			team, _, _ := strings.Cut(s.Proposal.Target, "/")
-			if th, err := d.heldTeamNamed(team); err == nil {
-				m, ok := memberOf(th.st, d.self.Email)
-				v.CanAnswer = ok && m.Owner
-			}
-		}
+		v.CanAnswer = v.Open && d.ownsTeamOf(s.Proposal.Target)
 		out = append(out, v)
 	}
 	return out

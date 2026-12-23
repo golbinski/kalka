@@ -442,7 +442,7 @@ export function App() {
             onResume={() => api.setPaused(false).then(loadStatus, (e: Error) => toast(e.message))}
           />
         )}
-        {route.view === 'domains' && (!personal || project) && scope && <DomainsPage team={scope} reloadKey={teamTick} list={list} />}
+        {route.view === 'domains' && (!personal || project) && scope && <DomainsPage team={scope} project={!!project} reloadKey={teamTick} list={list} />}
       </main>
 
       {publishing && doc && (

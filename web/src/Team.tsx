@@ -629,31 +629,39 @@ function Refusals({ t }: { t: Team }) {
 
 // DomainsPage lists the team domain documents held here (spec 6.12, 11.1):
 // version, owner, open comments, kept versions.
-export function DomainsPage({ team, reloadKey, list }: { team: string; reloadKey: number; list: BlueprintInfo[] }) {
+export function DomainsPage({ team, project, reloadKey, list }: { team: string; project?: boolean; reloadKey: number; list: BlueprintInfo[] }) {
   const [rows, setRows] = useState<DomainRow[] | null>(null)
   const [err, setErr] = useState('')
   useEffect(() => {
     api.domains(team).then(setRows, (e) => setErr((e as Error).message))
   }, [team, reloadKey, list])
+  // Domains of a project folder have no version of their own, unless one was
+  // written into the file (spec 14.1).
+  const versions = !project || !!rows?.some((r) => r.version > 0)
   return (
     <div className="page">
       <h1>Domains</h1>
       <p className="muted">
-        Your team's shared vocabulary: a glossary, its contexts, rules and events, in a blueprint its owner releases in versions.
-        Blueprints say which version they were written against, so a newer one never changes what an older plan meant.
+        {project
+          ? "The project's shared vocabulary: its terms and rules. The blueprints here read each domain as the folder holds it; its history is the repository's."
+          : "Your team's shared vocabulary: a glossary, its contexts, rules and events, in a blueprint its owner releases in versions. Blueprints say which version they were written against, so a newer one never changes what an older plan meant."}
       </p>
       {err && <div className="error-box">{err}</div>}
-      {rows && rows.length === 0 && <DomainEmpty team={team} />}
+      {rows && rows.length === 0 && (project ? <p>No domain documents in this folder.</p> : <DomainEmpty team={team} />)}
       {rows && rows.length > 0 && (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
                 <th>Domain</th>
-                <th>Version</th>
-                <th>Owner</th>
-                <th>Open comments</th>
-                <th>Kept versions</th>
+                {versions && <th>Version</th>}
+                {!project && (
+                  <>
+                    <th>Owner</th>
+                    <th>Open comments</th>
+                    <th>Kept versions</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -670,22 +678,28 @@ export function DomainsPage({ team, reloadKey, list }: { team: string; reloadKey
                       </div>
                     )}
                   </td>
-                  <td>
-                    {r.version > 0 ? `v${r.version}` : 'draft'}
-                    {r.version > 0 && r.unreleased && <span className="badge">unreleased edits</span>}
-                  </td>
-                  <td title={r.owner}>{r.you ? 'you' : r.owner ? shortName(r.owner) : <span className="muted">no owner</span>}</td>
-                  <td>{r.open}</td>
-                  <td className="small">
-                    {r.versions.length === 0
-                      ? '—'
-                      : r.versions.map((v, i) => (
-                          <span key={v}>
-                            {i > 0 && ' · '}
-                            <a href={docHref(r.rel, v)}>v{v}</a>
-                          </span>
-                        ))}
-                  </td>
+                  {versions && (
+                    <td>
+                      {r.version > 0 ? `v${r.version}` : project ? '—' : 'draft'}
+                      {r.version > 0 && r.unreleased && <span className="badge">unreleased edits</span>}
+                    </td>
+                  )}
+                  {!project && (
+                    <>
+                      <td title={r.owner}>{r.you ? 'you' : r.owner ? shortName(r.owner) : <span className="muted">no owner</span>}</td>
+                      <td>{r.open}</td>
+                      <td className="small">
+                        {r.versions.length === 0
+                          ? '—'
+                          : r.versions.map((v, i) => (
+                              <span key={v}>
+                                {i > 0 && ' · '}
+                                <a href={docHref(r.rel, v)}>v{v}</a>
+                              </span>
+                            ))}
+                      </td>
+                    </>
+                  )}
                 </tr>
               ))}
             </tbody>

@@ -29,6 +29,16 @@ describe('render', () => {
     }
   })
 
+  it('keeps the words of a link to a file, and says where it goes', () => {
+    const d = dom('See [the **trace** rules](../../docs/trace%20rules.md#ids) and [x](notes.md).')
+    expect(d.querySelector('a')).toBeNull()
+    const f = d.querySelector('.file-link')!
+    expect(f.innerHTML).toBe('the <strong>trace</strong> rules')
+    expect(f.getAttribute('title')).toBe('a file beside this document: ../../docs/trace rules.md#ids')
+    expect(d.textContent!.trim()).toBe('See the trace rules and x.')
+    expect(dom('[x](//evil.example/a) [y](/\\\\evil.example) [z](a"onclick=b.md)').querySelector('a, [onclick]')).toBeNull()
+  })
+
   it('keeps http and https links and opens them without opener', () => {
     const a = dom('[x](https://example.com/a)').querySelector('a')!
     expect(a.getAttribute('href')).toBe('https://example.com/a')

@@ -64,7 +64,7 @@ export interface WaitingSummary {
 
 // WaitingItem is one waiting item (spec 11.3).
 export interface WaitingItem {
-  kind: 'transfer' | 'handed' | 'disputed' | 'owner-gone'
+  kind: 'transfer' | 'handed' | 'disputed' | 'owner-gone' | 'proposal' | 'founding'
   team: string
   team_name: string
   at: string
@@ -74,6 +74,8 @@ export interface WaitingItem {
   path?: string
   kalka_id?: string
   transfer?: string
+  /** A proposal, or a request to found a subdomain: its entry. */
+  proposal?: string
   by?: string
   /** A dispute: the members whose releases compete. */
   candidates?: string[]
@@ -242,7 +244,7 @@ export interface ApproveResult {
   entry?: string
   state: string
   /** What approving proposed to each domain its for blocks name (spec 6.21). */
-  proposed?: { node: string; domain?: string; proposal?: string; items?: number; re?: string; skipped?: string }[]
+  proposed?: { node: string; domain?: string; proposal?: string; items?: number; re?: string; skipped?: string; up_to_date?: boolean }[]
 }
 
 export interface ExportState {
@@ -313,6 +315,9 @@ export interface Entry {
   exported?: Exported
   /** An approved entry as the daemon read it (spec 6.18); ignored says why it does not count. */
   approved?: { version: number; note?: string; ignored?: string }
+  /** A proposal and its answer, as the daemon read them (spec 6.21). */
+  proposal?: ProposalView['proposal'] & { source_rel?: string; source_title?: string }
+  decision?: NonNullable<ProposalView['decision']>
 }
 
 /** What a diagnostic asks of the reader (spec 6.17): blocking refuses
@@ -549,6 +554,8 @@ export interface Doc {
   problems: Problem[]
   invariants: InvariantRow[]
   glossary: Glossary
+  /** The terms its own glossary blocks define, by line. */
+  block_terms?: Term[]
   duplicate?: boolean
   /** "personal" or the name of the team whose folder holds the file. */
   scope: string
@@ -1166,6 +1173,8 @@ export const api = {
   backlink: (seed: string, parent: string, from?: string) => call<{ entry: string }>('POST', '/api/backlink', { seed, parent, from }),
   promote: (path: string) => call<{ ok: boolean }>('POST', '/api/promote', { path }),
   /** A direct proposal on a domain document (spec 6.21). */
+  /** Asks the domains of an approved blueprint again: what was not proposed yet. */
+  proposeBlueprint: (path: string) => call<{ proposed: NonNullable<ApproveResult['proposed']> }>('POST', '/api/propose', { blueprint: path }).then((r) => r.proposed),
   propose: (path: string, text: string) => call<{ proposal: string; items: number }>('POST', '/api/propose', { domain: path, text }),
   /** A target team owner's answer to a request to found a subdomain. */
   found: (path: string, request: string, decline: boolean, reason = '') =>

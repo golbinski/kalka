@@ -24,6 +24,8 @@ const (
 	WaitHanded    = "handed"     // handed off, reassigned or accepted to you
 	WaitDisputed  = "disputed"   // ownership disputed, for team owners
 	WaitOwnerGone = "owner-gone" // the owner is no longer a member, for team owners
+	WaitProposal  = "proposal"   // an open proposal on a domain you own
+	WaitFounding  = "founding"   // an open request to found a subdomain, for team owners
 )
 
 // WaitingItem is one waiting item. At is the source's timestamp (another
@@ -40,6 +42,7 @@ type WaitingItem struct {
 	Path     string `json:"path,omitempty"`
 	KalkaID  string `json:"kalka_id,omitempty"`
 	Transfer string `json:"transfer,omitempty"` // the transfer id
+	Proposal string `json:"proposal,omitempty"` // the proposal's entry id
 	// By is who caused it: the actor of a transfer, who handed off or
 	// reassigned, the removed owner.
 	By string `json:"by,omitempty"`
@@ -171,6 +174,7 @@ func (d *Node) docWaiting(h *held, teamOwner bool, id string, td teamDoc) []Wait
 	if it, ok := d.handed(h, id, ch, base); ok {
 		out = append(out, it)
 	}
+	out = append(out, d.proposed(td.doc, ch, base)...)
 	if !teamOwner {
 		return out
 	}
@@ -216,6 +220,59 @@ func (d *Node) docWaiting(h *held, teamOwner bool, id string, td teamDoc) []Wait
 		}
 	}
 	return out
+}
+
+// proposed are the open proposals the local user decides, as the owner of
+// the domain, and the open requests to found a subdomain they answer, as
+// an owner of the team it would live in (spec 6.21).
+func (d *Node) proposed(doc *bp.Document, ch merge.ReleaseChain, base WaitingItem) []WaitingItem {
+	if !slices.ContainsFunc(entriesOf(doc), func(e *bp.Entry) bool { return e.Kind == bp.KindProposal }) {
+		return nil
+	}
+	var out []WaitingItem
+	add := func(kind string, s bp.ProposalState, message string) {
+		it := base
+		it.Kind, it.At, it.By, it.Proposal, it.Message = kind, s.At, s.Author, s.ID, message
+		out = append(out, it)
+	}
+	items := func(s bp.ProposalState) string {
+		if n := len(s.Proposal.Items); n != 1 {
+			return fmt.Sprintf("%d items", n)
+		}
+		return "1 item"
+	}
+	if doc.IsDomain() && d.decides(ch) {
+		for _, s := range doc.FileProposals() {
+			if s.Open() && s.Proposal.Found == "" {
+				add(WaitProposal, s, s.Author+" proposes "+items(s)+" for “"+base.Title+"”: adopt or decline each")
+			}
+		}
+	}
+	for _, s := range d.foundings(doc) {
+		if s.Open() && d.ownsTeamOf(s.Proposal.Target) {
+			add(WaitFounding, s, s.Author+" asks to found the subdomain "+s.Proposal.Target+" with "+items(s)+": found it or decline")
+		}
+	}
+	return out
+}
+
+// decides reports whether the local user decides the proposals on the
+// domain whose chain is ch: its owner, once a release says so.
+func (d *Node) decides(ch merge.ReleaseChain) bool {
+	head, ok := ch.Head()
+	return ok && bp.SameEmail(ch.NextSigner(), d.self.Email) && bp.SameEmail(head.Release.Owner, d.self.Email)
+}
+
+// ownsTeamOf reports whether the local user is an owner of the team a node
+// <team>/<domain> lives in.
+func (d *Node) ownsTeamOf(node string) bool {
+	team, _, _ := strings.Cut(node, "/")
+	h, err := d.heldTeamNamed(team)
+	if err != nil {
+		return false
+	}
+	m, ok := memberOf(h.st, d.self.Email)
+	return ok && m.Owner
 }
 
 // handed: the document became the local user's by someone else's act,

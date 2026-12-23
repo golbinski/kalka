@@ -36,6 +36,9 @@ type ProposeLine struct {
 	// Skipped says why nothing was proposed: not in the team, not held,
 	// nothing new since the last proposal.
 	Skipped string `json:"skipped,omitempty"`
+	// UpToDate is set when nothing is new since the last proposal: nothing
+	// was missed.
+	UpToDate bool `json:"up_to_date,omitempty"`
 	// Founding is set when the proposal is a request to found the node.
 	Founding bool `json:"founding,omitempty"`
 }
@@ -193,6 +196,11 @@ func (d *Node) proposeFrom(path string, owner bool, only string, put putProposal
 			lines = append(lines, line)
 			continue
 		}
+		if m := notHere(ctx, fn.Ref); node == nil && m != "" {
+			line.Skipped = m + " is not held here; propose again once it has arrived"
+			lines = append(lines, line)
+			continue
+		}
 		if node == nil {
 			// A new node: a request to found it (6.21).
 			fd, err := d.foundingOf(fn.Ref, ctx, h, f)
@@ -233,12 +241,28 @@ func (d *Node) proposeFrom(path string, owner bool, only string, put putProposal
 	return lines, nil
 }
 
+// notHere is the pin the node ref names, or lies below, when its document
+// is not held here; "" when there is none. Such a node is not a new one.
+func notHere(ctx check.DomainContext, ref string) string {
+	team, name, ok := bp.ParseNode(ref)
+	if !ok {
+		return ""
+	}
+	for _, p := range ctx.Paths {
+		m := p.Missing
+		if m != nil && (team == "" || team == m.Team) && (name == m.Domain || strings.HasPrefix(name, m.Domain+".")) {
+			return m.String()
+		}
+	}
+	return ""
+}
+
 type putProposal func(t *domainTarget, p bp.Proposal, line ProposeLine, from string) ProposeLine
 
 // writeProposal appends the proposal p to the log of t, and says so in line.
 func (d *Node) writeProposal(t *domainTarget, p bp.Proposal, line ProposeLine, from string) ProposeLine {
 	if len(p.Items) == 0 {
-		line.Skipped = "nothing new since the last proposal"
+		line.Skipped, line.UpToDate = "nothing new since the last proposal", true
 		return line
 	}
 	e, err := d.addDomainEntry(t, nil, func(doc *bp.Document) (*bp.Entry, error) {

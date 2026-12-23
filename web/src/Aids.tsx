@@ -305,9 +305,7 @@ export function InvariantBlock({
 
 /** GlossaryBlock draws a glossary block of the document's own as a list of definitions. */
 export function GlossaryBlock({ doc, line, end, source }: { doc: Doc; line: number; end: number; source: string }) {
-  // A domain node's glossary is its whole path; only its own terms are in its blocks.
-  const own = (t: Term) => !t.domain || t.domain === doc.domain?.name
-  const terms = doc.glossary.own ? doc.glossary.terms.filter((t) => own(t) && t.line > line && t.line < end) : []
+  const terms = (doc.block_terms ?? []).filter((t) => t.line > line && t.line < end)
   if (terms.length === 0) return <CodeWithNote source={source} />
   return (
     <dl className="gloss-block">
@@ -316,7 +314,12 @@ export function GlossaryBlock({ doc, line, end, source }: { doc: Doc; line: numb
           <dt>
             <b>{t.term}</b>
             {(t.forms ?? []).length > 0 && <span className="muted small"> · {t.forms!.join(', ')}</span>}
-            {t.for && <span className="tbadge outline">for {t.for}</span>}
+            {t.for && (
+              <>
+                {' '}
+                <span className="tbadge outline">for {t.for}</span>
+              </>
+            )}
           </dt>
           <dd>
             {t.definition}

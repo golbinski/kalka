@@ -3,7 +3,10 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { api, type Doc, type ProposalView } from './api'
+import { api, type Doc, type Entry, type ProposalView } from './api'
+import { GlossaryBlock } from './Aids'
+import { EntryCard } from './Review'
+import { DomainsPage } from './Team'
 import { AdoptFromDialog, Foundings, proposalState, Proposals } from './Proposals'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -130,4 +133,40 @@ it('says when there is nothing to adopt from', async () => {
   vi.spyOn(api, 'adoptSources').mockResolvedValue([])
   await act(async () => root.render(<AdoptFromDialog doc={doc(true)} onClose={() => {}} onDone={() => {}} />))
   expect(document.body.textContent).toContain('No approved blueprint held here')
+})
+
+it('says a proposal and its answer in words, not as they are stored', async () => {
+  const e = (x: Partial<Entry>): Entry => ({ id: 'e', kind: 'comment', author: 'ewa@parcels.example', timestamp: '2026-12-01T10:00:00Z', anchor: '', rev: '', body: 'raw · hash:d4ccc40f', valid: true, ...x })
+  const show = async (x: Partial<Entry>) => {
+    await act(async () => root.render(<EntryCard e={e(x)} replies={new Map()} byId={new Map()} />))
+    expect(host.textContent).not.toContain('hash')
+    return host.textContent
+  }
+  const p = { ...open.proposal, source_title: 'Online renewals', source_rel: 'parcels/renewals.md' }
+  expect(await show({ kind: 'proposal', proposal: p })).toContain('Proposed 2 items from Online renewals v2: N1, loans#L3')
+  expect(await show({ kind: 'proposal', proposal: { ...p, target: 'parcels/loans.night', found: 'parcels/loans@v2' } })).toContain('Asked to found parcels/loans.night with 2 items')
+  expect(await show({ kind: 'decision', decision: decided.decision })).toContain('adopted N1 as L4 · declined loans#L3: the desk still uses it')
+  const no = (name: string, reason?: string) => ({ name, adopted: false, reason })
+  expect(await show({ kind: 'decision', decision: { re: 'x', founded: '-', items: [no('N1', 'too early'), no('N2', 'too early')] } })).toContain('Decided: declined N1, N2: too early')
+  expect(await show({ kind: 'decision', decision: { re: 'x', on: 1, items: [no('N1', 'too early'), no('N2')] } })).toContain('declined N1 (too early), N2 ·')
+})
+
+it('draws a glossary block for a domain; an unreadable one stays code', async () => {
+  const d = { glossary: { state: 'held', terms: [] }, block_terms: [{ term: 'night locker', definition: 'Opens late', for: 'loans.night', line: 12 }] } as unknown as Doc
+  await act(async () => root.render(<GlossaryBlock doc={d} line={10} end={13} source="for loans.night" />))
+  expect(host.textContent).toContain('night locker for loans.night')
+  expect(host.textContent).not.toContain('cannot read')
+  await act(async () => root.render(<GlossaryBlock doc={d} line={20} end={23} source="term" />))
+  expect(host.textContent).toContain('cannot read this block')
+})
+
+it('lists the domains of a project folder without owners and versions', async () => {
+  const row = { rel: 'domains/loans-domain.md', path: '/p/loans-domain.md', title: 'Loans', team: '', domain: 'loans', version: 0, versions: [], open: 0 }
+  vi.spyOn(api, 'domains').mockResolvedValue([row] as never)
+  const heads = () => [...host.querySelectorAll('th')].map((t) => t.textContent)
+  await act(async () => root.render(<DomainsPage team="project" project reloadKey={0} list={[]} />))
+  expect(heads()).toEqual(['Domain'])
+  expect(host.textContent).not.toMatch(/draft|no owner|its owner releases/)
+  await act(async () => root.render(<DomainsPage team="parcels" reloadKey={0} list={[]} />))
+  expect(heads()).toEqual(['Domain', 'Version', 'Owner', 'Open comments', 'Kept versions'])
 })

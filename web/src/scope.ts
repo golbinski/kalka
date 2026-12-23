@@ -158,6 +158,8 @@ const KIND_LABEL: Record<WaitingItem['kind'], string> = {
   handed: 'Yours now',
   disputed: 'Two owners',
   'owner-gone': 'No owner',
+  proposal: 'Proposal',
+  founding: 'New subdomain',
 }
 
 // cap capitalizes a sentence, but not one that starts with an address.
@@ -170,9 +172,9 @@ export function waitingRows(items: WaitingItem[]): WaitingRow[] {
   return items.map((it) => {
     const doc = it.kind !== 'transfer' && it.target.startsWith('#/doc/')
     const buttons: WaitingButton[] =
-      it.kind === 'transfer' ? ['accept', 'decline'] : it.kind === 'handed' ? ['open'] : ['choose', 'open']
+      it.kind === 'transfer' ? ['accept', 'decline'] : it.kind === 'disputed' || it.kind === 'owner-gone' ? ['choose', 'open'] : ['open']
     return {
-      key: it.kind + ':' + (it.transfer ?? it.kalka_id ?? it.path ?? it.title),
+      key: it.kind + ':' + (it.transfer ?? it.proposal ?? it.kalka_id ?? it.path ?? it.title),
       group: it.kind === 'handed' ? 'yours' : 'decide',
       kind: KIND_LABEL[it.kind] ?? it.kind,
       text: cap(it.message || it.title),

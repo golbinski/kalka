@@ -89,6 +89,15 @@ func GlossaryOf(doc *bp.Document, c DomainContext) Glossary {
 	return g.norm()
 }
 
+// BlockTerms are the terms of the document's own glossary blocks as they
+// are written, a change of a domain's word included, with the invariants
+// that mention them: what the page draws in the blocks' place.
+func BlockTerms(doc *bp.Document, c DomainContext) []bp.Term {
+	terms := slices.Clone(doc.Glossary())
+	addRules(terms, doc, c)
+	return terms
+}
+
 func (g Glossary) norm() Glossary {
 	if g.Terms == nil {
 		g.Terms = []bp.Term{}

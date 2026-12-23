@@ -1,5 +1,6 @@
 // Markdown rendering for untrusted blueprints (spec 11.2): raw HTML is off,
-// so markdown-it escapes it; links are limited to http and https, and
+// so markdown-it escapes it; links are limited to http and https, links to
+// a file beside the document keep their words and say where they go, and
 // plugin references (gh:...) become spans, never links; images become links, since the CSP would block
 // remote images anyway and they could be used for tracking.
 import MarkdownIt from 'markdown-it'
@@ -35,7 +36,14 @@ export function pluginRef(url: string): string | null {
   return m && !notDispatched.has(m[1]) && !space.test(url) ? m[1] : null
 }
 
-md.validateLink = (url) => allowedLink(url) || pluginRef(url) !== null
+// fileRef says whether a link names a file by a path, such as
+// ../docs/trace.md: no scheme, no host. The page cannot open it.
+const fileRe = /^(?![/\\]{2})[^:?#\s][^:\s]*$/
+export function fileRef(url: string): boolean {
+  return fileRe.test(url)
+}
+
+md.validateLink = (url) => allowedLink(url) || pluginRef(url) !== null || fileRef(url)
 // Keep a reference exactly as written, so it matches the daemon's key.
 const defaultNormalize = md.normalizeLink.bind(md)
 md.normalizeLink = (url) => (pluginRef(url) ? url : defaultNormalize(url))
@@ -46,7 +54,8 @@ const defaultLinkOpen =
 md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   const t = tokens[idx]
   const href = String(t.attrGet('href') ?? '')
-  if (pluginRef(href)) {
+  const file = fileRef(href)
+  if (file || pluginRef(href)) {
     // Mark the matching close so it ends the span.
     for (let j = idx + 1, depth = 0; j < tokens.length; j++) {
       if (tokens[j].type === 'link_open') depth++
@@ -57,6 +66,15 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
         }
         depth--
       }
+    }
+    if (file) {
+      let path = href
+      try {
+        path = decodeURI(href)
+      } catch {
+        // shown as written
+      }
+      return `<span class="file-link" title="${md.utils.escapeHtml(`a file beside this document: ${path}`)}">`
     }
     return `<span class="ref" data-ref="${md.utils.escapeHtml(href)}">`
   }

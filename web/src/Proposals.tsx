@@ -109,7 +109,7 @@ function useChoices(items: ProposalItem[]) {
         <input type="radio" checked={!declined[it.name]} onChange={() => setDeclined({ ...declined, [it.name]: false })} /> Adopt
       </label>
       {!declined[it.name] && it.kind === 'invariant' && it.case === 'new' && (
-        <input placeholder="name (as proposed when empty)" aria-label={`Name for ${it.name}`} value={ids[it.name] ?? ''} onChange={(e) => setIds({ ...ids, [it.name]: e.target.value })} />
+        <input placeholder={`Name (empty: ${it.name})`} aria-label={`Name for ${it.name}`} value={ids[it.name] ?? ''} onChange={(e) => setIds({ ...ids, [it.name]: e.target.value })} />
       )}
       <label>
         <input type="radio" checked={!!declined[it.name]} onChange={() => setDeclined({ ...declined, [it.name]: true })} /> Decline
@@ -232,6 +232,7 @@ function DeclineFoundingDialog({ p, busy, err, onClose, onDecline }: { p: Propos
   return (
     <Modal title={`Decline to found ${p.proposal.target}`} busy={busy} onClose={onClose}>
       <form
+        className="seed-form"
         onSubmit={(ev) => {
           ev.preventDefault()
           onDecline(reason.trim())

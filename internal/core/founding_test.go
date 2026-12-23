@@ -59,9 +59,19 @@ func TestFounding(t *testing.T) {
 	if err != nil || len(v.Foundings) != 1 || !v.Foundings[0].CanAnswer || !v.Foundings[0].Open {
 		t.Fatalf("foundings %+v %v", v.Foundings, err)
 	}
+	// It waits for ewa, an owner of the team, and for nobody else.
+	if w := waitingOf(t, x.ewa); waitKinds(w) != WaitFounding || w[0].Proposal != req || w[0].By != x.marek.email || w[0].Target != DocRoute(x.ewa.d.rel(ep)) {
+		t.Fatalf("waiting for ewa: %+v", w)
+	}
+	if w := waitingOf(t, x.marek); len(w) != 0 {
+		t.Fatalf("waiting for marek: %+v", w)
+	}
 	res, err := x.ewa.d.Found(FoundRequest{Path: ep, Request: req})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if w := waitingOf(t, x.ewa); len(w) != 0 {
+		t.Fatalf("answered, and still waiting: %+v", w)
 	}
 	raw, _ := os.ReadFile(res.Path)
 	for _, want := range []string{"kalka_id: " + res.ID, "kalka_parent: parcel-ops/lockers@v1", "kalka_domain: lockers.night", "invariant NP1: A night locker", "term night locker:"} {
@@ -132,5 +142,31 @@ func TestFounding(t *testing.T) {
 	}
 	if a := x.ewa.d.approvalAt(farPath, must2(x.ewa.d.Store.Load(farPath)).Doc); a.State != bp.ApprovalDraft {
 		t.Fatalf("approved anyway: %+v", a)
+	}
+}
+
+// A pinned domain whose document is not here yet is not taken for a new
+// node: approving says what is missing, and asking again works once it
+// has arrived.
+func TestProposeBeforeTheDomainArrives(t *testing.T) {
+	x := twoTeams(t)
+	x.marek.write("night.md", nightPlan("parcel-ops/lockers@v1", "lockers.night"))
+	path := publishIn(t, x.marek, "night.md", "parcel-ops", "Night pickup")
+	r, err := x.marek.d.Approve(path, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Proposed) != 1 || r.Proposed[0].Proposal != "" || r.Proposed[0].UpToDate || !strings.Contains(r.Proposed[0].Skipped, "parcel-ops/lockers@v1 is not held here") {
+		t.Fatalf("proposed %+v", r.Proposed)
+	}
+	x.ewa.write("lockers-domain.md", lockersDomainDoc)
+	publishIn(t, x.ewa, "lockers-domain.md", "parcel-ops", "locker bank")
+	roundIn(t, x.ewa, x.marek, x.ops)
+	lines, err := x.marek.d.ProposeFrom(path)
+	if err != nil || len(lines) != 1 || !lines[0].Founding {
+		t.Fatalf("again: %+v %v", lines, err)
+	}
+	if lines, _ = x.marek.d.ProposeFrom(path); !lines[0].UpToDate {
+		t.Fatalf("a third time: %+v", lines)
 	}
 }

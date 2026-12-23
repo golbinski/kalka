@@ -67,6 +67,13 @@ func TestAdoption(t *testing.T) {
 	}
 
 	courier.replicate(depot)
+	// The open proposal waits for the domain's owner, the superseded one no more.
+	if w := waitingOf(t, depot); waitKinds(w) != WaitProposal || w[0].Proposal != second || w[0].By != courier.email {
+		t.Fatalf("waiting for the depot: %+v", w)
+	}
+	if w := waitingOf(t, courier); len(w) != 0 {
+		t.Fatalf("waiting for the courier: %+v", w)
+	}
 	if _, err := depot.d.Adopt(AdoptRequest{Path: dpath, Proposal: first, All: true}); KindOf(err) != KindAlreadyDecided {
 		t.Fatalf("decided a superseded proposal: %v", err)
 	}
@@ -76,6 +83,9 @@ func TestAdoption(t *testing.T) {
 	}
 	if res.Outcome != "partial" || res.Adopted["N1"] != "N1" || res.Adopted["L2"] != "L2" || res.Adopted["renewal"] != "renewal" {
 		t.Fatalf("adopt %+v", res)
+	}
+	if w := waitingOf(t, depot); len(w) != 0 {
+		t.Fatalf("decided, and still waiting: %+v", w)
 	}
 	raw := depot.read(filepath.Join(team, "loans-domain.md"))
 	for _, want := range []string{"invariant N1: Online and desk renewals give the same due date and time", "invariant L2: A loan is renewed at most three times", "invariant L3: A copy", "term renewal: Another loan period"} {
@@ -104,6 +114,26 @@ func TestAdoption(t *testing.T) {
 	v, err := courier.d.Document(context.Background(), courier.d.rel(path))
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Its glossary block is drawn from its own terms, a domain pinned or not.
+	if len(v.BlockTerms) != 1 || v.BlockTerms[0].Term != "renewal" || v.BlockTerms[0].For != "loans" || v.BlockTerms[0].Line == 0 {
+		t.Errorf("block terms %+v", v.BlockTerms)
+	}
+	dv, err := depot.d.Document(context.Background(), depot.d.rel(dpath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := map[string]bool{}
+	for _, e := range dv.Entries {
+		if e.Proposal != nil && e.Proposal.SourceTitle == "Online renewals" && len(e.Proposal.Items) == 4 {
+			said["proposal"] = true
+		}
+		if e.Decision != nil && e.Decision.Re == second && len(e.Decision.Items) == 4 {
+			said["decision"] = true
+		}
+	}
+	if len(said) != 2 {
+		t.Errorf("the log's proposal and decision are not read: %v", said)
 	}
 	lines := map[string]string{}
 	for _, p := range v.Problems {

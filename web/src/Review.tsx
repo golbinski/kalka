@@ -235,6 +235,46 @@ function ApprovalLine({ e }: { e: Entry }) {
   )
 }
 
+// ProposalLine is a proposal in the review log, and DecisionLine its
+// answer (spec 6.21): history too, in words; the items are in the header.
+function ProposalLine({ e }: { e: Entry }) {
+  const p = e.proposal!
+  const title = p.source_title ?? p.source_id?.slice(0, 8)
+  return (
+    <div className="version-line" id={'e-' + e.id}>
+      <b>{p.found ? `Asked to found ${p.target}` : 'Proposed'}</b> {p.found ? 'with ' : ''}
+      {plural(p.items.length, 'item')}
+      {!p.direct && title && (
+        <>
+          {' '}
+          from {p.source_rel ? <a href={docHref(p.source_rel)}>{title}</a> : title} v{p.source_version}
+        </>
+      )}
+      : {p.items.map((i) => i.name).join(', ')} · {localTime(e.timestamp)} · {shortName(e.author)}
+    </div>
+  )
+}
+
+function DecisionLine({ e }: { e: Entry }) {
+  const d = e.decision!
+  const yes = d.items.filter((i) => i.adopted)
+  const no = d.items.filter((i) => !i.adopted)
+  const reasons = new Set(no.map((i) => i.reason ?? ''))
+  const parts = []
+  if (d.founded && d.founded !== '-') parts.push('founded the subdomain')
+  if (yes.length > 0) parts.push('adopted ' + yes.map((i) => (i.as && i.as !== i.name ? `${i.name} as ${i.as}` : i.name)).join(', '))
+  if (no.length > 0) {
+    // One reason for all is said once, as for a founding declined whole.
+    const one = reasons.size === 1 ? [...reasons][0] : ''
+    parts.push('declined ' + no.map((i) => i.name + (i.reason && !one ? ` (${i.reason})` : '')).join(', ') + (one ? `: ${one}` : ''))
+  }
+  return (
+    <div className="version-line" id={'e-' + e.id}>
+      <b>Decided:</b> {parts.join(' · ')} · {localTime(e.timestamp)} · {shortName(e.author)}
+    </div>
+  )
+}
+
 // SeedLine is a seed split off from an entry, under the entry.
 function SeedLine({ e }: { e: Entry }) {
   return (
@@ -276,6 +316,8 @@ export function EntryCard({
   if (e.kind === 'release') return <VersionLine e={e} />
   if (e.kind === 'exported' && e.exported) return <ExportLine e={e} />
   if (e.kind === 'approved' && e.approved) return <ApprovalLine e={e} />
+  if (e.valid && e.proposal) return <ProposalLine e={e} />
+  if (e.valid && e.decision) return <DecisionLine e={e} />
   if (e.kind === 'budded' && e.budded_seed) return <SeedLine e={e} />
   if (e.incorporated_in && !unfolded) {
     return (

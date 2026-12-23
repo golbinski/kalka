@@ -72,6 +72,12 @@ export function approveVersion(doc: Doc, role: '' | 'owner' | 'take-over'): numb
   return t.unreleased || role === 'take-over' ? t.version + 1 : t.version
 }
 
+type Proposed = NonNullable<ApproveResult['proposed']>[number]
+
+/** notAsked are the domains an approval could not propose to, each with
+ * the reason (spec 6.21). */
+const notAsked = (lines: ApproveResult['proposed']): Proposed[] => (lines ?? []).filter((l) => !l.proposal && !l.up_to_date)
+
 /**
  * ApproveDialog is Approve vN (spec 6.18): with unreleased edits, the
  * release dialog (a note, the deviations it takes up, "anyway" over
@@ -92,6 +98,7 @@ export function ApproveDialog({ doc, takeOver, onClose, onDone }: { doc: Doc; ta
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [done, setDone] = useState<ApproveResult | null>(null)
+  const [skipped, setSkipped] = useState<Proposed[]>([])
   const [attach, setAttach] = useState<'' | 'done' | 'failed'>('')
   const heading = (slug: string) => doc.headings.find((h) => h.slug === slug)?.text ?? slug
   const issue = doc.issue
@@ -102,7 +109,9 @@ export function ApproveDialog({ doc, takeOver, onClose, onDone }: { doc: Doc; ta
     setErr('')
     try {
       const r = await api.approve(doc.rel, note, [...picked], takeOver)
-      if (!canAttach || !r.changed) {
+      const missed = notAsked(r.proposed)
+      setSkipped(missed)
+      if (missed.length === 0 && (!canAttach || !r.changed)) {
         onDone()
         return
       }
@@ -112,10 +121,37 @@ export function ApproveDialog({ doc, takeOver, onClose, onDone }: { doc: Doc; ta
     }
     setBusy(false)
   }
+  const askAgain = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      setSkipped(notAsked(await api.proposeBlueprint(done!.path)))
+    } catch (e) {
+      setErr((e as Error).message)
+    }
+    setBusy(false)
+  }
+  const attachable = canAttach && !!done?.changed
   if (done) {
     return (
       <Modal title={`Approved version ${done.version}`} busy={busy} onClose={onDone}>
-        {attach === 'done' ? (
+        {skipped.length > 0 && (
+          <div className="warn-box">
+            The approval stands, but not every domain was asked to take up what the plan changes:
+            <ul>
+              {skipped.map((l) => (
+                <li key={l.node}>
+                  <b>{l.domain ?? l.node}</b>: {l.skipped}
+                </li>
+              ))}
+            </ul>
+            <button type="button" {...act('domain.propose')} disabled={busy} onClick={askAgain}>
+              Ask again
+            </button>{' '}
+            <span className="small">Later, the owner can run kalka propose --blueprint.</span>
+          </div>
+        )}
+        {!attachable ? null : attach === 'done' ? (
           <p>Approved v{done.version} is attached to {issue!.payload}.</p>
         ) : (
           <p>
@@ -123,9 +159,10 @@ export function ApproveDialog({ doc, takeOver, onClose, onDone }: { doc: Doc; ta
             <span className="muted small">The export sends the approved version with your own credentials for the tracker and records it in the review log.</span>
           </p>
         )}
+        {err && attach !== 'failed' && <p className="error-text">{err}</p>}
         {attach === 'failed' && <p className="error-text">The export failed: {err}. The approval stands; you can export later from the document bar.</p>}
         <div className="row end">
-          {attach !== 'done' && (
+          {attachable && attach !== 'done' && (
             <>
               <button type="button" onClick={onDone} disabled={busy}>
                 Not now
@@ -152,7 +189,7 @@ export function ApproveDialog({ doc, takeOver, onClose, onDone }: { doc: Doc; ta
               </button>
             </>
           )}
-          {attach === 'done' && (
+          {(!attachable || attach === 'done') && (
             <button type="button" className="primary" onClick={onDone}>
               Done
             </button>

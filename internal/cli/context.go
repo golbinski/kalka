@@ -108,5 +108,6 @@ func cmdApprove(args []string, stdout, stderr io.Writer) int {
 	default:
 		fmt.Fprintf(stdout, "approved version %d of %s; it replicates to the members of %s\n", r.Version, pos[0], r.Team)
 	}
+	printProposed(stdout, r.Proposed)
 	return exitOK
 }

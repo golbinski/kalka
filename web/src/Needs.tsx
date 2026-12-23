@@ -149,7 +149,7 @@ function NeedsCard({ r, onDone, onError, onWarn }: { r: WaitingRow; onDone: () =
         <div>{r.text}</div>
         <div className="muted small">
           {localTime(r.at)}
-          {r.by && it.kind !== 'handed' && <> · {r.by}</>}
+          {r.by && !['handed', 'proposal', 'founding'].includes(it.kind) && <> · {r.by}</>}
           {it.kind === 'owner-gone' && ' · nobody can release it until it has an owner'}
         </div>
       </div>

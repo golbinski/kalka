@@ -122,6 +122,9 @@ describe('waiting list', () => {
       item({ kind: 'handed', kalka_id: 'k4', message: 'olga@library.example handed you “Vans”' }),
       item({ kind: 'disputed', kalka_id: 'k2', target: '#/doc/parcels/routes.md', path: '/f/parcels/routes.md' }),
       item({ kind: 'owner-gone', kalka_id: 'k3', target: '#/doc/parcels/vans.md', path: '/f/parcels/vans.md' }),
+      item({ kind: 'proposal', kalka_id: 'k5', proposal: 'p1', target: '#/doc/parcels/loans.md', path: '/f/parcels/loans.md' }),
+      item({ kind: 'proposal', kalka_id: 'k5', proposal: 'p2', target: '#/doc/parcels/loans.md', path: '/f/parcels/loans.md' }),
+      item({ kind: 'founding', kalka_id: 'k6', proposal: 'p3', target: '#/doc/parcels/night.md', path: '/f/parcels/night.md' }),
     ])
     expect(rows.map((r) => [r.group, r.kind, r.buttons, r.href])).toEqual([
       ['decide', 'Transfer', ['accept', 'decline'], undefined],
@@ -129,11 +132,14 @@ describe('waiting list', () => {
       ['yours', 'Yours now', [], undefined],
       ['decide', 'Two owners', ['choose', 'open'], '#/doc/parcels/routes.md'],
       ['decide', 'No owner', ['choose', 'open'], '#/doc/parcels/vans.md'],
+      ['decide', 'Proposal', ['open'], '#/doc/parcels/loans.md'],
+      ['decide', 'Proposal', ['open'], '#/doc/parcels/loans.md'],
+      ['decide', 'New subdomain', ['open'], '#/doc/parcels/night.md'],
     ])
     expect(rows[0].text).toBe('Olga wants to move Renewals')
     expect(rows[1].text).toBe('Lockers')
     expect(rows[2].text).toBe('olga@library.example handed you “Vans”')
-    expect(new Set(rows.map((r) => r.key)).size).toBe(5)
+    expect(new Set(rows.map((r) => r.key)).size).toBe(8)
   })
   it('keeps the order it is given, oldest first', () => {
     const rows = waitingRows([item({ kalka_id: 'b', at: '2026-01-01T00:00:00Z' }), item({ kalka_id: 'a', at: '2026-02-01T00:00:00Z' })])

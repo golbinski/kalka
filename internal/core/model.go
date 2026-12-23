@@ -47,6 +47,8 @@ type DocView struct {
 	Invariants []check.Row `json:"invariants"`
 	// Glossary is what the document's terms are linked against (6.16).
 	Glossary check.Glossary `json:"glossary"`
+	// BlockTerms are the terms its own glossary blocks define, by line.
+	BlockTerms []bp.Term `json:"block_terms,omitempty"`
 	// Scope is "personal" or the name of the team whose folder holds the
 	// file; Mismatch says why a file's location and team: disagree, or why
 	// a file in a team's folder is not shared (spec 14).
@@ -151,6 +153,18 @@ type EntryView struct {
 	Exported *bp.Exported `json:"exported,omitempty"`
 	// Approved is an approved entry as the core reads it (spec 6.18).
 	Approved *ApprovedView `json:"approved,omitempty"`
+	// Proposal and Decision are a proposal and its answer as the core
+	// reads them (spec 6.21).
+	Proposal *EntryProposal `json:"proposal,omitempty"`
+	Decision *bp.Decision   `json:"decision,omitempty"`
+}
+
+// EntryProposal is a parsed proposal entry, with the blueprint it comes
+// from when that is held here.
+type EntryProposal struct {
+	bp.Proposal
+	SourceRel   string `json:"source_rel,omitempty"`
+	SourceTitle string `json:"source_title,omitempty"`
 }
 
 // ApprovedView is a parsed approved entry; Ignored says why it does not
@@ -199,6 +213,7 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 	}
 	res := check.Document(doc, check.Options{Domains: storeDomains{d}, Docs: d.docsAt(path)})
 	v.Problems, v.Glossary = res.Problems, res.Glossary
+	v.BlockTerms = check.BlockTerms(doc, res.Context)
 	v.Invariants = check.Matrix(doc, res.Context, d.docsAt(path))
 	if doc.IsDomain() && len(v.Invariants) > 0 {
 		check.ReferencedBy(v.Invariants, doc, d.blueprintsOf(doc))
@@ -317,6 +332,17 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 			if approval.State == "" {
 				ev.Approved.Ignored = "this document has no approval state here"
 			}
+		}
+		if p, ok := e.Proposal(); ok {
+			ev.Proposal = &EntryProposal{Proposal: p}
+			if p.SourceID != "" {
+				if sf, err := d.Store.Find(p.SourceID); err == nil && sf != nil {
+					ev.Proposal.SourceRel, ev.Proposal.SourceTitle = d.rel(sf.Path), sf.Doc.Title()
+				}
+			}
+		}
+		if dec, ok := e.Decision(); ok {
+			ev.Decision = &dec
 		}
 		if id, title, ok := e.Budded(); ok {
 			ev.BuddedSeed, ev.BuddedTitle = id, title

@@ -150,3 +150,29 @@ describe('the approve dialog', () => {
     expect(document.body.textContent).not.toContain('Attach approved')
   })
 })
+
+it('says which domains an approval could not ask, and asks again', async () => {
+  const line = { node: 'lockers.night', skipped: 'parcel-ops/lockers@v1 is not held here' }
+  const res = { path: '/f/parcels/redelivery.md', version: 1, released: false, changed: true, state: 'approved' }
+  const approve = vi.spyOn(api, 'approve').mockResolvedValue({ ...res, proposed: [{ node: 'loans', skipped: 'nothing new', up_to_date: true }] })
+  const done = vi.fn()
+  const click = (text: string) => act(async () => ([...document.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement).click())
+  const submit = () => act(async () => (document.querySelector('form button[type=submit]') as HTMLButtonElement).click())
+  await render(<ApproveDialog key="a" doc={doc()} takeOver={false} onClose={() => {}} onDone={done} />)
+  await submit()
+  expect(done).toHaveBeenCalledTimes(1) // nothing was missed
+
+  approve.mockResolvedValue({ ...res, proposed: [line] })
+  const again = vi.spyOn(api, 'proposeBlueprint').mockResolvedValueOnce([line]).mockResolvedValue([{ node: 'lockers.night', proposal: 'p', items: 2 }])
+  await render(<ApproveDialog key="b" doc={doc()} takeOver={false} onClose={() => {}} onDone={done} />)
+  await submit()
+  expect(done).toHaveBeenCalledTimes(1)
+  expect(document.body.textContent).toContain('lockers.night: parcel-ops/lockers@v1 is not held here')
+  await click('Ask again')
+  expect(document.body.textContent).toContain('is not held here')
+  await click('Ask again')
+  expect(again).toHaveBeenCalledWith('/f/parcels/redelivery.md')
+  expect(document.body.textContent).not.toContain('is not held here')
+  await click('Done')
+  expect(done).toHaveBeenCalledTimes(2)
+})

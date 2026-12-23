@@ -185,6 +185,14 @@ textarea {
   resize: vertical;
   font-family: var(--sans);
 }
+input[type='radio'],
+input[type='checkbox'] {
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  flex: none;
+  vertical-align: -2px;
+}
 input:focus,
 select:focus,
 textarea:focus,
@@ -493,6 +501,11 @@ header.top {
 }
 .md .img-link {
   font-size: 13px;
+}
+/* A link to a file beside the document: kalka does not open it. */
+.md .file-link {
+  border-bottom: 1px dotted var(--text-2);
+  cursor: help;
 }
 .md h1 {
   font-size: 24px;
@@ -3175,10 +3188,12 @@ details.terms {
 .proposals h3 { font-size: 0.95rem; margin: 0 0 0.25rem; }
 .proposals details { border-top: 1px solid var(--border, #ddd); padding: 0.35rem 0; }
 .proposals summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
-.proposals summary button { margin-left: auto; }
+.proposals summary button:first-of-type { margin-left: auto; }
 .proposal-items { list-style: none; padding-left: 1rem; margin: 0.25rem 0; }
 .proposal-items pre, .decide-item pre { white-space: pre-wrap; margin: 0.2rem 0; }
-.decide-item { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.4rem 0; }
+.decide-item { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0.6rem 0; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: 10px; }
+.decide-item label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 36px; }
+.decide-item input:not([type='radio']) { flex: 1 1 240px; max-width: 480px; }
 .decide-item pre { flex-basis: 100%; }
 
 /* A project folder's page (spec 14.1): which folder, read only. */
