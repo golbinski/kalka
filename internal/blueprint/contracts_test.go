@@ -132,9 +132,10 @@ func TestContractDivergences(t *testing.T) {
 		{"through a removed step", ty("business",
 			"B1 business a | requires: queued | next: [B2, B3]", "B2 business b | realizes: G1 | next: [B4]", "B3 business c | realizes: G1 | change: removed | next: [B4]", "B4 business d"),
 			[]string{"partly-reached:B2[B4]=G1"}},
-		// The classes keep to traces that use a contract keyword.
-		{"no contracts", ty("business",
-			"B1 business a | next: [B2, B3]", "B2 business b | realizes: G1", "B3 business c"), nil},
+		// It reads the flow and the goals, so it needs no contract keyword.
+		{"partly reached without contracts", ty("business",
+			"B1 business a | next: [B2, B3]", "B2 business b | realizes: G1", "B3 business c"),
+			[]string{"partly-reached:B2[B3]=G1"}},
 		{"the order", ty("business, code",
 			"B1 business a | ensures: [held, told] | next: [B2, B3]", "B2 business b | realizes: G1", "B3 business c",
 			"C1 code x | realizes: [B1] | ensures: held | next: [C3]", "C2 code y | realizes: [B2] | next: [C3]", "C3 code z | realizes: [B3] | requires: held"),

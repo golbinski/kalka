@@ -300,7 +300,7 @@ for m in live, K strictly between lane(m) and the last lane:
 
 With at most 40 nodes every step is small; no optimisation is needed.
 
-The contract classes, after these, for a trace that uses `requires`, `ensures`, `ends` or `changes`:
+The contract classes, after these:
 
 ```text
 assumed[L] = requires of live nodes of L - ensures of live nodes of L
@@ -325,7 +325,7 @@ for g named in realizes by a live node of the first lane:
 
 ### 5.5 Contract classes
 
-These say whether what a step promises is carried through the flow and down to the code. They are computed only for a trace in which some step uses `requires`, `ensures`, `ends` or `changes`; any other trace has none, so adding the keywords to the language changed no existing trace. They come after the classes of 5.2 and before those of 5.3. Three of them depend only on the block. **unguarded-change** also reads the glossary and the invariants of the knowledge path, at the versions pinned: every reader who holds those documents computes the same list, and one who does not has no such record and a diagnostic saying what is missing (R001, D001, P001 or P002).
+These say whether what a step promises is carried through the flow and down to the code. The first three arise only from `requires`, `ensures`, `ends` and `changes`; **partly-reached** reads the flow and the goals, so any trace can have it. They come after the classes of 5.2 and before those of 5.3. Three of them depend only on the block. **unguarded-change** also reads the glossary and the invariants of the knowledge path, at the versions pinned: every reader who holds those documents computes the same list, and one who does not has no such record and a diagnostic saying what is missing (R001, D001, P001 or P002).
 
 **unestablished.** A live step S requires a condition C that is not in IN[S]: on some route to S nothing establishes C, or a step ends it. One record per (S, C): `node` = S, `names` = [C], `nodes` = the steps from which some route reaches S without passing, before S, a live step that ensures C: the starts, unless the lane assumes C, and the live steps before S that end C, together in block order.
 

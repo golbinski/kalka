@@ -466,9 +466,6 @@ func (m *model) inverted(a, b, l int) (rb, ra int, is bool) {
 
 func (m *model) contracts() []Record {
 	steps := m.t.Steps
-	if !slices.ContainsFunc(steps, func(s Step) bool { return len(s.Requires)+len(s.Ensures)+len(s.Ends)+len(s.Changes) > 0 }) {
-		return nil
-	}
 	start := m.set(func(i int) bool { return !m.set(func(p int) bool { return m.next[p][i] }).some() })
 	end := m.set(func(i int) bool { return !set(m.next[i]).some() })
 	all := m.set(func(int) bool { return true })

@@ -326,7 +326,7 @@ partly-reached    = { g: Goal | let p = { s: live | g in s.reachesGoal } |
 - **unguarded-change:** a step changes a term that an invariant it can name mentions, and does not guard it.
 - **partly-reached:** some route of the first lane, from a start to an end, passes no live step that reaches the goal.
 
-These sets are computed only for a block where some step uses `requires`, `ensures`, `ends` or `changes`.
+The first three are empty for a block where no step uses `requires`, `ensures`, `ends` or `changes`. The last one reads the flow and the goals only, so any block can have it.
 
 ```text
 T025   a condition written with a text twice           T027   { c: Cond | no c.text }
@@ -542,9 +542,9 @@ Checked by: argued; Alloy, each "only" as a check and each "both" by an example 
 *In words:* call a step what you like.
 Checked by: Go (`TestNamesCarryNoMeaning`). The condition on case is needed for T010 and S018. The order of `realizes`, `requires` and `ensures` does show: a record lists those in the order written.
 
-**K10. Conservative extension.** Removing every `x-` line, every unknown keyword and every `requires`, `ensures`, `ends` and `changes` leaves the divergences of 5.2 unchanged.
+**K10. Conservative extension.** Removing every `x-` line, every unknown keyword and every `requires`, `ensures`, `ends` and `changes` leaves the divergences of 5.2, and partly-reached, unchanged.
 *In words:* optional keywords never change what was reported before them.
-Checked by: argued, since no formula of 5.2 reads them. A golden file holds the results of the traces that existed before the contract keywords (`testdata/trace`). In the Alloy files the divergences are in `trace.als`, which cannot name the contract relations. Go, on random traces (`TestConservativeExtension`).
+Checked by: argued, since neither the formulas of 5.2 nor partly-reached read them. A golden file holds the results of the traces that existed before the contract keywords (`testdata/trace`). In the Alloy files the divergences are in `trace.als`, which cannot name the contract relations. Go, on random traces (`TestConservativeExtension`).
 
 ### Correctness of the contracts analysis
 

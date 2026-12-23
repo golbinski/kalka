@@ -282,7 +282,7 @@ func shuffle[E any](c chooser, xs []E) {
 }
 
 // K10: x- lines, unknown keywords and the contract keywords do not touch
-// the classes of docs/trace.md, 5.2.
+// the classes of docs/trace.md, 5.2, nor partly-reached.
 func TestConservativeExtension(t *testing.T) {
 	t.Parallel()
 	for seed := range int64(seeds / 3) {
@@ -299,7 +299,7 @@ func TestConservativeExtension(t *testing.T) {
 		_, want := read(t, document(plain))
 		graph := slices.DeleteFunc(all, func(r Record) bool {
 			switch r.Class {
-			case "unestablished", "dropped", "unguarded-change", "partly-reached":
+			case "unestablished", "dropped", "unguarded-change":
 				return true
 			}
 			return false

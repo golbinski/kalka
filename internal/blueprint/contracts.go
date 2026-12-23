@@ -45,7 +45,7 @@ func (t *Trace) Condition(name string) *Condition {
 }
 
 // UsesContracts reports whether a step has requires, ensures, ends or changes.
-// Without them a trace has none of the contract classes.
+// Without them a trace has none of the contract classes but partly-reached.
 func (t *Trace) UsesContracts() bool {
 	return slices.ContainsFunc(t.Nodes, func(n TraceNode) bool {
 		return len(n.Requires)+len(n.Ensures)+len(n.Ends)+len(n.Changes) > 0
@@ -247,9 +247,6 @@ func predecessors(t *Trace) map[string][]string {
 // unestablished, dropped and partly-reached, in that order, each by the
 // block position of its node, then by lane (docs/trace.md 5.5).
 func contractDivergences(t *Trace) []Divergence {
-	if !t.UsesContracts() {
-		return nil
-	}
 	g := newGraph(t)
 	preds := predecessors(t)
 	in := established(t)

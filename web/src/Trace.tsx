@@ -14,8 +14,9 @@ import { termDef } from './markdown'
 import { plural, traceHref } from './util'
 
 const NEUTRAL = new Set(['unresolved', 'stale'])
-// The classes that come from requires, ensures, ends and changes. One of them,
-// partly-reached, asks and finds no fault, so it leaves its step unmarked.
+// The contract classes. Three come from requires, ensures, ends and changes;
+// partly-reached comes from the flow and the goals. It asks and finds no fault,
+// so it leaves its step unmarked.
 const CONTRACT = new Set(['unestablished', 'dropped', 'unguarded-change', 'partly-reached'])
 const QUESTION = 'partly-reached'
 
@@ -547,7 +548,7 @@ function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: stri
               ? 'With one lane there is nothing to compare between lanes. kalka worked these out from the flow and what the steps say; they are questions for review, not errors. Click one for the step.'
               : 'With one lane there is nothing to compare, so kalka works out no differences. Add a lane below it to compare it with the code.'
             : contract
-              ? 'kalka worked these out from the arrows and what the steps say they need, give and change. They are questions for review, not errors. Click one for the step.'
+              ? 'kalka worked these out from the arrows and what the steps say. They are questions for review, not errors. Click one for the step.'
               : 'kalka worked these out from the arrows; the author did not write them. They are questions for review, not errors. Click one for the step.'}
         </div>
       </div>
