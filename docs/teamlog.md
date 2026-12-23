@@ -30,7 +30,7 @@ One operation per line of `<team>-team.log`, as JSON:
 | `accept-transfer` | `doc`, `owner`, `transfer` (64 hex) |
 | `decline-transfer` | `doc`, `transfer` |
 
-`reassign-document` names `from`, the owner the signer saw. It is kept for the history and for notices; replay does not judge it (rule 9). `after` names the highest release the signer held: that is how a reassignment establishes which releases came before it (spec §20.4). It names no plan hash: replay could not check one without the document, so peers holding different entries would judge it differently. `transfer` is the digest of the offer's `transfer` entry (spec §20.7).
+`reassign-document` names `from`, the owner the signer saw. It is kept for the history and for notices; replay does not judge it (rule 9). `after` names the highest version already decided in the signer's view: the latest release that counts, or the cut-off of an earlier reassignment or move when that is higher (a later reassignment with a lower one would be discarded, rule 8). That is how a reassignment establishes which releases came before it (spec §20.4). It names no plan hash: replay could not check one without the document, so peers holding different entries would judge it differently. `transfer` is the digest of the offer's `transfer` entry (spec §20.7).
 
 - **Unsupported versions.** An operation with `v` other than 2 decodes, is kept and passed on, and is *pending* (with everything that builds on it). It never makes a peer diverge from a newer peer by being discarded.
 

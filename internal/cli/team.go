@@ -191,7 +191,7 @@ func cmdTeam(args []string, stdout, stderr io.Writer) int {
 				if d.Domain != "" {
 					dom = "domain " + d.Domain + ", "
 				}
-				fmt.Fprintf(stdout, "  %s  (%s%s, released up to v%d)\n", d.Title, dom, d.Path, d.After)
+				fmt.Fprintf(stdout, "  %s  (%s%s, continues at v%d)\n", d.Title, dom, d.Path, d.After+1)
 			}
 			return exitOK
 		}

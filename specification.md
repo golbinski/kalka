@@ -748,9 +748,9 @@ The release that changes `kalka_owner:` is the record; the UI renders it as "han
 
 A team owner can make any member the owner of any document of the team, without the current owner's consent: *Change owner…* (or *Choose owner…* when there is none) in the UI, or `kalka reassign <file> <email>`.
 
-- It is a signed `reassign-document` operation in the team log (19.1, 19.5). It names the document, the owner the signer saw (`from`), the new owner, and `after`: the highest valid release of the document the signer holds, with that release's plan hash.
+- It is a signed `reassign-document` operation in the team log (19.1, 19.5). It names the document, the owner the signer saw (`from`), the new owner, and `after`: the highest version already decided in the signer's view. That is the latest version that counts, or the version an earlier reassignment or a move into the team (20.7) names, whichever is higher. So version numbers never go back: when versions 2 and 3 stopped counting below a reassignment after version 3, the next release is still version 4, and 2 and 3 stay unused.
 - Its `owner` is the only valid signer of version `after`+1. Everything else above `after` is void, whoever signed it and whenever (20.4). The team owner's decision wins.
-- The new owner's `kalka` releases version `after`+1 in their name as soon as it holds the operation; until then peers show "reassigned to <owner>, pending".
+- The new owner's `kalka` releases version `after`+1 in their name as soon as it holds the operation and the release of version `after`, whether that release counts or not; until then peers show "reassigned to <owner>, pending".
 - The previous and the new owner each get one notice when their `kalka` replays the operation.
 - **The race.** A former owner who releases version `after`+1 before learning of the reassignment has made a void release. It stays void when the document later comes back to them. A peer that took it first replaces it when the new owner's release arrives. Every peer holding the same operations and entries computes the same chain, in any order of arrival.
 - Removing a member reassigns their documents to the remover (19.5).
@@ -1575,7 +1575,7 @@ Replay reports the discarded operations with their reasons, and the Team view sh
 
 ### 19.5 Reassignment and removal
 
-- `reassign-document {doc, from, owner, after}` is how a team owner names a document's next owner (7.3). `after` is the highest valid release of the document the signer holds. Releases above `after` that the signer had not seen become void; `kalka` therefore runs a replication round before signing a reassignment or a removal, and warns when none succeeded. `from` is the owner the signer saw: it is for the history and the notices, and replay does not judge it.
+- `reassign-document {doc, from, owner, after}` is how a team owner names a document's next owner (7.3). `after` is the highest version already decided in the signer's view (7.3). Releases above `after` that the signer had not seen become void; `kalka` therefore runs a replication round before signing a reassignment or a removal, and warns when none succeeded. `from` is the owner the signer saw: it is for the history and the notices, and replay does not judge it.
 - **Removing a member.** Together with `remove-member`, the remover's `kalka` emits one `reassign-document` per team document it holds whose owner is the removed member, giving each to the remover. They do not depend on the removal: if the remover loses a mutual removal, their term ends and rule 2 discards the reassignments with it; if the removal is discarded for another reason (rule 6), the reassignments stand, since a team owner could have made them anyway.
 - A document whose owner is no longer a member and that no reassignment covers (one the remover did not hold) is a waiting item for the team's owners (11.3).
 - The `kalka_owner:` line follows: when the new owner's `kalka` holds the operation and the release at `after`, it rewrites `kalka_owner:` and releases version `after`+1.

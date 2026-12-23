@@ -418,7 +418,7 @@ func (d *Node) RemovalPreview(ref, email string) ([]Reassigned, error) {
 }
 
 // ownedBy lists the team documents held here that email owns: the next
-// release is theirs. After is the highest valid release held.
+// release is theirs. After is the highest version decided so far.
 func (d *Node) ownedBy(t teamDir, email string) []Reassigned {
 	out := []Reassigned{}
 	h, err := d.heldTeam(t.Team)
@@ -434,12 +434,9 @@ func (d *Node) ownedBy(t teamDir, email string) []Reassigned {
 		if !bp.SameEmail(owner, email) {
 			continue
 		}
-		r := Reassigned{KalkaID: id, Title: td.doc.Title(), Path: td.path}
+		r := Reassigned{KalkaID: id, Title: td.doc.Title(), Path: td.path, After: ch.Settled}
 		if td.doc.IsDomain() {
 			r.Domain = td.doc.DomainName()
-		}
-		if head, ok := ch.Head(); ok {
-			r.After = head.Release.Version
 		}
 		out = append(out, r)
 	}

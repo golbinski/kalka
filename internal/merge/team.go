@@ -66,6 +66,15 @@ type ReleaseChain struct {
 	// the document is "reassigned to Owner, pending". It is not set while
 	// the document is disputed.
 	Pending *Anchor
+	// Settled is the highest version already decided: the head's, or the
+	// highest cut-off of an anchor when that is above it, because releases
+	// below it do not count or are not held. A reassignment names it as its
+	// cut-off, so version numbers never go back (spec 7.3).
+	Settled int64
+	// Awaited says that the release at the pending anchor's cut-off is not
+	// among the entries: it has not arrived. One that is there and does not
+	// count is not awaited.
+	Awaited bool
 }
 
 // Link is one valid release.
@@ -153,11 +162,14 @@ func Releases(entries []*bp.Entry, kalkaID string, team Team) ReleaseChain {
 	}
 	anchors := map[int64]Anchor{}
 	var last *Anchor
+	moved := int64(0) // the version an accepted move continues from
 	for _, a := range team.Anchors(kalkaID) {
 		if a.Transfer != "" {
 			a.After = moveAnchor(entries, a.Transfer)
+			moved = a.After
 		}
 		anchors[a.After] = a
+		c.Settled = max(c.Settled, a.After)
 	}
 	// The chain visits only the versions something names: a release, or
 	// the version after an anchor's cut-off. A version in between holds
@@ -258,6 +270,11 @@ func Releases(entries []*bp.Entry, kalkaID string, team Team) ReleaseChain {
 	}
 	if last != nil && !deleted && !c.Disputed {
 		c.Pending = last
+		// The source team's releases stay behind when a document moves.
+		c.Awaited = last.After > 0 && last.After != moved && len(byVersion[last.After]) == 0
+	}
+	if head, ok := c.Head(); ok {
+		c.Settled = max(c.Settled, head.Release.Version)
 	}
 	return c
 }

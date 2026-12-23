@@ -46,9 +46,9 @@ const MaxLine = 8 << 10
 
 // Args are the arguments of an operation. Which fields an operation
 // carries is fixed by its kind (argKeys); After is meaningful only for
-// reassign-document: the highest release the signer held, 0 when it held
-// none. Transfer is the digest of an
-// offer's transfer entry (spec 20.7).
+// reassign-document: the highest version decided in the signer's view, 0
+// when none was. Transfer is the digest of an offer's transfer entry (spec
+// 20.7).
 type Args struct {
 	Name     string
 	Email    string

@@ -69,7 +69,7 @@ type ReassignResult struct {
 
 // Reassign makes email the owner of a team document from the next version
 // on, without the current owner's consent (spec 7.3): a signed
-// reassign-document naming the highest valid release held here.
+// reassign-document naming the highest version decided so far.
 func (d *Node) Reassign(path, email string) (ReassignResult, error) {
 	warn := ""
 	if h, err := d.heldAt(d.resolve(path)); err == nil {
@@ -132,8 +132,7 @@ func (d *Node) reassign(path, email, note string) (ReassignResult, error) {
 		return ReassignResult{}, &Error{Kind: KindNotMember, Msg: fmt.Sprintf("%s is not a member of %s", email, t.Name)}
 	}
 	ch := merge.Releases(entriesOf(f.Doc), id, h.team())
-	head, released := ch.Head()
-	if !released && !ch.Disputed {
+	if _, released := ch.Head(); !released && !ch.Disputed {
 		d.teams.mu.Unlock()
 		return ReassignResult{}, &Error{Kind: KindNotShared, Msg: fmt.Sprintf("%s has no release yet: its owner publishes it first", d.rel(f.Path))}
 	}
@@ -147,10 +146,7 @@ func (d *Node) reassign(path, email, note string) (ReassignResult, error) {
 		d.teams.mu.Unlock()
 		return ReassignResult{}, fmt.Errorf("%s already owns %s", email, d.rel(f.Path))
 	}
-	var after int64
-	if released {
-		after = head.Release.Version
-	}
+	after := ch.Settled
 	op := d.teamSigner(t).Reassign(st.Heads, id, addr.Canonical(from), email, after, d.now())
 	st, err = d.commit(t, []teamlog.Op{op})
 	d.teams.mu.Unlock()
@@ -174,10 +170,10 @@ func (d *Node) reassign(path, email, note string) (ReassignResult, error) {
 }
 
 // takeReassigned releases a document whose last anchor names the local
-// user, once the releases up to its cut-off are held (spec 7.3). It
-// releases the plan held, whatever it is: the new owner may publish any
-// text. While the latest version's text is not here it waits: that text is
-// what the new owner takes over.
+// user, once the release at its cut-off is held, whether it counts or not
+// (spec 7.3). It releases the plan held, whatever it is: the new owner may
+// publish any text. While the latest version's text is not here it waits:
+// that text is what the new owner takes over.
 func (d *Node) takeReassigned(h *held, id, note string) (PublishResult, bool) {
 	d.settle(h, id, false)
 	f, err := d.Store.FindIn(h.dir.Dir, id)
@@ -189,8 +185,8 @@ func (d *Node) takeReassigned(h *held, id, note string) (PublishResult, bool) {
 	if p == nil || !bp.SameEmail(p.Owner, d.self.Email) {
 		return PublishResult{}, false
 	}
-	if head, ok := ch.Head(); p.After > 0 && (!ok || head.Release.Version < p.After) {
-		return PublishResult{}, false // the releases up to the cut-off have not arrived yet
+	if ch.Awaited {
+		return PublishResult{}, false // the release at the cut-off has not arrived yet
 	}
 	if note == "" {
 		note = "reassigned to " + addr.Canonical(d.self.Email)

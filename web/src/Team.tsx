@@ -199,7 +199,7 @@ function TeamCard({ t, self, reload, reloadKey, list }: { t: Team; self: string;
             <ul>
               {removing.docs.map((d) => (
                 <li key={d.kalka_id}>
-                  {d.title} <span className="muted small">({d.domain ? `domain ${d.domain}, ` : ''}{d.after > 0 ? `released up to v${d.after}` : 'not released yet'})</span>
+                  {d.title} <span className="muted small">({d.domain ? `domain ${d.domain}, ` : ''}{d.after > 0 ? `continues at v${d.after + 1}` : 'not released yet'})</span>
                 </li>
               ))}
             </ul>
@@ -420,7 +420,7 @@ function ReassignPanel({
             return (
               <li key={d.kalka_id} className="row">
                 <span className="grow">
-                  {d.title} <span className="muted small">({d.domain ? `domain ${d.domain}, ` : ''}{d.after > 0 ? `released up to v${d.after}` : 'not released yet'})</span>
+                  {d.title} <span className="muted small">({d.domain ? `domain ${d.domain}, ` : ''}{d.after > 0 ? `continues at v${d.after + 1}` : 'not released yet'})</span>
                 </span>
                 <select value={target} onChange={(e) => setTo({ ...to, [d.kalka_id]: e.target.value })} aria-label={`New owner of ${d.title}`}>
                   {others.map((m) => (

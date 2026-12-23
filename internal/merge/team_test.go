@@ -601,3 +601,32 @@ func TestFollowsEitherOfEqualReleases(t *testing.T) {
 		}
 	}
 }
+
+// The version a reassignment names, and whether a new owner's release
+// waits for one that has not arrived (spec 7.3).
+func TestSettledAndAwaited(t *testing.T) {
+	ewa, dana := members[0], members[1]
+	d := release(t, planDoc(t, ewa, "One."), ewa, 1, false, tt0)
+	// Version 3 was made on a version 2 that is not here, so it is void.
+	gap := releaseOn(t, withPlan(t, d, dana, "Three."), dana, 3, anchor(dana, 2).Op, false, tt0.Add(time.Hour))
+	for _, c := range []struct {
+		name    string
+		doc     *bp.Document
+		anchors []Anchor
+		settled int64
+		awaited bool
+	}{
+		{"no reassignment", d, nil, 1, false},
+		{"after the latest version", d, []Anchor{anchor(dana, 1)}, 1, false},
+		{"after a version not here", d, []Anchor{anchor(dana, 3)}, 3, true},
+		{"after a void version", gap, []Anchor{anchor(dana, 3)}, 3, false},
+		{"below the latest version", gap, []Anchor{anchor(dana, 2)}, 3, false},
+	} {
+		team := newFakeTeam()
+		team.anchors[tkid] = c.anchors
+		ch := Releases(entries(c.doc), tkid, team)
+		if ch.Settled != c.settled || ch.Awaited != c.awaited {
+			t.Errorf("%s: settled %d, awaited %v (%v)", c.name, ch.Settled, ch.Awaited, ch.Void)
+		}
+	}
+}
