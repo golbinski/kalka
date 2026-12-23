@@ -1,4 +1,4 @@
-// Command formal runs the Alloy checks of formal/alloy/props.als and
+// Command formal runs the Alloy checks of the files of formal/alloy and
 // compares each answer with the one the command expects.
 //
 //	go run ./tools/formal -alloy path/to/alloy.jar [-run regexp] [-j 3] [-limit 10m]
@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,7 +26,8 @@ import (
 type command struct {
 	kind, name, scope string
 	expect            string // SAT or UNSAT
-	start, end        int    // where it stands in props.als
+	file              string // the module it stands in
+	start, end        int    // where it stands there
 }
 
 // A command is `run|check name { … } for <scope> expect 0|1`; the scope and
@@ -36,7 +38,7 @@ var (
 	answer       = regexp.MustCompile(`^\d+\. (?:run|check)\s+(\w+)\s.*\b(UNSAT|SAT)\b`)
 )
 
-func commands(src string) ([]command, error) {
+func commands(file, src string) ([]command, error) {
 	var out []command
 	starts := commandStart.FindAllStringSubmatchIndex(src, -1)
 	for i, m := range starts {
@@ -44,7 +46,7 @@ func commands(src string) ([]command, error) {
 		if i+1 < len(starts) {
 			end = starts[i+1][0]
 		}
-		c := command{kind: src[m[2]:m[3]], name: src[m[4]:m[5]], expect: "UNSAT"}
+		c := command{file: file, kind: src[m[2]:m[3]], name: src[m[4]:m[5]], expect: "UNSAT"}
 		text := src[m[0]:end]
 		e := commandEnd.FindStringSubmatchIndex(text)
 		if e == nil {
@@ -62,7 +64,7 @@ func commands(src string) ([]command, error) {
 // only returns the source with these commands and no others, each without
 // its expected answer.
 func only(src string, cs []command) string {
-	all, _ := commands(src)
+	all, _ := commands("", src)
 	var b strings.Builder
 	at := 0
 	for _, c := range all {
@@ -102,19 +104,21 @@ func check(jar, java, solver, run string, jobs int, limit time.Duration) error {
 	if err != nil {
 		return err
 	}
-	props := filepath.Join("formal", "alloy", "props.als")
-	src, err := os.ReadFile(props)
-	if err != nil {
-		return err
-	}
-	all, err := commands(string(src))
+	src, err := modules()
 	if err != nil {
 		return err
 	}
 	var todo []command
-	for _, c := range all {
-		if match.MatchString(c.name) {
-			todo = append(todo, c)
+	files := slices.Sorted(maps.Keys(src))
+	for _, f := range files {
+		all, err := commands(f, src[f])
+		if err != nil {
+			return fmt.Errorf("%s: %v", f, err)
+		}
+		for _, c := range all {
+			if match.MatchString(c.name) {
+				todo = append(todo, c)
+			}
 		}
 	}
 	if len(todo) == 0 {
@@ -127,10 +131,14 @@ func check(jar, java, solver, run string, jobs int, limit time.Duration) error {
 	for i, c := range todo {
 		shares[i%jobs] = append(shares[i%jobs], c)
 	}
-	r := &runner{java: java, jar: jar, solver: solver, limit: limit, src: string(src)}
+	r := &runner{java: java, jar: jar, solver: solver, limit: limit, src: src}
 	var wg sync.WaitGroup
 	for _, share := range shares {
-		wg.Go(func() { r.share(share) })
+		wg.Go(func() {
+			for _, f := range files { // one process reads one file
+				r.share(slices.DeleteFunc(slices.Clone(share), func(c command) bool { return c.file != f }))
+			}
+		})
 	}
 	wg.Wait()
 	fmt.Printf("%d commands, %d not as expected\n", len(todo), r.bad)
@@ -140,9 +148,27 @@ func check(jar, java, solver, run string, jobs int, limit time.Duration) error {
 	return nil
 }
 
+// modules reads the files of formal/alloy, by name.
+func modules() (map[string]string, error) {
+	files, err := filepath.Glob(filepath.Join("formal", "alloy", "*.als"))
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			return nil, err
+		}
+		out[filepath.Base(f)] = string(b)
+	}
+	return out, nil
+}
+
 type runner struct {
-	java, jar, solver, src string
-	limit                  time.Duration
+	java, jar, solver string
+	src               map[string]string
+	limit             time.Duration
 
 	mu  sync.Mutex
 	bad int
@@ -161,7 +187,7 @@ func (r *runner) share(cs []command) {
 	}
 }
 
-// process runs the commands in one process and returns how many answered,
+// process runs the commands, all of one file, in one process and returns how many answered,
 // and why the next one did not.
 func (r *runner) process(cs []command) (int, string) {
 	dir, err := os.MkdirTemp("", "formal")
@@ -173,7 +199,7 @@ func (r *runner) process(cs []command) (int, string) {
 		return 0, err.Error()
 	}
 	cmd := exec.Command(r.java, "-jar", r.jar, "exec", "-f", "-s", r.solver, "-t", "none",
-		"-o", filepath.Join(dir, "out"), "-c", "*", "props.als")
+		"-o", filepath.Join(dir, "out"), "-c", "*", cs[0].file)
 	cmd.Dir = dir
 	pr, pw := io.Pipe()
 	cmd.Stdout, cmd.Stderr = pw, pw
@@ -205,22 +231,14 @@ func (r *runner) process(cs []command) (int, string) {
 	}
 }
 
-// write puts the modules into dir, props.als with these commands only and
-// without their expected answers: those are compared here.
+// write puts the modules into dir, the one of cs with these commands only
+// and without their expected answers: those are compared here.
 func (r *runner) write(dir string, cs []command) error {
-	files, err := filepath.Glob(filepath.Join("formal", "alloy", "*.als"))
-	if err != nil {
-		return err
-	}
-	for _, f := range files {
-		b, err := os.ReadFile(f)
-		if err != nil {
-			return err
+	for f, src := range r.src {
+		if f == cs[0].file {
+			src = only(src, cs)
 		}
-		if filepath.Base(f) == "props.als" {
-			b = []byte(only(r.src, cs))
-		}
-		if err := os.WriteFile(filepath.Join(dir, filepath.Base(f)), b, 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte(src), 0o600); err != nil {
 			return err
 		}
 	}

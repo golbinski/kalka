@@ -6,22 +6,27 @@ import (
 	"testing"
 )
 
-// Every command of props.als states its scope and its expected answer, and
+// Every command states its scope and its expected answer, and
 // a share of them keeps the predicates and drops the other commands.
 func TestCommands(t *testing.T) {
-	b, err := os.ReadFile("../../formal/alloy/props.als")
-	if err != nil {
-		t.Fatal(err)
+	seen := map[string]bool{}
+	for _, f := range []string{"props.als", "release.als"} {
+		b, err := os.ReadFile("../../formal/alloy/" + f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		testCommands(t, f, string(b), seen)
 	}
-	src := string(b)
-	cs, err := commands(src)
+}
+
+func testCommands(t *testing.T, file, src string, seen map[string]bool) {
+	cs, err := commands(file, src)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n := strings.Count("\n"+src, "\nrun ") + strings.Count("\n"+src, "\ncheck "); n != len(cs) || n == 0 {
 		t.Fatalf("%d commands read of %d", len(cs), n)
 	}
-	seen := map[string]bool{}
 	for _, c := range cs {
 		if seen[c.name] {
 			t.Errorf("%s is there twice", c.name)
@@ -32,11 +37,11 @@ func TestCommands(t *testing.T) {
 		}
 	}
 	got := only(src, cs[1:2])
-	if !strings.Contains(got, "\nrun "+cs[1].name+" ") || strings.Contains(got, "\nrun "+cs[0].name+" ") ||
-		!strings.Contains(got, "\npred valid ") || strings.Contains(got, " expect ") {
+	if !strings.Contains(got, "\n"+cs[1].kind+" "+cs[1].name+" ") || strings.Contains(got, " "+cs[0].name+" ") ||
+		!strings.Contains(got, "\npred ") || strings.Contains(got, " expect ") {
 		t.Errorf("a share of one command:\n%s", got)
 	}
-	if left, err := commands(got); err == nil {
+	if left, err := commands(file, got); err == nil {
 		t.Errorf("a share still states answers: %v", left)
 	}
 }

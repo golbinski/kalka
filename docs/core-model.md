@@ -8,7 +8,7 @@ This document writes kalka's business language and document graph down as one fo
 
 You can read it without the formulas. Each one is followed by a sentence, marked *In words*, that says the same.
 
-What is left out: the peer-to-peer protocol, signatures, the review log, releases, approval, transfers and plugins. The model also never looks inside a text. A step's text, a definition or a statement is a value with no parts; the one thing taken from texts is which glossary words occur in which text, as the matcher finds them.
+What is left out: the peer-to-peer protocol, signatures, the review log, transfers and plugins; releases and approval have a model of their own, [release-model.md](release-model.md). The model also never looks inside a text. A step's text, a definition or a statement is a value with no parts; the one thing taken from texts is which glossary words occur in which text, as the matcher finds them.
 
 ## 1. Notation
 
