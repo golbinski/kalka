@@ -36,12 +36,12 @@ After the handshake the answering side checks the key against its team log. Some
 | 1 | Compare | Log heads and one digest over documents and versions. Equal: done. |
 | 2 | Log | Each side sends the operations the other lacks; `A` first. Each takes the union, checks that the other is still a member, and reacts. |
 | 3 | Inventory | One line per document and per version kept. |
-| 4 | Wants | Each side asks for what it lacks or holds differently, at most 200 of each kind. |
+| 4 | Wants | Each side asks for what it lacks or holds differently, at most 200 of each kind. With more, which ones is random (`TestRefusedDoNotBlock`). |
 | 5 | Documents | Each side merges what it asked for, one document at a time. |
 | 6 | Versions | Each side keeps the texts whose releases count now. |
 | 7 | React | Releases a new owner owed, when a document completed what they waited for. |
 
-A session can end after any message. What was taken until then stays.
+A session can end after any message. What was taken until then stays, and the reactions to it are made all the same: when the session ends, or at the next start when kalka was stopped.
 
 A **round** is a few sessions with members who are online: at the start, when someone comes online, after a change, and about every ten minutes.
 
@@ -55,7 +55,7 @@ A **round** is a few sessions with members who are online: at the start, when so
 | S2 | That needs the fingerprints in what is signed: without them, an attacker can stand between two installations. | Alloy `N2`, an example; `TestChannelBindingDetectsMITM` |
 | S3 | A document leaves only to someone the sender's log counts as a member of its team, and Personal never does. | `TestStrangerIsNotMember`, `TestMemberWithOtherKeyRefused`, `TestTeamIsolation`, `TestPersonalNeverLeaves` |
 | S4 | Members who have met, directly or through others, hold the same log, documents and versions, wherever earlier sessions broke off. | Go |
-| S5 | Then every file shows the version that counts, and no new owner is still awaited. | Go; not always, see section 5 |
+| S5 | Then every file shows the version that counts, and no new owner is still awaited. | Go; `TestReassignedOverBrokenSession` breaks a session off after every message in turn, `TestReassignedOverStop` stops kalka in between |
 | S6 | A comment on a document that is there is never lost. | Go |
 | S7 | A session with nothing to exchange ends after step 1. | Go: S4 compares the same digest |
 
@@ -65,8 +65,4 @@ S4 needs everyone to be reached now and then: a round picks members at random, s
 
 ## 5. Discrepancies
 
-Places where the program differs from the model or from the other documents, until it is decided which side is right.
-
-1. **A reaction is lost when the session breaks off, or kalka stops, after the log or the documents were taken.** Marek reassigns a document to Olga, and calls her. Olga's kalka takes the operation, and the connection breaks before it answers. It never brings the files up to date and never makes Olga's release: from then on both sides hold the same, so later sessions end at step 1, and only another change of the log helps. The specification (7.3) says that Olga's kalka releases as soon as it holds the operation. The same happens when the connection breaks after step 5 and Olga's release waited for a document that step brought.
-2. **Refused documents can keep others from arriving.** A side asks for the first 200 documents it lacks, by id. When it refuses 200 of them each time, it never asks for the ones after them, and starts the next round at once, without end. Two hundred is far more than happens by accident.
-3. **A member who is two versions behind gets the text in between only with the next session.** The specification (20.3) and peer-protocol.md say that a side also asks for the versions of a document it is about to receive. The program does that only for a document it does not hold at all.
+Places where the program differs from the model or from the other documents, until it is decided which side is right. None is open.

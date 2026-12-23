@@ -34,7 +34,9 @@ at most 16 KiB.
 
 Limits: a message 16 MiB, a document 2 MiB, an entry body 64 KiB, a log line
 8 KiB; one `team_want` names at most 200 documents and 200 versions (more are
-fetched in another session at once). A session ends when both sides are done
+fetched in another session, at once when this one brought something; a side
+that wants more picks which ones at random, so documents it refuses every time
+cannot keep the others away). A session ends when both sides are done
 or after 30 s of silence, counted from the last byte received. Unknown
 message types are ignored.
 

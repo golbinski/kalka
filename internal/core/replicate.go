@@ -667,6 +667,16 @@ func (d *Node) exchange(ch syncproto.Channel, peer transport.Peer, team string, 
 	// Log operations first. Each side sends only to someone it counts as
 	// a member; the responder checks the initiator after merging, so a
 	// newly added member can bring the operation that adds them.
+	//
+	// What the log asks of this side is done however the session ends
+	// (spec 7.3): once both sides hold the same, no later session would
+	// notice that it is missing.
+	react := sync.OnceFunc(func() {
+		if res.OpsIn > 0 {
+			d.afterLogChange(h)
+		}
+	})
+	defer react()
 	var tl syncproto.TeamLog
 	sendLog := func() error {
 		return ch.Send(syncproto.TeamLog{Type: "team_log", Team: team, Ops: missingOps(h, theirs.Heads)})
@@ -706,9 +716,18 @@ func (d *Node) exchange(ch syncproto.Channel, peer transport.Peer, team string, 
 			return res, fmt.Errorf("%s is no longer a member of %s", peer.Email, h.dir.Name)
 		}
 	}
-	if res.OpsIn > 0 {
-		d.afterLogChange(h)
-	}
+	react()
+	// A reassignment to the local user waits for the releases up to its
+	// cut-off (spec 7.3); a document received after the log can complete
+	// them.
+	defer func() {
+		for _, id := range res.Received {
+			id = strings.ToLower(id)
+			if as := h.st.Reassigned[id]; len(as) > 0 && bp.SameEmail(as[len(as)-1].Owner, d.self.Email) {
+				d.takeReassigned(h, id, "")
+			}
+		}
+	}()
 	set = d.replicaSet(h) // the log may have changed what counts
 	snaps = d.snapInventory(h, set)
 
@@ -730,10 +749,14 @@ func (d *Node) exchange(ch syncproto.Channel, peer transport.Peer, team string, 
 	}
 	myWants := wants(set, inv.Items)
 	if len(myWants) > syncproto.MaxWant {
+		// Any of them, so documents that are refused every time cannot
+		// keep the others from being asked for.
+		rand.Shuffle(len(myWants), func(i, j int) { myWants[i], myWants[j] = myWants[j], myWants[i] })
 		myWants, res.More = myWants[:syncproto.MaxWant], true
 	}
 	mySnapWants := snapWants(set, snaps, inv.Snaps, myWants)
 	if len(mySnapWants) > syncproto.MaxWant {
+		rand.Shuffle(len(mySnapWants), func(i, j int) { mySnapWants[i], mySnapWants[j] = mySnapWants[j], mySnapWants[i] })
 		mySnapWants, res.More = mySnapWants[:syncproto.MaxWant], true
 	}
 	steps = []func() error{
@@ -873,14 +896,6 @@ func (d *Node) exchange(ch syncproto.Channel, peer transport.Peer, team string, 
 		_ = recv("bye", &struct{}{})
 	} else {
 		end(syncproto.ByeDone)
-	}
-	// A reassignment to the local user waits for the releases up to its
-	// cut-off (spec 7.3); a document received after the log can complete
-	// them.
-	for _, id := range res.Received {
-		if as := h.st.Reassigned[strings.ToLower(id)]; len(as) > 0 && bp.SameEmail(as[len(as)-1].Owner, d.self.Email) {
-			d.takeReassigned(h, strings.ToLower(id), "")
-		}
 	}
 	return res, nil
 }
@@ -1280,9 +1295,10 @@ func (d *Node) round(ctx context.Context, team string, force bool) (busy <-chan 
 			continue
 		}
 		d.noteSync()
-		if res.More {
+		if res.More && len(res.Received)+res.Versions > 0 {
 			// More documents wanted than one session asks for: the rest
-			// come in a round right after this one.
+			// come in a round right after this one. When all were refused
+			// it waits for the next ordinary round.
 			r.mu.Lock()
 			r.push[team] = true
 			r.mu.Unlock()

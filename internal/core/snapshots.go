@@ -162,13 +162,9 @@ func snapWants(set map[string]teamDoc, mine, theirs []syncproto.SnapItem, docWan
 		if have[s] || s.Version < 1 {
 			continue
 		}
-		if td, ok := set[s.ID]; ok && !td.pending {
-			if keptVersions(td)[s.Version] == s.Plan {
-				out = append(out, s)
-			}
-			continue
-		}
-		if slices.Contains(docWants, s.ID) {
+		td, ok := set[s.ID]
+		counts := ok && !td.pending && keptVersions(td)[s.Version] == s.Plan
+		if counts || slices.Contains(docWants, s.ID) {
 			out = append(out, s)
 		}
 	}

@@ -253,10 +253,10 @@ func (d *Node) Run(ctx context.Context) error {
 	d.loadRead() // the first start reads what is held as read
 	d.readMu.Unlock()
 	d.background(func() {
-		// Decisions taken while this daemon was stopped (spec 20.7).
+		// What a log asks for and a stop left undone (spec 7.3, 20.7).
 		for _, t := range d.teamDirs() {
 			if h, err := d.heldTeam(t.Team); err == nil && h.isMember(d.self.Email, d.pub) {
-				d.afterTransfers(h)
+				d.afterLogChange(h)
 			}
 		}
 	})

@@ -20,6 +20,7 @@ import (
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/config"
 	"github.com/golbinski/kalka/internal/merge"
+	"github.com/golbinski/kalka/internal/syncproto"
 	"github.com/golbinski/kalka/internal/teamlog"
 	"github.com/golbinski/kalka/internal/transport"
 )
@@ -99,6 +100,8 @@ type offNode struct {
 	log         *strings.Builder
 }
 
+// start starts kalka, or starts it again: Run does what it does at a start
+// and drains, then the node is used without a network.
 func (n *offNode) start(t *testing.T, now func() time.Time) {
 	t.Helper()
 	folder := filepath.Join(n.root, "blueprints")
@@ -106,14 +109,17 @@ func (n *offNode) start(t *testing.T, now func() time.Time) {
 		t.Fatal(err)
 	}
 	d, err := New(Options{Config: &config.Config{Email: n.email, Rendezvous: "http://127.0.0.1:1", Folder: folder, UIPort: 1},
-		ConfigDir: filepath.Join(n.root, "config"), Now: now, Log: n.log, manualReplication: true})
+		ConfigDir: filepath.Join(n.root, "config"), Now: now, Log: n.log, Paused: true, manualReplication: true})
 	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	stop()
+	if err := d.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
 	d.work, d.stopping = context.Background(), context.Background()
 	n.d = d
-	d.seedNotices()
-	d.bg.Wait()
 }
 
 func (n *offNode) held(t *testing.T) *held {
@@ -353,9 +359,7 @@ func TestSessionHistories(t *testing.T) {
 	if s := os.Getenv("KALKA_HISTORIES"); s != "" {
 		n, _ = strconv.Atoi(s)
 	}
-	old := CatchUpTimeout
-	CatchUpTimeout = 0
-	t.Cleanup(func() { CatchUpTimeout = old })
+	noCatchUp(t)
 	first, _ := strconv.Atoi(os.Getenv("KALKA_FIRST"))
 	const parts = 3
 	for part := range parts {
@@ -405,4 +409,188 @@ func TestSessionHistories(t *testing.T) {
 			t.Log(seen)
 		})
 	}
+}
+
+// unsettled says in what the members differ and what is still open.
+func (x *offTeam) unsettled(t *testing.T) string {
+	t.Helper()
+	why := ""
+	want, _ := x.ns[0].state(t)
+	for _, n := range x.ns {
+		got, open := n.state(t)
+		if got != want {
+			why += n.email + " differs; "
+		}
+		if len(open) > 0 {
+			why += n.email + ": " + strings.Join(open, "; ") + "; "
+		}
+	}
+	return why
+}
+
+// settled lets the members meet along a chain and back until nothing is
+// open, and says what still is after five times.
+func (x *offTeam) settled(t *testing.T) string {
+	t.Helper()
+	why := x.unsettled(t)
+	for pass := 0; pass < 5 && why != ""; pass++ {
+		for i := 1; i < len(x.ns); i++ {
+			meetOff(t, x.ns[i-1], x.ns[i], -1)
+		}
+		for i := len(x.ns) - 1; i > 0; i-- {
+			meetOff(t, x.ns[i], x.ns[i-1], -1)
+		}
+		why = x.unsettled(t)
+	}
+	return why
+}
+
+func noCatchUp(t *testing.T) {
+	old := CatchUpTimeout
+	CatchUpTimeout = 0
+	t.Cleanup(func() { CatchUpTimeout = old })
+}
+
+func (n *offNode) releaseWord(t *testing.T, id, word string) {
+	t.Helper()
+	n.write(t, id, word)
+	p, _ := n.file(t, id)
+	if _, err := n.d.Release(p, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	n.d.bg.Wait()
+}
+
+// A new owner's release is made wherever the session that brought the
+// reassignment, or the version it waits for, broke off (S5).
+func TestReassignedOverBrokenSession(t *testing.T) {
+	noCatchUp(t)
+	for _, olgaCalls := range []bool{true, false} {
+		for _, newVersion := range []bool{true, false} {
+			t.Run(fmt.Sprintf("olga calls %v, new version %v", olgaCalls, newVersion), func(t *testing.T) {
+				t.Parallel()
+				for cut := 1; ; cut++ {
+					x := newOffTeam(t, 1)
+					x.settled(t)
+					marek, ewa, olga := x.ns[0], x.ns[2], x.ns[3]
+					if newVersion {
+						ewa.releaseWord(t, x.id[0], "two")
+						meetOff(t, ewa, marek, -1)
+					}
+					p, _ := marek.file(t, x.id[0])
+					if _, err := marek.d.Reassign(p, olga.email); err != nil {
+						t.Fatal(err)
+					}
+					marek.d.bg.Wait()
+					a, b := marek, olga
+					if olgaCalls {
+						a, b = b, a
+					}
+					_, err := meetOff(t, a, b, cut)
+					if why := x.settled(t); why != "" {
+						t.Errorf("cut after %d messages (%v): %s", cut, err, why)
+					}
+					if err == nil {
+						if cut < 8 {
+							t.Fatalf("a session of %d messages: too short to test anything", cut)
+						}
+						return
+					}
+				}
+			})
+		}
+	}
+}
+
+// Kalka is killed once the log is written, before it did anything about
+// it: the next start does.
+func TestReassignedOverStop(t *testing.T) {
+	noCatchUp(t)
+	x := newOffTeam(t, 1)
+	x.settled(t)
+	marek, olga := x.ns[0], x.ns[3]
+	p, _ := marek.file(t, x.id[0])
+	if _, err := marek.d.Reassign(p, olga.email); err != nil {
+		t.Fatal(err)
+	}
+	marek.d.bg.Wait()
+	h := olga.held(t)
+	if _, err := olga.d.mergeOps(h, missingOps(marek.held(t), h.st.Heads)); err != nil {
+		t.Fatal(err)
+	}
+	olga.start(t, x.now)
+	if _, doc := olga.file(t, x.id[0]); doc.Owner() != olga.email {
+		t.Errorf("the owner after the start is %s", doc.Owner())
+	}
+	if why := x.settled(t); why != "" {
+		t.Error(why)
+	}
+}
+
+// A member two versions behind gets both texts in one session.
+func TestVersionsWithDocument(t *testing.T) {
+	noCatchUp(t)
+	x := newOffTeam(t, 1)
+	x.settled(t)
+	ewa, olga := x.ns[2], x.ns[3]
+	ewa.releaseWord(t, x.id[0], "two")
+	ewa.releaseWord(t, x.id[0], "three")
+	if res, err := meetOff(t, olga, ewa, -1); err != nil || len(res.Received) != 1 || res.Versions == 0 {
+		t.Errorf("the first session: %+v, %v", res, err)
+	}
+	if res, err := meetOff(t, olga, ewa, -1); err != nil || !res.Equal {
+		t.Errorf("the second session had something left: %+v, %v", res, err)
+	}
+}
+
+// Documents refused every time do not keep the others from arriving.
+func TestRefusedDoNotBlock(t *testing.T) {
+	noCatchUp(t)
+	x := newOffTeam(t, 3) // the first and the last are Ewa's
+	x.settled(t)
+	ewa, olga := x.ns[2], x.ns[3]
+	bad, good := x.id[0], x.id[2]
+	if bad > good {
+		bad, good = good, bad
+	}
+	// A release that renames the domain is signed right and always refused.
+	p, _ := ewa.file(t, bad)
+	f, err := ewa.d.Store.Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := ewa.held(t)
+	doc, err := bp.Parse(f.Raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.SetFrontmatter("kalka_domain", "renamed")
+	if doc, err = doc.Reparse(); err != nil {
+		t.Fatal(err)
+	}
+	e, err := bp.NewRelease(doc, ewa.email, x.now(), 2, merge.Releases(entriesOf(f.Doc), bad, h.team()).Follows(), false, nil, "", ewa.d.signerIn(h))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.AddEntry(e)
+	if err := ewa.d.Store.Update(f, doc); err != nil {
+		t.Fatal(err)
+	}
+	ewa.releaseWord(t, good, "new")
+	old := syncproto.MaxWant
+	syncproto.MaxWant = 1
+	t.Cleanup(func() { syncproto.MaxWant = old })
+	_, want := ewa.file(t, good)
+	refused := false
+	for range 40 { // each session asks for one of the two
+		res, err := meetOff(t, olga, ewa, -1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		refused = refused || len(res.Refused) > 0
+		if _, got := olga.file(t, good); refused && got.PlanHash() == want.PlanHash() {
+			return
+		}
+	}
+	t.Errorf("after 40 sessions the good document is not here, or nothing was refused (%v)", refused)
 }
