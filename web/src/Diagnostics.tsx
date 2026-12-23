@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Doc, type Problem, type Rule } from './api'
 import { bySeverity, confirmable, isProblem, listed, where } from './diag'
+import { SideFold } from './Aids'
 import { plural } from './util'
 
 let rulesCache: Promise<Map<string, Rule>> | null = null
@@ -64,7 +65,7 @@ function Item({ p, rules }: { p: Problem; rules: Map<string, Rule> }) {
 /** DiagnosticsPanel lists what kalka check reports for the document: the
  * problems first, then what could not be checked and the notes, which are
  * facts about the document rather than something to fix. */
-export function DiagnosticsPanel({ doc }: { doc: Doc }) {
+export function DiagnosticsPanel({ doc, open }: { doc: Doc; open: boolean }) {
   const rules = useRules()
   const ps = bySeverity(listed(doc))
   if (ps.length === 0) return null
@@ -81,10 +82,7 @@ export function DiagnosticsPanel({ doc }: { doc: Doc }) {
     count('note') && plural(count('note'), 'note'),
   ].filter(Boolean)
   return (
-    <details className="fold diagnostics" open={blocked + errors > 0}>
-      <summary>
-        <b>Checks</b> <span className="muted small">· {parts.join(', ')} · as kalka check reports them</span>
-      </summary>
+    <SideFold icon="attention" tone={problems.length > 0 ? 'warn' : ''} name="Checks" count={parts.join(', ')} title="What kalka check reports" open={blocked + errors > 0 || (open && problems.length > 0)}>
       {problems.length > 0 && (
         <ul className="plain diag-list">
           {problems.map((p, i) => (
@@ -99,7 +97,7 @@ export function DiagnosticsPanel({ doc }: { doc: Doc }) {
           ))}
         </ul>
       )}
-    </details>
+    </SideFold>
   )
 }
 

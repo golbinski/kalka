@@ -162,6 +162,8 @@ export interface BlueprintInfo {
   domain?: string
   /** kalka_kind is seed (spec 6.11). */
   seed?: boolean
+  /** The kalka_id of the parent plan node. */
+  parent?: string
   /** How many trace blocks it has. */
   traces?: number
   /** The kalka_issue it names, such as jira:DEV-123 (spec 10.5). */
@@ -774,6 +776,8 @@ export interface DomainInfo {
   parent_rel?: string
   /** Subdomains held here. */
   children?: string[]
+  /** The blueprints held here that pin this domain, by title. */
+  used_by?: Crumb[]
   /** Proposals filed on this domain, oldest first (spec 6.21). */
   proposals?: ProposalView[]
   can_propose?: boolean

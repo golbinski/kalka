@@ -62,11 +62,11 @@ func (d *Document) Sections() []Section {
 	return out
 }
 
-// ErrNoAnchor means an entry names a heading the body does not have.
-var ErrNoAnchor = errors.New("no heading with that slug")
+// ErrNoAnchor means an entry names a place the body does not have.
+var ErrNoAnchor = errors.New("no such place in the document")
 
 // Append adds an entry written by the local user (`kalka comment`, the web
-// UI): the anchor must name a heading, re must name an entry, and a quote
+// UI): the anchor must name a heading or an item under one, re must name an entry, and a quote
 // becomes a leading block quote (spec 6.5). The caller writes d.Bytes().
 func Append(d *Document, kind, author string, at time.Time, anchor, re, quote, body string, sign Signer) (*Entry, error) {
 	if kind == KindRelease {
@@ -86,10 +86,10 @@ func Append(d *Document, kind, author string, at time.Time, anchor, re, quote, b
 			for _, h := range d.headings {
 				s = append(s, h.Slug)
 			}
-			return nil, fmt.Errorf("%w %q; headings are: %s", ErrNoAnchor, slug, strings.Join(s, ", "))
+			return nil, fmt.Errorf("%w: no heading %q; headings are: %s", ErrNoAnchor, slug, strings.Join(s, ", "))
 		}
-		if hasNode && !d.HasNode(slug, node) {
-			return nil, fmt.Errorf("%w: no trace node %q under §%s", ErrNoAnchor, node, slug)
+		if hasNode && !d.HasAnchor(anchor) {
+			return nil, fmt.Errorf("%w: nothing named %q under §%s", ErrNoAnchor, node, slug)
 		}
 	}
 	text := body

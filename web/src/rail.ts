@@ -5,8 +5,8 @@ import { docHref, traceHref } from './util'
 /** RAIL_KEY holds "1" while the user keeps the rail collapsed. */
 export const RAIL_KEY = 'kalka.rail-collapsed'
 
-/** NARROW is the window width below which the rail starts collapsed;
- * the desktop window opens at 1200, where the rail is open. */
+/** NARROW is the window width below which a picker takes the rail's place;
+ * the desktop window opens at 1200, where the rail is shown. */
 export const NARROW = 1000
 
 // loadCollapsed is the remembered state; open when nothing is stored or

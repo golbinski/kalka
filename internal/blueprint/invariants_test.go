@@ -1,8 +1,10 @@
 package blueprint
 
 import (
+	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 const lendingTrace = "```trace\nlane business\nstep B1: A member renews a loan\n  guards I1\n\n" +
@@ -163,6 +165,26 @@ func TestNamedAsReference(t *testing.T) {
 		}
 		if !ok || len(d.Glossary())+len(d.Invariants())+len(d.Retires()) != 0 {
 			t.Errorf("%q: %+v", c.src, d.Problems())
+		}
+	}
+}
+
+// A comment is written on every kind of item an anchor may name: a step, a
+// condition, an invariant and a goal, under its own heading only.
+func TestCommentOnItems(t *testing.T) {
+	src := "# Renewals\n\n## Aim\n\n```goals\ngoal G1: a member renews\n```\n\n## Plan\n\n```invariants\ninvariant I1: a\n```\n\n" + strings.Replace(lendingTrace, "guards loans#I3", "guards loans#I3\n  ensures renewed", 1)
+	d, err := Parse([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range []string{"aim#G1", "plan#I1", "plan#B1", "plan#renewed", "plan", ""} {
+		if _, err := Append(d, KindComment, "ola@library.example", time.Now(), a, "", "", "Why?", Signer{}); err != nil {
+			t.Errorf("%q: %v", a, err)
+		}
+	}
+	for _, a := range []string{"plan#G1", "aim#I1", "plan#I9"} {
+		if _, err := Append(d, KindComment, "ola@library.example", time.Now(), a, "", "", "Why?", Signer{}); !errors.Is(err, ErrNoAnchor) {
+			t.Errorf("%q: %v", a, err)
 		}
 	}
 }

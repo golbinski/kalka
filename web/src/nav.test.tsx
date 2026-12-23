@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, type BlueprintInfo, type Doc, type DomainRow, type SeedRow } from './api'
-import { DocBar, DocRail, SectionsNav } from './DocNav'
+import { DocBar, DocRail, railParts, SectionsNav, type RailRow } from './DocNav'
 import { loadCollapsed, RAIL_KEY, railHref, saveCollapsed } from './rail'
 import { activeSection, blueprintRows, sectionOf, sectionOfRow } from './section'
 
@@ -147,17 +147,48 @@ describe('the document rail', () => {
     row('lockers.md', { seed: true }),
     row('delivery-domain.md', { domain: 'delivery' }),
   ]
-  const links = () => [...host.querySelectorAll<HTMLAnchorElement>('.doc-rail-list a')]
+  const domains = [
+    { team: TEAM, rel: 'delivery-domain.md', title: 'Delivery', domain: 'delivery' },
+    { team: TEAM, rel: 'night.md', title: 'Night', domain: 'delivery.night', extends: 'parcel-ops/delivery' },
+  ] as DomainRow[]
+  const rail = (d: Doc, l = list, view: 'doc' | 'trace' = 'doc') => render(<DocRail doc={d} scope={TEAM} where="parcel-ops" list={l} view={view} reloadKey={0} />)
+  const links = () => [...host.querySelectorAll<HTMLAnchorElement>('.doc-rail-list li > a')]
+  const names = () => links().map((a) => a.textContent?.replace('needs you', ''))
 
-  it('lists the section of the open document, in its list order, and marks the open one', async () => {
-    await render(<DocRail doc={doc('redelivery.md')} scope={TEAM} where="parcel-ops" list={list} view="doc" reloadKey={0} />)
-    expect(host.querySelector('nav')!.getAttribute('aria-label')).toBe('Blueprints in parcel-ops')
-    // Most recent activity first, as on the Blueprints page; no seed, no domain document.
-    expect(links().map((a) => a.textContent?.replace('needs you', ''))).toEqual(['address-change', 'redelivery'])
-    expect(links().filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.textContent)).toEqual(['redelivery'])
+  it('lists the blueprints in their list order and then the domains, from either kind, and marks the open one', async () => {
+    vi.spyOn(api, 'domains').mockResolvedValue(domains)
+    await rail(doc('redelivery.md'))
+    expect(host.querySelector('nav')!.getAttribute('aria-label')).toBe('Documents in parcel-ops')
+    expect([...host.querySelectorAll('h2 a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Blueprints', '#/t/parcel-ops/'],
+      ['Domains', '#/t/parcel-ops/domains'],
+    ])
+    // Most recent activity first, as on the Blueprints page; no seed.
+    expect(names()).toEqual(['address-change', 'redelivery', 'Delivery', 'Night'])
+    const open = () => links().filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.textContent)
+    expect(open()).toEqual(['redelivery'])
     // address-change has comments not seen yet.
     expect(links()[0].querySelector('.doc-rail-needs')).not.toBeNull()
     expect(links()[1].querySelector('.doc-rail-needs')).toBeNull()
+    await rail(kinds.domain.doc)
+    expect(names()).toEqual(['address-change', 'redelivery', 'Delivery', 'Night'])
+    expect(open()).toEqual(['Delivery'])
+  })
+  it('puts a plan under the plan above it, and a subdomain under its domain', () => {
+    const shape = (l: BlueprintInfo[], d: DomainRow[] = [], archived = false) => {
+      const say = (r: RailRow): string => r.title + (r.under.length ? '(' + r.under.map(say).join(' ') + ')' : '')
+      return railParts(doc('x.md'), TEAM, l, [], null, d, archived).map((p) => p.rows.map(say).join(' '))
+    }
+    const b = (id: string, parent?: string, more: Partial<BlueprintInfo> = {}) => row(id + '.md', { kalka_id: id, parent, ...more })
+    expect(shape([b('leaf', 'story'), b('story', 'EPIC'), b('epic'), b('alone', 'not-here')], domains)).toEqual(['epic(story(leaf)) alone', 'Delivery(Night)'])
+    // A loop hides nothing, and neither does an archived parent.
+    expect(shape([b('a', 'b'), b('b', 'a'), b('c', 'c')])).toEqual(['a b c'])
+    expect(shape([b('old', undefined, { archived: true }), b('kid', 'old')])).toEqual(['kid'])
+    expect(shape([b('old', undefined, { archived: true }), b('kid', 'old')], [], true)).toEqual(['old(kid)'])
+    // Two files with one id: neither is the parent.
+    expect(shape([b('p', undefined, { duplicate: true }), b('kid', 'p')])).toEqual(['p kid'])
+    // A project folder's domains name no team, and answer for any.
+    expect(shape([], domains.map((d) => ({ ...d, team: '' })))).toEqual(['Delivery(Night)'])
   })
   it('lists seeds for a seed, in the Seeds page order, marking what is waiting', async () => {
     const seeds = [
@@ -166,30 +197,23 @@ describe('the document rail', () => {
     ] as SeedRow[]
     vi.spyOn(api, 'seeds').mockResolvedValue(seeds)
     vi.spyOn(api, 'waiting').mockResolvedValue([{ kind: 'handed', team: TEAM, team_name: TEAM, at: '', target: '', title: '', message: '', path: '/f/parcel-ops/night-drop.md' }])
-    const withSeed = [...list, row('night-drop.md', { seed: true })]
-    await render(<DocRail doc={kinds.seed.doc} scope={TEAM} where="parcel-ops" list={withSeed} view="doc" reloadKey={0} />)
-    expect(links().map((a) => a.textContent?.replace('needs you', ''))).toEqual(['Lockers', 'Night drop'])
+    await rail(kinds.seed.doc, [...list, row('night-drop.md', { seed: true })])
+    expect(names()).toEqual(['Lockers', 'Night drop'])
     expect(links()[1].querySelector('.doc-rail-needs')).not.toBeNull()
-  })
-  it('lists domain documents for a domain document', async () => {
-    vi.spyOn(api, 'domains').mockResolvedValue([{ rel: 'delivery-domain.md', title: 'Delivery', domain: 'delivery' }] as DomainRow[])
-    await render(<DocRail doc={kinds.domain.doc} scope={TEAM} where="parcel-ops" list={list} view="doc" reloadKey={0} />)
-    expect(host.querySelector('nav')!.getAttribute('aria-label')).toBe('Domains in parcel-ops')
-    expect(links().map((a) => a.textContent)).toEqual(['Delivery'])
   })
   it('opens the next document in the trace view when it has traces, else its document', async () => {
     expect(railHref({ rel: 'redelivery.md', traces: 2 }, 'trace')).toBe('#/trace/redelivery.md/1')
     expect(railHref({ rel: 'address-change.md' }, 'trace')).toBe('#/doc/address-change.md')
     expect(railHref({ rel: 'redelivery.md', traces: 2 }, 'doc')).toBe('#/doc/redelivery.md')
     expect(railHref({ rel: 'redelivery.md', traces: 2 }, 'graph')).toBe('#/doc/redelivery.md')
-    await render(<DocRail doc={doc('redelivery.md', { traces: [{}] as Doc['traces'] })} scope={TEAM} where="parcel-ops" list={list} view="trace" reloadKey={0} />)
+    await rail(doc('redelivery.md', { traces: [{}] as Doc['traces'] }), list, 'trace')
     expect(links().map((a) => a.getAttribute('href'))).toEqual(['#/doc/address-change.md', '#/trace/redelivery.md/1'])
   })
   it('collapses, says so to assistive technology, and remembers it', async () => {
-    await render(<DocRail doc={doc('redelivery.md')} scope={TEAM} where="parcel-ops" list={list} view="doc" reloadKey={0} />)
+    await rail(doc('redelivery.md'))
     const toggle = host.querySelector<HTMLButtonElement>('.doc-rail-toggle')!
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
-    expect(toggle.getAttribute('aria-label')).toBe('Hide Blueprints in parcel-ops')
+    expect(toggle.getAttribute('aria-label')).toBe('Hide the documents')
     await act(async () => toggle.click())
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     expect(links()).toEqual([])
@@ -197,17 +221,26 @@ describe('the document rail', () => {
     // A new page starts collapsed.
     act(() => root.unmount())
     root = createRoot(host)
-    await render(<DocRail doc={doc('redelivery.md')} scope={TEAM} where="parcel-ops" list={list} view="doc" reloadKey={0} />)
+    await rail(doc('redelivery.md'))
     expect(host.querySelector('.doc-rail-toggle')!.getAttribute('aria-expanded')).toBe('false')
   })
-  it('starts collapsed on a narrow window, without changing the remembered choice', async () => {
+  it('is a picker on a narrow window', async () => {
     window.innerWidth = 800
-    await render(<DocRail doc={doc('redelivery.md')} scope={TEAM} where="parcel-ops" list={list} view="doc" reloadKey={0} />)
-    const toggle = host.querySelector<HTMLButtonElement>('.doc-rail-toggle')!
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    await act(async () => toggle.click())
-    expect(toggle.getAttribute('aria-expanded')).toBe('true')
-    expect(localStorage.getItem(RAIL_KEY)).toBeNull()
+    vi.spyOn(api, 'domains').mockResolvedValue(domains)
+    await rail(doc('redelivery.md'))
+    expect(host.querySelector('.doc-rail')).toBeNull()
+    const pick = host.querySelector('select')!
+    expect(pick.value).toBe('redelivery.md')
+    expect([...pick.querySelectorAll('optgroup')].map((g) => [g.label, ...[...g.children].map((o) => o.textContent)])).toEqual([
+      ['Blueprints', 'address-change', 'redelivery'],
+      ['Domains', 'Delivery', '\u00a0\u00a0\u00a0Night'],
+    ])
+    await act(async () => {
+      pick.value = 'night.md'
+      pick.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(location.hash).toBe('#/doc/night.md')
+    location.hash = ''
   })
 })
 

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -39,6 +40,9 @@ type DomainInfo struct {
 	// as their parent, <team>/<domain>, of any team: "<child> extends
 	// <parent>" (spec 6.21).
 	Children []string `json:"children,omitempty"`
+	// UsedBy are the blueprints held here that pin this domain, by title.
+	// A plan under one of them rests on it too and is not listed.
+	UsedBy []Crumb `json:"used_by,omitempty"`
 	// Proposals are the proposals filed on this domain, oldest first
 	// (spec 6.21); CanPropose and CanAdopt say whether the local user may
 	// file one, and decide one.
@@ -171,6 +175,7 @@ func (d *Node) domainInfo(live string, doc *bp.Document, viewing int64) (*Domain
 	for _, c := range sd.Children(doc.Team(), doc.DomainName()) {
 		di.Children = append(di.Children, bp.NodeName(c.Team(), c.DomainName()))
 	}
+	di.UsedBy = d.usedBy(doc)
 	h, err := d.heldAt(live)
 	if err != nil || h.dir.Name != doc.Team() {
 		return di, nil
@@ -439,6 +444,39 @@ func (d *Node) blueprintsOf(dom *bp.Document) map[string]*bp.Document {
 			out[d.rel(in.Path)] = f.Doc
 		}
 	}
+	return out
+}
+
+// usedBy are the held blueprints that name dom's domain in kalka_parent,
+// among one or several, by title.
+func (d *Node) usedBy(dom *bp.Document) []Crumb {
+	name, team := dom.DomainName(), dom.Team()
+	var out []Crumb
+	for _, in := range d.Store.List() {
+		if name == "" || in.Domain != "" || in.ParseError != "" || in.Duplicate || in.Archived {
+			continue
+		}
+		f, err := d.Store.Load(in.Path)
+		if err != nil || !slices.ContainsFunc(f.Doc.DomainRefsNamed(), func(r bp.DomainRef) bool {
+			return r.Domain == name && (team == "" || r.Team == team)
+		}) {
+			continue
+		}
+		c := Crumb{KalkaID: f.Doc.KalkaID(), Rel: d.rel(in.Path), Title: f.Doc.Title()}
+		if r, ok := f.Doc.Issue(); ok {
+			c.Issue = r.String()
+		}
+		if c.Title == "" {
+			c.Title = c.Rel
+		}
+		out = append(out, c)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Title != out[j].Title {
+			return out[i].Title < out[j].Title
+		}
+		return out[i].Rel < out[j].Rel
+	})
 	return out
 }
 

@@ -447,7 +447,7 @@ func (d *Document) checkEntries() {
 		if e.Anchor != "" && !d.HasAnchor(e.Anchor) {
 			what := "no heading"
 			if e.Node() != "" && d.HasSection(e.Section()) {
-				what = "no trace node under that heading"
+				what = "nothing of that name under the heading"
 			}
 			d.problem("B010", it.Line, "anchor §"+e.Anchor+" matches "+what)
 		}

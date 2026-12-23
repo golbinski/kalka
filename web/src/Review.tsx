@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { act } from './actions'
 import { api, type Doc, type Entry, type Section } from './api'
 import { render, renderParts } from './markdown'
@@ -9,8 +9,9 @@ import { groupEntries, oldThread, thread, versionAt } from './entries'
 import { attestedBadge, shortName } from './scope'
 import { DiagnosticsPanel } from './Diagnostics'
 import { DocHeader } from './DocHeader'
-import { GoalsBlock } from './Goals'
-import { GlossaryBlock, InvariantBlock, InvariantsPanel, LinkContext, linkerOf, showItem, TermsPanel, useLink } from './Aids'
+import { GoalsBlock, ownNodes } from './Goals'
+import { CommentButton, GlossaryBlock, InvariantBlock, InvariantsPanel, LinkContext, linkerOf, showItem, TermsPanel, UsedByPanel, useLink } from './Aids'
+import { KindIcon } from './icons'
 import { docHref, localTime, plural } from './util'
 import { inProject, readOnly as isReadOnly } from './readonly'
 
@@ -63,10 +64,10 @@ function SeedStrip({ doc, reload }: { doc: Doc; reload: () => void }) {
     setBusy(false)
   }
   return (
-    <div className="hints seed-strip">
-      <div className="hint">
-        <span className="hint-label">seed</span>
-        <span className="hint-text">
+    <div className="doc-state seed-strip">
+      <div className="row center">
+        <KindIcon kind="seed" />
+        <span>
           {s.parent_rel ? (
             <>
               Split off from <a href={docHref(s.parent_rel)}>{s.parent_title || s.parent_rel}</a>.
@@ -108,24 +109,23 @@ function DomainRefStrip({ doc }: { doc: Doc }) {
       dismiss: true,
       text: (
         <>
-          The {r.domain} domain has a newer version: <a href={docHref(r.rel!)}>v{r.latest}</a>
+          The {r.domain} domain has a newer version, <a href={docHref(r.rel!)}>version {r.latest}</a>.
           {!r.missing && (
             <>
               {' '}
-              (this blueprint was written against <a href={docHref(r.rel!, r.version)}>v{r.version}</a>)
+              This blueprint was written against <a href={docHref(r.rel!, r.version)}>version {r.version}</a>.
             </>
           )}
-          .
         </>
       ),
     })
   if (lines.length === 0) return null
   return (
-    <div className="hints" aria-label="Domain reference">
+    <div aria-label="Domain reference">
       {lines.map((l) => (
-        <div key={l.key} className="hint">
-          <span className="hint-label">domain</span>
-          <span className="hint-text">{l.text}</span>
+        <div key={l.key} className="side-note">
+          <KindIcon kind="domain" />
+          <span>{l.text}</span>
           {l.dismiss && (
             <button
               type="button"
@@ -401,7 +401,8 @@ export function EntryCard({
 }
 
 // anchorKind is what the part after # in an anchor names.
-function anchorKind(doc: Doc, anchor: string): 'invariant' | 'condition' | 'step' {
+function anchorKind(doc: Doc, anchor: string): 'goal' | 'invariant' | 'condition' | 'step' {
+  if (ownNodes(doc).some((g) => `${g.section}#${g.id}` === anchor)) return 'goal'
   if (doc.invariants.some((r) => !r.domain && `${r.section}#${r.id}` === anchor)) return 'invariant'
   return doc.traces.some((t) => (t.conditions ?? []).some((c) => `${t.section}#${c.name}` === anchor)) ? 'condition' : 'step'
 }
@@ -519,10 +520,11 @@ export function Composer({
 }
 
 // SectionBody renders a section with its trace and mermaid blocks drawn,
-// not shown as code.
-function SectionBody({ s, doc, onComment }: { s: Section; doc: Doc; onComment?: (anchor: string) => void }) {
+// not shown as code. title: it starts with the document's title, which the
+// header shows.
+function SectionBody({ s, doc, title, onComment }: { s: Section; doc: Doc; title: boolean; onComment?: (anchor: string) => void }) {
   const link = useLink()
-  const parts = useMemo(() => renderParts(s.markdown, s.line, link), [s.markdown, s.line, link])
+  const parts = useMemo(() => renderParts(s.markdown, s.line, link, title), [s.markdown, s.line, link, title])
   return (
     <>
       {parts.map((p, i) => {
@@ -544,7 +546,27 @@ function SectionBody({ s, doc, onComment }: { s: Section; doc: Doc; onComment?: 
   )
 }
 
-// Review is the linear review view (spec 11.1).
+// Below this width the notes go under the header, folded.
+const NOTES_BESIDE = 780
+
+// useWidth is an element's width, 0 until it is known.
+function useWidth(el: React.RefObject<HTMLElement | null>): number {
+  const [w, setW] = useState(0)
+  useLayoutEffect(() => {
+    const e = el.current
+    if (!e) return
+    const f = () => setW(e.clientWidth)
+    f()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(f)
+    ro.observe(e)
+    return () => ro.disconnect()
+  }, [el])
+  return w
+}
+
+// Review is the document page (spec 11.1): the header, the text with the
+// comments under the sections they are on, and beside it the notes.
 export function Review({
   doc,
   reload,
@@ -562,6 +584,10 @@ export function Review({
 
   const { bySlug, general, orphaned, replies, byId } = useMemo(() => groupEntries(doc), [doc])
   const link = useMemo(() => linkerOf(doc), [doc])
+  const page = useRef<HTMLDivElement>(null)
+  const width = useWidth(page)
+  const narrow = width > 0 && width < NOTES_BESIDE
+  const titled = doc.sections.findIndex((s) => s.heading?.level === 1)
   // A linked reference goes to its item, by click or keyboard.
   const followItem = (e: React.MouseEvent | React.KeyboardEvent) => {
     if ('key' in e && e.key !== 'Enter') return
@@ -623,31 +649,28 @@ export function Review({
     const all = s.heading ? bySlug.get(slug) ?? [] : []
     const old = unfold.has(slug) ? [] : all.filter((e) => oldThread(e, replies))
     const notes = all.filter((e) => !old.includes(e))
+    const writing = s.heading && !readOnly ? composerFor(slug) : null
     return (
       <section className="sec" key={i} id={s.heading ? 's-' + slug : undefined}>
         <div className="sec-body" onMouseUp={() => s.heading && captureSelection(slug)}>
-          <SectionBody s={s} doc={doc} onComment={readOnly ? undefined : (a) => open(a)} />
+          <SectionBody s={s} doc={doc} title={i === titled} onComment={readOnly ? undefined : (a) => open(a)} />
         </div>
-        <aside className="sec-notes">
-          {s.heading && (
-            <>
-              {old.length > 0 && (
-                <button type="button" className="link old-threads" onClick={() => setUnfold(new Set([...unfold, slug]))}>
-                  {plural(old.length, 'comment')} on an earlier version
-                </button>
-              )}
-              {notes.map((e) => (
-                <EntryCard key={e.id} e={e} replies={replies} byId={byId} onReply={onReply} onSeed={onSeed} all={doc.entries} />
-              ))}
-              {!readOnly &&
-                (composerFor(slug) ?? (
-                  <button type="button" className="add" onClick={() => open(slug)} aria-label={`Comment on “${s.heading.text}”`}>
-                    + Comment
-                  </button>
-                ))}
-            </>
-          )}
-        </aside>
+        {s.heading && !readOnly && !writing && (
+          <CommentButton what={`“${s.heading.text}”`} onClick={() => open(slug)} />
+        )}
+        {(all.length > 0 || writing) && (
+          <div className="sec-notes">
+            {old.length > 0 && (
+              <button type="button" className="link old-threads" onClick={() => setUnfold(new Set([...unfold, slug]))}>
+                {plural(old.length, 'comment')} on an earlier version
+              </button>
+            )}
+            {notes.map((e) => (
+              <EntryCard key={e.id} e={e} replies={replies} byId={byId} onReply={onReply} onSeed={onSeed} all={doc.entries} />
+            ))}
+            {writing}
+          </div>
+        )}
       </section>
     )
   }
@@ -655,14 +678,24 @@ export function Review({
   return (
     <LinkContext.Provider value={link}>
     <div className="review-wrap" onClick={followItem} onKeyDown={followItem}>
-      <Outline doc={doc} bySlug={bySlug} replies={replies} general={general.length} orphaned={orphaned.length} />
     <RefLayer doc={doc} className="review">
-      <DocHeader doc={doc} reload={reload} onSeed={onSeed && (() => onSeed())} onPublish={onPublish} />
-      <DomainRefStrip doc={doc} />
-      <SeedStrip doc={doc} reload={reload} />
-      <DiagnosticsPanel doc={doc} />
-      <InvariantsPanel doc={doc} />
-      <TermsPanel doc={doc} />
+      <div ref={page} className={'doc-page' + (narrow ? ' narrow' : '')} style={{ '--page-w': width ? width + 'px' : '100%' } as CSSProperties}>
+      <div className="doc-top">
+        <DocHeader doc={doc} reload={reload} onSeed={onSeed && (() => onSeed())} onPublish={onPublish} />
+        <SeedStrip doc={doc} reload={reload} />
+      </div>
+      <aside className="doc-side" aria-label="Notes on this document">
+        {/* Folded and unfolded anew when the notes change their place. */}
+        <div key={String(narrow)}>
+          <DomainRefStrip doc={doc} />
+          {!narrow && <Contents doc={doc} bySlug={bySlug} replies={replies} general={general.filter((e) => e.kind === 'comment' || e.kind === 'deviation').length} orphaned={orphaned.length} />}
+          <DiagnosticsPanel doc={doc} open={!narrow} />
+          <InvariantsPanel doc={doc} open={!narrow} />
+          <TermsPanel doc={doc} open={!narrow} />
+          <UsedByPanel doc={doc} open={!narrow} />
+        </div>
+      </aside>
+      <div className="doc-text">
       {doc.sections.length === 0 && <p className="muted">This blueprint has no text yet.</p>}
       {selection && !readOnly && !draft && (
         <button
@@ -688,7 +721,7 @@ export function Review({
               </details>
             )}
           </div>
-          <aside className="sec-notes">
+          <div className="sec-notes">
             {general.map((e) => (
               <EntryCard key={e.id} e={e} replies={replies} byId={byId} onReply={onReply} onSeed={onSeed} all={doc.entries} />
             ))}
@@ -698,7 +731,7 @@ export function Review({
                   + General comment
                 </button>
               ))}
-          </aside>
+          </div>
         </section>
       )}
       {orphaned.length > 0 && (
@@ -707,23 +740,46 @@ export function Review({
             <h2 className="log-title">On removed sections</h2>
             <p className="muted">These were written on sections that are no longer in the plan.</p>
           </div>
-          <aside className="sec-notes">
+          <div className="sec-notes">
             {orphaned.map((e) => (
               <EntryCard key={e.id} e={e} replies={replies} byId={byId} onReply={onReply} onSeed={onSeed} all={doc.entries} />
             ))}
-          </aside>
+          </div>
         </section>
       )}
+      </div>
+      </div>
     </RefLayer>
     </div>
     </LinkContext.Provider>
   )
 }
 
-// Outline is the rail beside the document (spec 11.1): its sections with
-// how many comments each has and a dot where there is a deviation, the
-// and the general comments.
-function Outline({
+// useCurrent is the id of the part being read: the last one whose start is
+// above the upper part of the window.
+function useCurrent(ids: string[]): string {
+  const [at, setAt] = useState('')
+  const key = ids.join(' ')
+  useEffect(() => {
+    const f = () => {
+      let on = ''
+      for (const id of key.split(' ')) {
+        const el = document.getElementById(id)
+        if (el && el.getBoundingClientRect().top < 180) on = id
+      }
+      setAt(on)
+    }
+    f()
+    window.addEventListener('scroll', f, { passive: true })
+    return () => window.removeEventListener('scroll', f)
+  }, [key])
+  return at
+}
+
+// Contents lists the sections beside the text (spec 11.1), with how many
+// comments each has and a dot where there is a deviation, and marks the
+// one being read.
+function Contents({
   doc,
   bySlug,
   replies,
@@ -736,46 +792,38 @@ function Outline({
   general: number
   orphaned: number
 }) {
-  const go = (id: string) => (e: React.MouseEvent) => {
-    e.preventDefault()
-    document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-  }
-  const rows = doc.sections.filter((s) => s.heading && s.heading.level <= 3)
+  const rows = doc.sections.flatMap((s) => {
+    if (!s.heading || s.heading.level < 2 || s.heading.level > 3) return []
+    const all = (bySlug.get(s.heading.slug) ?? []).flatMap((e) => thread(e, replies).map((x) => x.e))
+    const notes = all.filter((e) => e.kind !== 'release' && e.kind !== 'budded')
+    return [{ id: 's-' + s.heading.slug, text: s.heading.text, level: s.heading.level, notes: notes.length, dev: notes.some((e) => e.kind === 'deviation') }]
+  })
+  if (!inProject(doc)) rows.push({ id: 'general', text: 'General', level: 2, notes: general, dev: false })
+  if (orphaned > 0) rows.push({ id: 'orphaned', text: 'On removed sections', level: 2, notes: orphaned, dev: false })
+  const at = useCurrent(rows.map((x) => x.id))
   if (rows.length < 2) return null
   return (
-    <nav className="doc-outline" aria-label="Outline">
-      <div className="doc-outline-title">Outline</div>
-      <ul>
-        {rows.map((s) => {
-          const h = s.heading!
-          const all = (bySlug.get(h.slug) ?? []).flatMap((e) => thread(e, replies).map((x) => x.e))
-          const notes = all.filter((e) => e.kind !== 'release' && e.kind !== 'budded')
-          const dev = notes.some((e) => e.kind === 'deviation')
-          return (
-            <li key={h.slug} className={'lv' + h.level}>
-              <a href={'#s-' + h.slug} onClick={go('s-' + h.slug)}>
-                <span className="doc-outline-text">{h.text}</span>
-                {dev && <span className="doc-outline-dev" title="has a deviation" aria-label="has a deviation" />}
-                {notes.length > 0 && <span className="doc-outline-count">{notes.length}</span>}
-              </a>
-            </li>
-          )
-        })}
-        <li className="lv2">
-          <a href="#general" onClick={go('general')}>
-            <span className="doc-outline-text">General</span>
-            {general > 0 && <span className="doc-outline-count">{general}</span>}
-          </a>
-        </li>
-        {orphaned > 0 && (
-          <li className="lv2">
-            <a href="#orphaned" onClick={go('orphaned')}>
-              <span className="doc-outline-text">On removed sections</span>
-              <span className="doc-outline-count">{orphaned}</span>
-            </a>
-          </li>
-        )}
-      </ul>
+    <nav className="doc-contents" aria-label="Contents">
+      {rows.map((x) => (
+        <a
+          key={x.id}
+          href={'#' + x.id}
+          className={'lv' + x.level}
+          aria-current={x.id === at ? 'location' : undefined}
+          onClick={(e) => {
+            e.preventDefault()
+            document.getElementById(x.id)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+          }}
+        >
+          <span>{x.text}</span>
+          {x.dev && <span className="doc-contents-dev" title="has a deviation" aria-label="has a deviation" />}
+          {x.notes > 0 && (
+            <span className="side-count" title={plural(x.notes, 'comment')}>
+              {x.notes}
+            </span>
+          )}
+        </a>
+      ))}
     </nav>
   )
 }

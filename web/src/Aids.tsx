@@ -6,8 +6,9 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { api, type Affected, type Doc, type Entry, type InvariantRow, type Term } from './api'
 import { isFrom, Matcher, phraseKey } from './glossary'
 import { goalNodes } from './goalTree'
+import { Icon, type IconName } from './icons'
 import { itemDef, linkPlain, termCounts, type ItemRef, type Linker } from './markdown'
-import { atHref, plural, traceHref } from './util'
+import { atHref, docHref, plural, traceHref } from './util'
 
 /** The document's linker, for the parts of the page that render text. */
 export const LinkContext = createContext<Linker | undefined>(undefined)
@@ -108,6 +109,40 @@ export function Linked({ text, className }: { text: string; className?: string }
   return <span className={className} dangerouslySetInnerHTML={{ __html: linkPlain(text, link) }} />
 }
 
+/** useLinked links texts read one after the other, as safe HTML: a term is
+ * underlined in the first of them only. */
+export function useLinked(texts: string[]): string[] {
+  const link = useLink()
+  const seen = new Set<number>()
+  return texts.map((t) => linkPlain(t, link, seen))
+}
+
+/** CommentButton adds a comment to a section or an item: an icon in the
+ * margin beside it. */
+export function CommentButton({ what, onClick }: { what: string; onClick: () => void }) {
+  return (
+    <button type="button" className="add-note" onClick={onClick} aria-label={`Comment on ${what}`} title="Comment on this">
+      <Icon name="comment" />
+    </button>
+  )
+}
+
+/** SideFold is one fold of the notes beside a document. */
+export function SideFold({ icon, tone, name, count, title, open, children }: { icon: IconName; tone?: string; name: string; count: string | number; title?: string; open: boolean; children: React.ReactNode }) {
+  return (
+    <details className="side-fold" open={open}>
+      <summary title={title}>
+        <span className={'side-icon ' + (tone ?? '')}>
+          <Icon name={icon} />
+        </span>
+        {name}
+        <span className="side-count">{count}</span>
+      </summary>
+      <div>{children}</div>
+    </details>
+  )
+}
+
 /** invAnchor is the comment anchor of one of the document's own invariants. */
 export const invAnchor = (r: Pick<InvariantRow, 'section' | 'id'>) => (r.section ? `${r.section}#${r.id}` : '')
 
@@ -125,82 +160,70 @@ export function showInvariant(ref: string) {
   setTimeout(() => el.classList.remove('flash'), 2000)
 }
 
-const notesOn = (entries: Entry[], anchor: string) =>
+export const notesOn = (entries: Entry[], anchor: string) =>
   anchor ? entries.filter((e) => e.anchor === anchor && e.kind !== 'release' && e.kind !== 'budded').length : 0
 
 function Gaps({ r }: { r: InvariantRow }) {
   return (
     <>
       {r.gaps.includes('unguarded') && (
-        <span className="tbadge div" title="No trace step lists it under guards (I004)">
-          not guarded
+        <span className="flag" title="No trace step lists it under guards (I004)">
+          <Icon name="attention" /> No step guards it
         </span>
       )}
       {!r.resolved && (
-        <span className="tbadge div" title="The referenced domain version does not have it, or is not here">
-          not found
+        <span className="flag" title="The referenced domain version does not have it, or is not here">
+          <Icon name="attention" /> Not found
         </span>
       )}
     </>
   )
 }
 
-/** What a blueprint's invariant does to a domain node, or nothing for its own. */
-function forBadge(r: InvariantRow) {
-  if (!r.for || (r.kind !== 'new' && r.kind !== 'changed')) return null
-  return <span className="tbadge outline">{(r.kind === 'new' ? 'new in ' : 'changes ') + r.for}</span>
+/** What a blueprint's invariant does to a domain node, or '' for its own. */
+const forText = (r: InvariantRow) => (!r.for || (r.kind !== 'new' && r.kind !== 'changed') ? '' : (r.kind === 'new' ? 'New in ' : 'Changes ') + r.for)
+
+/** guardText says which steps guard an invariant: "S2 and S4 guard it". */
+export function guardText(r: Pick<InvariantRow, 'guarded_by'>): string {
+  const names = r.guarded_by.map((g) => g.node + (g.removed ? ' (removed)' : ''))
+  if (names.length === 0) return ''
+  return names.length === 1 ? `${names[0]} guards it` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} guard it`
 }
 
-/** InvariantsPanel is the invariants matrix (spec 11.1). */
-export function InvariantsPanel({ doc }: { doc: Doc }) {
+/** InvariantsPanel lists the invariants beside the document (spec 11.1):
+ * its own and those its steps guard. */
+export function InvariantsPanel({ doc, open }: { doc: Doc; open: boolean }) {
   const rows = doc.invariants
   if (rows.length === 0) return null
   const gaps = rows.filter((r) => r.gaps.length > 0 || !r.resolved).length
+  const titles = new Map((doc.domain?.used_by ?? []).map((c) => [c.rel, c.title]))
   return (
-    <details className="fold invariants" open={gaps > 0}>
-      <summary>
-        <b>Invariants</b>{' '}
-        <span className="muted small">
-          · {plural(rows.length, 'invariant')}
-          {gaps > 0 ? ` · ${gaps} with gaps` : ''}
-        </span>
-      </summary>
-      <table className="inv-table">
-        <thead>
-          <tr>
-            <th>Invariant</th>
-            <th>Guarded by</th>
-            <th>{doc.domain ? 'Referenced by' : 'Comments'}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.ref} id={'row-' + invElementId(r.ref)} >
-              <td>
-                <button type="button" className="link mono" onClick={() => showInvariant(r.ref)}>
-                  {r.ref}
-                </button>{' '}
-                {forBadge(r)} <Gaps r={r} />
-                <div>{r.statement ? <Linked text={r.statement} /> : <span className="muted">not found in {doc.glossary.ref ?? 'the domain'}</span>}</div>
-              </td>
-              <td className="mono small">{r.guarded_by.length ? guardNames(r) : <span className="muted">none</span>}</td>
-              <td className="small">
-                {doc.domain
-                  ? (r.referenced_by ?? []).join(', ') || <span className="muted">none here</span>
-                  : notesOn(doc.entries, invAnchor(r)) || <span className="muted">none</span>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </details>
+    <SideFold icon="invariant" tone="domain" name="Invariants" count={gaps > 0 ? `${rows.length}, ${gaps} with gaps` : rows.length} open={gaps > 0 || (open && !doc.domain)}>
+      {rows.map((r) => {
+        const n = notesOn(doc.entries, invAnchor(r))
+        const named = (r.referenced_by ?? []).map((p) => titles.get(p) ?? p)
+        const more = [doc.domain ? '' : guardText(r), named.length > 0 ? 'Named by ' + named.join(', ') : '', n > 0 ? plural(n, 'comment') : ''].filter(Boolean)
+        return (
+          <div key={r.ref} className="side-row" id={'row-' + invElementId(r.ref)}>
+            <button type="button" className="link item-id" onClick={() => showInvariant(r.ref)}>
+              {r.ref}
+            </button>{' '}
+            {r.statement ?? <span className="muted">not found in {doc.glossary.ref ?? 'the domain'}</span>}
+            {more.length > 0 && <small>{more.join(' · ')}</small>}
+            <Gaps r={r} />
+          </div>
+        )
+      })}
+    </SideFold>
   )
 }
 
-/** TermsPanel lists the glossary terms the document uses, with counts. */
-export function TermsPanel({ doc }: { doc: Doc }) {
+/** TermsPanel lists the glossary terms the document uses, most used first;
+ * choosing one shows its meaning. */
+export function TermsPanel({ doc, open }: { doc: Doc; open: boolean }) {
   const link = useLink()
   const g = doc.glossary
+  const [shown, setShown] = useState('')
   const counts = useMemo(() => {
     if (!link?.terms) return new Map<number, number>()
     const texts = doc.sections.map((s) => s.markdown)
@@ -213,38 +236,72 @@ export function TermsPanel({ doc }: { doc: Doc }) {
   }, [doc, link])
   if (g.state === 'not-kept')
     return (
-      <p className="muted small terms-note" role="note">
+      <p className="muted small" role="note">
         Glossary {g.ref} not kept here: terms are not linked or checked.
       </p>
     )
-  if (g.state !== 'held' || counts.size === 0) return null
-  const used = [...counts.entries()].sort((a, b) => b[1] - a[1] || g.terms[a[0]].term.localeCompare(g.terms[b[0]].term))
+  if (g.state !== 'held') return null
+  // A domain's own terms are its glossary, in the text already.
+  const own = new Set(doc.domain ? (doc.block_terms ?? []).map((t) => t.term) : [])
+  const used = [...counts.entries()].filter(([i]) => !own.has(g.terms[i].term)).sort((a, b) => b[1] - a[1] || g.terms[a[0]].term.localeCompare(g.terms[b[0]].term))
+  if (used.length === 0) return null
   const aliases = doc.problems.filter((p) => p.rule === 'G006').length
+  const t = g.terms.find((x) => x.term === shown)
   return (
-    <details className="fold terms">
-      <summary>
-        <b>Terms</b>{' '}
-        <span className="muted small">
-          · {plural(used.length, 'term')} from {g.ref ?? 'this blueprint'}
-          {aliases > 0 ? ` · ${plural(aliases, 'alias', 'aliases')} used` : ''}
-        </span>
-      </summary>
-      <ul className="plain term-list">
+    <SideFold icon="term" tone="domain" name="Terms" count={used.length} title={`From ${g.ref ?? 'this blueprint'}`} open={open}>
+      <div className="chips">
         {used.map(([i, n]) => {
-          const t = g.terms[i]
+          const term = g.terms[i].term
           return (
-            <li key={i}>
-              <b>{t.term}</b> <span className="muted small">×{n}</span> — {t.definition}
-              {t.for && <span className="muted small"> (for {t.for})</span>}
-            </li>
+            <button key={i} type="button" className="chip" aria-pressed={term === shown} title={n === 1 ? 'used once' : `used ${n} times`} onClick={() => setShown(term === shown ? '' : term)}>
+              {term}
+            </button>
           )
         })}
-      </ul>
-    </details>
+      </div>
+      <div className="term-def" aria-live="polite">
+        {t ? (
+          <>
+            {t.definition}
+            {t.for && ` (for ${t.for})`}
+            {(t.aliases ?? []).length > 0 && <small>Not {t.aliases!.map((a) => `“${a}”`).join(', ')}</small>}
+            <small>
+              From {t.domain ?? g.ref ?? 'this blueprint'}
+              {(t.rules ?? []).length > 0 && `. Rules that mention it: ${t.rules!.map((x) => x.ref).join(', ')}`}
+            </small>
+          </>
+        ) : (
+          <small>Choose a term for its meaning.</small>
+        )}
+      </div>
+      {aliases > 0 && <div className="flag">{plural(aliases, 'alias', 'aliases')} used in place of a term</div>}
+    </SideFold>
   )
 }
 
-/** InvariantBlock draws an invariants block of the body as cards, each a
+/** UsedByPanel lists what rests on a domain: the blueprints held here that
+ * pin it, and the subdomains that extend it (spec 6.21). */
+export function UsedByPanel({ doc, open }: { doc: Doc; open: boolean }) {
+  const plans = doc.domain?.used_by ?? []
+  const subs = doc.domain?.children ?? []
+  if (plans.length + subs.length === 0) return null
+  return (
+    <SideFold icon="blueprint" tone="blueprint" name="Used by" count={plans.length + subs.length} open={open}>
+      {plans.map((c) => (
+        <div key={c.rel} className="side-row">
+          <a href={docHref(c.rel!)}>{c.title}</a>
+        </div>
+      ))}
+      {subs.map((c) => (
+        <div key={c} className="side-row">
+          {c} <small>a subdomain that extends it</small>
+        </div>
+      ))}
+    </SideFold>
+  )
+}
+
+/** InvariantBlock draws an invariants block of the body as rows, each a
  * comment anchor; a block with errors stays code. */
 export function InvariantBlock({
   doc,
@@ -260,42 +317,28 @@ export function InvariantBlock({
   onComment?: (anchor: string) => void
 }) {
   const rows = doc.invariants.filter((r) => !r.domain && r.line > line && r.line < end)
+  const texts = useLinked(rows.map((r) => r.statement ?? ''))
   if (rows.length === 0) return <CodeWithNote source={source} />
   return (
     <div className="inv-block">
-      {rows.map((r) => {
+      {rows.map((r, i) => {
         const anchor = invAnchor(r)
         const n = notesOn(doc.entries, anchor)
         return (
-          <div key={r.id} className="inv-card" id={invElementId(r.ref)}>
-            <div className="row center">
-              <span className="mono b">{r.id}</span>
-              {forBadge(r)}
+          <div key={r.id} className="item-row inv-card" id={invElementId(r.ref)}>
+            <Icon name="invariant" />
+            <div className="item-text">
+              <span className="item-id">{r.id}</span> <span dangerouslySetInnerHTML={{ __html: texts[i] }} />
+            </div>
+            <div className="item-more">
+              {r.why && <div>Because {r.why}</div>}
+              {forText(r) && <div>{forText(r)}</div>}
+              {r.was && <div>The domain says: {r.was}</div>}
+              {!doc.domain && r.guarded_by.length > 0 && <div>{guardText(r)}</div>}
               <Gaps r={r} />
-              <span className="grow" />
-              {n > 0 && <span className="muted small">{plural(n, 'comment')}</span>}
-              {onComment && anchor && (
-                <button type="button" className="link small" onClick={() => onComment(anchor)} aria-label={`Comment on invariant ${r.id}`}>
-                  + Comment
-                </button>
-              )}
+              {n > 0 && <div>{plural(n, 'comment')}</div>}
             </div>
-            <div className="inv-statement">
-              <Linked text={r.statement ?? ''} />
-            </div>
-            {r.was && (
-              <div className="small">
-                <b>The domain says:</b> {r.was}
-              </div>
-            )}
-            {r.why && (
-              <div className="small">
-                <b>Why:</b> {r.why}
-              </div>
-            )}
-            <div className="small">
-              <b>Guarded by:</b> {r.guarded_by.length ? guardNames(r) : <span className="muted">no trace step</span>}
-            </div>
+            {onComment && anchor && <CommentButton what={`invariant ${r.id}`} onClick={() => onComment(anchor)} />}
           </div>
         )
       })}
@@ -312,21 +355,16 @@ export function GlossaryBlock({ doc, line, end, source }: { doc: Doc; line: numb
       {terms.map((t) => (
         <div key={t.term} className="gloss-entry">
           <dt>
-            <b>{t.term}</b>
-            {(t.forms ?? []).length > 0 && <span className="muted small"> · {t.forms!.join(', ')}</span>}
-            {t.for && (
-              <>
-                {' '}
-                <span className="tbadge outline">for {t.for}</span>
-              </>
-            )}
+            {t.term}
+            {(t.forms ?? []).length > 0 && <small> {t.forms!.join(', ')}</small>}
           </dt>
           <dd>
             {t.definition}
-            {(t.aliases ?? []).length > 0 && <div className="small muted">Not: {t.aliases!.join(', ')}</div>}
-            {(t.see ?? []).length > 0 && <div className="small muted">See: {t.see!.join(', ')}</div>}
+            {t.for && <small>For {t.for}</small>}
+            {(t.aliases ?? []).length > 0 && <small>Not {t.aliases!.map((a) => `“${a}”`).join(', ')}</small>}
+            {(t.see ?? []).length > 0 && <small>See {t.see!.join(', ')}</small>}
             {(t.rules ?? []).length > 0 && (
-              <div className="small muted">
+              <small>
                 Rules that mention it:{' '}
                 {t.rules!.map((r, i) => (
                   <span key={r.ref}>
@@ -337,7 +375,7 @@ export function GlossaryBlock({ doc, line, end, source }: { doc: Doc; line: numb
                     {r.changed && ' (changed by the plan)'}
                   </span>
                 ))}
-              </div>
+              </small>
             )}
           </dd>
         </div>
@@ -359,13 +397,13 @@ export function CodeWithNote({ source }: { source: string }) {
 
 /** ItemRefLink is one reference to an item, as prose links it: its text,
  * origin and state on hover and focus, and a click or Enter goes to it. */
-export function ItemRefLink({ doc, refName }: { doc: Doc; refName: string }) {
+export function ItemRefLink({ doc, refName, label }: { doc: Doc; refName: string; label?: string }) {
   const ctx = useLink()
   const link = useMemo(() => ctx ?? linkerOf(doc), [ctx, doc])
   const go = () => showItem(refName, link)
   return (
     <span
-      className="item-ref"
+      className={'item-ref' + (label ? ' in-words' : '')}
       tabIndex={0}
       role="link"
       data-item={refName}
@@ -373,7 +411,7 @@ export function ItemRefLink({ doc, refName }: { doc: Doc; refName: string }) {
       onClick={go}
       onKeyDown={(e) => e.key === 'Enter' && go()}
     >
-      {refName}
+      {label ?? refName}
     </span>
   )
 }

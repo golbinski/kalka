@@ -378,6 +378,10 @@ export function TraceNotes({ t }: { t: Trace }) {
   )
 }
 
+/** differText says how many places of a trace ask for a look, or ''. */
+const differText = (found: Grouped[]): string =>
+  found.length === 0 ? '' : found.some((d) => CONTRACT.has(d.class)) ? `${plural(found.length, 'place')} to look at` : plural(found.length, 'place differs', 'places differ')
+
 function counts(t: Trace, doc: Doc, differences = true): string {
   const nodes = t.nodes ?? []
   const links = nodes.reduce((a, n) => a + (n.realizes?.length ?? 0), 0)
@@ -392,16 +396,18 @@ function counts(t: Trace, doc: Doc, differences = true): string {
   return parts.join(' · ')
 }
 
-// TraceInline is the reduced block in the linear review.
+// TraceInline is the block in the document, as wide as the page. A step
+// under the pointer lights up its lines.
 export function TraceInline({ t, doc }: { t: Trace; doc: Doc }) {
   const box = useRef<HTMLDivElement>(null)
   // Never so small that a step cannot be read: a wide trace scrolls.
   const [scale, setScale] = useState(0.75)
+  const [active, setActive] = useState<string>()
   useEffect(() => {
     const el = box.current
     if (!el || !t.nodes) return
     const w = layout(t).width
-    const fit = () => setScale(Math.max(0.72, Math.min(0.9, el.clientWidth / w)))
+    const fit = () => setScale(Math.max(0.72, Math.min(1, (el.clientWidth - 24) / w)))
     fit()
     const ro = new ResizeObserver(fit)
     ro.observe(el)
@@ -409,16 +415,26 @@ export function TraceInline({ t, doc }: { t: Trace; doc: Doc }) {
   }, [t])
   if (!t.nodes) return <TraceInvalid t={t} />
   const href = traceHref(doc.rel, t.index)
+  const differ = differText(groupDivs(t.divergences.filter((d) => !NEUTRAL.has(d.class))))
   return (
     <figure className="tinline">
       <figcaption>
-        <span className="muted small">
-          Trace · {counts(t, doc)}
-        </span>
-        <a href={href}>Open trace view →</a>
+        <b>Trace</b>
+        <span className="muted">{counts(t, doc, false)}</span>
+        {differ && (
+          <span className="flag">
+            <Icon name="attention" /> {differ}
+          </span>
+        )}
+        <a href={href}>Open trace view</a>
       </figcaption>
-      <div className="tinline-scroll" ref={box}>
-        <TraceDiagram t={t} doc={doc} scale={scale} onSelect={(id) => (location.hash = href + '?node=' + encodeURIComponent(id))} />
+      <div
+        className="tinline-scroll"
+        ref={box}
+        onPointerOver={(e) => setActive((e.target as HTMLElement).closest<HTMLElement>('[data-node]')?.dataset.node)}
+        onPointerLeave={() => setActive(undefined)}
+      >
+        <TraceDiagram t={t} doc={doc} scale={scale} active={active} onSelect={(id) => (location.hash = href + '?node=' + encodeURIComponent(id))} />
       </div>
       <TraceWarnings t={t} />
       <TraceNotes t={t} />
@@ -999,7 +1015,7 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
   const warned = t.warnings?.length ?? 0
   const wide = pw >= widePreset(window.innerWidth)
   const says = [
-    found.length > 0 && (found.some((d) => CONTRACT.has(d.class)) ? `${plural(found.length, 'place')} to look at` : plural(found.length, 'place differs', 'places differ')),
+    differText(found),
     warned > 0 && plural(warned, 'warning'),
   ].filter(Boolean)
   return (

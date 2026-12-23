@@ -132,6 +132,8 @@ interface LinkEnv {
   [key: string | symbol]: unknown
   link?: Linker
   counts?: Map<number, number>
+  /** The terms marked so far: a term is underlined the first time only. */
+  seen?: Set<number>
 }
 
 type Token = ReturnType<typeof md.parse>[number]
@@ -195,10 +197,14 @@ function linkInline(children: Token[], env: LinkEnv, TokenCtor: TokenCtor): Toke
       env.counts?.set(m.term, (env.counts.get(m.term) ?? 0) + 1)
       const surface = text.slice(m.start, m.end)
       const def = termDef(t, m.alias)
+      // Later uses still say their meaning under the pointer. An alias is
+      // always marked: it is the wrong word.
+      const again = !m.alias && !!env.seen?.has(m.term)
+      if (!m.alias) env.seen?.add(m.term)
       ms.push({
         start: m.start,
         end: m.end,
-        html: `<span class="term${m.alias ? ' alias' : ''}" tabindex="0" data-term="${esc(t.term)}" data-def="${esc(def)}">${esc(surface)}</span>`,
+        html: `<span class="term${m.alias ? ' alias' : again ? ' again' : ''}"${again ? '' : ' tabindex="0"'} data-term="${esc(t.term)}" data-def="${esc(def)}">${esc(surface)}</span>`,
       })
     }
     if (ms.length === 0) {
@@ -281,10 +287,14 @@ export type Part =
 // renderParts renders a section with its top-level ```trace and ```mermaid
 // fences cut out; line is the file line of the trace's opening fence, to
 // match the daemon's blocks. firstLine is the section's first file line.
-// Fences inside lists or quotes stay code.
-export function renderParts(src: string, firstLine: number, link?: Linker): Part[] {
-  const env: LinkEnv = { link }
+// Fences inside lists or quotes stay code. A term is underlined the first
+// time in the section. noTitle leaves out the first H1, which the page's
+// header shows.
+export function renderParts(src: string, firstLine: number, link?: Linker, noTitle = false): Part[] {
+  const env: LinkEnv = { link, seen: new Set() }
   const tokens = md.parse(src, env)
+  const h1 = noTitle ? tokens.findIndex((t) => t.type === 'heading_open' && t.tag === 'h1' && t.level === 0) : -1
+  if (h1 >= 0) tokens.splice(h1, 3)
   const out: Part[] = []
   let start = 0
   const flush = (end: number) => {
@@ -361,11 +371,12 @@ export function plainText(src: string): string {
 
 // linkPlain is plain text (a trace step's text, an invariant's statement)
 // as safe HTML with its terms and invariant ids linked.
-export function linkPlain(text: string, link?: Linker): string {
+// seen holds the terms marked already, for texts read together.
+export function linkPlain(text: string, link?: Linker, seen?: Set<number>): string {
   if (!link) return md.utils.escapeHtml(text)
   const t = new md.core.State('', md, {}).Token
   const tok = new t('text', '', 0)
   tok.content = text
-  const env: LinkEnv = { link }
+  const env: LinkEnv = { link, seen }
   return md.renderer.renderInline(linkInline([tok], env, t), md.options, env)
 }

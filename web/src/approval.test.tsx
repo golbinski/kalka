@@ -65,6 +65,7 @@ const doc = (more: Partial<Doc> = {}, team: Partial<NonNullable<Doc['team']>> = 
     ...more,
   }) as Doc
 
+const facts = () => [...host.querySelectorAll('.doc-fact')].map((f) => f.textContent)
 const buttons = () => [...host.querySelectorAll('button')].map((b) => b.textContent ?? '')
 
 describe('the approval state', () => {
@@ -89,18 +90,18 @@ describe('the approval state', () => {
 describe('the header', () => {
   it('names the state and offers Approve vN', async () => {
     await render(<DocHeader doc={doc({}, { unreleased: true })} reload={() => {}} />)
-    expect(host.querySelector('.doc-head .badge.approval')!.textContent).toBe('draft')
+    expect(facts()).toContain('Version 1, waiting for approval')
     expect(buttons()).toContain('Approve v2…')
     expect(host.querySelector('[data-action="doc.approve"]')).not.toBeNull()
   })
   it('has no Approve once approved with no edits', async () => {
     await render(<DocHeader doc={doc({ approval: { state: 'approved', version: 1 } })} reload={() => {}} />)
-    expect(host.querySelector('.doc-head .badge.approval')!.textContent).toBe('approved v1')
+    expect(facts()).toContain('Version 1 approved')
     expect(buttons().some((b) => b.startsWith('Approve'))).toBe(false)
   })
   it('says changed since approved vN', async () => {
     await render(<DocHeader doc={doc({ approval: { state: 'changed', version: 1 } }, { version: 3 })} reload={() => {}} />)
-    expect(host.querySelector('.doc-head .badge.approval')!.textContent).toBe('changed since approved v1')
+    expect(facts()).toContain('Version 3, changed since version 1 was approved')
     expect(buttons()).toContain('Approve v3…')
   })
 })

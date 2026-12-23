@@ -148,3 +148,27 @@ func TestGraphView(t *testing.T) {
 		t.Error("located a document that is not here")
 	}
 }
+
+// A domain lists the blueprints that pin it, also as the second of several;
+// a plan under one of them is not listed.
+func TestDomainUsedBy(t *testing.T) {
+	w := newWorld(t)
+	alice := w.node("alice@library.example")
+	alice.write("loans.md", "---\nkalka_kind: domain\nkalka_domain: loans\n---\n\n# Loans\n")
+	alice.write("one.md", "---\nkalka_parent: lending/loans@v1\n---\n\n# Renew online\n")
+	alice.write("two.md", "---\nkalka_id: 8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11\nkalka_parent: [lending/copies@v1, lending/loans@v2]\nkalka_issue: jira:DEV-7\n---\n\n# Drop box\n")
+	alice.write("under.md", "---\nkalka_parent: 8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11\n---\n\n# Part\n")
+	alice.write("other.md", "---\nkalka_parent: lending/copies@v1\n---\n\n# Other\n")
+	waitIndexed(t, alice, 5)
+	v, err := alice.d.Document(context.Background(), "loans.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range v.Domain.UsedBy {
+		got = append(got, c.Rel+" "+c.Title+" "+c.Issue)
+	}
+	if s := strings.Join(got, ", "); s != "two.md Drop box jira:DEV-7, one.md Renew online " {
+		t.Errorf("used by %q", s)
+	}
+}

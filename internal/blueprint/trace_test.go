@@ -554,7 +554,7 @@ func TestTracePlacementAndNodeAnchors(t *testing.T) {
 	}
 	found := false
 	for _, p := range d2.Problems() {
-		if p.Rule == "B010" && strings.Contains(p.Message, "no trace node") {
+		if p.Rule == "B010" && strings.Contains(p.Message, "nothing of that name") {
 			found = true
 		}
 	}

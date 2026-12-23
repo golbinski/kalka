@@ -1,13 +1,15 @@
 // The plan graph in the document view (spec 6.18, 11.1): a goals block
 // drawn as goals, each with what realizes it: goals of this document or
 // of the documents below, and trace steps of the first lane. kalka says
-// only what is written; "unclaimed" shows only where something is meant
-// to realize the goal (P010), never on the acceptance level.
+// only what is written; that nothing realizes a goal shows only where
+// something is meant to (P010), never on the acceptance level.
 import type { ReactNode } from 'react'
-import { CodeWithNote, ItemRefLink, Linked } from './Aids'
+import { CodeWithNote, CommentButton, ItemRefLink, notesOn, useLinked } from './Aids'
 import type { Doc, GoalNode, GoalState } from './api'
+import type { Fact } from './docstate'
 import { goalNodes } from './goalTree'
-import { docHref, plural } from './util'
+import { Icon } from './icons'
+import { atHref, plural } from './util'
 
 const STATE: Record<GoalState, { label: string; title: string; tone: string }> = {
   unclaimed: { label: 'unclaimed', title: 'Nothing realizes it yet', tone: 'div' },
@@ -30,10 +32,6 @@ export function unrealized(doc: Doc, n: GoalNode): boolean {
   return n.kind === 'goal' && n.state === 'unclaimed' && doc.problems.some((p) => p.rule === 'P010' && p.node === n.id)
 }
 
-/** shownState is the badge a goal gets: claimed, or unclaimed where P010
- * says so; nothing on the acceptance level. */
-const shownState = (doc: Doc, n: GoalNode): GoalState | undefined => (n.state === 'claimed' || unrealized(doc, n) ? n.state : undefined)
-
 /** ownNodes are the document's own goals in the plan view's tree, at the
  * top level and under its own goals, each once: a goal realizing two own
  * goals is under both. */
@@ -48,6 +46,21 @@ export function ownNodes(doc: Doc): GoalNode[] {
   for (const _ of goalNodes(doc.plan?.goals ?? [], first));
   return [...out.values()]
 }
+
+/** goalsFact sums up the document's goals for its header: how many nothing
+ * realizes, where something is meant to. */
+export function goalsFact(doc: Doc): Fact | undefined {
+  if (!doc.plan || doc.domain) return undefined
+  const own = ownNodes(doc)
+  if (own.length === 0) return undefined
+  const open = own.filter((n) => unrealized(doc, n)).length
+  if (open > 0) return { icon: 'goal', text: own.length === 1 ? '1 goal, open' : `${open} of ${own.length} goals open`, title: 'Open: nothing realizes it yet', flag: true }
+  const all = own.every((n) => n.state === 'claimed') ? (own.length === 1 ? ', claimed' : own.length === 2 ? ', both claimed' : ', all claimed') : ''
+  return { icon: 'goal', text: plural(own.length, 'goal') + all, title: all ? 'Claimed: a goal or a trace step realizes it' : undefined }
+}
+
+/** issueKey is an issue without its tracker's name: DEV-123. */
+const issueKey = (issue: string) => issue.replace(/^[a-z]+:/, '')
 
 const nodeKey = (n: GoalNode) => (n.doc ?? '') + ' ' + n.kind + ' ' + n.id
 
@@ -72,20 +85,23 @@ function claimants(doc: Doc, nodes: GoalNode[], full: Map<string, GoalNode>, dra
     <ul className="plain goal-claimants">
       {nodes.map((n) => {
         const rel = n.doc ? rels.get(n.doc) : undefined
-        const where = (n.issue ? n.issue.replace(/^[a-z]+:/, '') + ' ' : '') + (n.title ?? '')
+        const where = n.issue ? issueKey(n.issue) : (n.title ?? '')
+        const name = (n.own ? '' : where + ', ') + n.kind + ' ' + n.id
         const below = (full.get(nodeKey(n))?.claimants ?? []).filter((c) => !c.own || !n.own)
         const again = drawn.has(nodeKey(n))
         drawn.add(nodeKey(n))
         return (
           <li key={nodeKey(n)}>
-            {n.state === 'claimed' && <StateBadge state={n.state} />} {n.kind === 'step' && <span className="muted small">step</span>} <span className="mono">{n.id}</span> <Linked text={n.text} />{' '}
-            {!n.own && (
-              <span className="muted small">
-                · {rel ? <a href={docHref(rel)}>{where}</a> : where}
-              </span>
+            {rel && !n.own ? (
+              <a href={n.kind === 'goal' ? atHref(rel, 'goal-' + n.id) : atHref(rel, n.section ? 's-' + n.section : '')} title={n.title}>
+                {name}
+              </a>
+            ) : (
+              <span title={n.title}>{name}</span>
             )}
+            : {n.text}
             {below.length > 0 && (again || level >= DRAWN_LEVELS) ? (
-              <span className="muted small"> · {again ? 'shown above' : 'more below'}</span>
+              <span> · {again ? 'shown above' : 'more below'}</span>
             ) : (
               claimants(doc, below, full, drawn, level + 1)
             )}
@@ -112,46 +128,53 @@ export function GoalsBlock({
   onComment?: (anchor: string) => void
 }) {
   const items = ownNodes(doc).filter((n) => (n.line ?? 0) > line && (n.line ?? 0) < end)
+  const texts = useLinked(items.map((n) => n.text))
+  // Whose goals parent#… names, as the plan calls it.
+  const up = doc.plan?.path[doc.plan.path.length - 1]
+  const upName = up && (up.issue ? issueKey(up.issue) : up.title)
   if (items.length === 0) return <CodeWithNote source={source} />
   const full = fullNodes(doc.plan?.goals ?? [])
   const drawn = new Set<string>()
   return (
     <div className="goals-block">
-      {items.map((n) => {
+      {items.map((n, i) => {
         const anchor = n.section ? `${n.section}#${n.id}` : ''
-        const notes = anchor ? doc.entries.filter((e) => e.anchor === anchor && e.kind !== 'release' && e.kind !== 'budded').length : 0
+        const notes = notesOn(doc.entries, anchor)
         const others = (n.claimants ?? []).filter((c) => !c.own && c.kind === 'goal')
         const steps = (n.claimants ?? []).filter((c) => c.own && c.kind === 'step')
         return (
-          <div key={n.kind + n.id} className={'goal-card ' + n.kind} id={'goal-' + n.id}>
-            <div className="row center">
-              <span className="muted small">Goal</span>
-              <span className="mono b">{n.id}</span>
-              <StateBadge state={shownState(doc, n)} />
+          <div key={n.kind + n.id} className="item-row goal-card" id={'goal-' + n.id}>
+            <Icon name="goal" />
+            <div className="item-text">
+              <span className="item-id">{n.id}</span> <span dangerouslySetInnerHTML={{ __html: texts[i] }} />
+            </div>
+            <div className="item-more">
               {(n.realizes ?? []).length > 0 && (
-                <span className="muted small">
-                  realizes{' '}
-                  {n.realizes!.map((r, i) => (
+                <div>
+                  For{' '}
+                  {n.realizes!.map((r, j) => (
                     <span key={r}>
-                      {i > 0 && ', '}
-                      <ItemRefLink doc={doc} refName={r} />
+                      {j > 0 && ', '}
+                      <ItemRefLink doc={doc} refName={r} label={upName && r.startsWith('parent#') ? `${upName}, goal ${r.slice(7)}` : undefined} />
                     </span>
                   ))}
-                </span>
+                </div>
               )}
-              <span className="grow" />
-              {notes > 0 && <span className="muted small">{plural(notes, 'comment')}</span>}
-              {onComment && anchor && (
-                <button type="button" className="link small" onClick={() => onComment(anchor)} aria-label={`Comment on ${n.kind} ${n.id}`}>
-                  + Comment
-                </button>
+              {unrealized(doc, n) && (
+                <div className="flag">
+                  <Icon name="attention" /> Nothing realizes it yet
+                </div>
               )}
+              {steps.length > 0 && (
+                <div>
+                  Realized by {steps.length === 1 ? 'step' : 'steps'} {steps.map((c) => c.id).join(', ')}
+                </div>
+              )}
+              {others.length > 0 && <div>Realized by</div>}
+              {claimants(doc, others, full, drawn)}
+              {notes > 0 && <div>{plural(notes, 'comment')}</div>}
             </div>
-            <div className="goal-text">
-              <Linked text={n.text} />
-            </div>
-            {steps.length > 0 && <div className="small muted">Realized by trace step {steps.map((c) => c.id).join(', ')}</div>}
-            {claimants(doc, others, full, drawn)}
+            {onComment && anchor && <CommentButton what={`goal ${n.id}`} onClick={() => onComment(anchor)} />}
           </div>
         )
       })}

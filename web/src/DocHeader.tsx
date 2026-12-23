@@ -1,26 +1,28 @@
-// The document header (spec 11.1): one card with the blueprint's state in
-// one sentence, what follows from it, at most one primary action, and the
-// rest under More. Changing the owner, deleting for the team and taking a
-// blueprint over open as a confirmation inside the card.
+// The document header (spec 11.1): the title, one line of facts, at most
+// one primary action, and the rest under More. Releasing, changing the
+// owner, deleting for the team and taking a blueprint over open a line
+// below it, to say more or to confirm.
 import { useEffect, useState } from 'react'
 import { ReleaseImpact } from './Aids'
 import { ErrorConfirm } from './Diagnostics'
 import { confirmable } from './diag'
 import { act } from './actions'
 import { api, type Doc, type DomainInfo } from './api'
-import { docState } from './docstate'
+import { docState, type Fact } from './docstate'
+import { goalsFact } from './Goals'
+import { Icon } from './icons'
 import { Menu, type MenuItem } from './Menu'
 import { MemberSelect, useMembers } from './Members'
 import { Modal } from './Modal'
 import { attestedText } from './scope'
 import { TransferDialog } from './Transfer'
 import { archiveRole } from './Issue'
-import { ApprovalBadge, ApproveDialog, approveRole, approveVersion } from './approval'
+import { ApproveDialog, approveRole, approveVersion } from './approval'
 import { AdoptFromDialog, AskDomainsDialog, Foundings, ProposeDialog, Proposals } from './Proposals'
 import { KeyEditsNote, PropertiesDialog, TrackDialog, canEditProperties, untracked } from './Properties'
 import { docHref, plural, warningOf } from './util'
 
-type Panel = '' | 'owner' | 'delete' | 'take-release' | 'take-delete'
+type Panel = '' | 'release' | 'owner' | 'delete' | 'take-release' | 'take-delete'
 
 export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload: () => void; onSeed?: () => void; onPublish?: () => void }) {
   const [panel, setPanel] = useState<Panel>('')
@@ -60,7 +62,6 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
   const takeOver = live && !!t?.team_owner && !t?.can_act
   const handoff = !!t?.can_act
   const errors = doc.problems.some((p) => p.severity === 'blocking')
-  const [askErr, setAskErr] = useState(false)
   const [agent, setAgent] = useState(false)
   const more: MenuItem[] = []
   // Approve vN: the owner's release of the approved version (spec 6.18).
@@ -106,44 +107,22 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
 
   const versions = dm ? [...dm.versions].sort((a, b) => b - a) : []
   return (
-    <section className={'doc-head' + (st.tone ? ' ' + st.tone : '')} aria-label="Blueprint state">
-      {askErr && <ErrorConfirm doc={doc} verb="Release" />}
-      <div className="doc-head-main">
-        <div className="grow">
-          <div className="doc-head-state">{st.head}</div>
-          <div className="doc-head-sub">
-            <ApprovalBadge a={doc.approval} /> {doc.archived && <span className="badge">archived</span>} {st.sub}
-            {dm?.viewing ? (
-              <>
-                {' '}
-                <a href={docHref(doc.rel)}>Back to the current version</a>
-              </>
-            ) : null}
-          </div>
-        </div>
-        {st.primary === 'release' && (
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (confirmable(doc).length > 0 && !askErr) {
-                setAskErr(true)
-                return
-              }
-              run(() => api.release(doc.rel, note, []))
-            }}
-          >
-            <input className="release-note" placeholder="What changed (optional)" aria-label="Release note" value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
-            <button type="submit" className="primary" {...act('doc.release')} disabled={busy}>
-              Release v{t!.version + 1}
-              {askErr ? ' anyway' : ''}
-            </button>
-            {askErr && (
-              <button type="button" onClick={() => setAskErr(false)}>
-                Cancel
-              </button>
-            )}
-          </form>
+    <header className="doc-head" aria-label="About this document">
+      <h1>{doc.title || doc.rel}</h1>
+      <div className="doc-meta">
+        {facts(doc, st.facts).map((f) => (
+          <span key={f.text} className={'doc-fact' + (f.flag ? ' flag' : '')} title={f.title}>
+            {f.icon && <Icon name={f.icon} />}
+            {f.text}
+          </span>
+        ))}
+        {doc.archived && <span className="badge">archived</span>}
+        {dm?.viewing ? <a href={docHref(doc.rel)}>Back to the current version</a> : null}
+        <span className="grow" />
+        {st.primary === 'release' && panel !== 'release' && (
+          <button type="button" className="primary" onClick={() => setPanel('release')}>
+            Release v{t!.version + 1}…
+          </button>
         )}
         {approver === 'owner' && (
           <button type="button" className={st.primary ? '' : 'primary'} {...act('doc.approve')} onClick={() => setApproving('owner')}>
@@ -184,6 +163,33 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
         )}
         <Menu label="More ▾" items={more} className="more" />
       </div>
+      {(st.head || st.sub) && (
+        <div className={'doc-state ' + st.tone}>
+          {st.head && <b>{st.head}. </b>}
+          {st.sub}
+        </div>
+      )}
+      {panel === 'release' && t && (
+        <form
+          className="doc-head-panel"
+          onSubmit={(e) => {
+            e.preventDefault()
+            run(() => api.release(doc.rel, note, []))
+          }}
+        >
+          <ErrorConfirm doc={doc} verb="Release" />
+          <div className="row">
+            <input autoFocus className="release-note" placeholder="What changed (optional)" aria-label="Release note" value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
+            <button type="submit" className="primary" {...act('doc.release')} disabled={busy}>
+              Release v{t.version + 1}
+              {confirmable(doc).length > 0 ? ' anyway' : ''}
+            </button>
+            <button type="button" onClick={() => setPanel('')}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
       <KeyEditsNote doc={doc} reload={reload} />
       {props === 'properties' && (
         <PropertiesDialog
@@ -272,7 +278,6 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
         </div>
       )}
       {dm?.parent && !dm.viewing && <ParentLine dm={dm} />}
-      {dm && !dm.viewing && <ChildLines dm={dm} />}
       <Proposals doc={doc} reload={reload} />
       <Foundings doc={doc} reload={reload} />
       {(doc.gaps ?? []).map((g) => (
@@ -310,11 +315,6 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
           }}
         />
       )}
-      {doc.plan && !dm && (
-        <div className="doc-head-line row center">
-          <span className="grow">{planLine(doc)}</span>
-        </div>
-      )}
       {doc.transfer?.from && <div className="doc-head-line">{attestedText(doc.transfer)}</div>}
       {(t?.local_only ?? 0) > 0 && (
         <div className="doc-head-line">
@@ -347,25 +347,21 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
           }}
         />
       )}
-    </section>
+    </header>
   )
 }
 
-// planLine sums up the document's place in the plan graph: how many of
-// its goals are claimed or unclaimed, and its children (spec 6.18). A goal
-// has no state while a trace that could realize it has an error.
-function planLine(doc: Doc): string {
-  const p = doc.plan!
-  const goals = p.goals.filter((g) => g.kind === 'goal')
-  const parts: string[] = []
-  if (goals.length > 0) {
-    const n = (s: string) => goals.filter((g) => g.state === s).length
-    const by = ['unclaimed', 'claimed'].filter((s) => n(s) > 0).map((s) => `${n(s)} ${s}`)
-    parts.push(plural(goals.length, 'goal') + (by.length > 0 ? ': ' + by.join(', ') : ''))
-  }
-  if (p.children.length > 0) parts.push(plural(p.children.length, 'child', 'children'))
-  for (const m of p.moved ?? []) parts.push(`${plural(m.count, 'child', 'children')} moved to ${m.team}, not held here`)
-  return parts.join(' · ') || 'Part of a plan.'
+// facts adds the document's place in the plan graph (spec 6.18) to what
+// docState says: its goals, the plans under it, and those that moved to a
+// team not held here.
+function facts(doc: Doc, of: Fact[]): Fact[] {
+  const out = [...of]
+  const goals = goalsFact(doc)
+  if (goals) out.push(goals)
+  const under = doc.plan?.children.length ?? 0
+  if (under > 0) out.push({ icon: 'blueprint', text: plural(under, 'plan') + ' under it' })
+  for (const m of doc.plan?.moved ?? []) out.push({ text: `${plural(m.count, 'plan')} moved to ${m.team}, not held here` })
+  return out
 }
 
 // ParentLine says which parent version a domain node extends, and that a
@@ -387,21 +383,6 @@ function ParentLine({ dm }: { dm: DomainInfo }) {
           v{dm.parent_latest} is available; this node moves to it when its owner changes kalka_parent.
         </>
       )}
-    </div>
-  )
-}
-
-// ChildLines says, on a parent node, which subdomains held here extend it:
-// informed, never asked (spec 6.21).
-function ChildLines({ dm }: { dm: DomainInfo }) {
-  if (!dm.children?.length) return null
-  return (
-    <div className="doc-head-line muted">
-      {dm.children.map((c) => (
-        <div key={c}>
-          {c} extends {dm.team ? `${dm.team}/${dm.name}` : dm.name}
-        </div>
-      ))}
     </div>
   )
 }
