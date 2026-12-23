@@ -3,7 +3,7 @@
 // from the review log; the page lists them and never computes one.
 import { useEffect, useState } from 'react'
 import { act } from './actions'
-import { api, type AdoptSource, type Doc, type ProposalItem, type ProposalView } from './api'
+import { api, type AdoptSource, type Doc, type ProposalItem, type ProposalView, type ProposeLine } from './api'
 import { Modal } from './Modal'
 import { docHref, plural } from './util'
 
@@ -221,6 +221,54 @@ export function AdoptFromDialog({ doc, onClose, onDone }: { doc: Doc; onClose: (
           </button>
         </div>
       )}
+    </Modal>
+  )
+}
+
+/** AskDomainsDialog proposes what an approved blueprint has not proposed
+ * yet: its domain had not arrived, or its owner was not in the team. */
+export function AskDomainsDialog({ doc, onClose, onDone }: { doc: Doc; onClose: () => void; onDone: () => void }) {
+  const [lines, setLines] = useState<ProposeLine[]>(doc.unproposed ?? [])
+  const [busy, setBusy] = useState(false)
+  const [asked, setAsked] = useState(false)
+  const [err, setErr] = useState('')
+  const submit = async (ev: React.FormEvent) => {
+    ev.preventDefault()
+    setBusy(true)
+    setErr('')
+    try {
+      setLines((await api.proposeBlueprint(doc.rel)).filter((l) => !l.up_to_date))
+      setAsked(true)
+    } catch (e) {
+      setErr((e as Error).message)
+    }
+    setBusy(false)
+  }
+  const left = lines.some((l) => !l.proposal)
+  const close = asked ? onDone : onClose
+  return (
+    <Modal title="Ask the domains again" busy={busy} onClose={close}>
+      <form onSubmit={submit}>
+        <p className="small muted">What the approved plan changes in a domain goes to the domain's owner, who adopts or declines it.</p>
+        <ul>
+          {lines.map((l) => (
+            <li key={l.node}>
+              <b>{l.domain ?? l.node}</b>: {l.skipped ?? `${plural(l.items ?? 0, 'item')} ${l.proposal ? 'proposed' : 'not proposed yet'}`}
+            </li>
+          ))}
+        </ul>
+        {err && <p className="error-text">{err}</p>}
+        <div className="row end">
+          <button type="button" className={left ? '' : 'primary'} onClick={close} disabled={busy}>
+            {asked ? 'Done' : 'Cancel'}
+          </button>
+          {left && (
+            <button type="submit" className="primary" {...act('domain.propose')} disabled={busy}>
+              Ask again
+            </button>
+          )}
+        </div>
+      </form>
     </Modal>
   )
 }

@@ -93,6 +93,9 @@ type DocView struct {
 	// Foundings are the requests to found a subdomain this document's log
 	// carries (spec 6.21), each with whether the local user may answer it.
 	Foundings []FoundingView `json:"foundings,omitempty"`
+	// Unproposed is what of this approved blueprint its owner can still
+	// propose to its domains, or could not (spec 6.21).
+	Unproposed []ProposeLine `json:"unproposed,omitempty"`
 	// Gaps are the viewer's lines about teams on its paths (spec 19.8): a
 	// team not kept here, a for node not proposed to because the
 	// approver is not in its team. Information only; never in check.
@@ -281,6 +284,7 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 	}
 	if snapshot == 0 && th != nil {
 		v.Foundings = d.foundingViews(doc)
+		v.Unproposed = d.unproposed(path, doc)
 	}
 	var approval bp.Approval
 	if snapshot == 0 {

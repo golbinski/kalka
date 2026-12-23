@@ -244,7 +244,18 @@ export interface ApproveResult {
   entry?: string
   state: string
   /** What approving proposed to each domain its for blocks name (spec 6.21). */
-  proposed?: { node: string; domain?: string; proposal?: string; items?: number; re?: string; skipped?: string; up_to_date?: boolean }[]
+  proposed?: ProposeLine[]
+}
+
+/** What became of one for node of a blueprint: its proposal, or why there is none. */
+export interface ProposeLine {
+  node: string
+  domain?: string
+  proposal?: string
+  items?: number
+  re?: string
+  skipped?: string
+  up_to_date?: boolean
 }
 
 export interface ExportState {
@@ -587,6 +598,8 @@ export interface Doc {
   issue_key?: string
   /** Requests to found a subdomain that this document's log carries (spec 6.21). */
   foundings?: (ProposalView & { can_answer?: boolean })[]
+  /** An approved blueprint of yours: what its domains were not asked yet, or could not be. */
+  unproposed?: ProposeLine[]
   /** The reader's lines about teams on its paths (spec 19.8). */
   gaps?: string[]
 }
@@ -1174,7 +1187,7 @@ export const api = {
   promote: (path: string) => call<{ ok: boolean }>('POST', '/api/promote', { path }),
   /** A direct proposal on a domain document (spec 6.21). */
   /** Asks the domains of an approved blueprint again: what was not proposed yet. */
-  proposeBlueprint: (path: string) => call<{ proposed: NonNullable<ApproveResult['proposed']> }>('POST', '/api/propose', { blueprint: path }).then((r) => r.proposed),
+  proposeBlueprint: (path: string) => call<{ proposed: ProposeLine[] }>('POST', '/api/propose', { blueprint: path }).then((r) => r.proposed),
   propose: (path: string, text: string) => call<{ proposal: string; items: number }>('POST', '/api/propose', { domain: path, text }),
   /** A target team owner's answer to a request to found a subdomain. */
   found: (path: string, request: string, decline: boolean, reason = '') =>

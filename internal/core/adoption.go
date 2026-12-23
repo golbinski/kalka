@@ -160,6 +160,24 @@ func (d *Node) ProposeFrom(path string) ([]ProposeLine, error) {
 	return d.proposeFrom(path, true, "", d.writeProposal)
 }
 
+// unproposed are the for nodes of the approved blueprint at path that
+// ProposeFrom would propose now, with the number of items, or could not,
+// with the reason. It writes nothing; none when the local user is not who
+// proposes it.
+func (d *Node) unproposed(path string, doc *bp.Document) []ProposeLine {
+	if len(doc.ForNodes()) == 0 || doc.IsDomain() {
+		return nil
+	}
+	lines, err := d.proposeFrom(path, true, "", func(_ *domainTarget, p bp.Proposal, line ProposeLine, _ string) ProposeLine {
+		line.Items, line.UpToDate, line.Founding = len(p.Items), len(p.Items) == 0, p.Found != ""
+		return line
+	})
+	if err != nil {
+		return nil
+	}
+	return slices.DeleteFunc(lines, func(l ProposeLine) bool { return l.UpToDate })
+}
+
 // proposeFrom proposes the blueprint's for nodes, or only the one whose
 // domain is only (<team>/<domain>); owner as for approvedBy. put writes
 // each proposal, or only looks at it.
@@ -206,6 +224,11 @@ func (d *Node) proposeFrom(path string, owner bool, only string, put putProposal
 			fd, err := d.foundingOf(fn.Ref, ctx, h, f)
 			if err != nil {
 				line.Skipped = err.Error()
+				if KindOf(err) == KindDomainExists && fd != nil {
+					// Founded on this plan's request: nothing was missed.
+					left, _ := newItems(doc.ProposalItems(fn.Ref, nil), fd.log.doc.FileProposals(), src.SourceID, fd.target, "")
+					line.UpToDate = len(left) == 0
+				}
 				lines = append(lines, line)
 				continue
 			}

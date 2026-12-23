@@ -4,7 +4,7 @@
 // approving as information, and never computes the state itself.
 import { useState } from 'react'
 import { act } from './actions'
-import { api, type Approval, type ApproveResult, type Doc } from './api'
+import { api, type Approval, type ApproveResult, type Doc, type ProposeLine } from './api'
 import { ErrorConfirm } from './Diagnostics'
 import { confirmable } from './diag'
 import { ownNodes, unrealized } from './Goals'
@@ -72,11 +72,9 @@ export function approveVersion(doc: Doc, role: '' | 'owner' | 'take-over'): numb
   return t.unreleased || role === 'take-over' ? t.version + 1 : t.version
 }
 
-type Proposed = NonNullable<ApproveResult['proposed']>[number]
-
 /** notAsked are the domains an approval could not propose to, each with
  * the reason (spec 6.21). */
-const notAsked = (lines: ApproveResult['proposed']): Proposed[] => (lines ?? []).filter((l) => !l.proposal && !l.up_to_date)
+export const notAsked = (lines?: ProposeLine[]): ProposeLine[] => (lines ?? []).filter((l) => !l.proposal && !l.up_to_date)
 
 /**
  * ApproveDialog is Approve vN (spec 6.18): with unreleased edits, the
@@ -98,7 +96,7 @@ export function ApproveDialog({ doc, takeOver, onClose, onDone }: { doc: Doc; ta
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [done, setDone] = useState<ApproveResult | null>(null)
-  const [skipped, setSkipped] = useState<Proposed[]>([])
+  const [skipped, setSkipped] = useState<ProposeLine[]>([])
   const [attach, setAttach] = useState<'' | 'done' | 'failed'>('')
   const heading = (slug: string) => doc.headings.find((h) => h.slug === slug)?.text ?? slug
   const issue = doc.issue
@@ -148,7 +146,7 @@ export function ApproveDialog({ doc, takeOver, onClose, onDone }: { doc: Doc; ta
             <button type="button" {...act('domain.propose')} disabled={busy} onClick={askAgain}>
               Ask again
             </button>{' '}
-            <span className="small">Later, the owner can run kalka propose --blueprint.</span>
+            <span className="small">Later: More, Ask the domains again…</span>
           </div>
         )}
         {!attachable ? null : attach === 'done' ? (

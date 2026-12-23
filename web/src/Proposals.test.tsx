@@ -7,7 +7,8 @@ import { api, type Doc, type Entry, type ProposalView } from './api'
 import { GlossaryBlock } from './Aids'
 import { EntryCard } from './Review'
 import { DomainsPage } from './Team'
-import { AdoptFromDialog, Foundings, proposalState, Proposals } from './Proposals'
+import { DocHeader } from './DocHeader'
+import { AdoptFromDialog, AskDomainsDialog, Foundings, proposalState, Proposals } from './Proposals'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -169,4 +170,34 @@ it('lists the domains of a project folder without owners and versions', async ()
   expect(host.textContent).not.toMatch(/draft|no owner|its owner releases/)
   await act(async () => root.render(<DomainsPage team="parcels" reloadKey={0} list={[]} />))
   expect(heads()).toEqual(['Domain', 'Version', 'Owner', 'Open comments', 'Kept versions'])
+})
+
+it('asks the domains again for what was not proposed', async () => {
+  const d = { rel: 'parcels/night.md', unproposed: [{ node: 'loans', domain: 'parcels/loans', items: 2 }, { node: 'routes', skipped: 'desk/routes@v1 is not held here' }] } as unknown as Doc
+  const spy = vi.spyOn(api, 'proposeBlueprint').mockResolvedValue([{ node: 'loans', domain: 'parcels/loans', items: 2, proposal: 'p' }, { node: 'routes', skipped: 'desk/routes@v1 is not held here' }, { node: 'x', skipped: 'nothing new', up_to_date: true }])
+  const close = vi.fn()
+  const done = vi.fn()
+  await act(async () => root.render(<AskDomainsDialog doc={d} onClose={close} onDone={done} />))
+  const text = () => document.querySelector('form')!.textContent
+  expect(text()).toContain('parcels/loans: 2 items not proposed yet')
+  expect(text()).toContain('routes: desk/routes@v1 is not held here')
+  await act(async () => (document.querySelector('form button[type=submit]') as HTMLButtonElement).click())
+  expect(spy).toHaveBeenCalledWith('parcels/night.md')
+  expect(text()).toContain('parcels/loans: 2 items proposed')
+  expect(text()).not.toContain('nothing new')
+  await act(async () => (document.querySelector('form button[type=button]') as HTMLButtonElement).click())
+  expect(done).toHaveBeenCalled()
+  expect(close).not.toHaveBeenCalled()
+})
+
+it('offers it in the menu only while something is left', async () => {
+  const d = (unproposed?: unknown[]) =>
+    ({ path: '/f/parcels/night.md', rel: 'parcels/night.md', title: 'Night', role: 'owner', owner: 'ewa@parcels.example', self: 'ewa@parcels.example', scope: 'parcels', sections: [], headings: [], entries: [], problems: [], invariants: [], glossary: { state: 'none', terms: [] }, traces: [], refs: {}, unproposed, team: { team: 'parcels', held: true, version: 1, releaser: 'ewa@parcels.example', can_act: true } }) as unknown as Doc
+  const menu = async (doc: Doc, key: string) => {
+    await act(async () => root.render(<DocHeader key={key} doc={doc} reload={() => {}} />))
+    await act(async () => ([...host.querySelectorAll('button')].find((b) => b.textContent?.startsWith('More')) as HTMLButtonElement).click())
+    return document.body.textContent
+  }
+  expect(await menu(d([{ node: 'loans', items: 1 }]), 'a')).toContain('Ask the domains again…')
+  expect(await menu(d(), 'b')).not.toContain('Ask the domains again…')
 })

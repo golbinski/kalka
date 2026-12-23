@@ -159,14 +159,49 @@ func TestProposeBeforeTheDomainArrives(t *testing.T) {
 	if len(r.Proposed) != 1 || r.Proposed[0].Proposal != "" || r.Proposed[0].UpToDate || !strings.Contains(r.Proposed[0].Skipped, "parcel-ops/lockers@v1 is not held here") {
 		t.Fatalf("proposed %+v", r.Proposed)
 	}
+	// The document's page offers to ask again, to its owner only.
+	left := func(n *node) []ProposeLine {
+		t.Helper()
+		p, err := n.d.Document(context.Background(), n.d.rel(must(n.teamFile(must2(x.marek.d.Store.Load(path)).Doc.KalkaID()))))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.Unproposed
+	}
+	if l := left(x.marek); len(l) != 1 || !strings.Contains(l[0].Skipped, "not held here") {
+		t.Fatalf("left %+v", l)
+	}
 	x.ewa.write("lockers-domain.md", lockersDomainDoc)
 	publishIn(t, x.ewa, "lockers-domain.md", "parcel-ops", "locker bank")
 	roundIn(t, x.ewa, x.marek, x.ops)
+	if l := left(x.marek); len(l) != 1 || l[0].Items != 2 || l[0].Skipped != "" || l[0].Proposal != "" {
+		t.Fatalf("left, the domain here: %+v", l)
+	}
+	if l := left(x.ewa); len(l) != 0 {
+		t.Fatalf("offered to a member who does not own the plan: %+v", l)
+	}
 	lines, err := x.marek.d.ProposeFrom(path)
 	if err != nil || len(lines) != 1 || !lines[0].Founding {
 		t.Fatalf("again: %+v %v", lines, err)
 	}
 	if lines, _ = x.marek.d.ProposeFrom(path); !lines[0].UpToDate {
 		t.Fatalf("a third time: %+v", lines)
+	}
+	if l := left(x.marek); len(l) != 0 {
+		t.Fatalf("left after asking: %+v", l)
+	}
+	// Founded, nothing is left to ask either.
+	roundIn(t, x.marek, x.ewa, x.ops)
+	ep := must(x.ewa.teamFile(must2(x.marek.d.Store.Load(path)).Doc.KalkaID()))
+	res, err := x.ewa.d.Found(FoundRequest{Path: ep, Request: waitingOf(t, x.ewa)[0].Proposal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.ewa.d.Publish(res.Path, "parcel-ops", ""); err != nil {
+		t.Fatal(err)
+	}
+	roundIn(t, x.ewa, x.marek, x.ops)
+	if l := left(x.marek); len(l) != 0 {
+		t.Fatalf("left once founded: %+v", l)
 	}
 }

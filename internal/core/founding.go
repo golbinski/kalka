@@ -47,9 +47,6 @@ func (d *Node) foundingOf(ref string, ctx check.DomainContext, h *held, bpf *sto
 		return nil, fmt.Errorf("the parent %s is not on the domain path", node[:i])
 	}
 	fd := &founding{target: team + "/" + node, parent: fmt.Sprintf("%s/%s@v%d", parent.Team(), parent.DomainName(), parent.DomainVersion())}
-	if d.teamHoldsDomain(team, node) {
-		return nil, &Error{Kind: KindDomainExists, Msg: fmt.Sprintf("%s already holds a document for %s", team, node)}
-	}
 	switch {
 	case team == h.dir.Name:
 		fd.log = &domainTarget{h: h, path: bpf.Path, doc: bpf.Doc}
@@ -61,6 +58,9 @@ func (d *Node) foundingOf(ref string, ctx check.DomainContext, h *held, bpf *sto
 		fd.log = t
 	default:
 		return nil, &Error{Kind: KindFoundingUnreachable, Msg: fmt.Sprintf("%s can't see this request: neither this blueprint nor %s lives in %s; propose it from a blueprint in %s", team, parent.DomainName(), team, team)}
+	}
+	if d.teamHoldsDomain(team, node) {
+		return fd, &Error{Kind: KindDomainExists, Msg: fmt.Sprintf("%s already holds a document for %s", team, node)}
 	}
 	return fd, nil
 }
