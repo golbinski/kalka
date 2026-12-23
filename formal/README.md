@@ -1,6 +1,6 @@
 # Formal checks
 
-`alloy/` holds the model of [docs/core-model.md](../docs/core-model.md) in the language of [Alloy 6](https://alloytools.org), one file per layer, and in `props.als` the properties of its section 8 as commands. `release.als` holds the model of [docs/release-model.md](../docs/release-model.md) with its own commands. Alloy searches every structure up to the size a command states, for an example (`run`) or for a counterexample (`check`).
+`alloy/` holds the model of [docs/core-model.md](../docs/core-model.md) in the language of [Alloy 6](https://alloytools.org), one file per layer, and in `props.als` the properties of its section 8 as commands. `release.als` holds the model of [docs/release-model.md](../docs/release-model.md) with its own commands, and `session.als` the handshake of [docs/session-model.md](../docs/session-model.md). Alloy searches every structure up to the size a command states, for an example (`run`) or for a counterexample (`check`).
 
 ## Running them
 

@@ -10,7 +10,7 @@ import (
 // a share of them keeps the predicates and drops the other commands.
 func TestCommands(t *testing.T) {
 	seen := map[string]bool{}
-	for _, f := range []string{"props.als", "release.als"} {
+	for _, f := range []string{"props.als", "release.als", "session.als"} {
 		b, err := os.ReadFile("../../formal/alloy/" + f)
 		if err != nil {
 			t.Fatal(err)

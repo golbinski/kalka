@@ -1,4 +1,5 @@
-# The Alloy checks of docs/core-model.md and docs/release-model.md
+# The Alloy checks of docs/core-model.md, docs/release-model.md
+# and docs/session-model.md
 # (formal/README.md). They are run by
 # hand and before a change to the rules is settled, not on every push.
 name: Formal
