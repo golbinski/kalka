@@ -4,6 +4,7 @@ import { api, type BlueprintInfo, type IssuesView, type JoinPreview, type SeedRo
 import { groupOptions, groupRows, levels, loadGroupBy, loadShowArchived, saveGroupBy, saveShowArchived, STATUS_LABEL, usable, type GroupChoice } from './groups'
 import { ApprovalBadge } from './approval'
 import { PublishDialog } from './Dialogs'
+import { KindIcon } from './icons'
 import { PERSONAL, shortName } from './scope'
 import { blueprintRows, sectionOfRow } from './section'
 import { AUTOJOIN_KEY } from './Join'
@@ -342,6 +343,7 @@ export function Blueprints({
                 return (
                   <tr key={b.path} className={b.archived ? 'archived' : undefined}>
                     <td>
+                      <KindIcon kind="blueprint" />
                       <a href={docHref(b.rel)}>{b.title || b.rel}</a>
                       {b.approval && <ApprovalBadge a={{ state: b.approval, version: b.approved_version }} />}
                       {b.archived && <span className="badge">archived</span>}
@@ -480,6 +482,7 @@ export function PreBacklog({ scope, list, reload }: { scope: string; list: Bluep
               {shown.map((r) => (
                 <tr key={r.kalka_id + r.rel} className={r.archived ? 'archived' : undefined}>
                   <td>
+                    <KindIcon kind="seed" />
                     <a href={docHref(r.rel)}>{r.title}</a>
                     {r.archived && <span className="badge">archived</span>}
                   </td>

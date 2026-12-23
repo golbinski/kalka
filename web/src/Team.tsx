@@ -7,6 +7,7 @@ import domainStart from './domain-start.md?raw'
 import { useCallback, useEffect, useState } from 'react'
 import { act } from './actions'
 import { api, type BlueprintInfo, type DepsView, type DomainRow, type InviteResult, type Reassigned, type Team, type TeamMember } from './api'
+import { KindIcon } from './icons'
 import { Menu } from './Menu'
 import { findTeam, shortName } from './scope'
 import { Transfers } from './Transfer'
@@ -669,6 +670,7 @@ export function DomainsPage({ team, project, reloadKey, list }: { team: string; 
               {rows.map((r) => (
                 <tr key={r.path}>
                   <td>
+                    <KindIcon kind="domain" />
                     <a href={docHref(r.rel)}>{r.title || r.domain}</a>
                     <div className="muted small mono">
                       {r.team ? `${r.team}/${r.domain}` : r.domain}

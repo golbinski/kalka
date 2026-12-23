@@ -32,6 +32,12 @@
   --card-hover: #fbfbfa;
   --line-strong: #a3a29c;
   --accent-soft: #e7edfb;
+  --blueprint: #2f5fd0;
+  --blueprint-soft: #e8eefc;
+  --domain: #0d7168;
+  --domain-soft: #dcf1ed;
+  --domain-card: #f1faf8;
+  --seed: #4d7a1c;
   --online: #2e9d57;
   --offline: #9a9993;
   --shadow: rgb(0 0 0 / 0.12);
@@ -77,6 +83,12 @@
     --card-hover: #2a2a28;
     --line-strong: #6d6c66;
     --accent-soft: #24304d;
+    --blueprint: #8bacf6;
+    --blueprint-soft: #25324f;
+    --domain: #62cabd;
+    --domain-soft: #173a36;
+    --domain-card: #1d2c2a;
+    --seed: #a9d36c;
     --online: #4cc07a;
     --offline: #77766f;
     --shadow: rgb(0 0 0 / 0.45);
@@ -1487,112 +1499,269 @@ button.icon {
   font-weight: 600;
 }
 
-/* ---- Graph canvas (spec 6.18, 11.1); sizes match graphLayout.ts ---- */
+/* ---- Graph canvas (spec 6.18, 11.1) ---- */
 .cv-flag {
   color: var(--div-ink);
 }
-.graph-area {
-  flex: 1;
-  overflow: auto;
-  min-height: 300px;
-  background: var(--panel);
-  border-radius: 12px;
-  padding: 12px;
-}
-.graph-bands {
+.graph-page {
   display: flex;
-  margin-bottom: 8px;
+  flex-direction: column;
+  /* Set by the page, below the banners. */
+  height: calc(100vh - var(--bars-h));
+  min-height: 420px;
 }
-.graph-canvas {
+.graph-area {
   position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  overflow: clip;
+  touch-action: none;
+  cursor: grab;
+  background: radial-gradient(var(--line) 1px, transparent 1.2px) 0 0 / 24px 24px;
+}
+.graph-area:active {
+  cursor: grabbing;
+}
+.graph-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.gplace {
+  position: absolute;
 }
 .gcard {
-  position: absolute;
+  position: relative;
+  width: 300px;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px var(--shadow);
+  cursor: default;
+}
+/* A domain is not a sheet of work: rounder, and in its own colour. */
+.gcard.doc-domain {
+  background: var(--domain-card);
+  border-color: color-mix(in srgb, var(--kind) 45%, transparent);
+  border-radius: 20px;
 }
 .gcard.focus {
-  border: 2px solid var(--accent);
+  width: 372px;
+  border: 2px solid var(--kind);
+  box-shadow: 0 8px 28px var(--shadow);
 }
 .gcard.placeholder {
   border-style: dashed;
-  background: transparent;
+  background: var(--ground);
+  box-shadow: none;
 }
 .gcard.archived {
   opacity: 0.6;
 }
-.gcard.selected,
-.gitem.selected,
-.gstep.selected {
-  box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 4px var(--accent);
+.gcard.dim {
+  opacity: 0.42;
 }
-.gcard-head {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  width: 100%;
-  height: 84px;
-  padding: 8px 12px;
+.gcard.selected {
+  outline: 2px solid var(--kind);
+  outline-offset: 2px;
+}
+.gcard button,
+.glinks button {
+  font-weight: 400;
+}
+.gcard button {
+  min-height: 0;
   border: 0;
   background: transparent;
   text-align: left;
-  border-radius: 10px;
-  overflow: hidden;
 }
-.gcard-head:hover {
-  background: var(--card-hover);
+.gcard-head {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 11px;
+  align-items: start;
+  width: 100%;
+  padding: 12px;
+  border-radius: inherit;
+}
+.gtile {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  color: var(--kind);
+  background: var(--kind-soft);
+}
+.doc-domain .gtile {
+  border-radius: 50%;
+}
+.gtile .icon-svg {
+  width: 22px;
+  height: 22px;
+}
+.gcard-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.gcard-kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.gcard-kind b {
+  color: var(--kind);
+  font-weight: 600;
 }
 .gcard-title {
-  font-weight: 600;
+  font-size: 15.5px;
   line-height: 20px;
-  max-height: 20px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.gcard.focus .gcard-title {
+  font-size: 17px;
+  line-height: 22px;
 }
 .gcard-chips {
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
+  margin-top: 2px;
 }
-.gcard-talk {
-  white-space: nowrap;
+.gcard-items {
+  padding: 0 6px 6px;
+}
+.gcard-sub {
+  margin: 8px 8px 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.gcard .gcard-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 7px 12px;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0 0 12px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.gcard .gcard-open:hover {
+  color: var(--text);
+}
+.gcard-open > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.gcard-open .icon-svg {
+  width: 15px;
+  height: 15px;
 }
 .gnew {
-  margin-left: 6px;
   color: var(--accent);
   font-weight: 600;
 }
 .gitem {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 8px;
-  border: 1px solid var(--line-soft);
-  border-radius: 6px;
-  background: var(--card);
-  text-align: left;
-  font-size: 13px;
-  min-height: 0;
-  overflow: hidden;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  line-height: 19px;
+  color: var(--text-2);
 }
-.gitem.kind-goal[aria-expanded='true'] {
-  border-color: var(--accent);
+.gcard .gitem:hover {
+  background: var(--line-soft);
 }
-.gitem.attention,
-.gstep.attention {
-  border-color: var(--div-line);
-  background: var(--div-soft);
+.gcard .gitem.linked,
+.gcard .gitem.selected {
+  background: var(--kind-soft);
+  color: var(--text);
+}
+.gcard .gitem.selected {
+  box-shadow: inset 0 0 0 1.5px var(--kind);
+}
+.gitem > .icon-svg {
+  color: var(--muted);
+}
+.gitem.kind-goal > .icon-svg {
+  color: var(--blueprint);
+}
+.gitem.kind-invariant > .icon-svg {
+  color: var(--domain);
 }
 .gitem-text {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gid {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.gitem-end {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.gflag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: 100%;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--div-ink);
+}
+.gquiet {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.gflag .icon-svg {
+  width: 14px;
+  height: 14px;
+}
+.gkids {
+  margin-left: 16px;
+  padding-left: 5px;
+  border-left: 1.5px solid var(--line);
+}
+.gcard .gtoggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 4px 8px 4px 34px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.gcard .gtoggle.flush {
+  padding-left: 8px;
+}
+.gcard .gtoggle:hover {
+  color: var(--text);
+}
+.gtoggle .icon-svg {
+  width: 14px;
+  height: 14px;
 }
 .gcount {
   border: 1px solid var(--line);
@@ -1606,106 +1775,202 @@ button.icon {
   background: var(--accent);
   flex: none;
 }
-.gmore,
-.gother {
+.gwires {
   position: absolute;
-  left: 10px;
-  height: 26px;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
 }
-.ggroup {
-  position: absolute;
-  white-space: nowrap;
+.gwire {
+  --wire: var(--edge-soft);
 }
-.gstep {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  padding: 4px 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--card);
-  text-align: left;
-  overflow: hidden;
-  min-height: 0;
+.gwire.link-realizes {
+  --wire: var(--blueprint);
 }
-.gstep-head {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  white-space: nowrap;
-  max-width: 100%;
-  overflow: hidden;
-  line-height: 1.4;
+.gwire.link-guards {
+  --wire: var(--domain);
 }
-.gstep-head .tbadge {
-  flex-shrink: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.gwire.parent-newer {
+  --wire: var(--div);
 }
-.gstep-text,
-.gref {
-  line-height: 1.4;
+.gwire.cycle {
+  --wire: var(--danger);
 }
-.gstep-text,
-.gref {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.gref {
-  color: var(--muted);
-}
-.gw-struct,
-.gw-realizes,
-.gw-link {
+.gwire path {
   fill: none;
-  stroke-linecap: round;
-}
-.gw-struct {
-  stroke: var(--line-strong);
-  stroke-width: 1.5;
-}
-.gw-realizes {
-  stroke: var(--accent);
-  stroke-width: 2;
-  stroke-dasharray: 6 6;
-}
-.gw-link {
-  stroke: var(--edge-soft);
-  stroke-width: 1.25;
-}
-.gw-dashed {
-  stroke-dasharray: 3 5;
-}
-.gw-parent-newer {
-  stroke: var(--div);
-}
-.gw-cycle {
-  stroke: var(--danger);
+  stroke: var(--wire);
   stroke-width: 2;
 }
-.gw-label {
+.gwire polygon {
+  fill: var(--wire);
+}
+.gwires .back {
+  opacity: 0.4;
+}
+.gwire.dashed path {
+  stroke-dasharray: 4 5;
+}
+.gwire-label {
   position: absolute;
   transform: translate(-50%, -50%);
+  padding: 3px 8px;
+  border: 1px solid var(--wire);
+  border-radius: 9px;
+  background: var(--ground);
+  color: var(--wire);
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
 }
-.legend-line {
-  display: inline-block;
-  width: 24px;
-  vertical-align: middle;
-  border-top: 2px solid var(--line-strong);
-  margin-right: 4px;
+.gwire-label.struct:not(.parent-newer, .cycle) {
+  border-color: var(--line);
+  color: var(--muted);
+  font-weight: 400;
 }
-.legend-line.realizes {
-  border-top: 2px dashed var(--accent);
+.gwire-label.parent-newer {
+  color: var(--div-ink);
 }
-.legend-line.link {
-  border-top: 1px solid var(--edge-soft);
+/* What floats over the canvas. */
+.gfloat {
+  position: absolute;
+  z-index: 2;
+  cursor: default;
 }
-.graph-panel h3 {
+.gtop {
+  left: 12px;
+  top: 10px;
+  max-width: calc(100% - 24px);
+}
+.gopen {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+}
+.gopen:disabled {
+  opacity: 1;
+  cursor: default;
+  color: var(--muted);
+}
+.gopen.attention {
+  border-color: var(--div-line);
+  background: var(--div-soft);
+  color: var(--div-ink);
+  font-weight: 600;
+}
+.gzoom {
+  right: 12px;
+  top: 10px;
+}
+.gzoom.seg button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 11px;
+}
+.gpanel {
+  width: 340px;
+  max-width: 100%;
+  overflow: auto;
+  padding: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 10px 32px var(--shadow);
+}
+.gtop .gpanel {
+  margin-top: 8px;
+  max-height: 60vh;
+}
+.gselected {
+  left: 12px;
+  bottom: 12px;
+  max-width: calc(100% - 24px);
+  max-height: 62%;
+}
+.gclose {
+  float: right;
+  margin: -6px -6px 0 0;
+}
+.glinks h4 {
+  margin: 6px 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.glinks .gitem {
+  min-height: 0;
+  margin-bottom: 5px;
+  text-align: left;
+}
+.block {
+  display: block;
+}
+.glegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.glegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.glegend .icon-svg {
+  width: 16px;
+  height: 16px;
+  color: var(--kind, currentColor);
+}
+.glegend .attention .icon-svg {
+  color: var(--div-ink);
+}
+@media (max-width: 1000px) {
+  .glegend {
+    display: none;
+  }
+}
+/* ---- Icons, and the colour of each kind of document ---- */
+.icon-svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.doc-blueprint {
+  --kind: var(--blueprint);
+  --kind-soft: var(--blueprint-soft);
+}
+.doc-domain {
+  --kind: var(--domain);
+  --kind-soft: var(--domain-soft);
+}
+.doc-seed {
+  --kind: var(--seed);
+}
+.kind-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--kind);
+}
+.table .kind-icon,
+.crumbs .kind-icon {
+  margin-right: 7px;
+  vertical-align: -4px;
+}
+.gpanel h3 {
   margin: 4px 0;
   font-size: 15px;
 }
@@ -1713,8 +1978,6 @@ button.icon {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line-soft);
 }
 .gopen-title {
   font-size: 15px;

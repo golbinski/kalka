@@ -9,6 +9,9 @@ export type Section = 'list' | 'seeds' | 'domains'
 
 export const SECTION_LABEL: Record<Section, string> = { list: 'Blueprints', seeds: 'Seeds', domains: 'Domains' }
 
+/** The kind of document each section holds, for its icon. */
+export const SECTION_KIND: Record<Section, 'blueprint' | 'seed' | 'domain'> = { list: 'blueprint', seeds: 'seed', domains: 'domain' }
+
 /** What the rule reads, the same on a list row and on an open document. */
 interface Kind {
   /** A valid domain name: kalka_kind is domain and kalka_domain names it. */

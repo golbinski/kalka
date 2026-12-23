@@ -4,11 +4,11 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, type Doc, type Graph } from './api'
+import { api, type Doc, type Graph, type GraphEdge, type GraphNode } from './api'
 import { DocBar } from './DocNav'
 import fixture from './graph.fixture.json'
-import { GraphPage, loadExpansion, saveExpansion } from './Graph'
-import { emptyExpansion, layoutGraph, MORE_LIMIT, stepsUnder } from './graphLayout'
+import { fitView, GraphPage, loadExpansion, saveExpansion } from './Graph'
+import { connections, emptyExpansion, linkWires, MORE_LIMIT, placeCards, placeLabels, stepTree, structureWires, under, type Box, type Wire } from './graphLayout'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 // kalka graph prints no rel; the app's graph says where each card is held.
@@ -48,49 +48,132 @@ function memStorage(): Storage {
   }
 }
 
+const EPIC = 'plan:8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11'
+const LIBRARY = 'domain:library@v2'
+const RESERVATIONS = 'domain:library.reservations@v1'
+
+/** crossings are the lines that pass through a card. */
+function crossings(wires: Wire[], boxes: Map<string, Box>): string[] {
+  const out: string[] = []
+  for (const w of wires)
+    w.points.slice(1).forEach((p, i) => {
+      const q = w.points[i]
+      for (const [id, c] of boxes)
+        if (Math.max(p[0], q[0]) > c.x && Math.min(p[0], q[0]) < c.x + c.w && Math.max(p[1], q[1]) > c.y && Math.min(p[1], q[1]) < c.y + c.h) out.push(`${w.from} → ${w.to} through ${id}`)
+    })
+  return out
+}
+
+function overlaps(boxes: Map<string, Box>): string[] {
+  const l = [...boxes]
+  return l.flatMap(([a, p], i) => l.slice(i + 1).flatMap(([b, q]) => (p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h ? [`${a} over ${b}`] : [])))
+}
+
+const middle = (b: Box) => b.x + b.w / 2
+const plan = (id: string): GraphNode => ({ id, kind: 'plan', band: 'plan', title: id })
+const domain = (id: string): GraphNode => ({ id, kind: 'domain', band: 'domain', domain: id, title: id })
+const graph = (nodes: GraphNode[], edges: GraphEdge[]): Graph => ({ focus: nodes[0].id, title: '', nodes, edges, open: [] })
+
 describe('graph layout', () => {
-  it('draws the lens as two bands, the focus open at level 2, the same every time', () => {
-    const exp = { ...emptyExpansion(), cards: [FOCUS] }
-    const a = layoutGraph(g, exp)
-    expect(a.cards.map((c) => c.node.band + ' ' + (c.node.domain ?? c.node.issue))).toEqual([
-      'domain library',
-      'domain library.reservations',
-      'plan jira:DEV-100',
-      'plan jira:DEV-123',
-    ])
-    const focus = a.cards.find((c) => c.id === FOCUS)!
-    expect(focus.items.map((i) => i.node.item)).toEqual(['AC1', 'AC2'])
-    expect(a.cards.filter((c) => c.expanded).map((c) => c.id)).toEqual([FOCUS])
-    // The domain band is left of the plan band; roots at the top.
-    const lib = a.cards[0]
-    const res = a.cards[1]
-    expect(lib.y).toBeLessThan(res.y)
-    expect(focus.x).toBeGreaterThan(lib.x + lib.w)
-    expect(JSON.stringify(layoutGraph(g, exp))).toBe(JSON.stringify(a))
+  const size = (id: string) => (id === FOCUS ? { w: 372, h: 320 } : { w: 300, h: 110 })
+
+  it('puts the domains on top, then the plan path down to the document, the same every time', () => {
+    const b = placeCards(g, size)
+    const [lib, res, epic, story] = [LIBRARY, RESERVATIONS, EPIC, FOCUS].map((id) => b.get(id)!)
+    expect(lib.y).toBe(res.y)
+    expect(lib.x).toBeLessThan(res.x)
+    expect(epic.y).toBeGreaterThan(res.y + res.h)
+    expect(story.y).toBeGreaterThan(epic.y + epic.h)
+    expect(middle(story)).toBe(middle(epic))
+    expect([...placeCards(g, size)]).toEqual([...b])
+  })
+  it('centres a parent over its children, and wraps a long row', () => {
+    const kids = ['a', 'b', 'c', 'd', 'e', 'f'].map(plan)
+    const b = placeCards(graph([plan('top'), ...kids], kids.map((k) => ({ from: 'top', to: k.id, kind: 'parent' }))), size)
+    expect(b.get('a')!.y).toBe(b.get('d')!.y)
+    expect(b.get('e')!.y).toBeGreaterThan(b.get('d')!.y + b.get('d')!.h)
+    expect(middle(b.get('top')!)).toBe((middle(b.get('a')!) + middle(b.get('d')!)) / 2)
+    expect(overlaps(b)).toEqual([])
+  })
+  it('draws a domain on its own as a tree', () => {
+    const b = placeCards(graph([domain('l'), domain('l.a'), domain('l.b')], [{ from: 'l', to: 'l.a', kind: 'domain-parent' }, { from: 'l', to: 'l.b', kind: 'domain-parent' }]), size)
+    expect(b.get('l.a')!.y).toBeGreaterThan(b.get('l')!.y + 110)
+    expect(b.get('l.a')!.y).toBe(b.get('l.b')!.y)
+  })
+  it('places every card when parents form a loop', () => {
+    const e: GraphEdge[] = [{ from: 'a', to: 'b', kind: 'parent' }, { from: 'b', to: 'a', kind: 'parent', marker: 'cycle' }]
+    const gr = graph([plan('a'), plan('b')], e)
+    const b = placeCards(gr, size)
+    expect(b.size).toBe(2)
+    const w = structureWires(gr, b)
+    expect(w.map((x) => x.label)).toEqual([undefined, 'loop'])
+    expect(crossings(w, b)).toEqual([])
+  })
+  it('reads downwards: from a domain and a parent to the document, never through a card', () => {
+    const b = placeCards(g, size)
+    const w = structureWires(g, b)
+    expect(w.map((x) => `${x.kind} ${x.from} ${x.to}`)).toEqual([`domain-parent ${LIBRARY} ${RESERVATIONS}`, `parent ${EPIC} ${FOCUS}`, `pin ${RESERVATIONS} ${EPIC}`])
+    expect(crossings(w, b)).toEqual([])
+  })
+  it('draws a pin a plan above makes too only for the selected card', () => {
+    const again: Graph = { ...g, edges: [...g.edges, { from: FOCUS, to: RESERVATIONS, kind: 'pin' }] }
+    const b = placeCards(again, size)
+    const pins = (sel?: string) => structureWires(again, b, sel).filter((w) => w.kind === 'pin').map((w) => w.to)
+    expect(pins()).toEqual([EPIC])
+    expect(pins(FOCUS)).toEqual([EPIC, FOCUS])
+    expect(crossings(structureWires(again, b, FOCUS), b)).toEqual([])
+  })
+  it('keeps lines and labels off the cards, whatever the graph and the sizes', () => {
+    // The same graphs on every run.
+    let seed = 7
+    const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n
+    for (let round = 0; round < 40; round++) {
+      const domains = Array.from({ length: 1 + rnd(5) }, (_, i) => domain('d' + i))
+      const plans = Array.from({ length: 2 + rnd(9) }, (_, i) => plan('p' + i))
+      const items = [...domains, ...plans].map((c): GraphNode => ({ id: c.id + '/x', kind: c.kind === 'plan' ? 'goal' : 'invariant', card: c.id, item: 'x' }))
+      const edges: GraphEdge[] = [
+        ...domains.slice(1).map((d, i): GraphEdge => ({ from: 'd' + rnd(i + 1), to: d.id, kind: 'domain-parent' })),
+        ...plans.slice(1).map((p, i): GraphEdge => ({ from: 'p' + rnd(i + 1), to: p.id, kind: 'parent' })),
+        ...plans.filter(() => rnd(2)).map((p): GraphEdge => ({ from: p.id, to: 'd' + rnd(domains.length), kind: 'pin' })),
+        ...plans.slice(1).map((p): GraphEdge => ({ from: p.id + '/x', to: 'p0/x', kind: 'realizes' })),
+        ...plans.map((p): GraphEdge => ({ from: p.id + '/x', to: `d${rnd(domains.length)}/x`, kind: 'guards' })),
+      ]
+      const gr = graph([...domains, ...plans, ...items], edges)
+      const sizes = new Map([...domains, ...plans].map((c) => [c.id, { w: rnd(2) ? 300 : 372, h: 90 + rnd(500) }]))
+      const b = placeCards(gr, (id) => sizes.get(id)!)
+      expect(overlaps(b)).toEqual([])
+      const st = structureWires(gr, b, 'p1')
+      const li = linkWires(connections(gr, 'p0/x'), b, (id) => ({ card: id.slice(0, -2), y: b.get(id.slice(0, -2))!.y + 60 }), st)
+      expect(li.length).toBe(plans.length)
+      const all = placeLabels([...li, ...st], b)
+      expect(crossings(all, b)).toEqual([])
+      for (const w of all) if (w.at) expect([...b.values()].some((c) => w.at![0] > c.x && w.at![0] < c.x + c.w && w.at![1] > c.y && w.at![1] < c.y + c.h)).toBe(false)
+    }
   })
   it('opens a goal into the steps that realize it, down to the code', () => {
-    expect(stepsUnder(g, FOCUS + '/goal:AC1').map((s) => s.item)).toEqual(['B3', 'C4'])
-    const l = layoutGraph(g, { ...emptyExpansion(), cards: [FOCUS], goals: [FOCUS + '/goal:AC1'] })
-    const focus = l.cards.find((c) => c.id === FOCUS)!
-    expect(focus.items.find((i) => i.node.item === 'AC1')!.opens).toBe(true)
-    expect(focus.steps.map((s) => s.node.item)).toEqual(['B3', 'C4'])
-    // B1, C1, C2 and C5 are under no goal: offered apart.
-    expect(focus.otherSteps).toBe(4)
-    expect(l.wires.some((w) => w.edge.kind === 'realizes' && w.edge.from === FOCUS + '/step:1:B3')).toBe(true)
+    const tree = stepTree(g)
+    expect(under(tree, FOCUS + '/goal:AC1')).toEqual([FOCUS + '/goal:AC1', FOCUS + '/step:1:B3', FOCUS + '/step:1:C4'])
   })
-  it('shows the first nodes of a large level and a "+N more" row', () => {
-    const big: Graph = {
-      ...g,
-      nodes: [
-        ...g.nodes,
-        ...Array.from({ length: MORE_LIMIT + 5 }, (_, i) => ({ id: FOCUS + '/invariant:X' + i, kind: 'invariant' as const, card: FOCUS, item: 'X' + i, text: 'x' })),
-      ],
+  it('connects a goal to what it realizes and to what its steps guard', () => {
+    expect(connections(g, FOCUS + '/goal:AC2').map((e) => [e.kind, e.to])).toEqual([
+      ['realizes', EPIC + '/goal:G2'],
+      ['guards', RESERVATIONS + '/invariant:R1'],
+    ])
+  })
+  it('opens on the document, readable, and fits everything when asked', () => {
+    const b = placeCards(g, (id) => ({ ...size(id), h: 500 }))
+    const area = { w: 900, h: 600 }
+    const v = fitView(b, FOCUS, area)
+    const f = b.get(FOCUS)!
+    expect(v.s).toBe(0.74)
+    expect(f.y * v.s + v.y).toBeGreaterThan(0)
+    expect((f.y + f.h) * v.s + v.y).toBeLessThan(area.h)
+    const all = fitView(b, FOCUS, area, true)
+    for (const c of b.values()) {
+      expect(c.x * all.s + all.x).toBeGreaterThanOrEqual(0)
+      expect(c.y * all.s + all.y).toBeGreaterThanOrEqual(0)
+      expect((c.y + c.h) * all.s + all.y).toBeLessThanOrEqual(area.h)
     }
-    const c = layoutGraph(big, { ...emptyExpansion(), cards: [FOCUS] }).cards.find((x) => x.id === FOCUS)!
-    expect(c.items.length).toBe(MORE_LIMIT)
-    expect(c.more).toBe(7)
-    const all = layoutGraph(big, { ...emptyExpansion(), cards: [FOCUS], more: [FOCUS] }).cards.find((x) => x.id === FOCUS)!
-    expect(all.more).toBe(0)
   })
 })
 
@@ -127,43 +210,85 @@ const render = async (el: React.ReactElement) => {
   await act(async () => root.render(el))
 }
 const button = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!
+const click = async (el: Element) => act(async () => (el as HTMLElement).click())
+const node = (id: string) => [...host.querySelectorAll<HTMLButtonElement>('[data-node]')].find((b) => b.dataset.node === id)
+const ids = (sel: string) => [...host.querySelectorAll<HTMLElement>(sel)].map((e) => e.dataset.node!.split(':').pop())
 
 describe('the graph page', () => {
   it('lists what needs attention, in the Trace view’s words', async () => {
     await render(<GraphPage doc={doc} />)
+    expect(button('3 places need attention').querySelector('[aria-live="polite"]')).toBeTruthy()
+    await click(button('3 places need attention'))
     const panel = host.querySelector('[aria-labelledby="gopen-title"]')!
-    expect(panel.querySelector('h2')!.textContent).toContain('3 places need attention')
-    expect(panel.querySelector('h2')!.getAttribute('aria-live')).toBe('polite')
     expect([...panel.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['goal G3: nothing realizes it yet', 'step C2: code only', 'step C5: code only'])
   })
   it('opens AC1 into B3 and C4, and C4 into the Trace view', async () => {
     await render(<GraphPage doc={doc} />)
-    expect(host.querySelector('.gstep')).toBeNull()
-    await act(async () => button('AC1').click())
-    expect([...host.querySelectorAll('.gstep .mono')].map((s) => s.textContent)).toEqual(['B3', 'C4'])
-    await act(async () => button('C4').click())
+    expect(ids('.kind-goal')).toEqual(['AC1', 'AC2'])
+    expect(host.querySelector('.kind-step')).toBeNull()
+    await click(button('2 steps'))
+    expect(ids('.kind-step')).toEqual(['B3', 'C4'])
+    await click(node(FOCUS + '/step:1:C4')!)
     const open = [...host.querySelectorAll('.gdetail a')].find((a) => a.textContent === 'Open in Trace')!
     expect(open.getAttribute('href')).toBe('#/trace/return-creates-hold.md/1?node=C4')
   })
   it('reaches every card and item from the keyboard, in reading order', async () => {
     await render(<GraphPage doc={doc} />)
-    const heads = [...host.querySelectorAll<HTMLButtonElement>('.gcard-head')]
-    expect(heads.map((b) => b.querySelector('.gcard-title')!.textContent)).toEqual([
-      'library@v2',
-      'library.reservations@v1',
-      'DEV-100 Holds and notification on return',
-      'DEV-123 Return creates a hold and notifies the queue head',
+    expect([...host.querySelectorAll('button.gcard-head .gcard-title')].map((t) => t.textContent)).toEqual([
+      'Library',
+      'Reservations',
+      'Holds and notification on return',
+      'Return creates a hold and notifies the queue head',
     ])
-    expect(heads[2].getAttribute('aria-expanded')).toBe('false')
-    await act(async () => heads[2].click())
-    expect(host.querySelectorAll<HTMLButtonElement>('.gcard-head')[2].getAttribute('aria-expanded')).toBe('true')
-    expect(button('G3')).toBeTruthy()
+    const open = host.querySelector('[aria-label="Open Holds and notification on return"]')!
+    expect(open.getAttribute('aria-expanded')).toBe('false')
+    await click(open)
+    expect(host.querySelector('[aria-label="Close Holds and notification on return"]')!.getAttribute('aria-expanded')).toBe('true')
+    expect(node(EPIC + '/goal:G3')!.textContent).toContain('nothing realizes it yet')
   })
-  it('reveals an open item: the step under no goal is shown and selected', async () => {
+  it('says what kind each card is, in a word beside its icon', async () => {
     await render(<GraphPage doc={doc} />)
-    await act(async () => button('step C5').click())
-    expect([...host.querySelectorAll('.gstep .mono')].map((s) => s.textContent)).toContain('C5')
-    expect(host.querySelector('.gstep.selected .mono')!.textContent).toBe('C5')
+    expect([...host.querySelectorAll('.gcard-kind b')].map((b) => b.textContent)).toEqual(['Domain', 'Domain', 'Blueprint', 'Blueprint'])
+  })
+  it('reveals an open item: the step under no goal is shown, selected and focused', async () => {
+    await render(<GraphPage doc={doc} />)
+    await click(button('3 places need attention'))
+    await click(button('step C5'))
+    expect(ids('.gitem.selected')).toEqual(['C5'])
+    expect(document.activeElement).toBe(node(FOCUS + '/step:1:C5'))
+  })
+  it('says quietly what depends on the reader, and loudly what needs a person', async () => {
+    const nodes = g.nodes.map((n) => (n.id === FOCUS + '/step:1:C5' ? { ...n, divergences: [...n.divergences!, { class: 'unresolved' as const, node: 'C5' }] } : n))
+    vi.spyOn(api, 'graph').mockResolvedValue({ graph: { ...g, nodes }, rel: doc.rel })
+    await render(<GraphPage doc={doc} />)
+    await click(button('steps under no goal'))
+    const row = node(FOCUS + '/step:1:C5')!
+    expect([...row.querySelectorAll('.gflag')].map((f) => f.textContent)).toEqual(['code only'])
+    expect([...row.querySelectorAll('.gquiet')].map((f) => f.textContent)).toEqual(['link not opened'])
+  })
+  it('names the connections of a selected item, and goes to one', async () => {
+    await render(<GraphPage doc={doc} />)
+    await click(node(FOCUS + '/goal:AC2')!)
+    expect([...host.querySelectorAll('.glinks')].map((l) => l.querySelector('h4')!.textContent + ' ' + l.querySelector('.gid')!.textContent)).toEqual(['Realizes G2', 'Guards R1'])
+    // The library is not part of it.
+    expect(host.querySelector(`[data-card="${LIBRARY}"]`)!.classList.contains('dim')).toBe(true)
+    expect(host.querySelector(`[data-card="${RESERVATIONS}"]`)!.classList.contains('dim')).toBe(false)
+    await click(host.querySelectorAll('.glinks button')[1])
+    expect(ids('.gcard .gitem.selected')).toEqual(['R1'])
+    expect(host.querySelector('.glinks h4')!.textContent).toBe('Guarded by')
+  })
+  it('shows the first nodes of a long list, and a hidden one when something names it', async () => {
+    const far = FOCUS + '/invariant:X' + (MORE_LIMIT + 4)
+    const extra = Array.from({ length: MORE_LIMIT + 5 }, (_, i): GraphNode => ({ id: FOCUS + '/invariant:X' + i, kind: 'invariant', card: FOCUS, item: 'X' + i, text: 'x' }))
+    const big: Graph = { ...g, nodes: [...g.nodes, ...extra], open: [{ node: far, card: FOCUS, kind: 'unguarded', text: 'the far one' }] }
+    vi.spyOn(api, 'graph').mockResolvedValue({ graph: big, rel: doc.rel })
+    await render(<GraphPage doc={doc} />)
+    expect(ids('.kind-invariant').length).toBe(MORE_LIMIT)
+    expect(button('+5 more')).toBeTruthy()
+    await click(button('1 place needs attention'))
+    await click(button('the far one'))
+    expect(ids('.kind-invariant').length).toBe(MORE_LIMIT + 5)
+    expect(document.activeElement).toBe(node(far))
   })
 })
 

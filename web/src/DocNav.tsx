@@ -4,9 +4,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, type BlueprintInfo, type Crumb, type Doc, type DomainRow, type IssuesView, type SeedRow, type WaitingItem } from './api'
 import { groupRows, levels, loadGroupBy, loadShowArchived, usable, type Group } from './groups'
+import { KindIcon } from './icons'
 import { ExportButton, IssueChip, IssueParents } from './Issue'
 import { loadCollapsed, NARROW, railHref, saveCollapsed, type DocView } from './rail'
-import { blueprintRows, SECTION_LABEL, sectionOf, type Section } from './section'
+import { blueprintRows, SECTION_KIND, SECTION_LABEL, sectionOf, type Section } from './section'
 import { PERSONAL, PROJECT } from './scope'
 import { docHref, graphHref, scopeHref, traceHref, type ScopedView } from './util'
 
@@ -56,6 +57,7 @@ export function DocBar({ doc, scope, view, traceIndex, reload }: { doc: Doc; sco
           </li>
         )}
         <li aria-current="page" title={doc.title}>
+          <KindIcon kind={SECTION_KIND[section]} />
           {doc.issue_key ? (
             <>
               <span className="mono crumb-key">{doc.issue_key}</span> {doc.title}
@@ -266,6 +268,7 @@ export function DocRail({
                     aria-current={open ? 'page' : undefined}
                     className={(open ? 'open' : '') + (r.archived ? ' archived' : '')}
                   >
+                    <KindIcon kind={SECTION_KIND[section]} />
                     <span className="doc-rail-name">{r.title}</span>
                     {r.archived && <span className="sr-only"> (archived)</span>}
                     {r.needs && (
