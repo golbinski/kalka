@@ -66,7 +66,7 @@ const DRAWN_LEVELS = 32
  * level drawn that there is more. It is a function, not
  * a component, so that the block draws it in order in one go. */
 function claimants(doc: Doc, nodes: GoalNode[], full: Map<string, GoalNode>, drawn: Set<string>, level = 1): ReactNode {
-  const rels = new Map((doc.plan?.children ?? []).map((c) => [c.kalka_id, c.rel]))
+  const rels = new Map((doc.plan?.children ?? []).map((c) => [c.kalka_id || 'file:' + c.rel, c.rel]))
   if (nodes.length === 0) return null
   return (
     <ul className="plain goal-claimants">

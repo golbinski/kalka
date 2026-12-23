@@ -82,6 +82,41 @@ func TestPlanGraphScope(t *testing.T) {
 
 // The app's graph is kalka graph's, with where each card is held; the
 // graph route finds a document by kalka_id in its scope (spec 11.1).
+// Children with no kalka_id each have a card and a link, by their file.
+func TestChildrenWithNoIDAreLinked(t *testing.T) {
+	w := newWorld(t)
+	alice := w.node("alice@library.example")
+	alice.write("epic.md", planEpic)
+	for _, x := range []string{"a", "b"} {
+		alice.write(x+".md", "---\nkalka_parent: 8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11\n---\n\n# Part "+x+"\n")
+	}
+	waitIndexed(t, alice, 3)
+	g, _, err := alice.d.Graph("epic.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cards []string
+	for _, n := range g.Nodes {
+		if n.Card == "" {
+			cards = append(cards, n.Rel+" "+n.Scope)
+		}
+	}
+	if got := strings.Join(cards, ", "); got != "epic.md personal, a.md personal, b.md personal" {
+		t.Errorf("cards %q", got)
+	}
+	m, err := alice.d.Document(context.Background(), "epic.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kids []string
+	for _, c := range m.Plan.Children {
+		kids = append(kids, c.Rel)
+	}
+	if got := strings.Join(kids, ", "); got != "a.md, b.md" {
+		t.Errorf("children %q", got)
+	}
+}
+
 func TestGraphView(t *testing.T) {
 	w := newWorld(t)
 	alice := w.node("alice@library.example")

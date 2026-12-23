@@ -22,9 +22,15 @@ func (d *Node) Graph(path string) (check.Graph, string, error) {
 	if err != nil {
 		return check.Graph{}, "", err
 	}
+	docs := d.docsAt(f.Path)
 	o := check.GraphOptions{
-		Options:     check.Options{Domains: storeDomains{d}, Docs: d.docsAt(f.Path), Approval: d.approvalOf},
-		Where:       d.graphWhere,
+		Options: check.Options{Domains: storeDomains{d}, Docs: docs, Approval: d.approvalOf},
+		Where: func(doc *bp.Document) check.Where {
+			if doc == f.Doc {
+				return d.graphWhere(doc, d.rel(f.Path))
+			}
+			return d.graphWhere(doc, docs.File(doc))
+		},
 		Divergences: d.readerDivergences,
 		Unseen:      d.unseen,
 	}
@@ -55,14 +61,18 @@ func inScope(sc Scope, scope string) bool {
 }
 
 // graphWhere is where a card's document is held: a plan node by kalka_id,
-// a domain node at its live document, kept when the card is another
-// version, and the scope.
-func (d *Node) graphWhere(doc *bp.Document) check.Where {
+// or at file when it has none, a domain node at its live document, kept
+// when the card is another version, and the scope.
+func (d *Node) graphWhere(doc *bp.Document, file string) check.Where {
 	var w check.Where
 	path := ""
 	if doc.IsDomain() {
 		if docs := d.Store.FindDomain(doc.Team(), doc.DomainName()); len(docs) > 0 {
 			w.Rel, w.Kept, path = docs[0].Rel, docs[0].DomainVersion != doc.DomainVersion(), docs[0].Path
+		}
+	} else if doc.KalkaID() == "" {
+		if file != "" {
+			w.Rel, path = file, d.resolve(file)
 		}
 	} else {
 		for _, in := range d.Store.List() {

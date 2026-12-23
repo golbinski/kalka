@@ -25,6 +25,24 @@ type Docs interface {
 	Children(id string) []*bp.Document
 }
 
+// Filer is a Docs that says where a child was read, "" when it does not
+// know. A document with no kalka_id is told from another by its file.
+type Filer interface{ File(d *bp.Document) string }
+
+// docKey is d's kalka_id, or file:<path> for a document without one, or
+// nothing when its file is not known either.
+func docKey(d *bp.Document, docs Docs) string {
+	if id := d.KalkaID(); id != "" {
+		return id
+	}
+	if f, ok := docs.(Filer); ok {
+		if file := f.File(d); file != "" {
+			return "file:" + file
+		}
+	}
+	return ""
+}
+
 // States of goals (spec 6.18). They say what is written, never whether
 // anything is done: kalka does not track implementation.
 const (
@@ -66,7 +84,8 @@ type GoalNode struct {
 	ID    string `json:"id"`
 	Text  string `json:"text"`
 	State string `json:"state,omitempty"`
-	// Doc is the kalka_id of the document that holds it, Title its title,
+	// Doc is the kalka_id of the document that holds it, file:<path> for a
+	// child without one, Title its title,
 	// Issue its kalka_issue; Own is set for the document viewed.
 	Doc   string `json:"doc,omitempty"`
 	Title string `json:"title,omitempty"`
@@ -137,8 +156,8 @@ func realizesOwn(doc *bp.Document, g bp.Goal) bool {
 	return false
 }
 
-func nodeOf(doc *bp.Document, own bool) GoalNode {
-	n := GoalNode{Doc: doc.KalkaID(), Title: doc.Title(), Own: own}
+func nodeOf(doc *bp.Document, docs Docs, own bool) GoalNode {
+	n := GoalNode{Doc: docKey(doc, docs), Title: doc.Title(), Own: own}
 	if r, ok := doc.Issue(); ok {
 		n.Issue = r.String()
 	}
@@ -157,9 +176,9 @@ type goalWalk struct {
 // node is g with its claimants, or a repeat of it.
 func (w *goalWalk) node(doc *bp.Document, g bp.Goal, own bool) GoalNode {
 	docs, seen := w.docs, w.seen
-	n := nodeOf(doc, own)
+	n := nodeOf(doc, docs, own)
 	n.Kind, n.ID, n.Text, n.Section, n.Line, n.Realizes = NodeGoal, g.ID, g.Text, g.Section, g.Line, g.Realizes
-	key := doc.KalkaID() + "#" + g.ID
+	key := docKey(doc, docs) + "#" + g.ID
 	if state, ok := w.shown[key]; ok {
 		n.State, n.Repeat = state, true
 		return n
@@ -172,12 +191,12 @@ func (w *goalWalk) node(doc *bp.Document, g bp.Goal, own bool) GoalNode {
 				continue
 			}
 			if c.Step {
-				s := nodeOf(d, own)
+				s := nodeOf(d, docs, own)
 				s.Kind, s.ID, s.Text, s.Section, s.Trace, s.Line = NodeStep, c.ID, c.Text, c.Section, c.Trace, c.Line
 				n.Claimants = append(n.Claimants, s)
 				continue
 			}
-			if cg := d.Goal(c.ID); cg != nil && !seen[d.KalkaID()+"#"+cg.ID] {
+			if cg := d.Goal(c.ID); cg != nil && !seen[docKey(d, docs)+"#"+cg.ID] {
 				n.Claimants = append(n.Claimants, w.node(d, *cg, own))
 			}
 		}
@@ -189,15 +208,16 @@ func (w *goalWalk) node(doc *bp.Document, g bp.Goal, own bool) GoalNode {
 		var walk func(id string)
 		walk = func(id string) {
 			for _, ch := range children(docs, id) {
-				if seen[ch.KalkaID()] {
+				at := docKey(ch, docs)
+				if seen[at] {
 					continue
 				}
-				seen[ch.KalkaID()] = true
+				seen[at] = true
 				claims(ch, bp.ParentRef+"#"+g.ID, false)
 				if ch.Goal(g.ID) == nil && ch.KalkaID() != "" {
 					walk(ch.KalkaID())
 				}
-				delete(seen, ch.KalkaID())
+				delete(seen, at)
 			}
 		}
 		walk(doc.KalkaID())

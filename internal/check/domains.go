@@ -30,6 +30,8 @@ type Folder struct {
 	byID     map[string]*bp.Document
 	children map[string][]*bp.Document
 	seen     map[string]bool
+	// files are the documents of children, by where each was read.
+	files    map[*bp.Document]string
 	snapDirs map[string]string
 	// live are the team/domain keys of live documents; moved, the moves
 	// the tombstones of domains with no live document say (R003).
@@ -53,7 +55,7 @@ func (x found) snapshot() bool { return x.raw != nil }
 // NewFolder reads the domain documents under the paths, files or folders.
 // Unreadable files are skipped.
 func NewFolder(paths ...string) *Folder {
-	f := &Folder{byKey: map[string]map[int64]found{}, byID: map[string]*bp.Document{}, children: map[string][]*bp.Document{}, seen: map[string]bool{}, snapDirs: map[string]string{},
+	f := &Folder{byKey: map[string]map[int64]found{}, byID: map[string]*bp.Document{}, children: map[string][]*bp.Document{}, seen: map[string]bool{}, files: map[*bp.Document]string{}, snapDirs: map[string]string{},
 		live: map[string]bool{}, moved: map[string]move{}, logs: map[string]*bp.Document{}}
 	for _, p := range paths {
 		st, err := os.Stat(p)
@@ -207,13 +209,14 @@ func (f *Folder) add(path string) {
 	if err != nil {
 		return
 	}
-	if id := strings.ToLower(doc.KalkaID()); id != "" && !doc.IsDomain() {
-		if _, dup := f.byID[id]; !dup {
-			rel := f.released(path, doc)
+	if id := strings.ToLower(doc.KalkaID()); !doc.IsDomain() && (id == "" || f.byID[id] == nil) {
+		rel := f.released(path, doc)
+		if id != "" {
 			f.byID[id] = rel
-			if p := strings.ToLower(doc.PlanParent()); p != "" {
-				f.children[p] = append(f.children[p], rel)
-			}
+		}
+		if p := strings.ToLower(doc.PlanParent()); p != "" {
+			f.children[p] = append(f.children[p], rel)
+			f.files[rel] = path
 		}
 	}
 	if !doc.IsDomain() || doc.DomainName() == "" {
@@ -318,6 +321,18 @@ func (f *Folder) ByID(id string) *bp.Document { return f.byID[strings.ToLower(id
 // Searched implements Searcher: whether documents beyond the files
 // checked were read.
 func (f *Folder) Searched() bool { return f.searched }
+
+// File implements Filer: relative to the working directory, as files are
+// named on the command line.
+func (f *Folder) File(d *bp.Document) string {
+	path := f.files[d]
+	if wd, err := os.Getwd(); err == nil && path != "" {
+		if rel, err := filepath.Rel(wd, path); err == nil {
+			path = rel
+		}
+	}
+	return filepath.ToSlash(path)
+}
 
 // Children implements Docs.
 func (f *Folder) Children(id string) []*bp.Document { return f.children[strings.ToLower(id)] }

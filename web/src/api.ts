@@ -622,6 +622,7 @@ export interface GoalNode {
   id: string
   text: string
   state?: GoalState
+  /** Its document's kalka_id, or file:<path> for one without. */
   doc?: string
   title?: string
   issue?: string

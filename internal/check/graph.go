@@ -2,6 +2,7 @@ package check
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -184,7 +185,7 @@ func planKey(d *bp.Document, file string) string {
 	if id := d.KalkaID(); id != "" {
 		return "plan:" + id
 	}
-	return "plan:file:" + file
+	return "plan:file:" + filepath.ToSlash(file)
 }
 
 // graphBuilder holds the graph while it is put together.
@@ -421,7 +422,7 @@ func (b *graphBuilder) cardsOf(file string) {
 			}
 			b.edge(e)
 		} else {
-			id = planKey(c, "")
+			id = "plan:" + docKey(c, b.o.Docs)
 			b.card(c, id, "plan")
 			b.up[c] = append([]*bp.Document{doc}, reversed(chain)...)
 			b.edge(GraphEdge{From: focusID, To: id, Kind: EdgeParent})

@@ -84,12 +84,17 @@ func (d *Node) movedChildren(id string) []MovedChildren {
 type storeDocs struct {
 	d     *Node
 	scope string
+	// files are the children read, by path relative to the folder.
+	files map[*bp.Document]string
 }
+
+// File implements check.Filer.
+func (s storeDocs) File(doc *bp.Document) string { return s.files[doc] }
 
 // docsAt is the plan graph seen from the document at path.
 func (d *Node) docsAt(path string) storeDocs {
 	rel, _ := filepath.Rel(d.Store.Dir(), path)
-	return storeDocs{d, store.ScopeOf(rel)}
+	return storeDocs{d, store.ScopeOf(rel), map[*bp.Document]string{}}
 }
 
 func (s storeDocs) ByID(id string) *bp.Document {
@@ -132,7 +137,9 @@ func (s storeDocs) Children(id string) []*bp.Document {
 			continue
 		}
 		if f, err := s.d.Store.Load(in.Path); err == nil {
-			out = append(out, s.d.released(f.Path, f.Doc))
+			doc := s.d.released(f.Path, f.Doc)
+			s.files[doc] = in.Rel
+			out = append(out, doc)
 		}
 	}
 	return out
@@ -188,7 +195,9 @@ func (d *Node) planView(at string, doc *bp.Document) *PlanView {
 	v.Missing, v.Cycle = missing, cycle
 	v.Goals = check.GoalTree(doc, docs)
 	for _, k := range kids {
-		v.Children = append(v.Children, d.crumb(k))
+		c := d.crumb(k)
+		c.Rel = docs.File(k)
+		v.Children = append(v.Children, c)
 	}
 	return v
 }
