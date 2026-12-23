@@ -211,6 +211,8 @@ func TestEditorReformatIsSamePlan(t *testing.T) {
 // TestProperties checks spec 7.2: merge is idempotent, commutative on the
 // entry set, and never drops a valid signed entry, across random entry
 // subsets and line-ending variants.
+//
+// kalka: kalka.teams#merge-keeps-entries
 func TestProperties(t *testing.T) {
 	rng := rand.New(rand.NewPCG(1, 2))
 	base := published(t, fm+body)

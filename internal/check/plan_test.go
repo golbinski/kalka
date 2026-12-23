@@ -80,6 +80,8 @@ func states(ns []GoalNode) string {
 // Goal states are computed: unclaimed or claimed, through any depth
 // (spec 6.18); kalka_status: closed is an ordinary label that changes
 // nothing.
+//
+// kalka: kalka.language#computed-states
 func TestGoalStates(t *testing.T) {
 	tree := func(status string) string {
 		c := plans(t, func(dir string) {

@@ -539,6 +539,8 @@ func TestReplicationRelayAndEntries(t *testing.T) {
 
 // A push asked for while a round of the team runs is not lost: the round
 // kicks it when it ends, instead of leaving it to the periodic round.
+//
+// kalka: kalka.teams#push-then-round
 func TestPushDuringRound(t *testing.T) {
 	old := PushDelay
 	PushDelay = 100 * time.Millisecond

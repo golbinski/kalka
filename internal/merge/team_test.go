@@ -185,6 +185,8 @@ func TestRelayOfUnreleasedEditRefused(t *testing.T) {
 }
 
 // A release by someone other than the owner is not applied.
+//
+// kalka: kalka#one-owner
 func TestReleaseByNonOwnerRejected(t *testing.T) {
 	team := newFakeTeam()
 	v1 := release(t, planDoc(t, "dana@example.org", "First."), "dana@example.org", 1, false, tt0)

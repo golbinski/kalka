@@ -34,6 +34,7 @@ func parityRows(t *testing.T) []parityRow {
 	return f.Rows
 }
 
+// kalka: kalka#app-and-cli
 func TestParityTable(t *testing.T) {
 	rows := parityRows(t)
 	actionID := regexp.MustCompile(`^[a-z]+\.[a-z]+$`)

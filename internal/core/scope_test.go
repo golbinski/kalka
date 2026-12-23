@@ -145,6 +145,8 @@ const (
 // full rounds both ways, Marek gets no byte, id or title of library-desk
 // and Olga none of parcel-ops; a request for a foreign id is answered as
 // one for an unknown id.
+//
+// kalka: kalka.teams#teams-apart
 func TestTeamIsolation(t *testing.T) {
 	fastJoins(t)
 	w := newWorld(t)

@@ -21,6 +21,7 @@ const renewalPlan = "---\nkalka_parent: parcels/loans@v1\n---\n# Online renewals
 	"```invariants\nfor loans\n\ninvariant N1: Online and desk renewals give the same due date\ninvariant L2: A loan is renewed at most three times\nretires L3\n```\n\n" +
 	"```glossary\nfor loans\nterm renewal: Another loan period for a copy already lent\n```\n"
 
+// kalka: kalka.documents#decided-by-owner, kalka.documents#open-proposals-hold
 func TestAdoption(t *testing.T) {
 	_, ns := teamOfN(t, "depot@parcels.example", "courier@parcels.example")
 	depot, courier := ns[0], ns[1]
@@ -172,6 +173,12 @@ func TestAdoption(t *testing.T) {
 	courier.replicate(depot)
 	if why := openProposals(must2(depot.d.Store.Load(dpath)).Doc); why == "" {
 		t.Fatal("no open proposal")
+	}
+	if _, err := depot.d.CreateTeam("desk"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := depot.d.Move(dpath, "desk", false); KindOf(err) != KindOpenProposals {
+		t.Fatalf("moved with an open proposal: %v", err)
 	}
 }
 

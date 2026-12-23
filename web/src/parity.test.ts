@@ -20,6 +20,7 @@ for (const [file, src] of Object.entries(sources)) {
   }
 }
 
+// kalka: kalka#app-and-cli
 describe('parity', () => {
   it('reads the table and the components', () => {
     expect(parity.rows.length).toBeGreaterThan(30)

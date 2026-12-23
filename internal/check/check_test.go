@@ -56,6 +56,8 @@ func released(t *testing.T, teamDir, path string, doc *bp.Document, v int64) {
 // A version is the team's snapshot of it, or the live document when it
 // holds that release's plan; unreleased edits stand for no version, and a
 // document naming no team serves any team (spec 6.19, 12.4, 18.2).
+//
+// kalka: kalka.documents#pinned-reads
 func TestFolderVersions(t *testing.T) {
 	team := filepath.Join(t.TempDir(), "lending")
 	path := filepath.Join(team, "loans", "lending-loans-domain.md")

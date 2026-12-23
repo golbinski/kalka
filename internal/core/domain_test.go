@@ -75,6 +75,8 @@ func refusedWith(res SessionResult, want string) bool {
 // A domain release signed by a member who is not the document's owner is
 // applied by no peer, and each says why (spec 6.12: its owner releases it
 // like any owner).
+//
+// kalka: kalka#one-owner
 func TestDomainReleaseByNonOwner(t *testing.T) {
 	_, ns := teamOfN(t, "depot@parcels.example", "courier@parcels.example", "hub@parcels.example")
 	depot, courier, hub := ns[0], ns[1], ns[2]

@@ -379,6 +379,8 @@ func TestPendingAndBadSignature(t *testing.T) {
 }
 
 // Replay is a function of the set: input order does not matter.
+//
+// kalka: kalka.teams#same-roster
 func TestReplayIgnoresInputOrder(t *testing.T) {
 	tm := setup(t)
 	base := tm.heads()

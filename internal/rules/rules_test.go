@@ -64,6 +64,8 @@ func TestRegistryMatchesCode(t *testing.T) {
 
 // Every rule explains itself: --explain prints a title, a meaning, a
 // reason and a wrong and a right example.
+//
+// kalka: kalka.language#fix-named
 func TestEveryRuleExplains(t *testing.T) {
 	for _, r := range All() {
 		if r.Title == "" || r.Meaning == "" || r.Why == "" || r.Wrong == "" || r.Right == "" {

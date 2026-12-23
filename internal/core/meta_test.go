@@ -12,6 +12,8 @@ import (
 // The kalka_ keys are kalka's (spec 6.20): `meta` releases a team
 // document's change at once; a hand edit is flagged and refused, and
 // Undo restores it.
+//
+// kalka: kalka.documents#hand-edit-refused
 func TestMetaAndHandEdits(t *testing.T) {
 	_, ns := teamOfN(t, "depot@parcels.example", "courier@parcels.example")
 	depot, courier := ns[0], ns[1]

@@ -230,6 +230,8 @@ func TestIssueCapabilities(t *testing.T) {
 
 // What a plugin tells about an issue never reaches the file, the folder
 // or a peer.
+//
+// kalka: kalka#plugins-stay-local
 func TestIssueMetaStaysLocal(t *testing.T) {
 	_, ns := teamOfN(t, "depot@parcels.example", "courier@parcels.example")
 	depot, courier := ns[0], ns[1]

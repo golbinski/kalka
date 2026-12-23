@@ -283,6 +283,8 @@ func shuffle[E any](c chooser, xs []E) {
 
 // K10: x- lines, unknown keywords and the contract keywords do not touch
 // the classes of docs/trace.md, 5.2, nor partly-reached.
+//
+// kalka: kalka.language#grows-by-adding
 func TestConservativeExtension(t *testing.T) {
 	t.Parallel()
 	for seed := range int64(seeds / 3) {

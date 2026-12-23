@@ -58,6 +58,8 @@ func TestLanguageLexis(t *testing.T) {
 
 // A value continues on lines indented by four spaces; names are unique in
 // a document across goals, invariants, steps and terms (S018).
+//
+// kalka: kalka.language#one-name
 func TestContinuationAndNames(t *testing.T) {
 	d, err := Parse([]byte("# Plan\n\n## Words\n\n```glossary\nterm hold: A copy set aside\n    for one member\n  see member\nterm member: A person\n```\n\n```invariants\ninvariant N1: A copy on hold\n    is never shelved\n  why the queue head\n    would lose it\n```\n"))
 	if err != nil {

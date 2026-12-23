@@ -58,6 +58,8 @@ func check1(t *testing.T, args ...string) (string, int) {
 
 // Domains of a project folder have no version (spec 14.1): a change in
 // place keeps every plan checked, and --base says which plans use it.
+//
+// kalka: kalka.documents#pinned-reads, kalka.projects#history-is-git
 func TestCheckBase(t *testing.T) {
 	dir, commit := projectRepo(t)
 	if out, code := check1(t, "--domain", dir, "--base", "HEAD", dir); code != 0 || out != "" {

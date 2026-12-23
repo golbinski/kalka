@@ -379,6 +379,7 @@ func simCount(def int) int {
 	return def
 }
 
+// kalka: kalka.teams#same-roster
 func TestConvergenceHarness(t *testing.T) {
 	n := simCount(400)
 	if testing.Short() {

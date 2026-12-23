@@ -186,6 +186,8 @@ func TestForOffThePath(t *testing.T) {
 
 // R002 is information only when a newer version changes what the plan
 // uses (spec 6.12).
+//
+// kalka: kalka.documents#pinned-reads
 func TestNewerVersionTouched(t *testing.T) {
 	dir := t.TempDir()
 	base := gloss("term loan: One copy lent\nterm fine: Money owed\n") + invs("invariant I1: A loan lasts three weeks\n")
@@ -198,8 +200,18 @@ func TestNewerVersionTouched(t *testing.T) {
 		{"A fine is charged.\n", "R002"},
 	} {
 		d := blueprintIn(t, "kalka_parent: lending/loans@v1", c.body)
-		if got := ruleList(Document(d, o).Problems, "R"); got != c.want {
+		r := Document(d, o)
+		if got := ruleList(r.Problems, "R"); got != c.want {
 			t.Errorf("%q: %q, want %q", c.body, got, c.want)
+		}
+		// The words are those of the pinned version either way.
+		for _, x := range r.Glossary.Terms {
+			if x.Term == "fine" && x.Definition != "Money owed" {
+				t.Errorf("fine is read as %q", x.Definition)
+			}
+		}
+		if len(r.Glossary.Terms) != 2 {
+			t.Errorf("terms %+v", r.Glossary.Terms)
 		}
 	}
 }

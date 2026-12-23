@@ -21,6 +21,8 @@ var corpus = filepath.Join("..", "..", "testdata", "check", "corpus")
 
 // The --json output of the corpus is the golden file, byte for byte, and
 // the same on every run (spec 6.17).
+//
+// kalka: kalka.language#same-answer
 func TestCheckGolden(t *testing.T) {
 	golden := filepath.Join("..", "..", "testdata", "check", "check.golden.json")
 	args := []string{"check", "--json", "--domain", corpus, corpus}

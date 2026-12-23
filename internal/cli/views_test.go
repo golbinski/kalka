@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// kalka: kalka.language#same-answer
 func TestViewsOutsideTheFolder(t *testing.T) {
 	root, _ := filepath.Abs(filepath.Join("..", "..", "samples", "blueprints"))
 	for _, c := range []struct{ file, domain string }{

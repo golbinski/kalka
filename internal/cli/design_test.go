@@ -3,8 +3,14 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
 	"testing"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
@@ -69,5 +75,75 @@ func cleanCheck(t *testing.T, atLeast int, args ...string) {
 	}
 	if code != 0 {
 		t.Errorf("exit %d, summary %v", code, r.Summary)
+	}
+}
+
+// ruleMark names the rules of kalka's own domains (design/domains) that a
+// test checks: a comment line "kalka: <domain>#<id>, ..." just above it.
+var (
+	ruleMark  = regexp.MustCompile(`^\s*// kalka: (.+)$`)
+	testStart = regexp.MustCompile(`^\s*(func (Test|Fuzz)|(it|test|describe)\()`)
+)
+
+// TestRulesNamedByTests: every rule a test names is in kalka's own domains,
+// so a renamed or removed rule fails here. The rules that no test names are
+// logged (go test -v); being named says nothing of how good the test is.
+func TestRulesNamedByTests(t *testing.T) {
+	root := filepath.Join("..", "..")
+	named := map[string][]string{}
+	docs, _ := filepath.Glob(filepath.Join(root, "design", "domains", "*.md"))
+	for _, f := range docs {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := bp.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, v := range doc.Invariants() {
+			named[doc.DomainName()+"#"+v.ID] = nil
+		}
+	}
+	if len(named) < 20 {
+		t.Fatalf("only %d rules read", len(named))
+	}
+	for _, dir := range []string{"cmd", "internal", filepath.Join("web", "src")} {
+		err := filepath.WalkDir(filepath.Join(root, dir), func(p string, e fs.DirEntry, err error) error {
+			if err != nil || e.IsDir() || !strings.HasSuffix(p, "_test.go") && !strings.HasSuffix(p, ".test.ts") && !strings.HasSuffix(p, ".test.tsx") {
+				return err
+			}
+			raw, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			lines := strings.Split(string(raw), "\n")
+			for i, l := range lines {
+				m := ruleMark.FindStringSubmatch(l)
+				if m == nil {
+					continue
+				}
+				at := fmt.Sprintf("%s:%d", p, i+1)
+				if i+1 == len(lines) || !testStart.MatchString(lines[i+1]) {
+					t.Errorf("%s: a rule is named, but no test starts on the next line", at)
+				}
+				for _, r := range strings.Split(m[1], ", ") {
+					if _, ok := named[r]; !ok {
+						t.Errorf("%s: no rule %s in design/domains", at, r)
+						continue
+					}
+					named[r] = append(named[r], at)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, r := range slices.Sorted(maps.Keys(named)) {
+		if len(named[r]) == 0 {
+			t.Logf("no test names %s", r)
+		}
 	}
 }

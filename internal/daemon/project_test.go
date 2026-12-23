@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -37,12 +39,37 @@ func projectFolder(t *testing.T) string {
 	return dir
 }
 
+var changing = regexp.MustCompile(`"((?:POST|PUT|PATCH|DELETE) /api/[^"]+)"`)
+
+// changingRoutes are the API's routes other than GET, as the code of this
+// package names them.
+func changingRoutes(t *testing.T) []string {
+	t.Helper()
+	files, _ := filepath.Glob("*.go")
+	var out []string
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range changing.FindAllStringSubmatch(string(raw), -1) {
+			out = append(out, m[1])
+		}
+	}
+	return out
+}
+
+// listing is every file and folder in dir, each file with its content.
 func listing(t *testing.T, dir string) []string {
 	t.Helper()
 	var out []string
 	filepath.WalkDir(dir, func(p string, d os.DirEntry, _ error) error {
 		rel, _ := filepath.Rel(dir, p)
-		out = append(out, rel)
+		raw, _ := os.ReadFile(p)
+		out = append(out, rel+"\n"+string(raw))
 		return nil
 	})
 	return out
@@ -51,6 +78,8 @@ func listing(t *testing.T, dir string) []string {
 // A project folder is read, never written (spec 14.1): its page lists
 // kalka's documents only, shows each to a reader, refuses every change
 // with read-only, and leaves the folder as it was.
+//
+// kalka: kalka.projects#reads-only, kalka.projects#writes-refused, kalka.projects#no-identity, kalka.projects#kalka-documents-only
 func TestProjectFolder(t *testing.T) {
 	dir := projectFolder(t)
 	before := listing(t, dir)
@@ -112,6 +141,24 @@ func TestProjectFolder(t *testing.T) {
 	var e APIError
 	if code := call("POST", "/api/entries", `{"path":"holds-on-return.md","anchor":"","body":"x"}`, &e); code != http.StatusForbidden || e.Kind != core.KindReadOnly {
 		t.Fatalf("comment: %d %+v", code, e)
+	}
+	if !strings.Contains(e.Error, "change its documents in the repository") {
+		t.Errorf("the refusal does not say where to change it: %q", e.Error)
+	}
+	// So is every other request of the API that could change something.
+	routes := changingRoutes(t)
+	if len(routes) < 40 {
+		t.Fatalf("only %d routes found", len(routes))
+	}
+	for _, r := range routes {
+		method, path, _ := strings.Cut(r, " ")
+		if slices.Contains(readOnlyOK, path) {
+			continue
+		}
+		var e APIError
+		if code := call(method, path, "{}", &e); code != http.StatusForbidden || e.Kind != core.KindReadOnly {
+			t.Errorf("%s: %d %+v", r, code, e)
+		}
 	}
 	if code := call("POST", "/api/projects", `{"dir":"/"}`, &e); code != http.StatusForbidden {
 		t.Fatalf("a project page opens no other: %d", code)
