@@ -320,21 +320,43 @@ func adoptionProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Proble
 	}
 	var out []bp.Problem
 	for _, f := range doc.ForNodes() {
-		node, _ := c.LookupNode(f.Ref)
-		if node == nil {
+		node, amb := c.LookupNode(f.Ref)
+		if amb != nil {
 			continue
 		}
-		team := node.Team()
-		if t, _, _ := bp.ParseNode(f.Ref); t != "" {
-			team = t
+		team, name, _ := bp.ParseNode(f.Ref)
+		var log *bp.Document
+		if node != nil {
+			if team == "" {
+				team = node.Team()
+			}
+			name = node.DomainName()
+			log = logs.DomainLog(team, name)
+		} else {
+			// A node to found: the request lies in this blueprint's log when
+			// its own team is asked, else in the parent's.
+			if team == "" {
+				team = doc.Team()
+			}
+			if parent := c.FoundingParent(team, name); parent != nil && team == doc.Team() {
+				log = doc
+			} else if parent != nil && team == parent.Team() {
+				log = logs.DomainLog(team, parent.DomainName())
+			}
 		}
-		log := logs.DomainLog(team, node.DomainName())
 		if log == nil {
 			continue
 		}
-		states := log.FileProposals()
+		// A log can carry requests to found other nodes too.
+		var states []bp.ProposalState
+		for _, s := range log.FileProposals() {
+			founds := s.Proposal.Found != ""
+			if founds && s.Proposal.Target == team+"/"+name || !founds && node != nil {
+				states = append(states, s)
+			}
+		}
 		for _, it := range doc.ProposalItems(f.Ref, node) {
-			s, name := latestFor(states, id, it.Name, node.DomainName())
+			s, item := latestFor(states, id, it.Name, name)
 			if s == nil {
 				continue
 			}
@@ -346,17 +368,17 @@ func adoptionProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Proble
 			}
 			switch {
 			case s.Decision == nil:
-				add("A007", "%s: proposed to %s on %s; the owner has not decided yet", it.Name, node.DomainName(), s.At[:10])
-			case !s.Decision.Item(name).Adopted:
-				if r := s.Decision.Item(name).Reason; r != "" {
+				add("A007", "%s: proposed to %s on %s; the owner has not decided yet", it.Name, name, s.At[:10])
+			case !s.Decision.Item(item).Adopted:
+				if r := s.Decision.Item(item).Reason; r != "" {
 					add("A010", "%s: declined by %s: %s", it.Name, s.DecidedBy, r)
 				} else {
 					add("A010", "%s: declined by %s", it.Name, s.DecidedBy)
 				}
 			case s.Stamped == 0:
-				add("A008", "%s: adopted as %s, not released yet", it.Name, adoptedAs(node.DomainName(), s.Decision.Item(name).As))
+				add("A008", "%s: adopted as %s, not released yet", it.Name, adoptedAs(name, s.Decision.Item(item).As))
 			default:
-				add("A009", "%s: adopted as %s in v%d; reference it instead", it.Name, adoptedAs(node.DomainName(), s.Decision.Item(name).As), s.Stamped)
+				add("A009", "%s: adopted as %s in v%d; reference it instead", it.Name, adoptedAs(name, s.Decision.Item(item).As), s.Stamped)
 			}
 		}
 	}

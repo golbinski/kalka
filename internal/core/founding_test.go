@@ -6,6 +6,7 @@ package core
 import (
 	"context"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -114,6 +115,13 @@ func TestFounding(t *testing.T) {
 	df, _ = x.ewa.d.Store.Load(dom)
 	if v := x.ewa.d.foundingViews(df.Doc); v[0].Outcome != "declined" || openProposals(df.Doc) != "" {
 		t.Fatalf("declined %+v", v)
+	}
+	// The plan that asked says so, with the reason.
+	dv, err := x.ewa.d.Document(context.Background(), x.ewa.d.rel(deskPath))
+	if err != nil || !slices.ContainsFunc(dv.Problems, func(p bp.Problem) bool {
+		return p.Rule == "A010" && strings.Contains(p.Message, "the desk closes at night")
+	}) {
+		t.Errorf("the plan does not show the reason: %+v %v", dv.Problems, err)
 	}
 
 	// Neither the blueprint nor the parent lives in the target team.

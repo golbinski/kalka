@@ -11,7 +11,7 @@ opens them in the browser, read only. `kalka check --domain design design` check
 ## What is here
 
 - `domains/`: the domain tree. `kalka` is the root; `kalka.language`, `kalka.documents`, `kalka.teams` and `kalka.projects` are below it.
-- `blueprints/`: plans. `project-folders/` is a plan node with three stories: two describe what is built, with traces down to the code; `versions-in-a-repository.md` is open. The other two plans close gaps between the app and the CLI.
+- `blueprints/`: plans. `project-folders/` is a plan node with three stories: two describe what is built, with traces down to the code; `versions-in-a-repository.md` is open. The other two plans closed gaps between the app and the CLI; both are built.
 
 This README is not listed by `kalka view`: it has no `kalka_` key and no typed block.
 
