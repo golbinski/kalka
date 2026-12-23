@@ -3,6 +3,7 @@
 // and a ⋯ menu (Make team owner, Give their blueprints to someone,
 // Remove), transfers, and folded the history and the technical details.
 // Creating and joining teams is in the switcher.
+import domainStart from './domain-start.md?raw'
 import { useCallback, useEffect, useState } from 'react'
 import { act } from './actions'
 import { api, type BlueprintInfo, type DepsView, type DomainRow, type InviteResult, type Reassigned, type Team, type TeamMember } from './api'
@@ -710,20 +711,19 @@ export function DomainsPage({ team, project, reloadKey, list }: { team: string; 
   )
 }
 
-// DomainEmpty starts a domain: a blueprint in Personal with three lines
-// on top, published to the team.
-function DomainEmpty({ team }: { team: string }) {
+// DomainEmpty starts a domain: a small one to copy into Personal, change
+// and publish to the team. A Go test checks the text (TestDomainStart).
+export function DomainEmpty({ team }: { team: string }) {
   const [copied, setCopied] = useState(false)
-  const head = `---\nkalka_kind: domain\nkalka_domain: lending\n---\n# Lending\n\n## Glossary\n\n- **Loan**: …\n`
   return (
     <div className="empty">
       <p>
-        <b>No domains in {team} yet.</b> Start one as a blueprint in Personal that begins with these lines, then publish it to {team}.
+        <b>No domains in {team} yet.</b> Copy this small one into a new file in Personal, put your own words in, then publish it to {team}.
         You become its owner.
       </p>
-      <pre className="mono small">{head}</pre>
+      <pre className="mono small">{domainStart}</pre>
       <div className="row">
-        <button type="button" onClick={() => navigator.clipboard?.writeText(head).then(() => setCopied(true))}>
+        <button type="button" onClick={() => navigator.clipboard?.writeText(domainStart).then(() => setCopied(true))}>
           {copied ? 'Copied' : 'Copy the start'}
         </button>
         <OpenFolder rel="personal" label="Open Personal folder" />

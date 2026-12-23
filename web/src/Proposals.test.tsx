@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type Doc, type Entry, type ProposalView } from './api'
 import { GlossaryBlock } from './Aids'
 import { EntryCard } from './Review'
-import { DomainsPage } from './Team'
+import { DomainEmpty, DomainsPage } from './Team'
 import { DocHeader } from './DocHeader'
 import { AdoptFromDialog, AskDomainsDialog, Foundings, proposalState, Proposals } from './Proposals'
 
@@ -200,4 +200,12 @@ it('offers it in the menu only while something is left', async () => {
   }
   expect(await menu(d([{ node: 'loans', items: 1 }]), 'a')).toContain('Ask the domains again…')
   expect(await menu(d(), 'b')).not.toContain('Ask the domains again…')
+})
+
+it('offers a small domain to start from, in typed blocks', async () => {
+  await act(async () => root.render(<DomainEmpty team="desk" />))
+  const text = host.querySelector('pre')!.textContent
+  expect(text).toMatch(/^---\nkalka_kind: domain\n/)
+  expect(text).toContain('```glossary\nterm copy: ')
+  expect(text).toContain('```invariants\ninvariant one-loan: ')
 })

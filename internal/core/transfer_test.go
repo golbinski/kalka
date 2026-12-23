@@ -309,7 +309,8 @@ func hasMoveRelease(doc *bp.Document, moved string) bool {
 
 func waitFor(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	for i := 0; i < 100; i++ {
+	// Long: a round takes seconds on a busy machine.
+	for i := 0; i < 600; i++ {
 		if ok() {
 			return
 		}
