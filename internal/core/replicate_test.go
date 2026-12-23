@@ -700,3 +700,86 @@ func TestWantsCapped(t *testing.T) {
 		t.Fatalf("received %d of 5", got)
 	}
 }
+
+// Edits that are not released, the owner's or a member's stray ones, are
+// never sent (spec 7.5, 20.3): who holds nothing yet gets the released
+// text, and comments travel meanwhile.
+func TestDraftNeverSent(t *testing.T) {
+	_, ns := teamOfN(t, "depot@parcels.example", "courier@parcels.example", "clerk@parcels.example")
+	depot, courier, clerk := ns[0], ns[1], ns[2]
+	depot.replicate(clerk) // the clerk learns the courier's key
+	depot.write("lockers.md", lockers)
+	waitIndexed(t, depot, 1)
+	path := depot.publish("lockers.md").Path
+	f, _ := depot.d.Store.Load(path)
+	id := f.Doc.KalkaID()
+	depot.release(editOf(t, depot, path, "by the loading bay", "by the north gate"), "")
+
+	sends := func(n *node, secret string) {
+		t.Helper()
+		h := heldOf(n)
+		td, ok := n.d.replicaDoc(h, id)
+		if !ok || !strings.Contains(string(td.raw), secret) {
+			t.Fatalf("%s does not hold the edit %q", n.email, secret)
+		}
+		doc, err := n.d.toSend(h, td)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(doc.Bytes()), secret) {
+			t.Fatalf("%s sends its unreleased edit", n.email)
+		}
+	}
+	gets := func(from, to *node, secret string) {
+		t.Helper()
+		res := to.replicate(from)
+		_, doc := to.teamFile(id)
+		if doc == nil || len(res.Refused) > 0 {
+			t.Fatalf("%s did not get the document: %+v", to.email, res)
+		}
+		if !strings.Contains(doc.Body(), "by the north gate") || strings.Contains(string(doc.Bytes()), secret) {
+			t.Fatalf("%s got\n%s", to.email, doc.Bytes())
+		}
+	}
+
+	editOf(t, depot, path, "Install lockers", "Install DRAFT lockers")
+	if _, err := depot.d.AddEntry(EntryRequest{Path: path, Kind: "comment", Anchor: "plan", Body: "Said over the draft"}); err != nil {
+		t.Fatal(err)
+	}
+	sends(depot, "DRAFT")
+	gets(depot, courier, "DRAFT")
+	cpath, doc := courier.teamFile(id)
+	if !strings.Contains(string(doc.Bytes()), "Said over the draft") {
+		t.Fatal("the comment did not travel with the released text")
+	}
+	if raw, _ := os.ReadFile(path); !strings.Contains(string(raw), "DRAFT") {
+		t.Fatal("the owner's edit is gone")
+	}
+
+	editOf(t, courier, cpath, "Install lockers", "Install STRAY lockers")
+	sends(courier, "STRAY")
+	// Without any released text the document is unavailable, not the draft.
+	h := heldOf(courier)
+	snaps := filepath.Join(h.dir.Dir, ".kalka", "snapshots", id+".zip")
+	kept, err := os.ReadFile(snaps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(snaps); err != nil {
+		t.Fatal(err)
+	}
+	if res := clerk.replicate(courier); res.Unavailable != 1 || len(res.Refused) > 0 || len(res.Received) > 0 {
+		t.Fatalf("with no released text: %+v", res)
+	}
+	if err := os.WriteFile(snaps, kept, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gets(courier, clerk, "STRAY")
+}
+
+// editOf changes the file at path, as an editor would, and returns path.
+func editOf(t *testing.T, n *node, path, from, to string) string {
+	t.Helper()
+	editFile(t, n, path, from, to)
+	return path
+}

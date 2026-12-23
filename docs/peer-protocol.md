@@ -27,7 +27,7 @@ at most 16 KiB.
 | `team_log` | `team`, `ops` | Log operations the other side is missing |
 | `team_inv` | `team`, `items`, `snaps` | The inventory: one line per document, and the released versions kept |
 | `team_want` | `team`, `ids`, `snaps` | The documents and versions wanted |
-| `team_doc` | `team`, `kalka_id`, `filename`, `content` | One wanted document; empty content means unavailable |
+| `team_doc` | `team`, `kalka_id`, `filename`, `content` | One wanted document, with a released plan: edits not released are never sent; empty content means unavailable |
 | `team_snap` | `team`, `kalka_id`, `v`, `plan`, `content` | One wanted released version, the plan only |
 | `keepalive` | — | At least every 10 s from a side busy applying what it received |
 | `bye` | `reason`, `detail` | `done`, `not-member`, `invalid`, `proto`, `joined`, or a join refusal |

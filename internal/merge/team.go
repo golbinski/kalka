@@ -490,7 +490,8 @@ func emptyLike(in *bp.Document) *bp.Document {
 
 // Replica is what a member sends of a published document (spec 20.4): the
 // plan as held, and only the entries signed by a key the team bound to
-// their author. Unsigned and outside entries, and unparsed log content,
+// their author. The caller sees to it that the plan is a released one.
+// Unsigned and outside entries, and unparsed log content,
 // stay in the local file.
 func Replica(d *bp.Document, team Team) (*bp.Document, error) {
 	id := d.KalkaID()

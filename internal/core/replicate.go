@@ -786,7 +786,9 @@ func (d *Node) exchange(ch syncproto.Channel, peer transport.Peer, team string, 
 				doc.Filename, doc.Content, doc.Pending = filepath.Base(td.path), string(td.raw), true
 				res.Sent = append(res.Sent, td.item.ID)
 			} else if ok {
-				if rep, err := merge.Replica(td.doc, h.team()); err == nil {
+				if rep, err := d.toSend(h, td); err != nil {
+					d.logf("%s is not sent: %v", td.path, err)
+				} else {
 					doc.Filename, doc.Content = filepath.Base(td.path), string(rep.Bytes())
 					res.Sent = append(res.Sent, td.item.ID)
 				}
@@ -898,6 +900,40 @@ func (d *Node) exchange(ch syncproto.Channel, peer transport.Peer, team string, 
 		end(syncproto.ByeDone)
 	}
 	return res, nil
+}
+
+// toSend is what a member gets of a published document (spec 20.4): its
+// entries, with the plan held here when that is a release's. Edits not
+// released, the owner's or stray ones, never travel (spec 7.5): in their
+// place goes the text of the newest version that counts and is kept here.
+func (d *Node) toSend(h *held, td teamDoc) (*bp.Document, error) {
+	rep, err := merge.Replica(td.doc, h.team())
+	if err != nil || td.tomb || released(rep) {
+		return rep, err
+	}
+	kept := countedIn(td.chain)
+	versions := slices.Sorted(maps.Keys(kept))
+	for _, v := range slices.Backward(versions) {
+		raw, ok := d.snaps(h).Get(td.item.ID, v)
+		if !ok {
+			continue
+		}
+		text, err := bp.Parse(raw)
+		if err != nil || text.PlanHash() != kept[v] {
+			continue
+		}
+		return bp.Compose(text, rep.EOL(), nil, rep.Items())
+	}
+	return nil, errors.New("it has edits that are not released, and the text of no released version is kept here")
+}
+
+// released reports whether doc's plan is that of one of its releases.
+func released(doc *bp.Document) bool {
+	plan := doc.PlanHash()
+	return slices.ContainsFunc(entriesOf(doc), func(e *bp.Entry) bool {
+		r, ok := e.Release()
+		return ok && r.Plan == plan
+	})
 }
 
 // applyReplica merges one received document (spec 20.4) and writes it, or
