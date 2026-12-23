@@ -114,6 +114,12 @@ type relOpts struct {
 	edit func(doc *bp.Document) ([]string, error)
 }
 
+// formatErrors refuses what would sign or send a file with a blocking
+// diagnostic (spec 6.17).
+func formatErrors(f *store.File) error {
+	return fmt.Errorf("%s has format errors; run `%s check %s`", f.Path, name.Binary, f.Path)
+}
+
 func (d *Node) release(path string, o relOpts) (PublishResult, error) {
 	teamName := o.team
 	var res PublishResult
@@ -123,7 +129,7 @@ func (d *Node) release(path string, o relOpts) (PublishResult, error) {
 			return res, err
 		}
 		if f.Doc.Blocked() {
-			return res, fmt.Errorf("%s has format errors; run `%s check %s`", f.Path, name.Binary, f.Path)
+			return res, formatErrors(f)
 		}
 		if f.Doc.Deleted() {
 			return res, errors.New("a deleted document cannot be published again")

@@ -124,7 +124,11 @@ func (d *Node) reassign(path, email, note string) (ReassignResult, error) {
 		return ReassignResult{}, err
 	}
 	h := &held{dir: t, st: st}
-	if id == "" || f.Doc.Team() != t.Name || f.Doc.Blocked() {
+	if f.Doc.Blocked() {
+		d.teams.mu.Unlock()
+		return ReassignResult{}, formatErrors(f)
+	}
+	if id == "" || f.Doc.Team() != t.Name {
 		d.teams.mu.Unlock()
 		return ReassignResult{}, &Error{Kind: KindNotShared, Msg: fmt.Sprintf("%s is not a document of %s", d.rel(f.Path), t.Name)}
 	}

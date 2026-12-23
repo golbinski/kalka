@@ -46,7 +46,7 @@ func (d *Node) Bud(req BudRequest) (BudResult, error) {
 		return res, err
 	}
 	if f.Doc.Blocked() {
-		return res, fmt.Errorf("%s has format errors", f.Path)
+		return res, formatErrors(f)
 	}
 	if f.Doc.KalkaID() == "" || f.Doc.Team() == "" {
 		return res, &Error{Kind: KindNotShared, Msg: "seeds are split off team documents; publish this one to a team first"}

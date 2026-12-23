@@ -52,10 +52,11 @@ func TestContentNeverBlocks(t *testing.T) {
 
 	// What signs or sends the document. Each is tried on the plan with
 	// errors, then on the file that is broken.
-	signs := []struct {
+	type act struct {
 		name string
 		do   func() error
-	}{
+	}
+	signs := []act{
 		{"release", func() error {
 			raw, _ := os.ReadFile(path)
 			editFile(t, x.ewa, path, "loading bay", "loading bay and the gate")
@@ -93,11 +94,14 @@ func TestContentNeverBlocks(t *testing.T) {
 	}
 	path = r.Path
 	editFile(t, x.ewa, path, "Install lockers", "~~~\n\nInstall lockers")
+	signs = append(signs,
+		act{"move", func() error { _, err := x.ewa.d.Move(path, "library-desk", false); return err }},
+		act{"hand off", func() error { _, err := x.ewa.d.Handoff(path, x.marek.email); return err }})
 	for _, s := range signs {
 		if err := s.do(); err == nil {
 			t.Errorf("%s: a file with a blocking diagnostic was taken", s.name)
-		} else {
-			t.Logf("%s: %v", s.name, err)
+		} else if !strings.Contains(err.Error(), "night.md has format errors; run `kalka check ") {
+			t.Errorf("%s: refused with %q", s.name, err)
 		}
 	}
 }
