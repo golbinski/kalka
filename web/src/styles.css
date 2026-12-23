@@ -802,6 +802,19 @@ dialog.modal::backdrop {
   letter-spacing: 0.08em;
   color: var(--muted);
 }
+/* On the canvas a lane's name stays in sight. */
+.graph-world .tlane-name {
+  z-index: 3;
+  left: 0;
+  right: 0;
+  top: var(--pin, 0);
+  padding: 16px 16px 6px;
+  background: var(--panel);
+  border-radius: 12px 12px 0 0;
+}
+.graph-world .tdiagram-outer {
+  overflow: visible;
+}
 .tedges {
   position: absolute;
   left: 0;
@@ -809,39 +822,44 @@ dialog.modal::backdrop {
   overflow: visible;
   pointer-events: none;
 }
-.tflow {
+.twire {
+  --wire: var(--edge);
+}
+.twire.is-realizes {
+  --wire: var(--accent);
+}
+.twire path {
   fill: none;
-  stroke: var(--edge);
+  stroke: var(--wire);
   stroke-width: 2;
-  stroke-linecap: round;
   stroke-linejoin: round;
 }
-.tback {
-  fill: none;
-  stroke: var(--edge);
+.twire.is-back path {
   stroke-width: 1.5;
   stroke-dasharray: 2 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
-.tarrow-head {
-  fill: var(--edge);
+.twire.on path {
+  stroke-width: 3;
 }
-.trealizes {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2;
-  stroke-dasharray: 6 6;
-  stroke-linecap: round;
+.twire.off {
+  opacity: 0.25;
+}
+.twire polygon,
+.twire circle {
+  fill: var(--wire);
 }
 .tedge-label {
   position: absolute;
+  overflow: hidden;
   font-size: 12px;
   line-height: 16px;
   color: var(--muted);
   background: var(--panel);
   padding: 0 4px;
   border-radius: 4px;
+}
+.tedge-label.off {
+  opacity: 0.4;
 }
 .tnode {
   position: absolute;
@@ -867,7 +885,20 @@ button.tnode:hover:not(:disabled) {
 .tnode.div,
 button.tnode.div:hover:not(:disabled) {
   background: var(--div-soft);
-  border: 2px solid var(--div);
+  border: 1.5px solid var(--div);
+}
+/* On a card a difference is a flag, as on the graph's. */
+.tnode .tbadge.div {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  background: none;
+  color: var(--div-ink);
+}
+.tnode .tbadge.div .icon-svg {
+  width: 14px;
+  height: 14px;
 }
 .tnode.chg-new {
   border-style: dashed;
@@ -890,6 +921,9 @@ button.tnode.div:hover:not(:disabled) {
 }
 .tbadge.chg-removed {
   text-decoration: line-through;
+}
+.tnode.dim {
+  opacity: 0.4;
 }
 .tnode.selected {
   box-shadow: 0 0 0 4px var(--accent);
@@ -1098,24 +1132,14 @@ button.tnode.div:hover:not(:disabled) {
   }
 }
 
-.trace-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--trace-panel-w, 400px);
-  min-height: calc(100vh - var(--bars-h));
-}
-.trace-main {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 20px 32px 24px;
-  min-width: 0;
-}
 .trace-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
+  align-items: center;
+  gap: 8px 16px;
   flex-wrap: wrap;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
 }
 .trace-title {
   font-size: 18px;
@@ -1167,53 +1191,42 @@ button.tnode.div:hover:not(:disabled) {
   color: var(--ground);
   font-weight: 600;
 }
-.trace-area {
+.trace-text {
   flex: 1;
+  min-height: 0;
   overflow: auto;
-  min-height: 300px;
+  padding: 16px;
 }
-.trace-foot {
+.legend-line {
+  width: 26px;
+  border-top: 2px solid var(--edge);
+}
+.legend-line.is-back {
+  border-top-style: dotted;
+}
+.legend-line.is-realizes {
+  border-top-color: var(--accent);
+}
+/* The panel floats over the drawing; the splitter is its left edge. */
+.gpanel.trace-side {
+  top: 12px;
+  right: 12px;
   display: flex;
-  align-items: center;
-  gap: 24px;
-  flex-wrap: wrap;
-}
-.legend {
-  display: flex;
-  gap: 16px;
-  font-size: 13px;
-  color: var(--muted);
-  flex-wrap: wrap;
-}
-.legend-dash {
-  color: var(--accent);
-  font-weight: 700;
-}
-.legend-div {
-  color: var(--div-ink);
-  font-weight: 600;
+  flex-direction: column;
+  width: var(--trace-panel-w, 400px);
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  padding: 0;
+  overflow: visible;
 }
 .trace-panel {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 24px;
-  background: var(--card);
-  border-left: 1px solid var(--line);
+  min-height: 0;
+  padding: 20px;
   overflow-y: auto;
-  max-height: calc(100vh - var(--bars-h));
-  position: sticky;
-  top: var(--bars-h);
-}
-/* The splitter sits on the panel's left edge; the panel itself sticks. */
-.trace-side {
-  position: relative;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.trace-side > .trace-panel {
-  flex: 1;
+  border-radius: inherit;
 }
 .trace-split {
   position: absolute;
@@ -1234,21 +1247,20 @@ button.tnode.div:hover:not(:disabled) {
 .panel-bar {
   display: flex;
   justify-content: flex-end;
-  margin: -12px -8px -8px;
+  gap: 4px;
+  margin: -10px -10px -12px;
 }
 @media (max-width: 1000px) {
-  .trace-page {
-    grid-template-columns: 1fr;
+  .gpanel.trace-side {
+    top: auto;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+    max-height: 55%;
   }
   .trace-split,
-  .panel-bar {
+  .panel-wide {
     display: none;
-  }
-  .trace-panel {
-    position: static;
-    max-height: none;
-    border-left: 0;
-    border-top: 1px solid var(--line);
   }
 }
 .trace-panel > * {
@@ -1525,6 +1537,7 @@ button.icon {
 }
 .graph-world {
   position: absolute;
+  user-select: none;
   left: 0;
   top: 0;
   transform-origin: 0 0;

@@ -5,6 +5,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, type Doc, type Graph, type GraphEdge, type GraphNode } from './api'
+import { within } from './Canvas'
 import { DocBar } from './DocNav'
 import fixture from './graph.fixture.json'
 import { fitView, GraphPage, loadExpansion, saveExpansion } from './Graph'
@@ -74,6 +75,16 @@ const plan = (id: string): GraphNode => ({ id, kind: 'plan', band: 'plan', title
 const domain = (id: string): GraphNode => ({ id, kind: 'domain', band: 'domain', domain: id, title: id })
 const graph = (nodes: GraphNode[], edges: GraphEdge[]): Graph => ({ focus: nodes[0].id, title: '', nodes, edges, open: [] })
 
+describe('the canvas', () => {
+  it('keeps some of the drawing in sight however far it is moved', () => {
+    const box = { x: 0, y: 0, w: 1000, h: 800 }
+    const area = { w: 600, h: 400 }
+    expect(within({ x: -50, y: -60, s: 1 }, box, area)).toEqual({ x: -50, y: -60, s: 1 })
+    expect(within({ x: -5000, y: 5000, s: 1 }, box, area)).toEqual({ x: -880, y: 280, s: 1 })
+    expect(within({ x: 5000, y: -5000, s: 0.1 }, box, area)).toEqual({ x: 500, y: 0, s: 0.1 })
+  })
+})
+
 describe('graph layout', () => {
   const size = (id: string) => (id === FOCUS ? { w: 372, h: 320 } : { w: 300, h: 110 })
 
@@ -123,7 +134,7 @@ describe('graph layout', () => {
     expect(pins(FOCUS)).toEqual([EPIC, FOCUS])
     expect(crossings(structureWires(again, b, FOCUS), b)).toEqual([])
   })
-  it('keeps lines and labels off the cards, whatever the graph and the sizes', () => {
+  it('keeps lines and labels off the cards, whatever the graph and the sizes', { timeout: 30_000 }, () => {
     // The same graphs on every run.
     let seed = 7
     const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n

@@ -170,15 +170,15 @@ export function placeCards(g: Graph, size: (id: string) => Size): Map<string, Bo
   return out
 }
 
-type Side = 'u' | 'd' | 'l' | 'r'
-interface Port {
+export type Side = 'u' | 'd' | 'l' | 'r'
+export interface Port {
   x: number
   y: number
   side: Side
 }
 const OUT: Record<Side, Point> = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] }
 /** A drawn piece of a line, and the line it belongs to. */
-type Used = [number, number, number, number, string]
+export type Used = [number, number, number, number, string]
 
 const STUB = 20
 const CLEAR = 9
@@ -315,7 +315,7 @@ export interface Wire {
   at?: Point
 }
 
-const segments = (w: Point[], group: string): Used[] => w.slice(1).map((p, i) => [w[i][0], w[i][1], p[0], p[1], group])
+export const segments = (w: Point[], group: string): Used[] => w.slice(1).map((p, i) => [w[i][0], w[i][1], p[0], p[1], group])
 
 /** structureWires draws the tree and the domains plans rest on, read
  * downwards: from what a document rests on to the document. A pin to a
@@ -432,11 +432,13 @@ export function placeLabels(wires: Wire[], boxes: Map<string, Box>): Wire[] {
 const RADIUS = 12
 const HEAD = 11
 
-/** wirePath is a line with rounded corners, ending where its arrow starts. */
-export function wirePath(points: Point[]): string {
+/** wirePath is a line with rounded corners, ending where its arrow starts,
+ * or with arrow false at its last point. */
+export function wirePath(points: Point[], arrow = true): string {
+  const cut = arrow ? 8 : 0
   const [end, before] = [points[points.length - 1], points[points.length - 2]]
   const last = Math.hypot(end[0] - before[0], end[1] - before[1]) || 1
-  const p = [...points.slice(0, -1), [end[0] - ((end[0] - before[0]) / last) * 8, end[1] - ((end[1] - before[1]) / last) * 8] as Point]
+  const p = [...points.slice(0, -1), [end[0] - ((end[0] - before[0]) / last) * cut, end[1] - ((end[1] - before[1]) / last) * cut] as Point]
   let d = `M${p[0].join(' ')}`
   for (let i = 1; i < p.length - 1; i++) {
     const [a, b, c] = [p[i - 1], p[i], p[i + 1]]

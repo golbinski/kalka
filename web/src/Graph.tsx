@@ -8,6 +8,7 @@ import { invElementId } from './Aids'
 import { api, type Doc, type Graph, type GraphNode, type GoalState, type IssueView, type OpenItem, type Trace } from './api'
 import { ApprovalBadge } from './approval'
 import { STATUS_LABEL } from './groups'
+import { byNode, useCanvas, ZoomButtons, type View } from './Canvas'
 import { StateBadge } from './Goals'
 import {
   arrowHead,
@@ -484,27 +485,26 @@ const LEGEND: [IconName, string, string][] = [
   ['attention', 'Needs attention', 'attention'],
 ]
 
-interface View {
-  x: number
-  y: number
-  s: number
-}
-
 /** In fit: room for the controls over the canvas, and the smallest scale a
  * document is opened at, so that its text can be read. */
 const TOP = 60
 const READABLE = 0.74
 
+/** extent is the box round every card. */
+function extent(boxes: Map<string, Box>): Box {
+  const bs = [...boxes.values()]
+  if (bs.length === 0) return { x: 0, y: 0, w: 0, h: 0 }
+  const [x, y] = [Math.min(...bs.map((b) => b.x)), Math.min(...bs.map((b) => b.y))]
+  return { x, y, w: Math.max(...bs.map((b) => b.x + b.w)) - x, h: Math.max(...bs.map((b) => b.y + b.h)) - y }
+}
+
 /** fitView shows everything when that can be read, else the focus and what
  * is around it; with all, everything however small. */
 export function fitView(boxes: Map<string, Box>, focus: string, area: { w: number; h: number }, all = false): View {
-  const bs = [...boxes.values()]
-  const f = boxes.get(focus) ?? bs[0]
+  const f = boxes.get(focus) ?? [...boxes.values()][0]
   if (!f) return { x: 0, y: 0, s: 1 }
-  const x0 = Math.min(...bs.map((b) => b.x)) - 30
-  const x1 = Math.max(...bs.map((b) => b.x + b.w)) + 30
-  const y0 = Math.min(...bs.map((b) => b.y)) - 10
-  const y1 = Math.max(...bs.map((b) => b.y + b.h)) + 10
+  const e = extent(boxes)
+  const [x0, x1, y0, y1] = [e.x - 30, e.x + e.w + 30, e.y - 10, e.y + e.h + 10]
   const whole = Math.max(0.1, Math.min(1, (area.w - 16) / (x1 - x0), (area.h - TOP - 10) / (y1 - y0)))
   const s = all ? whole : Math.max(whole, Math.min(READABLE, (area.w - 24) / f.w))
   const axis = (lo: number, hi: number, room: number, a: number, b: number, pad: number) => {
@@ -521,8 +521,6 @@ export function fitView(boxes: Map<string, Box>, focus: string, area: { w: numbe
 function measure(cards: HTMLElement): Map<string, { w: number; h: number }> {
   return new Map([...cards.querySelectorAll<HTMLElement>('[data-card]')].map((el) => [el.dataset.card!, { w: el.offsetWidth, h: el.offsetHeight }]))
 }
-
-const byNode = (root: HTMLElement, id: string) => [...root.querySelectorAll<HTMLElement>('[data-node]')].find((el) => el.dataset.node === id)
 
 /** drawnAt is where a node is drawn: its row, else the goal or step it is
  * folded under, else its card's summary. */
@@ -549,12 +547,14 @@ export function GraphPage({ doc }: { doc: Doc }) {
   const [listing, setListing] = useState(false)
   const [drawn, setDrawn] = useState<{ boxes: Map<string, Box>; structure: Wire[]; links: Wire[] }>({ boxes: new Map(), structure: [], links: [] })
   const focusRef = useRef('')
-  const page = useRef<HTMLDivElement>(null)
-  const area = useRef<HTMLDivElement>(null)
-  const world = useRef<HTMLDivElement>(null)
-  const view = useRef<View>({ x: 0, y: 0, s: 1 })
   // What was last placed: for which focus, and the card to keep in place.
   const placed = useRef<{ focus: string; boxes: Map<string, Box>; hold: string }>({ focus: '', boxes: new Map(), hold: '' })
+  const { page, area, world, view, look, refit, zoom, bring, dragged, handlers, onFocus: onReach } = useCanvas({
+    ready: !!g,
+    fit: (size, all) => fitView(placed.current.boxes, focusRef.current, size, all),
+    bounds: () => extent(placed.current.boxes),
+    top: TOP,
+  })
 
   useEffect(() => {
     let live = true
@@ -585,33 +585,6 @@ export function GraphPage({ doc }: { doc: Doc }) {
     if (focusRef.current) saveExpansion(focusRef.current, e)
   }, [])
 
-  const look = useCallback((v: View) => {
-    view.current = v
-    if (world.current) world.current.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.s})`
-    if (area.current) {
-      area.current.style.backgroundPosition = `${v.x}px ${v.y}px`
-      area.current.style.backgroundSize = `${24 * v.s}px ${24 * v.s}px`
-    }
-  }, [])
-  const fit = useCallback(
-    (all = false) => {
-      const el = area.current
-      if (el) look(fitView(placed.current.boxes, focusRef.current, { w: el.clientWidth, h: el.clientHeight }, all))
-    },
-    [look],
-  )
-  const zoom = useCallback(
-    (by: number, at?: { x: number; y: number }) => {
-      const el = area.current
-      if (!el) return
-      const v = view.current
-      const c = at ?? { x: el.clientWidth / 2, y: el.clientHeight / 2 }
-      const s = Math.min(1.6, Math.max(0.15, v.s * by))
-      look({ s, x: c.x - ((c.x - v.x) * s) / v.s, y: c.y - ((c.y - v.y) * s) / v.s })
-    },
-    [look],
-  )
-
   const tree = useMemo(() => (g ? stepTree(g) : new Map<string, GraphNode[]>()), [g])
 
   // The cards are drawn, then measured, placed and joined, before the page
@@ -628,65 +601,12 @@ export function GraphPage({ doc }: { doc: Doc }) {
     const old = last.boxes.get(last.hold)
     const now = boxes.get(last.hold)
     placed.current = { focus: g.focus, boxes, hold: '' }
-    if (last.focus !== g.focus) fit()
+    if (last.focus !== g.focus) refit()
     else if (old && now) look({ ...view.current, x: view.current.x + (old.x - now.x) * view.current.s, y: view.current.y + (old.y - now.y) * view.current.s })
     const labelled = placeLabels([...links, ...structure], boxes)
     setDrawn({ boxes, links: labelled.slice(0, links.length), structure: labelled.slice(links.length) })
-  }, [g, tree, exp, issues, selected, hovered, fit, look])
+  }, [g, tree, exp, issues, selected, hovered, refit, look])
 
-  // A wheel moves the canvas, with Ctrl or ⌘ (or a pinch) it zooms; React's
-  // own wheel listener cannot stop the page from scrolling.
-  const ready = !!g
-  useEffect(() => {
-    const el = area.current
-    if (!el) return
-    const wheel = (e: WheelEvent) => {
-      if ((e.target as Element).closest('.gfloat')) return
-      e.preventDefault()
-      const r = el.getBoundingClientRect()
-      if (e.ctrlKey || e.metaKey) zoom(Math.exp(-e.deltaY * 0.01), { x: e.clientX - r.left, y: e.clientY - r.top })
-      else look({ ...view.current, x: view.current.x - e.deltaX, y: view.current.y - e.deltaY })
-    }
-    el.addEventListener('wheel', wheel, { passive: false })
-    // The page ends at the bottom of the window, whatever banners are above it.
-    const reach = () => {
-      const p = page.current
-      if (p) p.style.height = `calc(100vh - ${Math.round(p.getBoundingClientRect().top + window.scrollY)}px)`
-    }
-    reach()
-    const ro = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => fit())
-    ro?.observe(el)
-    const above = document.querySelector('.banners')
-    const bo = above && ro ? new ResizeObserver(reach) : undefined
-    if (above) bo?.observe(above)
-    return () => {
-      el.removeEventListener('wheel', wheel)
-      ro?.disconnect()
-      bo?.disconnect()
-    }
-  }, [ready, fit, look, zoom])
-
-  /** bring moves the canvas so that a node is in sight, beside the panels. */
-  const bring = useCallback(
-    (id: string) => {
-      const [el, a] = [world.current && byNode(world.current, id), area.current]
-      if (!el || !a) return
-      const [r, p] = [el.getBoundingClientRect(), a.getBoundingClientRect()]
-      let [dx, dy] = [0, 0]
-      if (r.left < p.left + 16) dx = p.left + 24 - r.left
-      else if (r.right > p.right - 16) dx = p.right - 24 - r.right
-      if (r.top < p.top + TOP) dy = p.top + TOP + 12 - r.top
-      else if (r.bottom > p.bottom - 16) dy = p.bottom - 40 - r.bottom
-      for (const f of a.querySelectorAll('.gpanel')) {
-        const k = f.getBoundingClientRect()
-        const covered = r.left + dx < k.right + 8 && r.right + dx > k.left && r.top + dy < k.bottom + 8 && r.bottom + dy > k.top - 8
-        if (covered && k.right + 16 + r.width < p.right) dx = k.right + 16 - r.left
-        else if (covered) dy = k.top - 20 - r.bottom
-      }
-      if (dx || dy) look({ ...view.current, x: view.current.x + dx, y: view.current.y + dy })
-    },
-    [look],
-  )
   useEffect(() => {
     if (selected) bring(selected)
   }, [selected, bring])
@@ -698,9 +618,6 @@ export function GraphPage({ doc }: { doc: Doc }) {
     el.focus({ preventScroll: true })
     setReveal('')
   }, [reveal, drawn, bring])
-
-  const drag = useRef<{ x: number; y: number; from: View; on: boolean } | null>(null)
-  const dragged = useRef(false)
 
   if (err) return <div className="page"><div className="error-box">{err}</div></div>
   if (!g) return <div className="page muted">Loading the graph…</div>
@@ -765,28 +682,7 @@ export function GraphPage({ doc }: { doc: Doc }) {
       <div
         className="graph-area"
         ref={area}
-        onPointerDown={(e) => {
-          dragged.current = false
-          if (e.button === 0 && !(e.target as Element).closest('.gfloat')) drag.current = { x: e.clientX, y: e.clientY, from: view.current, on: false }
-        }}
-        onPointerMove={(e) => {
-          const d = drag.current
-          if (!d) return
-          const [dx, dy] = [e.clientX - d.x, e.clientY - d.y]
-          if (!d.on && Math.hypot(dx, dy) < 5) return
-          if (!d.on) {
-            d.on = true
-            dragged.current = true
-            e.currentTarget.setPointerCapture(e.pointerId)
-          }
-          look({ ...d.from, x: d.from.x + dx, y: d.from.y + dy })
-        }}
-        onPointerUp={() => {
-          drag.current = null
-          // The click of this drag comes first.
-          setTimeout(() => (dragged.current = false))
-        }}
-        onPointerCancel={() => (drag.current = null)}
+        {...handlers}
         onClick={(e) => {
           if (dragged.current || (e.target as Element).closest('.gcard, .gfloat')) return
           setSelected('')
@@ -798,10 +694,7 @@ export function GraphPage({ doc }: { doc: Doc }) {
           ref={world}
           onMouseOver={(e) => setHovered((e.target as Element).closest<HTMLElement>('.gitem')?.dataset.node ?? '')}
           onMouseLeave={() => setHovered('')}
-          onFocus={(e) => {
-            const id = (e.target as HTMLElement).dataset.node
-            if (id && !drag.current) bring(id)
-          }}
+          onFocus={onReach}
         >
           <svg className="gwires" aria-hidden="true">
             {wires.map(({ w, link }) => (
@@ -840,17 +733,7 @@ export function GraphPage({ doc }: { doc: Doc }) {
             </div>
           )}
         </div>
-        <div className="gfloat gzoom seg" role="group" aria-label="Zoom">
-          <button type="button" aria-label="Zoom out" onClick={() => zoom(0.8)}>
-            <Icon name="minus" />
-          </button>
-          <button type="button" aria-label="Zoom in" onClick={() => zoom(1.25)}>
-            <Icon name="plus" />
-          </button>
-          <button type="button" onClick={() => fit(true)}>
-            <Icon name="fit" /> Fit
-          </button>
-        </div>
+        <ZoomButtons zoom={zoom} fit={() => refit(true)} className="gfloat" />
         {selected && !listing && (
           <aside className="gfloat gpanel gselected" aria-label="Selected">
             <button type="button" className="icon gclose" aria-label="Close" onClick={() => setSelected('')}>

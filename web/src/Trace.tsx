@@ -1,15 +1,19 @@
 // Trace view (spec 11.1, 6.10): a trace block as lanes side by side, the
-// divergences the daemon computed, and a side panel with node details.
-// Layout is computed in traceLayout.ts; nothing is saved.
-import { useEffect, useMemo, useRef, useState } from 'react'
+// divergences the daemon computed, on a canvas, and a panel over it with
+// those differences or the details of a step. Layout is computed in
+// traceLayout.ts; nothing is saved.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { GuardsList, invariantOf, Linked, LinkContext, linkerOf, showItem, termFor, useLink } from './Aids'
 import { ownNodes } from './Goals'
+import { useCanvas, ZoomButtons } from './Canvas'
+import { arrowHead, wirePath } from './graphLayout'
+import { Icon } from './icons'
 import type { Doc, Entry, RefView, Trace, TraceNode, TraceProblem } from './api'
 import { Composer, EntryCard } from './Review'
 import { inProject, readOnly } from './readonly'
 import { clampWidth, DEFAULT_PANEL, loadWidth, saveWidth, widePreset } from './panelWidth'
 import { RefBox, RefLayer } from './refs'
-import { ASSUME_LINE, CARD_W, groupDivs, layout, usesContracts, type Grouped, type Layout } from './traceLayout'
+import { ASSUME_LINE, CARD_W, groupDivs, layout, usesContracts, type Edge, type Grouped, type Layout } from './traceLayout'
 import { termDef } from './markdown'
 import { plural, traceHref } from './util'
 
@@ -158,6 +162,7 @@ function NodeCard({
   selected,
   onSelect,
   lit,
+  dim,
   contracts,
 }: {
   t: Trace
@@ -165,6 +170,7 @@ function NodeCard({
   doc: Doc
   selected: boolean
   lit?: Highlight
+  dim: boolean
   contracts: boolean
   onSelect?: (id: string) => void
 }) {
@@ -181,6 +187,7 @@ function NodeCard({
     onSelect ? '' : 'static',
     contracts ? 'contracts' : '',
     lit?.nodes.has(n.id) ? 'hl' : '',
+    dim ? 'dim' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -200,6 +207,7 @@ function NodeCard({
         {n.change && <span className={'tbadge chg chg-' + n.change}>{n.change}</span>}
         {divs.map((d, i) => (
           <span key={i} className={'tbadge ' + (d.class === QUESTION ? 'outline' : 'div')} title={contracts ? badgeText(d, t) : undefined}>
+            {d.class !== QUESTION && <Icon name="attention" />}
             {badgeText(d, t)}
           </span>
         ))}
@@ -219,19 +227,38 @@ function NodeCard({
       </div>
     )
   return (
-    <button type="button" className={cls} style={style} onClick={() => onSelect(n.id)} aria-pressed={selected}>
+    <button type="button" data-node={n.id} className={cls} style={style} onClick={() => onSelect(n.id)} aria-pressed={selected}>
       {body}
     </button>
   )
 }
 
+/** chain is a step, what it carries out and what carries it out, all the way
+ * up and down. */
+export function chain(t: Trace, id: string): Set<string> {
+  const nodes = t.nodes ?? []
+  const out = new Set([id])
+  const walk = (x: string, next: (x: string) => string[]) => {
+    for (const y of next(x)) {
+      if (out.has(y)) continue
+      out.add(y)
+      walk(y, next)
+    }
+  }
+  walk(id, (x) => nodes.find((n) => n.id === x)?.realizes ?? [])
+  walk(id, (x) => nodes.filter((n) => n.realizes?.includes(x)).map((n) => n.id))
+  return out
+}
+
 // TraceDiagram draws one valid block. scale shrinks it; onSelect makes the
-// nodes buttons.
+// nodes buttons. The lines of active stand out, and what the selected step
+// has nothing to do with is dimmed.
 export function TraceDiagram({
   t,
   doc,
   scale = 1,
   selected,
+  active,
   onSelect,
   lit,
 }: {
@@ -239,17 +266,24 @@ export function TraceDiagram({
   doc: Doc
   scale?: number
   selected?: string
+  active?: string
   lit?: Highlight
   onSelect?: (id: string) => void
 }) {
   const l = useMemo(() => layout(t), [t])
   const contracts = usesContracts(t)
+  const on = useMemo(() => active && chain(t, active), [t, active])
+  const near = useMemo(() => selected && chain(t, selected), [t, selected])
+  const wire = (e: Edge) => {
+    const lights = on && (e.kind === 'realizes' ? on.has(e.from) && on.has(e.to) : e.from === active || e.to === active)
+    return 'twire is-' + e.kind + (lights ? ' on' : on ? ' off' : '')
+  }
   const text = (name: string) => t.conditions?.find((c) => c.name === name)?.text
   return (
     <div className="tdiagram-outer" style={{ width: l.width * scale, height: l.height * scale }}>
       <div className="tdiagram" style={{ width: l.width, height: l.height, transform: `scale(${scale})` }}>
         {l.lanes.map((ln) => (
-          <div key={ln.name} className="tlane" style={{ left: ln.x, width: 440, height: l.height }}>
+          <div key={ln.name} className="tlane" style={{ left: ln.x, width: ln.w, height: l.height }}>
             <div className="tlane-name">{ln.name.toUpperCase()}</div>
             {(t.assumes ?? [])
               .filter((a) => a.lane === ln.name)
@@ -267,25 +301,24 @@ export function TraceDiagram({
           </div>
         ))}
         <svg className="tedges" width={l.width} height={l.height} aria-hidden="true">
-          <defs>
-            <marker id="tarrow" orient="auto" markerWidth="8" markerHeight="8" refX="4" refY="4">
-              <path d="M0 0 L8 4 L0 8 Z" className="tarrow-head" />
-            </marker>
-          </defs>
           {l.edges.map((e, i) => (
-            <path key={i} d={e.d} className={'t' + e.kind} markerEnd={e.kind === 'realizes' ? undefined : 'url(#tarrow)'} />
+            <g key={i} className={wire(e)}>
+              <path d={wirePath(e.points, e.kind !== 'realizes')} />
+              {e.kind === 'realizes' ? <circle cx={e.points[e.points.length - 1][0]} cy={e.points[e.points.length - 1][1]} r={4} /> : <polygon points={arrowHead(e.points)} />}
+            </g>
           ))}
         </svg>
-        {l.edges
-          .filter((e) => e.label)
-          .map((e, i) => (
-            <div key={i} className="tedge-label" style={{ left: e.lx, top: (e.ly ?? 0) - 8 }}>
-              {e.label}
-            </div>
-          ))}
         {[...l.placed.values()].map((p) => (
-          <NodeCard key={p.node.id} t={t} p={p} doc={doc} selected={selected === p.node.id} onSelect={onSelect} lit={lit} contracts={contracts} />
+          <NodeCard key={p.node.id} t={t} p={p} doc={doc} selected={selected === p.node.id} onSelect={onSelect} lit={lit} contracts={contracts} dim={!!near && !near.has(p.node.id) && !lit?.nodes.has(p.node.id)} />
         ))}
+        {l.edges.map(
+          (e, i) =>
+            e.at && (
+              <div key={i} className={'tedge-label ' + wire(e)} title={e.label} style={{ left: e.at.x, top: e.at.y, width: e.at.w, maxHeight: e.at.h }}>
+                {e.label}
+              </div>
+            ),
+        )}
       </div>
     </div>
   )
@@ -345,13 +378,14 @@ export function TraceNotes({ t }: { t: Trace }) {
   )
 }
 
-function counts(t: Trace, doc: Doc): string {
+function counts(t: Trace, doc: Doc, differences = true): string {
   const nodes = t.nodes ?? []
   const links = nodes.reduce((a, n) => a + (n.realizes?.length ?? 0), 0)
   const stale = t.divergences.filter((d) => d.class === 'stale').length
   const shown = groupDivs(t.divergences.filter((d) => !NEUTRAL.has(d.class)))
   const found = shown.some((d) => CONTRACT.has(d.class)) ? `${shown.length} to look at` : plural(t.graph, 'difference')
-  const parts = [plural(nodes.length, 'step'), plural(links, 'link'), found]
+  const parts = [plural(nodes.length, 'step'), plural(links, 'link')]
+  if (differences) parts.push(found)
   if (stale) parts.push(plural(stale, 'changed link'))
   const c = nodeEntries(doc, t).length
   if (c) parts.push(plural(c, 'comment'))
@@ -656,7 +690,7 @@ function cap(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
-function NodePanel({ t, doc, id, onClose, reload }: { t: Trace; doc: Doc; id: string; onClose: () => void; reload: () => void }) {
+function NodePanel({ t, doc, id, reload }: { t: Trace; doc: Doc; id: string; reload: () => void }) {
   const n = node(t, id)
   const [replyTo, setReplyTo] = useState<Entry | null>(null)
   // The condition of this step a new comment is on, "" for the step.
@@ -734,10 +768,6 @@ function NodePanel({ t, doc, id, onClose, reload }: { t: Trace; doc: Doc; id: st
             {badgeText(d, t)}
           </span>
         ))}
-        <span className="grow" />
-        <button type="button" className="icon" aria-label="Close panel" onClick={onClose}>
-          ×
-        </button>
       </div>
       <div>
         <div className="panel-title big">
@@ -838,8 +868,6 @@ const CHANGE: Record<string, string> = {
   removed: 'the plan deletes this step; it is kept here where it is today, and takes no part in the differences.',
 }
 
-const ZOOMS = [0.4, 0.5, 0.6, 0.75, 0.9, 1, 1.25, 1.5]
-
 // Splitter is the drag handle on the left edge of the side panel; arrows
 // resize it, a double click restores the default width.
 function Splitter({ width, onSize }: { width: number; onSize: (w: number) => void }) {
@@ -885,21 +913,25 @@ function Splitter({ width, onSize }: { width: number; onSize: (w: number) => voi
   )
 }
 
+/** The smallest scale a trace is opened at, so that a step can be read. */
+const READABLE = 0.8
+const EDGE = 12
+
 // TracePage is the full trace view of block `index`.
 export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: number; nodeId?: string; reload: () => void }) {
   const t = doc.traces[index]
   const [mode, setMode] = useState<'diagram' | 'source'>('diagram')
-  const [scale, setScale] = useState(1)
   const [selected, setSelected] = useState<string | undefined>(nodeId)
-  const area = useRef<HTMLDivElement>(null)
-  // The difference picked in the summary, lit up in the diagram.
+  const [hovered, setHovered] = useState('')
+  const [listing, setListing] = useState(false)
+  // The difference picked in the list, lit up in the diagram.
   const [picked, setPicked] = useState<Grouped>()
   const lit = useMemo(() => picked && highlightOf(picked), [picked])
-  const select = (id?: string, d?: Grouped) => {
+  const select = useCallback((id?: string, d?: Grouped) => {
     setSelected(id)
     setPicked(d)
-  }
-  useEffect(() => select(nodeId), [nodeId, index])
+  }, [])
+  useEffect(() => select(nodeId), [nodeId, index, select])
   const link = useMemo(() => linkerOf(doc), [doc])
   const [pw, setPw] = useState(() => clampWidth(loadWidth(), window.innerWidth))
   const sized = (w: number) => {
@@ -914,13 +946,34 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
     return () => window.removeEventListener('resize', f)
   }, [])
 
-  const fit = () => {
-    if (!t?.nodes || !area.current) return
-    const l = layout(t)
-    const s = Math.min(1, (area.current.clientWidth - 32) / l.width)
-    setScale(Math.max(0.3, Math.round(s * 100) / 100))
-  }
-  useEffect(fit, [index]) // eslint-disable-line react-hooks/exhaustive-deps
+  const l = useMemo(() => (t?.nodes ? layout(t) : undefined), [t])
+  const drawn = mode === 'diagram' && !!l
+  const at = selected && t && node(t, selected) ? selected : ''
+  const open = listing || !!at
+  // The panel is beside the drawing where both can be read, else over it.
+  const beside = (w: number) => (w - pw - 3 * EDGE) / (l?.width ?? 1)
+  const { page, area, world, refit, zoom, bring, dragged, handlers, onFocus } = useCanvas({
+    ready: drawn,
+    top: EDGE,
+    keep: at,
+    bounds: () => ({ x: 0, y: 0, w: l?.width ?? 0, h: l?.height ?? 0 }),
+    fit: (a, all) => {
+      if (!l) return null
+      const wide = (a.w - 2 * EDGE) / l.width
+      const w = open && beside(a.w) >= (all ? 0.3 : READABLE) ? beside(a.w) : wide
+      const high = (a.h - 2 * EDGE) / l.height
+      const s = Math.min(1, all ? Math.max(0.15, Math.min(w, high)) : Math.max(w, READABLE))
+      return { s, x: Math.max(EDGE, w === wide ? (a.w - l.width * s) / 2 : 0), y: EDGE }
+    },
+  })
+  // A trace opens at its top, with the list where there is room beside it.
+  useLayoutEffect(() => {
+    setListing(!!area.current && beside(area.current.clientWidth) >= READABLE)
+  }, [index, drawn]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => refit(), [index, drawn, refit])
+  useEffect(() => {
+    if (at) bring(at)
+  }, [at, bring, drawn])
 
   if (!t) {
     return (
@@ -928,11 +981,6 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
         <p className="muted">This blueprint has no trace block {index + 1}.</p>
       </div>
     )
-  }
-  const zoom = (dir: 1 | -1) => {
-    const i = ZOOMS.findIndex((z) => z >= scale - 0.001)
-    const j = Math.min(ZOOMS.length - 1, Math.max(0, (i < 0 ? ZOOMS.length - 1 : i) + dir))
-    setScale(ZOOMS[j])
   }
   const n = doc.traces.length
   // A linked reference goes to its item; one of this block opens here,
@@ -945,11 +993,27 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
     if (step) select(step)
     else showItem(ref, link)
   }
+  // A comment being written is not closed by a stray click or Escape.
+  const writing = () => [...(area.current?.querySelectorAll('textarea') ?? [])].some((x) => x.value.trim() !== '')
+  const found = groupDivs(t.divergences.filter((d) => !NEUTRAL.has(d.class)))
+  const warned = t.warnings?.length ?? 0
+  const wide = pw >= widePreset(window.innerWidth)
+  const says = [
+    found.length > 0 && (found.some((d) => CONTRACT.has(d.class)) ? `${plural(found.length, 'place')} to look at` : plural(found.length, 'place differs', 'places differ')),
+    warned > 0 && plural(warned, 'warning'),
+  ].filter(Boolean)
   return (
     <LinkContext.Provider value={link}>
-    <div className="trace-page" style={{ '--trace-panel-w': `${pw}px` } as React.CSSProperties}>
-      <h1 className="sr-only">Trace of “{doc.title}”</h1>
-      <div className="trace-main">
+      <div
+        className="graph-page"
+        ref={page}
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape' || writing()) return
+          if (at) select(undefined)
+          else setListing(false)
+        }}
+      >
+        <h1 className="sr-only">Trace of “{doc.title}”</h1>
         <div className="trace-head">
           <div>
             <div className="trace-title">
@@ -965,83 +1029,103 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
                 </span>
               )}
             </div>
-            <div className="muted small">{t.nodes ? counts(t, doc) : 'not a valid trace'}</div>
+            <div className="muted small">{l ? counts(t, doc, false) : 'not a valid trace'}</div>
           </div>
+          <span className="grow" />
+          {drawn && (
+            <>
+              <button
+                type="button"
+                className={'gopen' + (says.length > 0 ? ' attention' : '')}
+                aria-expanded={listing && !at}
+                onClick={() => {
+                  setListing(!listing || !!at)
+                  select(undefined)
+                }}
+              >
+                {says.length > 0 && <Icon name="attention" />}
+                {says.join(' · ') || 'About this trace'}
+                <Icon name={listing && !at ? 'up' : 'down'} />
+              </button>
+              <ZoomButtons zoom={zoom} fit={() => refit(true)} />
+            </>
+          )}
           <div className="seg" role="group" aria-label="Show">
-            <button type="button" className={mode === 'diagram' ? 'on' : ''} onClick={() => setMode('diagram')} disabled={!t.nodes}>
+            <button type="button" className={mode === 'diagram' ? 'on' : ''} aria-pressed={mode === 'diagram'} onClick={() => setMode('diagram')} disabled={!l}>
               Diagram
             </button>
-            <button type="button" className={mode === 'source' ? 'on' : ''} onClick={() => setMode('source')}>
+            <button type="button" className={mode === 'source' ? 'on' : ''} aria-pressed={mode === 'source'} onClick={() => setMode('source')}>
               Source
             </button>
           </div>
         </div>
-        <div className="trace-area" ref={area}>
-          {!t.nodes ? (
-            <TraceInvalid t={t} />
-          ) : mode === 'source' ? (
-            <pre className="trace-source">
-              <code>{t.source}</code>
-            </pre>
-          ) : (
-            <TraceDiagram t={t} doc={doc} scale={scale} selected={selected} lit={lit} onSelect={(id) => select(id === selected ? undefined : id)} />
-          )}
-        </div>
-        {t.nodes && mode === 'diagram' && (
-          <div className="trace-foot">
-            <div className="seg">
-              <button type="button" aria-label="Zoom in" onClick={() => zoom(1)}>
-                +
-              </button>
-              <button type="button" aria-label="Zoom out" onClick={() => zoom(-1)}>
-                −
-              </button>
-              <button type="button" onClick={fit}>
-                Fit
-              </button>
+        {!drawn ? (
+          <div className="trace-text">
+            {!l ? (
+              <TraceInvalid t={t} />
+            ) : (
+              <pre className="trace-source">
+                <code>{t.source}</code>
+              </pre>
+            )}
+          </div>
+        ) : (
+          <>
+            <div
+              className="graph-area"
+              ref={area}
+              {...handlers}
+              onClick={(e) => {
+                if (!dragged.current && !(e.target as Element).closest('.tnode, .gfloat') && !writing()) select(undefined)
+              }}
+            >
+              <div
+                className="graph-world"
+                ref={world}
+                onMouseOver={(e) => setHovered((e.target as Element).closest<HTMLElement>('.tnode')?.dataset.node ?? '')}
+                onMouseLeave={() => setHovered('')}
+                onFocus={onFocus}
+              >
+                <TraceDiagram t={t} doc={doc} selected={at} active={hovered || at} lit={lit} onSelect={(id) => !dragged.current && select(id === selected ? undefined : id)} />
+              </div>
+              {open && (
+                <aside className="gfloat gpanel trace-side" aria-label={at ? 'Selected step' : 'What to look at'} style={{ '--trace-panel-w': `${pw}px` } as React.CSSProperties} onClick={followItem} onKeyDown={followItem}>
+                  <Splitter width={pw} onSize={sized} />
+                  <RefLayer doc={doc} className="trace-panel">
+                    <div className="panel-bar">
+                      <button type="button" className="small panel-wide" aria-pressed={wide} onClick={() => sized(wide ? DEFAULT_PANEL : widePreset(window.innerWidth))}>
+                        {wide ? 'Narrow' : 'Widen'}
+                      </button>
+                      <button type="button" className="icon" aria-label="Close panel" onClick={() => (at ? select(undefined) : setListing(false))}>
+                        <Icon name="close" />
+                      </button>
+                    </div>
+                    {at ? <NodePanel t={t} doc={doc} id={at} reload={reload} /> : <Summary t={t} doc={doc} onSelect={select} />}
+                  </RefLayer>
+                </aside>
+              )}
             </div>
-            <div className="legend">
+            <div className="glegend">
               <span>
-                <b>→</b> flow within a lane
+                <span className="legend-line" /> flow within a lane
               </span>
-              <span>
-                <b>↺</b> back: the flow returns
-              </span>
-              <span>
-                <span className="legend-dash">- - -</span> carries out
-              </span>
-              {t.nodes.some((n) => n.change) && (
+              {t.nodes?.some((x) => x.back?.length) && (
                 <span>
-                  <span className="tbadge chg chg-new">new</span> <span className="tbadge chg chg-modified">modified</span>{' '}
-                  <span className="tbadge chg chg-removed">removed</span> planned change
+                  <span className="legend-line is-back" /> the flow returns
                 </span>
               )}
               <span>
-                <span className="legend-div">orange</span> where the lanes differ: a question for review
+                <span className="legend-line is-realizes" /> carries out
               </span>
-              <span>click a step for details and comments</span>
+              <span className="attention">
+                <Icon name="attention" /> the lanes differ here: a question for review
+              </span>
+              <span className="grow" />
+              <span>Select a step for its details and comments.</span>
             </div>
-          </div>
+          </>
         )}
       </div>
-      {t.nodes && (
-        <div className="trace-side" onClick={followItem} onKeyDown={followItem}>
-          <Splitter width={pw} onSize={sized} />
-          <RefLayer doc={doc} className="trace-panel">
-            <div className="panel-bar">
-              <button type="button" className="small" aria-pressed={pw >= widePreset(window.innerWidth)} onClick={() => sized(pw >= widePreset(window.innerWidth) ? DEFAULT_PANEL : widePreset(window.innerWidth))}>
-                {pw >= widePreset(window.innerWidth) ? 'Narrow' : 'Widen'}
-              </button>
-            </div>
-            {selected && node(t, selected) ? (
-              <NodePanel t={t} doc={doc} id={selected} onClose={() => select(undefined)} reload={reload} />
-            ) : (
-              <Summary t={t} doc={doc} onSelect={select} />
-            )}
-          </RefLayer>
-        </div>
-      )}
-    </div>
     </LinkContext.Provider>
   )
 }

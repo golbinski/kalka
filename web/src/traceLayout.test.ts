@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Trace, TraceNode } from './api'
-import { flowOrder, layout } from './traceLayout'
+import { chain } from './Trace'
+import { CARD_W, flowOrder, layout, type Layout } from './traceLayout'
 
 const n = (id: string, lane: string, extra: Partial<TraceNode> = {}): TraceNode => ({ id, lane, text: id, line: 0, ...extra })
 
@@ -42,7 +43,7 @@ describe('trace layout', () => {
     expect(c3.y + c3.h).toBe(l.placed.get('B3')!.y + l.placed.get('B3')!.h)
     expect(l.edges.filter((e) => e.kind === 'realizes')).toHaveLength(4)
     // B1 → B2 passes the gap, which is empty: a straight arrow.
-    expect(l.edges.find((e) => e.from === 'B1')!.d).toMatch(/^M \S+ \S+ L /)
+    expect(l.edges.find((e) => e.from === 'B1')!.points).toHaveLength(2)
   })
 
   it('never moves a step above the one before it in its lane', () => {
@@ -71,7 +72,7 @@ describe('trace layout', () => {
     const l = layout(t)
     const toB3 = l.edges.find((e) => e.to === 'B3')!
     expect(toB3.label).toBe('large')
-    expect(toB3.d.split(' L ')).toHaveLength(4)
+    expect(toB3.points).toHaveLength(4)
   })
 
   it('places three lanes and is deterministic', () => {
@@ -108,9 +109,81 @@ describe('trace layout', () => {
     expect(rows(t)).toEqual({ A1: 0, F1: 0, F2: 1 })
     const back = layout(t).edges.filter((e) => e.kind === 'back')
     expect(back.map((e) => [e.from, e.to, e.label])).toEqual([
-      ['F2', 'F1', 'while pages remain'],
       ['F2', 'F2', undefined],
+      ['F2', 'F1', 'while pages remain'],
     ])
     expect(layout(t).edges.filter((e) => e.kind === 'flow')).toHaveLength(1)
+  })
+
+  /** The lines that pass through a step, and the side labels over one. */
+  const through = (l: Layout) =>
+    l.edges.flatMap((e) =>
+      [...l.placed.values()].flatMap((c) => {
+        const inside = (x1: number, y1: number, x2: number, y2: number) => x2 > c.x && x1 < c.x + CARD_W && y2 > c.y && y1 < c.y + c.h
+        const line = e.points.slice(1).some((p, i) => {
+          const q = e.points[i]
+          return inside(Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1]))
+        })
+        const label = e.at && inside(e.at.x, e.at.y, e.at.x + e.at.w, e.at.y + e.at.h)
+        return line || label ? [`${e.kind} ${e.from} ${e.to} at ${c.node.id}`] : []
+      }),
+    )
+
+  it('takes a link that skips a lane around the steps between', () => {
+    const t: Trace = {
+      ...spec,
+      lanes: ['business', 'service', 'store'],
+      nodes: [
+        n('B1', 'business', { next: [{ to: 'B2' }] }),
+        n('B2', 'business'),
+        n('S1', 'service', { realizes: ['B1'], next: [{ to: 'S2' }] }),
+        n('S2', 'service', { realizes: ['B1'], next: [{ to: 'S3' }] }),
+        n('S3', 'service', { realizes: ['B1'] }),
+        n('D1', 'store', { realizes: ['S1', 'S2'], next: [{ to: 'D2' }] }),
+        n('D2', 'store', { realizes: ['B2'] }),
+      ],
+    }
+    const l = layout(t)
+    expect(l.edges).toHaveLength(10)
+    expect(through(l)).toEqual([])
+    // The three steps that carry out B1 share the line that leaves it.
+    const out = l.edges.filter((e) => e.to === 'B1').map((e) => e.points[0].join())
+    expect(new Set(out).size).toBe(1)
+  })
+
+  it('draws no line and no label over a step, whatever the trace', { timeout: 30_000 }, () => {
+    let seed = 7
+    const rnd = (k: number) => (seed = (seed * 48271) % 2147483647) % k
+    for (let round = 0; round < 40; round++) {
+      const lanes = ['a', 'b', 'c'].slice(0, 1 + rnd(3))
+      const nodes: TraceNode[] = []
+      let links = 0
+      lanes.forEach((lane, li) => {
+        const count = 1 + rnd(6)
+        const above = nodes.filter((x) => lanes.indexOf(x.lane) < li)
+        for (let i = 0; i < count; i++) {
+          const next = i + 1 < count ? [{ to: lane + (i + 1) }] : []
+          if (i + 2 < count && rnd(3) === 0) next.push({ to: lane + (i + 2), label: 'when nothing is waiting' } as (typeof next)[0])
+          const back = rnd(4) === 0 ? [{ to: lane + rnd(i + 1), label: 'while some remain' }] : []
+          const realizes = [...new Set(above.filter(() => rnd(above.length) === 0).map((x) => x.id))]
+          links += next.length + back.length + realizes.length
+          nodes.push(n(lane + i, lane, { next, back, realizes }))
+        }
+      })
+      const l = layout({ ...spec, lanes, nodes })
+      expect(l.edges).toHaveLength(links)
+      expect(through(l)).toEqual([])
+      for (const e of l.edges) expect(!!e.label).toBe(!!e.at)
+    }
+  })
+
+  it('follows what a step carries out, and what carries it out, all the way', () => {
+    const t: Trace = {
+      ...spec,
+      lanes: ['a', 'b', 'c'],
+      nodes: [n('A1', 'a'), n('A2', 'a'), n('B1', 'b', { realizes: ['A1'] }), n('B2', 'b', { realizes: ['A1', 'A2'] }), n('C1', 'c', { realizes: ['B1'] })],
+    }
+    expect([...chain(t, 'A1')].sort()).toEqual(['A1', 'B1', 'B2', 'C1'])
+    expect([...chain(t, 'C1')].sort()).toEqual(['A1', 'B1', 'C1'])
   })
 })

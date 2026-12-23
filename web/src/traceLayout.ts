@@ -11,14 +11,18 @@
 //   flow arrow across it already joins the steps on either side.
 // - next edges have no cycles (the daemon refuses them); back edges, which
 //   return to an earlier step, take no part in the order and are drawn
-//   around the right side of the lane, outside the forward edges.
-//
+//   around the right side of the lane.
+// - Lines are right-angled and run through the free space, as the graph's
+//   do: a card is an obstacle. The steps that realize one step share the
+//   line that leaves it.
+// - A label at the side of a lane makes the lane wider, so it has a place.
 // - A trace with requires, ensures, ends or changes makes a row as tall as its
 //   fullest card, and a lane's assumptions make room above the first row.
 //   Without those keywords every row is ROW and every card CARD_H.
 //
 // Nothing is saved: the same block always gives the same picture.
 import type { Divergence, Trace, TraceNode } from './api'
+import { route, segments, type Box, type Point, type Port, type Used } from './graphLayout'
 
 export const ROW = 136 // row pitch
 export const CARD_H = 88
@@ -79,15 +83,17 @@ export interface Edge {
   from: string
   to: string
   label?: string
-  d: string // SVG path
-  lx?: number // label position
-  ly?: number
+  points: Point[]
+  at?: Box // where the label goes
 }
+
+const SIDE_LABEL = 116 // the widest label beside a lane
+const LABEL_LINE = 16
 
 export interface Layout {
   width: number
   height: number
-  lanes: { name: string; x: number }[]
+  lanes: { name: string; x: number; w: number }[]
   head: number // where the first row starts
   placed: Map<string, Placed>
   edges: Edge[]
@@ -170,7 +176,17 @@ export function layout(t: Trace): Layout {
     }
   })
 
-  const laneX = (li: number) => li * (LANE_W + LANE_GAP)
+  // Straight down when nothing in the lane sits between the two steps.
+  const straight = (p: Placed, q: Placed) => q.row > p.end && ![...placed.values()].some((o) => o.lane === p.lane && o.row > p.end && o.end < q.row)
+  // A lane with a label at its side has room for it there.
+  const at: { name: string; x: number; w: number }[] = []
+  lanes.forEach((name, li) => {
+    const labelled = [...placed.values()].some(
+      (p) => p.lane === li && ((p.node.next ?? []).some((x) => x.label && placed.has(x.to) && !straight(p, placed.get(x.to)!)) || (p.node.back ?? []).some((x) => x.label)),
+    )
+    const before = at[li - 1]
+    at.push({ name, x: before ? before.x + before.w + LANE_GAP : 0, w: LANE_W + (labelled ? SIDE_LABEL + 16 : 0) })
+  })
   let rows = 0
   for (const p of placed.values()) rows = Math.max(rows, p.end + 1)
 
@@ -195,82 +211,112 @@ export function layout(t: Trace): Layout {
     y += h + (ROW - CARD_H)
   }
   for (const p of placed.values()) {
-    p.x = laneX(p.lane) + PAD_X
+    p.x = at[p.lane].x + PAD_X
     p.y = tops[p.row]
     p.h = tops[p.end] + heights[p.end] - tops[p.row]
   }
 
-  const edges: Edge[] = []
-  for (const p of placed.values()) {
-    // Flow: straight down when nothing in the lane sits between the two
-    // steps, otherwise around the right side of the lane.
-    for (const x of p.node.next ?? []) {
-      const q = placed.get(x.to)
-      if (!q) continue
-      const cx = p.x + CARD_W / 2
-      const between = [...placed.values()].some(
-        (o) => o.lane === p.lane && o !== p && o !== q && o.row > p.end && o.end < q.row,
-      )
-      if (q.row > p.end && !between) {
-        const y1 = p.y + p.h
-        const y2 = q.y
-        edges.push({ kind: 'flow', from: p.node.id, to: q.node.id, label: x.label, d: `M ${cx} ${y1} L ${cx} ${y2 - 4}`, lx: cx + 8, ly: (y1 + y2) / 2 })
-      } else {
-        const side = p.x + CARD_W + 20
-        const y1 = p.y + p.h / 2
-        const y2 = q.y + q.h / 2
-        edges.push({
-          kind: 'flow',
-          from: p.node.id,
-          to: q.node.id,
-          label: x.label,
-          d: `M ${p.x + CARD_W} ${y1} L ${side} ${y1} L ${side} ${y2} L ${q.x + CARD_W + 4} ${y2}`,
-          lx: side + 6,
-          ly: (y1 + y2) / 2,
-        })
-      }
-    }
-    // Back: from this step's right edge, further out than forward edges,
-    // up to the step the flow returns to. A step that repeats itself gets
-    // a small loop.
-    for (const x of p.node.back ?? []) {
-      const q = placed.get(x.to)
-      if (!q) continue
-      const side = p.x + CARD_W + 32
-      const y1 = p.y + p.h / 2 + (q === p ? 12 : 0)
-      const y2 = q.y + q.h / 2 - (q === p ? 12 : 0)
-      edges.push({
-        kind: 'back',
-        from: p.node.id,
-        to: q.node.id,
-        label: x.label,
-        d: `M ${p.x + CARD_W} ${y1} L ${side} ${y1} L ${side} ${y2} L ${q.x + CARD_W + 4} ${y2}`,
-        lx: side + 6,
-        ly: (y1 + y2) / 2,
-      })
-    }
-    // Realization: from the realizer's left edge to the realized node's
-    // right edge, at the realized node's middle when the realizer covers it.
-    for (const r of p.node.realizes ?? []) {
-      const q = placed.get(r)
-      if (!q) continue
-      const y2 = q.y + q.h / 2
-      const y1 = Math.min(Math.max(y2, p.y + 16), p.y + p.h - 16)
-      edges.push({ kind: 'realizes', from: p.node.id, to: q.node.id, d: `M ${p.x} ${y1} L ${q.x + CARD_W} ${y2}` })
-    }
-  }
-
+  const edges = draw([...placed.values()], placed, straight, (r) => tops[r] + heights[r] / 2)
+  const last = at[at.length - 1]
   return {
-    width: lanes.length * LANE_W + Math.max(0, lanes.length - 1) * LANE_GAP,
+    width: Math.max(last ? last.x + last.w : 0, ...edges.flatMap((e) => e.points.map((p) => p[0] + 12))),
     height: y - (ROW - CARD_H) + 24,
-    lanes: lanes.map((name, i) => ({ name, x: laneX(i) })),
+    lanes: at,
     head,
     placed,
     edges,
   }
 }
 
-// laneIndex is a small helper for the views.
-export function laneIndex(t: Trace, lane: string): number {
-  return (t.lanes ?? []).indexOf(lane)
+/** draw runs every line of the trace; middle is the middle of a row. */
+function draw(all: Placed[], placed: Map<string, Placed>, straight: (p: Placed, q: Placed) => boolean, middle: (row: number) => number): Edge[] {
+  const cards: Box[] = all.map((p) => ({ x: p.x, y: p.y, w: CARD_W, h: p.h }))
+  interface Plan extends Omit<Edge, 'points'> {
+    a: () => Port
+    b: () => Port
+    group: string
+    long: number
+  }
+  const plans: Plan[] = []
+  // Where lines meet the sides of a card: in the middle of a row what is on
+  // that row, above it what comes from above, below it the rest, apart.
+  const ends = new Map<string, string[]>()
+  const end = (p: Placed, side: 'l' | 'r', row: number, dir: -1 | 0 | 1, key: string): (() => Port) => {
+    const slot = [p.node.id, side, row, dir].join(' ')
+    const list = ends.get(slot) ?? []
+    ends.set(slot, list)
+    if (!list.includes(key)) list.push(key)
+    return () => {
+      const room = (row === p.row && row === p.end ? p.h : CARD_H) / 2 - 8
+      const step = Math.min(16, room / list.length)
+      return { x: side === 'r' ? p.x + CARD_W : p.x, y: middle(row) + dir * step * (list.indexOf(key) + 1), side }
+    }
+  }
+  for (const p of all) {
+    const from = p.node.id
+    for (const [kind, list] of [['flow', p.node.next ?? []], ['back', p.node.back ?? []]] as const)
+      list.forEach((x, i) => {
+        const q = placed.get(x.to)
+        if (!q) return
+        const key = [kind, from, x.to, i].join(' ')
+        const down = kind === 'flow' && straight(p, q)
+        const [a, b]: [() => Port, () => Port] = down
+          ? [() => ({ x: p.x + CARD_W / 2, y: p.y + p.h, side: 'd' }), () => ({ x: q.x + CARD_W / 2, y: q.y, side: 'u' })]
+          : [end(p, 'r', p.end, q.row > p.row || q === p ? 1 : -1, key), end(q, 'r', q.row, q.row > p.row || q === p ? -1 : 1, key)]
+        plans.push({ kind, from, to: x.to, label: x.label, a, b, group: key, long: down ? 0 : 1 + Math.abs(q.row - p.row) })
+      })
+    // From the realized step's right to the realizer's left: straight where
+    // they share a row. One step's realizers share its line.
+    for (const r of p.node.realizes ?? []) {
+      const q = placed.get(r)
+      if (!q) continue
+      const out = Math.min(Math.max(p.row, q.row), q.end)
+      const into = Math.min(Math.max(out, p.row), p.end)
+      const group = 'realizes ' + r + ' ' + out
+      plans.push({
+        kind: 'realizes',
+        from,
+        to: r,
+        a: end(q, 'r', out, 0, 'realizes'),
+        b: end(p, 'l', into, Math.sign(out - into) as -1 | 0 | 1, group),
+        group,
+        long: 1000 * (p.lane - q.lane) + Math.abs(out - into),
+      })
+    }
+  }
+  plans.sort((x, y) => x.long - y.long)
+  const used: Used[] = []
+  const labels: Box[] = []
+  const lines = new Map<Plan, Edge>()
+  for (const w of plans) {
+    const [a, b] = [w.a(), w.b()]
+    // Round the labels where there is a way, through a card never.
+    const r = route([...cards, ...labels], a, b, used, w.group) ?? route(cards, a, b, used, w.group)
+    if (!r) continue
+    used.push(...segments(r.points, w.group))
+    const e: Edge = { kind: w.kind, from: w.from, to: w.to, label: w.label, points: r.points }
+    if (w.label) {
+      e.at = labelBox(w.label, r.points, a.side === 'd', [...cards, ...labels], all.map((p) => middle(p.row)))
+      if (a.side !== 'd') labels.push(e.at)
+    }
+    lines.set(w, e)
+  }
+  return plans.flatMap((w) => lines.get(w) ?? [])
+}
+
+/** labelBox is beside the line: its longest upright piece, where the label
+ * covers no other and is not level with a step's middle, where lines leave. */
+function labelBox(label: string, points: Point[], down: boolean, taken: Box[], middles: number[]): Box {
+  const upright = points.slice(1).map((p, i) => ({ x: p[0], lo: Math.min(p[1], points[i][1]), hi: Math.max(p[1], points[i][1]) }))
+  const l = upright.reduce((a, b) => (b.hi - b.lo > a.hi - a.lo ? b : a))
+  const long = label.length * 6.8 + 10
+  const max = down ? CARD_W / 2 : SIDE_LABEL
+  const w = Math.min(long, max)
+  const h = Math.min(down ? 2 : 4, Math.ceil(long / (max - 14))) * LABEL_LINE
+  const mid = (l.lo + l.hi) / 2 - h / 2
+  const x = l.x + 8
+  const bad = (y: number) =>
+    taken.filter((b) => x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y).length * 4 + middles.filter((m) => m > y - 6 && m < y + h + 6).length + (y < l.lo || y + h > l.hi ? 2 : 0)
+  const steps = down ? [mid] : Array.from({ length: 41 }, (_, i) => mid + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 12)
+  return { x, y: steps.reduce((a, b) => (bad(b) < bad(a) ? b : a)), w, h }
 }

@@ -145,6 +145,7 @@ describe('the trace view with contracts', () => {
     document.body.appendChild(host)
     root = createRoot(host)
     await act(async () => root.render(<TracePage doc={doc} index={0} reload={() => {}} />))
+    await click(host.querySelector('.gopen')!)
   })
   afterEach(() => {
     act(() => root.unmount())
@@ -198,5 +199,34 @@ describe('the trace view with contracts', () => {
     expect(panel.querySelector('.anchor-fixed')!.textContent).toBe('on step B2')
     await click(panel.querySelector('button[aria-label="Comment on condition queued"]')!)
     expect(panel.querySelector('.anchor-fixed')!.textContent).toBe('on condition queued')
+  })
+
+  it('opens and closes the list, and names what is in it', async () => {
+    const button = host.querySelector('.gopen')!
+    expect(button.textContent).toBe('4 places to look at · 1 warning')
+    expect(host.querySelector('.trace-panel')).not.toBeNull()
+    await click(button)
+    expect(host.querySelector('.trace-panel')).toBeNull()
+    // A step opens the panel by itself; the button goes back to the list.
+    await click(card('B1'))
+    expect(all('.divcard')).toHaveLength(0)
+    await click(button)
+    expect(all('.divcard').length).toBeGreaterThan(0)
+  })
+
+  it('dims what a selected step has nothing to do with', async () => {
+    await click(card('B1'))
+    expect(all('.tnode.dim').map((e) => e.querySelector('.tid')!.textContent).sort()).toEqual(['B2', 'C2'])
+    expect(host.querySelectorAll('g.twire.is-realizes.on')).toHaveLength(1)
+    await click(card('B1'))
+    expect(all('.tnode.dim')).toHaveLength(0)
+  })
+
+  it('keeps a comment being written when the drawing is clicked', async () => {
+    await click(card('B2'))
+    const text = host.querySelector('textarea')!
+    text.value = 'Half a thought'
+    await click(host.querySelector('.graph-area')!)
+    expect(host.querySelector('textarea')).toBe(text)
   })
 })
