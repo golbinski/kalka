@@ -65,9 +65,11 @@ whether it is a tombstone, whether it is a pending transfer, and a digest over
 its entries that verify against the team's keys (attested entries included).
 A line is wanted when the document is not held, is a tombstone, has a higher
 version, has different entries, or has the same version with another plan (a
-dispute to learn about). Nothing is wanted for a document held as a
-tombstone: a tombstone beats any older copy, and replication reads
+dispute to learn about). For a document held as a tombstone a line is wanted
+only when its entries differ: they can hold a release that voids the deletion.
+Otherwise a tombstone beats any older copy, and replication reads
 `.kalka/tombstones/`, so an offer of an older copy is answered with the stub.
+Nothing is wanted for a withdrawn transfer.
 
 **A snapshot line** is `kalka_id`, `v` and `plan`, for each released version
 kept that counts in its document's chain. A version is wanted when the local
@@ -111,7 +113,10 @@ the incoming plan and has a higher version than the local plan's release.
 Unreleased local edits that would be replaced are kept in `.kalka/trash/`. A
 released text that stops counting is kept in `.kalka/void/`: it can count again
 when the operation that voided it is discarded, and is then offered as a
-snapshot. When the head's text arrives as a snapshot, the file takes it.
+snapshot. When the head's text arrives as a snapshot, the file takes it. A
+deletion sets all versions aside the same way; when the deletion is void, the
+document comes back from its last copy in `.kalka/trash/`, merged with the
+entries of the tombstone and of any copy received.
 
 **Entries** are the union of both sides' valid entries, de-duplicated by id
 and sorted by `(timestamp, id)`. An entry enters the replica only when its

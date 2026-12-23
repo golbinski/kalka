@@ -118,18 +118,25 @@ func TestVersionCountsAgain(t *testing.T) {
 	if raw, _ := os.ReadFile(copies[0]); !strings.Contains(string(raw), "UNRELEASED") {
 		t.Fatal("olga's unreleased edits are not in the trash")
 	}
-	// Olga's version is still set aside, and goes with the document.
+	// Olga's version is still set aside; a deletion adds the others.
 	if !aside(heldOf(x.olga)).Has(x.id) {
 		t.Fatal("olga's own version was not set aside")
 	}
+	plans := x.ewa.d.snaps(heldOf(x.ewa)).Plans(x.id)
 	p, _ := x.ewa.teamFile(x.id)
 	if err := x.ewa.d.Delete(p); err != nil {
 		t.Fatal(err)
 	}
 	x.ewa.replicate(x.olga)
 	for _, n := range []*node{x.ewa, x.olga} {
-		if aside(heldOf(n)).Has(x.id) {
-			t.Errorf("%s keeps texts of the deleted document", n.email)
+		h := heldOf(n)
+		for v, plan := range plans {
+			if _, ok := aside(h).Get(x.id, plan); !ok {
+				t.Errorf("%s did not set aside version %d of the deleted document", n.email, v)
+			}
+		}
+		if left := n.d.snaps(h).Versions(x.id); len(left) != 0 || len(plans) != 2 {
+			t.Errorf("%s still keeps versions %v of %d", n.email, left, len(plans))
 		}
 	}
 }
@@ -138,7 +145,7 @@ func TestVersionCountsAgain(t *testing.T) {
 // owner's choice of an owner, the same one too, is the way on (spec 7.3).
 func TestLatestTextMissing(t *testing.T) {
 	x := voidedTeam(t)
-	if err := aside(heldOf(x.ewa)).Drop(x.id); err != nil {
+	if err := os.RemoveAll(filepath.Join(aside(heldOf(x.ewa)).Dir, x.id)); err != nil {
 		t.Fatal(err)
 	}
 	x.syncAll()

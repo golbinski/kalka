@@ -28,8 +28,8 @@ func TestAside(t *testing.T) {
 	if err := a.Remove(id, PlanHashOf(one)); err != nil || !a.Has(id) {
 		t.Fatalf("after one removal: %v, has %v", err, a.Has(id))
 	}
-	if err := a.Drop(id); err != nil || a.Has(id) {
-		t.Fatalf("after the drop: %v, has %v", err, a.Has(id))
+	if err := a.Remove(id, PlanHashOf(two)); err != nil || a.Has(id) {
+		t.Fatalf("after both removals: %v, has %v", err, a.Has(id))
 	}
 	if err := a.Put("../out", one); err == nil {
 		t.Fatal("a bad id was accepted")

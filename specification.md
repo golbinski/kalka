@@ -679,7 +679,7 @@ Every released version of every team document, whatever its kind, is kept, so th
 - **What a snapshot is.** The plan only: the frontmatter and the body as released, without the review log. It is a parseable document whose plan hash is the release's `plan:`.
 - **Where.** In the team folder, `<team>/.kalka/snapshots/`, by `kalka_id`, never beside the documents. Two storage formats, chosen per computer by the setting *Keep released versions in one archive per document* (22.2): on (the default), one zip per document, `<kalka_id>.zip`, with an entry `v<N>.md` per version; off, plain files `<kalka_id>/v<N>.md`. Readers accept both, even mixed. Changing the setting only changes how new versions are written. A snapshot of a version already kept in the other format replaces it.
 - **What is kept.** Only a version that matches a release that counts in the document's chain (20.4): the same version, the same plan hash. A version voided by a reassignment, or re-issued with another plan, is not kept as that version any more; its text is set aside in `<team>/.kalka/void/<kalka_id>/<plan hash>.md`, on each computer that had it. It is not offered to anyone while it does not count. When it counts again, because the operation that voided it is itself discarded (19.4), it becomes a kept version again and replicates. A version is kept when the owner releases it, when a received document's head is that version, and when a member receives it on its own (20.3). A member who joins later receives the older versions from any member who keeps them.
-- **Deletion and moves.** A deletion for the team (20.6) drops every version of the document, and the texts set aside. A move keeps them under the source's id, so pins to the source keep resolving (20.7).
+- **Deletion and moves.** A deletion for the team (20.6) sets every version of the document aside, on each computer that had it, because the deletion can stop counting. None is offered to anyone while the document is deleted. A move keeps them under the source's id, so pins to the source keep resolving (20.7).
 - **What reads them.** A domain version (12.4, 18.2) is its snapshot, or the live document when it holds that version's plan. A parent or a child in the plan graph (6.18) is read as released: when its live file's plan differs from its latest release, that release's snapshot stands for it. The document being checked, and every Personal document, are read as they are on disk. Unreleased edits never stand for a version.
 - **Not documents.** Snapshots are never indexed, listed, linked or synced as documents. They replicate version by version (20.3).
 
@@ -1675,7 +1675,7 @@ A handoff (7.2) is a release naming another owner. A team owner acting on someon
 
 Any team owner settles either with one reassignment, whose anchor restarts the chain. It may name the person who signed both releases: neither follows the reassignment, so both stay void and that owner releases the version anew.
 
-**Last release withdrawn.** A release made by the `owner` of a reassignment that replay later discards (its signer lost an owner term concurrently) becomes void. Peers that took its plan keep the file, mark it "last release withdrawn", and take the next valid release they are offered.
+**A release that stops counting.** A release made by the `owner` of a reassignment that replay later discards (its signer lost an owner term concurrently) becomes void, and one that the reassignment voided can count again. Every peer then shows the latest version that counts (7.5), and keeps the void texts (6.19). A deletion follows the same rule (20.6).
 
 - Domain documents also carry `kalka_version:` in frontmatter; blueprints and seeds carry the version only in their releases.
 - **Releases are made on an action, not on save:** *Publish*, *Release*, *Approve* over unreleased edits, *Hand off*, *Promote*, *Delete for the team*, and the release a new owner's `kalka` makes after a reassignment or an accepted transfer. An owner with unreleased edits sees a banner.
@@ -1689,11 +1689,12 @@ Documents received from members are created in `<folder>/<team>/`, with the sani
 ### 20.6 Deletion
 
 - Only a document's owner deletes it for the team: *Delete for the team* or `kalka delete <file>`. This makes a release with the next version, marked as a deletion, whose plan is a **stub**: the frontmatter and nothing else. The release decides that a document is deleted; no frontmatter key does.
-- It spreads like any release, and no release above a tombstone is valid. A tombstone beats any older copy, in both directions of a merge.
+- It spreads like any release, and no release above a tombstone that counts is valid. Such a tombstone beats any older copy, in both directions of a merge.
 - On each peer the file leaves the folder. The stub goes to `<folder>/<team>/.kalka/tombstones/<kalka_id>.md` and the last full copy to `<folder>/<team>/.kalka/trash/`. Replication reads the tombstone directory, so an offer of an older copy is answered with the tombstone.
 - The stub keeps only its release entries, the tombstone included, so that every peer can check the chain that leads to it. The stub of a document that was moved into the team (20.7) also keeps its accepted `transfer` entry, which names the version the chain continues from. `approved` entries are dropped with the rest. This is the one place where valid entries are dropped (2).
 - **A move's tombstone** (20.7) is the same, with `moved:<team name>/<kalka_id>` in the release line and `kalka_moved_to:` in the stub. The source team shows "moved to <team>" in place of the document.
-- Tombstones are kept forever; each is a few hundred bytes.
+- **A deletion that stops counting.** A tombstone is a release, so it can become void like any other: the reassignment it was made on is discarded (19.4), a team owner who had not seen the deletion reassigned the document (7.3), or its version is disputed. Each peer then brings the document back into the team's folder: its last full copy from the trash, review log included, merged with any copy a peer sends, and the released versions set aside (6.19). The file shows the version that counts (7.5), and a notice says that the document is back. The void deletion stays in the review log. If it counts again, the document leaves the folder again.
+- Tombstones that count are kept forever; each is a few hundred bytes.
 - A plain file deletion is not a tombstone (14).
 
 ### 20.7 Transfers between teams
@@ -1827,6 +1828,7 @@ The core decides; the shell or the headless daemon shows them as OS notification
 | A transfer waits for your team | A pending transfer arrives in a team the local user owns. |
 | Your transfer was decided | A transfer the local user started is accepted or declined; a move finished, or ended as a copy. |
 | Your edits were kept aside | Replication displaced a local plan (7.5). |
+| A deleted document is back | A deletion stopped counting (20.6). |
 | New comments on your document | Replication adds entries by someone else (not releases or `budded`) to a document the local user owns. One notice per document per round; a first copy raises none. |
 | Someone joined with your invite | The owner's side, when a join is admitted. |
 | Your join completed or failed | The joiner's side, when a join reaches a final state. Retries raise nothing. |

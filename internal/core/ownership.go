@@ -24,6 +24,7 @@ import (
 const (
 	NoticeHandoff    = "handoff"    // a document was handed off to you
 	NoticeReassigned = "reassigned" // a document of yours, or to you, was reassigned
+	NoticeRevived    = "revived"    // a deleted document is back: its deletion does not count
 	NoticeDisplaced  = "displaced"  // replication replaced unreleased edits; a copy is kept
 )
 

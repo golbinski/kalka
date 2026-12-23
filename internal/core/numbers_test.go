@@ -1,6 +1,7 @@
 package core
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -38,15 +39,31 @@ func numberedTeam(t *testing.T) numbered {
 	return x
 }
 
-// meet runs rounds between all of ns until everyone has everything.
+// meet passes everything along ns and back until all hold the same log,
+// documents and versions, and fails when that does not happen.
 func meet(ns ...*node) {
-	for range 2 {
-		for i, a := range ns {
-			for _, b := range ns[i+1:] {
-				a.replicate(b)
-			}
+	ns[0].w.t.Helper()
+	holds := func(n *node) string {
+		h := heldOf(n)
+		set := n.d.replicaSet(h)
+		return strings.Join(h.st.Heads, " ") + " " + digest(set, n.d.snapInventory(h, set))
+	}
+	for range 4 {
+		for i := 1; i < len(ns); i++ {
+			ns[i-1].replicate(ns[i])
+		}
+		for i := len(ns) - 2; i > 0; i-- {
+			ns[i].replicate(ns[i-1])
+		}
+		same := true
+		for _, n := range ns[1:] {
+			same = same && holds(n) == holds(ns[0])
+		}
+		if same {
+			return
 		}
 	}
+	ns[0].w.t.Fatal("the members' copies stay different")
 }
 
 func (x numbered) edit(t *testing.T, n *node, word string) {

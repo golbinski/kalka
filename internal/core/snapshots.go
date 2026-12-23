@@ -67,6 +67,18 @@ func (d *Node) setAside(h *held, id string, v int64, plan string) error {
 	return aside(h).Put(id, old)
 }
 
+// setAllAside sets aside every kept version of a deleted document (spec
+// 20.6).
+func (d *Node) setAllAside(h *held, id string) error {
+	sn := d.snaps(h)
+	for v := range sn.Plans(id) {
+		if err := d.setAside(h, id, v, ""); err != nil {
+			return err
+		}
+	}
+	return sn.Drop(id)
+}
+
 // pruneSnapshots sets aside the kept versions of doc that do not match a
 // release that counts.
 func (d *Node) pruneSnapshots(h *held, doc *bp.Document) {
@@ -92,10 +104,10 @@ func (d *Node) snapInventory(h *held, set map[string]teamDoc) []syncproto.SnapIt
 	var out []syncproto.SnapItem
 	for _, id := range sn.IDs() {
 		td, ok := set[strings.ToLower(id)]
-		if !ok || td.pending {
+		if !ok {
 			continue
 		}
-		want := countedIn(td.chain)
+		want := keptVersions(td)
 		for v, plan := range sn.Plans(id) {
 			if want[v] == plan {
 				out = append(out, syncproto.SnapItem{ID: td.item.ID, Version: v, Plan: plan})
@@ -126,6 +138,16 @@ func countedIn(ch merge.ReleaseChain) map[int64]string {
 	return out
 }
 
+// keptVersions are the versions of td to keep as snapshots: those that
+// count, and none of a pending or deleted document (spec 6.19). A moved
+// document keeps them.
+func keptVersions(td teamDoc) map[int64]string {
+	if td.pending || td.tomb && td.doc.MovedTo() == "" {
+		return nil
+	}
+	return countedIn(td.chain)
+}
+
 // snapWants are the versions to ask for: those the peer keeps that this
 // side does not, of a document it holds and whose chain counts them, or
 // of a document it is about to receive (checked when the version comes).
@@ -141,7 +163,7 @@ func snapWants(set map[string]teamDoc, mine, theirs []syncproto.SnapItem, docWan
 			continue
 		}
 		if td, ok := set[s.ID]; ok && !td.pending {
-			if countedIn(td.chain)[s.Version] == s.Plan {
+			if keptVersions(td)[s.Version] == s.Plan {
 				out = append(out, s)
 			}
 			continue
@@ -162,7 +184,7 @@ func (d *Node) takeSnapshot(h *held, s syncproto.TeamSnap) bool {
 		return false
 	}
 	td, ok := d.replicaDoc(h, s.KalkaID)
-	if !ok || td.pending || countedIn(td.chain)[s.Version] != s.Plan {
+	if !ok || keptVersions(td)[s.Version] != s.Plan {
 		return false
 	}
 	_, had := d.officialText(h, td.doc, td.chain)

@@ -350,8 +350,9 @@ func inventory(set map[string]teamDoc) []syncproto.InvItem {
 }
 
 // wants lists what to ask for from the other side's inventory: documents
-// not held, newer versions, and differing entry sets. A local tombstone is
-// final and wants nothing. A pending transfer is wanted while none is
+// not held, newer versions, and differing entry sets: also for a local
+// tombstone, whose deletion may not count beside the releases held there.
+// A pending transfer is wanted while none is
 // held, again for a withdrawal, and gives way to the released document
 // (spec 20.7).
 func wants(mine map[string]teamDoc, theirs []syncproto.InvItem) []string {
@@ -361,7 +362,7 @@ func wants(mine map[string]teamDoc, theirs []syncproto.InvItem) []string {
 		switch {
 		case !ok:
 			out = append(out, t.ID)
-		case m.item.Deleted:
+		case m.item.Deleted && m.pending:
 		case t.Pending && !m.pending:
 		case t.Pending:
 			if t.Deleted || t.Entries != m.item.Entries {
@@ -909,6 +910,7 @@ func (d *Node) applyReplica(h *held, from string, off syncproto.TeamDoc) (bool, 
 		return refuse(in.Title(), "the document is busy in another sync; it comes again in the next round")
 	}
 	defer unlock()
+	d.revive(h, id, nil)
 	for attempt := 0; attempt < 3; attempt++ {
 		var local *bp.Document
 		var live *store.File
@@ -954,7 +956,12 @@ func (d *Node) applyReplica(h *held, from string, off syncproto.TeamDoc) (bool, 
 			return true, nil
 		}
 		if have && cur.tomb && !cur.pending {
-			return false, nil // a tombstone is final
+			// What came in says that the deletion does not count.
+			if !d.revive(h, id, in) {
+				return refuse(in.Title(), "the deletion held here no longer counts, but the document could not be brought back")
+			}
+			d.settleLocked(h, id, false)
+			return true, nil
 		}
 		var path string
 		if live != nil {
@@ -1025,19 +1032,19 @@ func (d *Node) writeTombstone(h *held, stub *bp.Document, live *store.File) erro
 	if err := fsutil.WriteAtomic(filepath.Join(tombDir(h), stub.KalkaID()+".md"), stub.Bytes(), nil); err != nil {
 		return err
 	}
-	// A deletion for the team drops the versions; a move keeps them, so
-	// pins to the source keep resolving (spec 6.19, 20.6).
+	// A deletion for the team sets the versions aside, because it can stop
+	// counting; a move keeps them, so pins to the source keep resolving
+	// (spec 6.19, 20.6).
 	if stub.MovedTo() == "" {
-		if err := errors.Join(d.snaps(h).Drop(stub.KalkaID()), aside(h).Drop(stub.KalkaID())); err != nil {
-			d.logf("dropping the versions of %s: %v", stub.KalkaID(), err)
+		if err := d.setAllAside(h, stub.KalkaID()); err != nil {
+			d.logf("setting aside the versions of %s: %v", stub.KalkaID(), err)
 		}
 	}
 	if live != nil {
 		if err := mkTech(trashDir(h)); err != nil {
 			return err
 		}
-		base := strings.TrimSuffix(filepath.Base(live.Path), ".md")
-		dst := filepath.Join(trashDir(h), fmt.Sprintf("%s.%s.md", base, stub.KalkaID()[:8]))
+		dst := filepath.Join(trashDir(h), strings.TrimSuffix(filepath.Base(live.Path), ".md")+lastCopySuffix(stub.KalkaID()))
 		if err := fsutil.WriteAtomic(dst, live.Raw, nil); err != nil {
 			return err
 		}

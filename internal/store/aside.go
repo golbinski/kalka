@@ -77,11 +77,3 @@ func (a Aside) Remove(id, plan string) error {
 	_ = os.Remove(filepath.Dir(p)) // only when empty
 	return nil
 }
-
-// Drop removes every text of id (a deletion for the team, spec 20.6).
-func (a Aside) Drop(id string) error {
-	if !validID(id) {
-		return nil
-	}
-	return os.RemoveAll(filepath.Join(a.Dir, id))
-}

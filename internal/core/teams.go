@@ -713,12 +713,8 @@ func (d *Node) teamView(t teamDir) TeamView {
 		if head, ok := td.chain.Head(); ok {
 			dd.By = head.Entry.Author
 		}
-		if matches, _ := filepath.Glob(filepath.Join(trashDir(h), "*."+td.item.ID[:8]+".md")); len(matches) > 0 {
-			if raw, err := os.ReadFile(matches[0]); err == nil {
-				if doc, err := bp.Parse(raw); err == nil && doc.Title() != "" {
-					dd.Title = doc.Title()
-				}
-			}
+		if _, doc := lastCopy(h, td.item.ID); doc != nil && doc.Title() != "" {
+			dd.Title = doc.Title()
 		}
 		v.Deleted = append(v.Deleted, dd)
 	}

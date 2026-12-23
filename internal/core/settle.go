@@ -7,6 +7,8 @@ package core
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
+	"strings"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/fsutil"
@@ -79,12 +81,17 @@ func (d *Node) settle(h *held, id string, arrived bool) {
 }
 
 func (d *Node) settleLocked(h *held, id string, arrived bool) {
+	d.revive(h, id, nil)
 	for attempt := 0; attempt < 3; attempt++ {
 		f, err := d.Store.FindIn(h.dir.Dir, id)
 		if err != nil || f == nil || isTeamDoc(h, f.Path, f.Doc, false) != "" {
 			return
 		}
 		ch := merge.Releases(entriesOf(f.Doc), id, h.team())
+		if head, ok := ch.Head(); ok && head.Release.Deleted {
+			d.deleteAgain(h, f, head)
+			return
+		}
 		arrived = d.restoreCounted(h, id, ch) || arrived
 		d.pruneSnapshots(h, f.Doc)
 		text, ok := d.officialText(h, f.Doc, ch)
@@ -116,6 +123,10 @@ func (d *Node) settleLocked(h *held, id string, arrived bool) {
 
 // settleAll settles the documents of a team after its log changed.
 func (d *Node) settleAll(h *held) {
+	stubs, _ := filepath.Glob(filepath.Join(tombDir(h), "*.md"))
+	for _, p := range stubs {
+		d.settle(h, strings.TrimSuffix(filepath.Base(p), ".md"), false)
+	}
 	as := aside(h)
 	for id, td := range d.replicaSet(h) {
 		if !td.tomb && !td.pending && (td.item.Plan != td.doc.PlanHash() || as.Has(id)) {
