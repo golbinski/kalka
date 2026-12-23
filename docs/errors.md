@@ -4,7 +4,7 @@ kalka reports three different things, and each has its own name:
 
 | What | Example | Says | Stops anything? |
 |---|---|---|---|
-| **Diagnostic** | `warning [P010 Goal unclaimed] goal G3: nothing realizes it yet` | What a *document* says that is wrong, doubtful, or worth knowing. | Only a `blocking` one, and only publishing that file. |
+| **Diagnostic** | `warning [P010 Goal unclaimed] goal G3: nothing realizes it yet` | What a *document* says that is wrong, doubtful, or worth knowing. | Only a `blocking` one: publishing, releasing, transferring or reassigning that file, and splitting a seed off it. |
 | **Error kind** | `{"error": "only the owner may release this", "kind": "not-owner"}` | Why a *command* was refused. | The command, always. |
 | **Exit code** | `3` | How a command ended, for scripts. | — |
 
@@ -41,7 +41,7 @@ The number orders a group's rules by topic. It says nothing about severity. `kal
 
 | Severity | What to do | Counts as a problem |
 |---|---|---|
-| `blocking` | Fix it: the file cannot be signed or merged safely, so publishing, releasing, transfers and merging refuse it. | yes |
+| `blocking` | Fix it: the file cannot be signed or merged safely, so publishing, releasing, transfers, a change of owner, splitting off a seed and merging refuse it. | yes |
 | `error` | Fix it: the document says something wrong. Publish and Release show it and ask "anyway?". | yes |
 | `warning` | Look at it: most likely a mistake. Nothing asks. | yes |
 | `unchecked` | Point kalka at what is missing (`--domain`, the folder): a rule could not run. | no |

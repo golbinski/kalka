@@ -143,6 +143,9 @@ func TestMalformed(t *testing.T) {
 	}
 }
 
+// Damaged entries: an incoming one is left out, a local one is kept.
+//
+// kalka: kalka.teams#merge-keeps-entries
 func TestInvalidEntries(t *testing.T) {
 	base := published(t, fm+body)
 	r0 := rev(t, base)

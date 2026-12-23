@@ -148,7 +148,7 @@ func indent(s string) string {
 // SeverityTable is the table of severities the generated lists open with.
 func SeverityTable() string {
 	return "| Severity | What it means | kalka check exits |\n|---|---|---|\n" +
-		"| `blocking` | The file cannot be signed or merged safely: publishing, releasing and transfers refuse it. | 1 |\n" +
+		"| `blocking` | The file cannot be signed or merged safely: publishing, releasing, transfers, a change of owner and splitting off a seed refuse it. | 1 |\n" +
 		"| `error` | The document says something wrong. Publish and Release show it and ask \"anyway?\". | 1 |\n" +
 		"| `warning` | Most likely a mistake. Nothing asks. | 2 (1 with `--strict`) |\n" +
 		"| `unchecked` | A rule could not run because what it needs is not here; the message says what is missing. | 0 |\n" +

@@ -86,7 +86,7 @@ invariant one-owner: Only the owner's release changes the plan other members see
 invariant append-only: Entries are only ever appended; kalka never edits or removes one
   why the entries are the review; a lost one is a lost comment
 
-invariant content-never-blocks: No action is refused for what a document says, except publishing a file with a blocking diagnostic
+invariant content-never-blocks: No action is refused for what a document says; only a file with a blocking diagnostic, which cannot be signed or merged safely, is refused
   why kalka reports a problem and lets people decide; it is not a gate
 
 invariant no-prose: kalka never writes the prose of a document

@@ -100,6 +100,8 @@ func TestCheckBase(t *testing.T) {
 
 // A pin without a version finds a document with neither team nor version,
 // and only that; a team's document cannot have one (spec 14.1).
+//
+// kalka: kalka.projects#history-is-git
 func TestPinWithoutVersion(t *testing.T) {
 	for name, c := range map[string]struct{ domain, plan, want string }{
 		"fits":                 {projRoot, "kalka_parent: library", ""},

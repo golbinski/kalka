@@ -571,3 +571,40 @@ func TestCaseHints(t *testing.T) {
 		}
 	}
 }
+
+// Naming a goal, an invariant or a step in prose, or in an item's text,
+// links it and no more; the attribute of a typed block is what counts.
+//
+// kalka: kalka.language#prose-is-not-coverage
+func TestProseClaimsNothing(t *testing.T) {
+	plan := func(b1, c1 string) (*bp.Document, Result) {
+		d, _ := bp.Parse([]byte("# Plan\n\nB1 realizes G1 and guards N1, and C1 realizes B1.\n\n" +
+			goals("goal G1: A member is told once\n") + invs("invariant N1: A member is told once, see G1\n") +
+			"```trace\nlane business\nstep B1: Tell the member, which realizes G1 and guards N1\n" + b1 +
+			"lane code\nstep C1: Send the mail, which realizes B1\n  ref gh:a.go\n" + c1 + "```\n"))
+		return d, Document(d, Options{})
+	}
+	for _, c := range []struct{ name, b1, c1, goal, rules, guards, classes string }{
+		{"named in prose", "", "", "unclaimed", "P010 I004", "", "implementation-only unrealized"},
+		{"written as attributes", "  realizes G1\n  guards N1\n", "  realizes B1\n", "claimed[step B1]", "", "B1", ""},
+	} {
+		d, r := plan(c.b1, c.c1)
+		if got := states(GoalTree(d, nil)); got != "goal G1="+c.goal {
+			t.Errorf("%s: %s", c.name, got)
+		}
+		if got := ruleList(r.Problems, "PI"); got != c.rules {
+			t.Errorf("%s: rules %q, want %q", c.name, got, c.rules)
+		}
+		var guards, classes []string
+		for _, g := range d.GuardedBy("N1") {
+			guards = append(guards, g.Node)
+		}
+		for _, v := range Divergences(d, Options{})[0] {
+			classes = append(classes, v.Class)
+		}
+		slices.Sort(classes)
+		if strings.Join(guards, " ") != c.guards || strings.Join(classes, " ") != c.classes {
+			t.Errorf("%s: guarded by %v, divergences %v", c.name, guards, classes)
+		}
+	}
+}

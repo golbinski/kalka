@@ -8,7 +8,7 @@ The letter is the part of the document a rule is about; the severity says what t
 
 | Severity | What it means | kalka check exits |
 |---|---|---|
-| `blocking` | The file cannot be signed or merged safely: publishing, releasing and transfers refuse it. | 1 |
+| `blocking` | The file cannot be signed or merged safely: publishing, releasing, transfers, a change of owner and splitting off a seed refuse it. | 1 |
 | `error` | The document says something wrong. Publish and Release show it and ask "anyway?". | 1 |
 | `warning` | Most likely a mistake. Nothing asks. | 2 (1 with `--strict`) |
 | `unchecked` | A rule could not run because what it needs is not here; the message says what is missing. | 0 |

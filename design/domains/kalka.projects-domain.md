@@ -38,7 +38,7 @@ invariant writes-refused: Every action that would change a document of a project
 invariant no-identity: Reading a project folder needs no email, key, team or network
   why anyone who clones the repository should read its plans at once
 
-invariant history-is-git: A project folder's documents have no versions of their own; the repository's history is theirs
+invariant history-is-git: kalka keeps no versions of a project folder's documents; the repository's history is theirs, and a version someone wrote by hand is only read
   why two version histories of one file drift apart the first time someone forgets to bump one
 
 invariant kalka-documents-only: A project folder lists only kalka's documents: a file with a kalka key or a typed block

@@ -49,7 +49,7 @@ term transfer: A copy or move of a document into another team, accepted there by
 ```invariants
 invariant same-roster: Every member who replays the same team log gets the same roster
 
-invariant merge-keeps-entries: A merge never drops an entry either replica holds
+invariant merge-keeps-entries: A merge never drops a valid entry either replica holds; an incoming entry that is damaged or not signed for the team is left out
   why entries are the review; replicas meet in any order
 
 invariant push-then-round: A push is always followed by a round that starts after it
