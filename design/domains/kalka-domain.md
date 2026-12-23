@@ -1,7 +1,6 @@
 ---
 kalka_kind: domain
 kalka_domain: kalka
-kalka_version: 1
 ---
 
 # kalka

@@ -141,6 +141,11 @@ func forProblems(doc *bp.Document, c DomainContext, held Domains) []bp.Problem {
 			if own == "" {
 				own = up.Team()
 			}
+			if own == "" && held != nil && held.Version("", name, 0) != nil {
+				offPath[f.Ref] = true
+				add("A004", f.Line, f.Ref, "for %s: %s exists here but is not on the domain path %s, so this would found it again; add it to the top-level blueprint's kalka_parent", f.Ref, name, pathList(c))
+				continue
+			}
 			latest := func(t string) int64 {
 				if held == nil {
 					return 0

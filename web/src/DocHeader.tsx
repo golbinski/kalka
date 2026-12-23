@@ -361,7 +361,7 @@ function planLine(doc: Doc): string {
 // they choose (spec 6.12).
 function ParentLine({ dm }: { dm: DomainInfo }) {
   const pinned = Number(/@v(\d+)$/.exec(dm.parent ?? '')?.[1] ?? 0)
-  const newer = (dm.parent_latest ?? 0) > pinned
+  const newer = pinned > 0 && (dm.parent_latest ?? 0) > pinned
   const parent = dm.parent_rel ? <a href={docHref(dm.parent_rel, newer ? pinned : undefined)}>{dm.parent}</a> : dm.parent
   return (
     <div className="doc-head-line">
@@ -387,7 +387,7 @@ function ChildLines({ dm }: { dm: DomainInfo }) {
     <div className="doc-head-line muted">
       {dm.children.map((c) => (
         <div key={c}>
-          {c} extends {dm.team}/{dm.name}
+          {c} extends {dm.team ? `${dm.team}/${dm.name}` : dm.name}
         </div>
       ))}
     </div>

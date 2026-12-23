@@ -1,5 +1,5 @@
 ---
-kalka_parent: kalka/kalka.documents@v1
+kalka_parent: kalka.documents
 repo: golbinski/kalka-blueprint-sharing
 base_sha: df86ce2a2d59c9d24b0124adde8bd11d60840d7c
 ---

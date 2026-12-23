@@ -1,8 +1,7 @@
 ---
 kalka_kind: domain
 kalka_domain: kalka.language
-kalka_parent: kalka/kalka@v1
-kalka_version: 1
+kalka_parent: kalka
 ---
 
 # The kalka language

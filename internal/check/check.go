@@ -42,6 +42,11 @@ type Options struct {
 	// as the file says. The daemon sets it to compute the same state over
 	// the entries that count in the team.
 	Approval func(*bp.Document) bp.Approval
+	// Base, when set, is where the domains of a project folder stood
+	// before, at the commit BaseName: R002 says what changed since for the
+	// pins without a version (spec 12.4, 14.1).
+	Base     Domains
+	BaseName string
 }
 
 // approval is doc's approval state without the reasons, nil for a
@@ -72,6 +77,7 @@ func Document(doc *bp.Document, o Options) Result {
 	r.Context = domainContext(doc, o.Domains, o.Docs)
 	r.Glossary = GlossaryOf(doc, r.Context)
 	ps = append(ps, domainRefProblems(doc, r.Context, r.Glossary, o.Domains)...)
+	ps = append(ps, sinceBase(doc, r.Context, o)...)
 	ps = append(ps, treeProblems(doc, r.Context, o.Domains)...)
 	ps = append(ps, domainCodeRefs(doc)...)
 	ps = append(ps, forProblems(doc, r.Context, o.Domains)...)
@@ -131,18 +137,55 @@ func domainRefProblems(doc *bp.Document, c DomainContext, g Glossary, ds Domains
 		node := c.node(i)
 		switch {
 		case node != nil:
+		case ref.Unversioned() && latest > 0:
+			out = append(out, bp.NewProblem("R001", line, fmt.Sprintf("the document of %s here has versions (v%d), and a pin without one names a document that has none, so the glossary and invariant rules were not run; remove kalka_version from it", ref, latest)))
+		case ref.Unversioned():
+			out = append(out, bp.NewProblem("R001", line, fmt.Sprintf("no document of domain %s without a team is here, so the glossary and invariant rules were not run; a team's domain is named at a version, <team>/%s@v<N>", ref, ref)))
+		case latest == 0 && ds != nil && ds.Version("", ref.Domain, 0) != nil:
+			out = append(out, bp.NewProblem("R001", line, fmt.Sprintf("%s is not here, so the glossary and invariant rules were not run; the document of %s here has no version: name it without one, kalka_parent: %s", ref, ref.Domain, ref.Domain)))
 		case latest == 0:
 			out = append(out, bp.NewProblem("R001", line, fmt.Sprintf("no document of domain %s/%s is here, so the glossary and invariant rules were not run; point --domain at it", ref.Team, ref.Domain)))
 		default:
 			out = append(out, bp.NewProblem("R001", line, fmt.Sprintf("%s is not kept here (v%d is), so the glossary and invariant rules were not run; another version is never used instead", ref, latest)))
 		}
-		if latest > ref.Version {
+		if !ref.Unversioned() && latest > ref.Version {
 			var newer *bp.Document
 			if ds != nil {
 				newer = ds.Version(ref.Team, ref.Domain, latest)
 			}
 			for _, what := range touched(doc, ref.Team, node, newer, g) {
 				out = append(out, bp.NewProblem("R002", line, fmt.Sprintf("v%d of %s/%s %s; the plan uses it and is written against v%d", latest, ref.Team, ref.Domain, what, ref.Version)))
+			}
+		}
+	}
+	return out
+}
+
+// sinceBase says what changed since the base in the domains the plan rests
+// on without a version: every node on the path, as no new version of the
+// pinned one says that a node above it changed.
+func sinceBase(doc *bp.Document, now DomainContext, o Options) []bp.Problem {
+	if o.Base == nil || doc.IsDomain() {
+		return nil
+	}
+	was := domainContext(doc, o.Base, o.Docs)
+	g := GlossaryOf(doc, was)
+	line := doc.Frontmatter().KeyLine(bp.KeyParent)
+	var out []bp.Problem
+	seen := map[string]bool{}
+	for _, p := range was.Paths {
+		if !p.Ref.Unversioned() {
+			continue
+		}
+		for i, old := range p.Nodes {
+			k := key(p.Refs[i].Team, old.DomainName())
+			n := now.nodes[k]
+			if seen[k] || n == nil {
+				continue // R001 or D001 says that it is not here
+			}
+			seen[k] = true
+			for _, what := range touched(doc, p.Refs[i].Team, old, n, g) {
+				out = append(out, bp.NewProblem("R002", line, fmt.Sprintf("since %s, %s %s; the plan uses it", o.BaseName, old.DomainName(), what)))
 			}
 		}
 	}

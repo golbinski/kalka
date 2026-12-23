@@ -42,7 +42,7 @@ func GlossaryOf(doc *bp.Document, c DomainContext) Glossary {
 		return g.norm()
 	}
 	if doc.IsDomain() {
-		g := Glossary{State: GlossaryNone, Own: true, Ref: fmt.Sprintf("%s@v%d", doc.DomainName(), doc.DomainVersion())}
+		g := Glossary{State: GlossaryNone, Own: true, Ref: bp.AtVersion(doc.DomainName(), doc.DomainVersion())}
 		var terms []bp.Term
 		if len(c.Paths) == 1 {
 			terms = c.termsOf(c.Paths[0])
@@ -172,7 +172,7 @@ func invariantProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Probl
 	newer := map[string]*bp.Document{}
 	if !doc.IsDomain() && ds != nil {
 		for _, p := range c.Paths {
-			if l := ds.Latest(p.Ref.Team, p.Ref.Domain); l > p.Ref.Version {
+			if l := ds.Latest(p.Ref.Team, p.Ref.Domain); !p.Ref.Unversioned() && l > p.Ref.Version {
 				if v := ds.Version(p.Ref.Team, p.Ref.Domain, l); v != nil {
 					newer[key(p.Ref.Team, p.Ref.Domain)] = v
 				}
@@ -195,9 +195,9 @@ func invariantProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Probl
 		case dom == nil:
 			// R001 or D001 says a version is not here.
 		case dom.Invariant(a.Ref.ID) == nil && doc.ItemFor(a.Ref) != nil:
-			add("I003", a, "%s@v%d has no invariant %s yet: it is new in this plan, so name it %s", a.Ref.Node(), dom.DomainVersion(), a.Ref.ID, a.Ref.ID)
+			add("I003", a, "%s has no invariant %s yet: it is new in this plan, so name it %s", bp.AtVersion(a.Ref.Node(), dom.DomainVersion()), a.Ref.ID, a.Ref.ID)
 		case dom.Invariant(a.Ref.ID) == nil:
-			add("I003", a, "%s@v%d has no invariant %s%s", a.Ref.Node(), dom.DomainVersion(), a.Ref.ID, bp.CaseHint(a.Ref.ID, a.Ref.Node()+"#", dom.InvariantIDs()))
+			add("I003", a, "%s has no invariant %s%s", bp.AtVersion(a.Ref.Node(), dom.DomainVersion()), a.Ref.ID, bp.CaseHint(a.Ref.ID, a.Ref.Node()+"#", dom.InvariantIDs()))
 		case newer[k] != nil && newer[k].Invariant(a.Ref.ID) == nil:
 			n := newer[k]
 			add("I005", a, "v%d of %s no longer has %s; the plan relies on something the domain no longer promises", n.DomainVersion(), k, a.Ref.ID)

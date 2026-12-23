@@ -310,7 +310,7 @@ func (x *ctx) focus(file string) {
 	case x.doc.IsDomain():
 		f.Kind = "domain"
 		f.State, f.Released, f.ReleasedAt = NotApplicable, 0, ""
-		f.Domain = fmt.Sprintf("%s@v%d", x.doc.DomainName(), x.doc.DomainVersion())
+		f.Domain = bp.AtVersion(x.doc.DomainName(), x.doc.DomainVersion())
 	case x.doc.IsSeed():
 		f.Kind = "seed"
 	case hasGoal(x.doc):
@@ -397,7 +397,7 @@ func (x *ctx) notHere() {
 			case n == nil:
 				x.gap("%s: %s is not on the domain path", a.Text, a.Ref.Domain)
 			case n.Invariant(a.Ref.ID) == nil:
-				x.gap("%s: %s@v%d has no invariant %s", a.Text, n.DomainName(), n.DomainVersion(), a.Ref.ID)
+				x.gap("%s: %s has no invariant %s", a.Text, bp.AtVersion(n.DomainName(), n.DomainVersion()), a.Ref.ID)
 			}
 		}
 	}
@@ -708,7 +708,7 @@ func (x *ctx) domainInvariants() {
 	for i, p := range x.lens.Domains.Paths {
 		ref := p.Ref.String()
 		if x.doc.IsDomain() {
-			ref = fmt.Sprintf("%s@v%d", x.doc.DomainName(), x.doc.DomainVersion())
+			ref = bp.AtVersion(x.doc.DomainName(), x.doc.DomainVersion())
 		}
 		dp := DomainPathCtx{Ref: ref, Nodes: []string{}, Invariants: []InvariantLine{}}
 		for i, n := range p.Nodes {
@@ -716,7 +716,7 @@ func (x *ctx) domainInvariants() {
 				continue // the focus itself
 			}
 			label := x.lens.Domains.label(p.Refs[i].Team, n.DomainName())
-			k := fmt.Sprintf("%s@v%d", label, n.DomainVersion())
+			k := bp.AtVersion(label, n.DomainVersion())
 			if at, superseded := x.lens.Domains.readAt(p, i); superseded {
 				// Its invariants are printed at the version read.
 				dp.Nodes = append(dp.Nodes, fmt.Sprintf("%s (read at v%d)", k, at.DomainVersion()))
@@ -732,7 +732,7 @@ func (x *ctx) domainInvariants() {
 			}
 		}
 		if !x.doc.IsDomain() && x.o.Domains != nil {
-			if latest := x.o.Domains.Latest(p.Ref.Team, p.Ref.Domain); latest > p.Ref.Version {
+			if latest := x.o.Domains.Latest(p.Ref.Team, p.Ref.Domain); !p.Ref.Unversioned() && latest > p.Ref.Version {
 				newer := x.o.Domains.Version(p.Ref.Team, p.Ref.Domain, latest)
 				if what := touched(x.doc, p.Ref.Team, x.lens.Domains.node(i), newer, g); len(what) > 0 {
 					dp.Newer = fmt.Sprintf("newer version available: v%d of %s/%s %s; the plan uses it", latest, p.Ref.Team, p.Ref.Domain, strings.Join(what, "; it also "))

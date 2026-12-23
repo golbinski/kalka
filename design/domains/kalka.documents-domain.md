@@ -1,8 +1,7 @@
 ---
 kalka_kind: domain
 kalka_domain: kalka.documents
-kalka_parent: kalka/kalka@v1
-kalka_version: 1
+kalka_parent: kalka
 ---
 
 # Documents
@@ -26,7 +25,7 @@ term domain document: A document holding a domain's shared words and invariants,
 term subdomain: A domain node below another, whose name starts with its parent's
   form subdomains
 
-term pin: A reference in kalka_parent to one version of a domain node, team/domain@vN
+term pin: A reference in kalka_parent to a domain node, at one version in a team, team/domain@vN, or by name alone in a project folder
   form pins
   form pinned
 
@@ -54,7 +53,7 @@ term founding: Creating a subdomain a plan proposed, answered by an owner of the
 ## Invariants
 
 ```invariants
-invariant pinned-reads: A document reads a domain node at the version it pins, never at a newer one
+invariant pinned-reads: A team document reads a domain node at the version it pins, never at a newer one; a project folder's document reads the node as the folder holds it
   why a plan was reviewed against those words; a later change is shown, not applied
 
 invariant one-parent-key: kalka_parent is the one link between documents

@@ -59,9 +59,9 @@ func (p DomainPath) String() string {
 	var parts []string
 	cross := p.crossTeam()
 	for i, n := range p.Nodes {
-		s := fmt.Sprintf("%s@v%d", n.DomainName(), n.DomainVersion())
+		s := bp.AtVersion(n.DomainName(), n.DomainVersion())
 		if cross {
-			s = p.Refs[i].Team + "/" + s
+			s = bp.NodeName(p.Refs[i].Team, s)
 		}
 		parts = append(parts, s)
 	}
@@ -416,6 +416,9 @@ func cycleOf(doc *bp.Document, p DomainPath) string {
 		}
 	}
 	if back == key(at.Team, at.Domain) {
+		if p.Back.Unversioned() {
+			return fmt.Sprintf("%s names itself as its parent; remove kalka_parent from its document", at.Domain)
+		}
 		if inside {
 			return fmt.Sprintf("%s names its own version %d as its parent; versions already follow each other, so remove kalka_parent", at.Domain, p.Back.Version)
 		}
@@ -516,7 +519,7 @@ func nodeProblems(doc *bp.Document, p DomainPath, ds Domains) []bp.Problem {
 	}
 	// The parent is newer than the pin (D005).
 	if up, ok := doc.DomainParent(); ok && ds != nil && !(up.Domain == name && up.Team == doc.Team()) {
-		if l := ds.Latest(up.Team, up.Domain); l > up.Version {
+		if l := ds.Latest(up.Team, up.Domain); !up.Unversioned() && l > up.Version {
 			out = append(out, bp.NewProblem("D005", doc.Frontmatter().KeyLine(bp.KeyParent), fmt.Sprintf("v%d of %s is available; this node extends v%d, and moves when its owner chooses", l, up.Domain, up.Version)))
 		}
 		// Siblings that define a term the same way (D008).

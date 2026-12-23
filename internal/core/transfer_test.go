@@ -826,10 +826,10 @@ func TestDomainMove(t *testing.T) {
 	if _, err := x.jan.d.AcceptTransfer(mv.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "jan's release", func() bool { _, d := x.jan.fileIn(t, x.lib, mv.ID); return d != nil })
-	if _, d := x.jan.fileIn(t, x.lib, mv.ID); d.DomainVersion() != 4 {
-		t.Fatalf("the destination starts at v%d", d.DomainVersion())
-	}
+	waitFor(t, "jan's release, version 4", func() bool {
+		_, d := x.jan.fileIn(t, x.lib, mv.ID)
+		return d != nil && d.DomainVersion() == 4
+	})
 	roundIn(t, x.jan, x.ewa, x.lib)
 	waitFor(t, "the tombstone", func() bool { return tombstoneOf(t, x.ewa, x.ops, src) != nil })
 

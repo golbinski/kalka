@@ -1,6 +1,6 @@
 ---
 kalka_id: 09372c02-7e40-4ee1-bf21-e3f062af904f
-kalka_parent: [kalka/kalka.projects@v1, kalka/kalka.documents@v1]
+kalka_parent: [kalka.projects, kalka.documents]
 ---
 
 # Project folders

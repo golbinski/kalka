@@ -238,7 +238,7 @@ func (d *Document) graphProblems() []Problem {
 	line := d.fm.KeyLine(KeyParent)
 	var ids, pins int
 	for _, s := range d.ParentItems() {
-		switch _, pin := ParseDomainRef(s); {
+		switch _, pin := d.domainPin(s); {
 		case uuidRe.MatchString(strings.ToLower(s)):
 			ids++
 		case pin:

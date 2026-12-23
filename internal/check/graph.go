@@ -170,6 +170,14 @@ type Where struct {
 	Scope string
 }
 
+// versionLabel is a pin's version on its edge, nothing for one without.
+func versionLabel(v int64) string {
+	if v == 0 {
+		return ""
+	}
+	return fmt.Sprintf("v%d", v)
+}
+
 func domainKey(name string, v int64) string { return fmt.Sprintf("domain:%s@v%d", name, v) }
 
 func planKey(d *bp.Document, file string) string {
@@ -335,12 +343,12 @@ func (b *graphBuilder) cardsOf(file string) {
 			if !ok {
 				continue
 			}
-			e := GraphEdge{From: domainKey(up.Domain, up.Version), To: domainKey(n.DomainName(), n.DomainVersion()), Kind: EdgeDomainParent, Label: fmt.Sprintf("v%d", up.Version)}
+			e := GraphEdge{From: domainKey(up.Domain, up.Version), To: domainKey(n.DomainName(), n.DomainVersion()), Kind: EdgeDomainParent, Label: versionLabel(up.Version)}
 			if i == 0 {
 				e.Dashed = true // the parent is the placeholder above
 			}
 			if b.o.Domains != nil {
-				if latest := b.o.Domains.Latest(n.Team(), up.Domain); latest > up.Version {
+				if latest := b.o.Domains.Latest(n.Team(), up.Domain); !up.Unversioned() && latest > up.Version {
 					e.Marker = MarkParentNewer
 					e.Label = fmt.Sprintf("v%d, v%d available", up.Version, latest)
 				}
@@ -409,7 +417,7 @@ func (b *graphBuilder) cardsOf(file string) {
 			b.card(c, id, "domain")
 			e := GraphEdge{From: focusID, To: id, Kind: EdgeDomainParent}
 			if up, ok := c.DomainParent(); ok {
-				e.Label = fmt.Sprintf("v%d", up.Version)
+				e.Label = versionLabel(up.Version)
 			}
 			b.edge(e)
 		} else {
@@ -432,7 +440,7 @@ func (b *graphBuilder) cardsOf(file string) {
 				continue
 			}
 			for _, r := range d.DomainRefsNamed() {
-				b.edge(GraphEdge{From: id, To: domainKey(r.Domain, r.Version), Kind: EdgePin, Label: fmt.Sprintf("v%d", r.Version)})
+				b.edge(GraphEdge{From: id, To: domainKey(r.Domain, r.Version), Kind: EdgePin, Label: versionLabel(r.Version)})
 			}
 		}
 	}

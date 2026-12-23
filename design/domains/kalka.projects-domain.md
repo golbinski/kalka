@@ -1,8 +1,7 @@
 ---
 kalka_kind: domain
 kalka_domain: kalka.projects
-kalka_parent: kalka/kalka@v1
-kalka_version: 1
+kalka_parent: kalka
 ---
 
 # Project folders
@@ -38,6 +37,9 @@ invariant writes-refused: Every action that would change a document of a project
 
 invariant no-identity: Reading a project folder needs no email, key, team or network
   why anyone who clones the repository should read its plans at once
+
+invariant history-is-git: A project folder's documents have no versions of their own; the repository's history is theirs
+  why two version histories of one file drift apart the first time someone forgets to bump one
 
 invariant kalka-documents-only: A project folder lists only kalka's documents: a file with a kalka key or a typed block
   why a repository's README and changelog are not plans

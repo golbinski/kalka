@@ -103,6 +103,7 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 	strict := fs.Bool("strict", false, "warnings fail as errors do")
 	withPlugins := fs.Bool("with-plugins", false, "resolve reference targets with the installed plugins")
 	domain := fs.String("domain", "", "a document or a folder to read domain versions and plan nodes from (default the local folder)")
+	base := fs.String("base", "", "a commit: also say what changed since in the domains a project folder's plans use (needs git)")
 	paths, err := parseInterspersed(fs, args)
 	if err != nil {
 		return checkUsage
@@ -131,6 +132,19 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 	}
 	folder := checkFolder(*domain, files)
 	opt := check.Options{Domains: folder.Tree(), Docs: folder}
+	if *base != "" {
+		roots := paths
+		if *domain != "" {
+			roots = append([]string{*domain}, paths...)
+		}
+		dir, err := baseTree(*base, roots)
+		if err != nil {
+			fmt.Fprintln(stderr, "check: --base:", err)
+			return checkUsage
+		}
+		defer os.RemoveAll(dir)
+		opt.Base, opt.BaseName = check.NewFolder(dir).Tree(), *base
+	}
 	if *withPlugins {
 		dir, _ := config.Dir()
 		opt.Plugins = &plugin.Host{Dir: filepath.Join(dir, "plugins"), ExeDir: exeDir(), Log: io.Discard}
@@ -140,7 +154,7 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 		cf := checkPath(f, opt)
 		for _, p := range cf.Diagnostics {
 			out.Summary.add(p)
-			if *asJSON || (p.Severity == bp.Note && !*verbose) {
+			if *asJSON || (p.Severity == bp.Note && !*verbose && !(*base != "" && p.Rule == "R002")) {
 				continue
 			}
 			printProblem(stdout, f, p)

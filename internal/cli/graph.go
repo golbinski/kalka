@@ -58,7 +58,7 @@ func graphText(g check.Graph) string {
 	label := func(n check.GraphNode) string {
 		s := n.Title
 		if n.Kind == check.GraphDomain {
-			s = fmt.Sprintf("%s@v%d", n.Domain, n.Version)
+			s = bp.AtVersion(n.Domain, n.Version)
 		} else if n.Issue != "" {
 			_, key, _ := strings.Cut(n.Issue, ":")
 			s = key + " " + n.Title

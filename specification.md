@@ -236,7 +236,7 @@ Moved the weight check into the intake handler because …
 | `kalka_id` | UUID v4 | Identity of the document | On publish, seed creation, or transfer (20.7) |
 | `kalka_owner` | email, compared in its canonical form (ASCII lower case) | The one owner (7.1) | On publish if absent; on handoff; when a new owner releases after a reassignment or an accepted transfer |
 | `kalka_team` | team name (19.2) | The team the document belongs to (20.1) | On publish; on a transfer |
-| `kalka_parent` | on a blueprint: the parent plan node's `kalka_id`; on a domain document: `<team>/<domain>@v<N>` | The parent in the plan tree (6.18), or the parent domain node's pinned version (6.12) | `kalka meta --parent`, *Properties…*, *Track…*, *Publish to team…* (6.20) |
+| `kalka_parent` | on a blueprint: the parent plan node's `kalka_id`; on a domain document: `<team>/<domain>@v<N>`; in a project folder a domain is named without team and version (14.1) | The parent in the plan tree (6.18), or the parent domain node's pinned version (6.12) | `kalka meta --parent`, *Properties…*, *Track…*, *Publish to team…* (6.20) |
 | `kalka_created` | RFC 3339 UTC | When a seed was created | On seed creation |
 | `kalka_moved_to` | `<team name>/<kalka_id>` | Where a moved document went; only on its tombstone stub (20.6) | On the move's tombstone |
 | `kalka_kind` | `blueprint`, `seed` or `domain` | The document's kind. Absent, or a value kalka doesn't know, means `blueprint`. A seed becomes a blueprint by promotion, the only kind change (6.11) | On seed creation; on promotion; in Personal by *Track…* or *Publish to team…* (6.20) |
@@ -1192,7 +1192,7 @@ Team commands take `--team <name or hash>`; with exactly one team it may be omit
 | `kalka graph <file> [--json] [--domain <path>]` | view | The lens of the document (6.18) as a graph: cards for the plan path, the domain path and the children, with their approval states, their items, the edges between them, and the open items in the documents read. The same files give the same output, byte for byte; no tracker status is in it. Reads files as `check` does. | The Graph tab of the document bar |
 | `kalka seeds [--team <t>\|personal]` | view | The pre-backlog of a team or Personal. | Seeds |
 | `kalka domains [--team <t>]` | view | Domain documents and versions. | Domains |
-| `kalka check <files or folders…> [--json] [--explain <id>] [--strict] [--with-plugins] [--domain <path>]` | file | Run the rules of 6.17 (12.4). | Diagnostics in Blueprints and Review; the confirmation before Publish and Release |
+| `kalka check <files or folders…> [--json] [--explain <id>] [--strict] [--with-plugins] [--domain <path>] [--base <commit>]` | file | Run the rules of 6.17 (12.4). | Diagnostics in Blueprints and Review; the confirmation before Publish and Release |
 | `kalka invariants <file> [--json] [--domain <path>]` | file | The invariants matrix (12.4). | Review *Invariants* |
 | `kalka doctor [--json]` | view | Check this installation (12.5). | Settings *Check setup* |
 | `kalka plugins [--check] [--json]` | view | The installed plugins: where each was found, what it declares, its state (10.2, 10.6). | Settings, *Plugins* |
@@ -1254,6 +1254,8 @@ A text line is `<file>:<line>[:<column>]: <severity> [<id> <title>] <message>`, 
 A domain version is found as its snapshot (6.19), or as the live domain document when it holds that release's plan. A document with no release entries stands for the version its `kalka_version:` names (a repository that keeps only the live file).
 
 **Exit codes:** 0 when there are no problems (unchecked rules and notes are allowed), 1 when there is a blocking diagnostic or an error, 2 when there are warnings only (1 with `--strict`), 3 for a usage error, such as an unknown option or an option without its value. A file that cannot be read is a blocking diagnostic (`B001`), not a usage error.
+
+`--base <commit>` is for project folders (14.1): it also reads the domain documents under `--domain` and the paths as the commit held them, and reports as `R002`, without `--verbose`, what changed since in the domains a plan rests on without a version: each term it uses and each invariant its traces guard, on every node of its path, with the text before and after. It is a note and does not change the exit code. Only this option runs `git`, and it only reads; a path outside a repository or an unknown commit is a usage error.
 
 `kalka check` never writes: there is no formatter and no `--fix`. Agents run `kalka check --json` before handing a document over (6.13).
 
@@ -1347,7 +1349,8 @@ A **project folder** is a folder of kalka documents kept with the code, usually 
 - **No setup.** A project folder needs no identity, rendezvous or team. `kalka view [<folder>]` (the working directory by default) serves its page on a loopback port and opens it in the browser; `--print` prints the address instead and `--port` fixes the port. With kalka running, the daemon serves it instead, unless `--standalone`.
 - **In the app.** The team switcher ends with the project folders opened before (the latest ten, in `state.yaml`, each with *×* to forget it) and *Open project folder…*, which picks a folder (or takes a typed path where the system has no picker). The daemon serves each project's page on its own loopback port, with its own token; the page names the folder, says it is read only, and its *kalka* goes back to the teams.
 - **One scope.** Every document in the folder, at any depth, belongs to the project; dot-directories are left out, as everywhere. Only kalka's documents are listed: those with a `kalka_` key or a typed block, so a repository's README or changelog is not. The lists show *Blueprints*, *Seeds* and *Domains*, without approval or versions.
-- **Checked as `kalka check` checks it.** Diagnostics, the knowledge path, the plan graph, the invariants matrix, traces and `kalka context` work as in a team. Domain versions are found as `kalka check --domain <folder>` finds them (12.4): a domain document's `kalka_version:` stands for its version when the file holds no releases, and a domain document naming no `kalka_team:` answers a pin of any team. Trace references resolve with the reader's plugins when kalka is set up.
+- **Domains without versions.** A repository holds one copy of each domain document, and its history is git's. A domain document that names no `kalka_team:` and has neither releases nor `kalka_version:` has no version, and a pin names it by its name alone: `kalka_parent: library.reservations`, or a list. Such a pin reads the file as the folder holds it; it never finds a document that has a team or versions (`R001`), and in a document that belongs to a team it is malformed (`F010`). What a change to a domain means for the plans is asked with `kalka check --base <commit>` (12.4).
+- **Checked as `kalka check` checks it.** Diagnostics, the knowledge path, the plan graph, the invariants matrix, traces and `kalka context` work as in a team. Domain versions are found as `kalka check --domain <folder>` finds them (12.4): a domain document's `kalka_version:` stands for its version when the file holds no releases, and a domain document naming no `kalka_team:` answers a pin of any team, so copies of a team's documents keep their pins. Trace references resolve with the reader's plugins when kalka is set up.
 
 ---
 

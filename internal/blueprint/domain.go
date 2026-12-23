@@ -56,12 +56,12 @@ func (d *Document) DomainName() string {
 func ValidDomainName(s string) bool { return domainNameRe.MatchString(s) && s != ParentRef }
 
 // DomainParent is the parent version a domain node pins with
-// kalka_parent: <team>/<domain>@v<N> (spec 6.12).
+// kalka_parent: <team>/<domain>@v<N> (spec 6.12), or names as <domain>.
 func (d *Document) DomainParent() (DomainRef, bool) {
 	if !d.IsDomain() {
 		return DomainRef{}, false
 	}
-	return ParseDomainRef(d.get(KeyParent))
+	return d.domainPin(d.get(KeyParent))
 }
 
 // DomainVersion is a domain document's `kalka_version:`, or 0.
@@ -73,18 +73,53 @@ func (d *Document) DomainVersion() int64 {
 	return v
 }
 
-// DomainRef is a reference to one version of a team's domain (spec 6.12).
+// DomainRef is a reference to one version of a team's domain (spec 6.12),
+// or, with no team and no version, to the domain as the folder holds it:
+// a document that names no team and has no version (spec 14.1).
 type DomainRef struct {
 	Team    string
 	Domain  string
 	Version int64
 }
 
-func (r DomainRef) String() string { return fmt.Sprintf("%s/%s@v%d", r.Team, r.Domain, r.Version) }
+func (r DomainRef) String() string { return AtVersion(NodeName(r.Team, r.Domain), r.Version) }
 
-// ParseDomainRef parses `<team>/<domain>@v<N>`.
+// Unversioned reports a pin to the domain as the folder holds it.
+func (r DomainRef) Unversioned() bool { return r.Version == 0 }
+
+// NodeName is a domain's name with its team, if it has one.
+func NodeName(team, domain string) string {
+	if team == "" {
+		return domain
+	}
+	return team + "/" + domain
+}
+
+// AtVersion is a domain's name at a version; 0 is a document without one.
+func AtVersion(name string, v int64) string {
+	if v == 0 {
+		return name
+	}
+	return fmt.Sprintf("%s@v%d", name, v)
+}
+
+// domainPin is ParseDomainRef for a pin in d: a team's document names a
+// version, always.
+func (d *Document) domainPin(s string) (DomainRef, bool) {
+	r, ok := ParseDomainRef(s)
+	if ok && r.Unversioned() && d.Team() != "" {
+		return DomainRef{}, false
+	}
+	return r, ok
+}
+
+// ParseDomainRef parses `<team>/<domain>@v<N>`, or `<domain>`.
 func ParseDomainRef(s string) (DomainRef, bool) {
-	m := domainRefRe.FindStringSubmatch(strings.TrimSpace(s))
+	s = strings.TrimSpace(s)
+	if ValidDomainName(s) && !uuidRe.MatchString(s) {
+		return DomainRef{Domain: s}, true
+	}
+	m := domainRefRe.FindStringSubmatch(s)
 	if m == nil {
 		return DomainRef{}, false
 	}
@@ -115,7 +150,7 @@ func (d *Document) DomainRefsNamed() []DomainRef {
 	}
 	var out []DomainRef
 	for _, s := range d.ParentItems() {
-		if r, ok := ParseDomainRef(s); ok {
+		if r, ok := d.domainPin(s); ok {
 			out = append(out, r)
 		}
 	}
@@ -154,8 +189,8 @@ func (d *Document) domainProblems() []Problem {
 		out = append(out, NewProblem("F007", d.fm.KeyLine(KeyDomain), fmt.Sprintf("a domain document needs `kalka_domain:` with a name of lower-case letters, digits and dashes, a subdomain's segments joined by dots, such as library.reservations (have %q)", v)))
 	}
 	if raw := d.get(KeyParent); raw != "" {
-		if pr, ok := ParseDomainRef(raw); !ok {
-			out = append(out, NewProblem("F010", d.fm.KeyLine(KeyParent), fmt.Sprintf("a domain node names its parent as <team>/<domain>@v<N>, such as team-lending/library@v2 (have %q)", raw)))
+		if pr, ok := d.domainPin(raw); !ok {
+			out = append(out, NewProblem("F010", d.fm.KeyLine(KeyParent), fmt.Sprintf("a domain node names its parent as <team>/<domain>@v<N>, such as team-lending/library@v2, or outside a team as <domain> (have %q)", raw)))
 		} else if own := pr.Domain == v && (d.Team() == "" || pr.Team == d.Team()); !own && domainNameRe.MatchString(v) && !strings.HasPrefix(v, pr.Domain+".") {
 			// A node that names itself is no misnamed subdomain: D003.
 			out = append(out, NewProblem("D002", d.fm.KeyLine(KeyDomain), fmt.Sprintf("a subdomain's name starts with its parent's: %s is not under %s; name it %s.<segment>", v, pr.Domain, pr.Domain)))

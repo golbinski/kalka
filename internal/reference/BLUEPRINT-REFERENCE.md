@@ -330,7 +330,7 @@ The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or e
 | `F007` | warning | **Domain name missing or malformed.** A domain document (`kalka_kind: domain`) has no valid `kalka_domain:` name: segments of lower-case letters, digits and dashes, a subdomain's joined by dots. |
 | `F008` | warning | **Domain version is not a number.** `kalka_version:` of a domain document is not a positive number. |
 | `F009` | error | **Domain named parent.** A domain document is named `parent`, the reserved name of the parent plan node in references. |
-| `F010` | warning | **kalka_parent malformed.** An item of `kalka_parent:` is not what the document can name: a blueprint names a parent plan node by its `kalka_id`, or domains as pins `<team>/<domain>@v<N>`; a domain document names the version of its parent domain, `<team>/<domain>@v<N>`. The item is ignored. |
+| `F010` | warning | **kalka_parent malformed.** An item of `kalka_parent:` is not what the document can name: a blueprint names a parent plan node by its `kalka_id`, or domains as pins `<team>/<domain>@v<N>`; a domain document names the version of its parent domain, `<team>/<domain>@v<N>`. A document that belongs to no team can also name a domain without a version, `<domain>`. The item is ignored. |
 | `F011` | warning | **kalka_domain on a blueprint.** A blueprint has `kalka_domain:`, which is a domain document's own name; it is ignored. A blueprint names the domains it rests on in `kalka_parent:`. |
 | `F012` | warning | **Issue link malformed.** `kalka_issue:` is not `<scheme>:<issue>`: a plugin scheme, a colon and the issue's key, with no spaces. |
 | `F013` | note | **Issue scheme without a shipped plugin.** `kalka_issue:` names a scheme no plugin shipped with kalka handles; a plugin installed for it may. |
@@ -483,7 +483,7 @@ The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or e
 | Rule | Severity | What it means |
 |---|---|---|
 | `R001` | unchecked | **Domain version not here.** A domain version the blueprint rests on (its `kalka_parent:` pins, or its epic's) is not available, so the glossary, invariant and domain-tree rules that need it were not run. |
-| `R002` | note | **Newer domain version.** A newer version of the referenced domain node is available, and it changes a term or an invariant the document uses. A newer version that changes nothing the document uses is not reported. |
+| `R002` | note | **Newer domain version.** A newer version of the referenced domain node is available, and it changes a term or an invariant the document uses. A newer version that changes nothing the document uses is not reported. For a domain without a version, in a project folder, `kalka check --base <commit>` reports what changed since that commit. |
 | `R003` | note | **Domain moved.** A pin names a domain whose document moved to another team; the old versions keep resolving where they are kept. The fix repins to the first version in the new team. |
 | `R004` | warning | **Reference does not resolve.** With --with-plugins: a trace `ref` has no plugin or does not resolve. |
 | `R005` | warning | **Referenced lines changed.** With --with-plugins: a plugin warns about a reference, for example that its lines changed since the plan was written. |

@@ -83,8 +83,13 @@ export function openText(g: Graph, o: OpenItem): string {
 const quiet = new Set(['archived'])
 const loud = (n: GraphNode) => (n.markers ?? []).some((m) => !quiet.has(m))
 
+/** domainLabel names a domain node, at its version when it has one. */
+function domainLabel(n: GraphNode): string {
+  return n.version ? `${n.domain}@v${n.version}` : (n.domain ?? '')
+}
+
 function cardLabel(n: GraphNode): string {
-  if (n.kind === 'domain') return `${n.domain}@v${n.version}`
+  if (n.kind === 'domain') return domainLabel(n)
   const key = n.issue ? n.issue.replace(/^[a-z][a-z0-9-]*:/, '') : ''
   return key ? `${key} ${n.title ?? ''}` : (n.title ?? '')
 }
@@ -150,7 +155,7 @@ function Card({
           {n.owner && <> · {n.owner.split('@')[0]}</>}
           {(n.new ?? 0) > 0 && <span className="gnew">{n.new} new</span>}
         </span>
-        <span className="gcard-title">{n.placeholder ? (n.kind === 'domain' ? `${n.domain}@v${n.version}` : n.title) : cardLabel(n)}</span>
+        <span className="gcard-title">{n.placeholder ? (n.kind === 'domain' ? domainLabel(n) : n.title) : cardLabel(n)}</span>
         <span className="gcard-chips small">
           {n.placeholder && <span className="tbadge div">not here</span>}
           {!n.placeholder && <ApprovalBadge a={n.approval} small />}
@@ -270,7 +275,7 @@ function Detail({ g, doc, id, onFocus }: { g: Graph; doc: Doc; id: string; onFoc
     return (
       <section className="gdetail" aria-label="Selected document">
         <div className="muted small">{n.kind === 'domain' ? 'Domain node' : 'Plan node'}</div>
-        <h3>{n.placeholder ? (n.kind === 'domain' ? `${n.domain}@v${n.version}` : n.title) : cardLabel(n)}</h3>
+        <h3>{n.placeholder ? (n.kind === 'domain' ? domainLabel(n) : n.title) : cardLabel(n)}</h3>
         {n.placeholder ? (
           <p className="muted">Not held here: this copy does not have the document, so only what the reference says is known.</p>
         ) : (

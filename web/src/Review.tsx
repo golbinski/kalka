@@ -95,13 +95,13 @@ function DomainRefStrip({ doc }: { doc: Doc }) {
   const [, bump] = useState(0)
   if (!r) return null
   const id = doc.kalka_id || doc.rel
-  const newer = (r.latest ?? 0) > r.version
+  const newer = r.version > 0 && (r.latest ?? 0) > r.version
   const code = `domain-newer-v${r.latest}`
   const lines: { key: string; text: React.ReactNode; dismiss?: boolean }[] = []
   if (r.ambiguous) lines.push({ key: 'amb', text: <>Two of your teams are named {r.team}, so kalka cannot tell which {r.ref} is meant.</> })
   if (!r.held) lines.push({ key: 'none', text: <>Written against {r.ref}; that domain is not on this computer.</> })
   if (r.held && r.missing)
-    lines.push({ key: 'miss', text: <>Written against version {r.version} of {r.team}/{r.domain}, which is not on this computer.</> })
+    lines.push({ key: 'miss', text: r.version > 0 ? <>Written against version {r.version} of {r.team}/{r.domain}, which is not on this computer.</> : <>Written against {r.domain} without a version, but its document here has versions.</> })
   if (r.held && newer && !hintDismissed(id, code))
     lines.push({
       key: 'newer',

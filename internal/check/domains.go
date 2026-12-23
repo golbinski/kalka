@@ -18,7 +18,8 @@ import (
 // snapshot only when its plan is that release's. A document without
 // kalka_team serves any team, so a repository's copy can be named with
 // --domain; with no releases at all, the live file stands for the version
-// it names.
+// it names, and one with neither team nor version is what a pin without a
+// version reads (spec 14.1).
 //
 // It also serves the plan graph (Docs) from every document it read, and a
 // domain's children (Siblings). Parents and children are read as released
@@ -243,7 +244,8 @@ func (f *Folder) add(path string) {
 	}
 	releases := doc.FileReleases()
 	if len(releases) == 0 {
-		if v := doc.DomainVersion(); v > 0 {
+		// With no team and no version it is what a pin without one names.
+		if v := doc.DomainVersion(); v > 0 || doc.Team() == "" {
 			put(v, found{path: path})
 		}
 		return

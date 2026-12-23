@@ -103,7 +103,7 @@ func (d *Node) Domains() []DomainRow {
 		}
 		r := DomainRow{Team: in.Team, Domain: in.Domain, Title: in.Title, Path: in.Path, Rel: d.rel(in.Path), Versions: d.Store.Snapshots(in.Path)}
 		if up, ok := f.Doc.DomainParent(); ok {
-			r.Extends = up.Team + "/" + up.Domain
+			r.Extends = bp.NodeName(up.Team, up.Domain)
 		}
 		if r.Versions == nil {
 			r.Versions = []int64{}
@@ -169,7 +169,7 @@ func (d *Node) domainInfo(live string, doc *bp.Document, viewing int64) (*Domain
 		}
 	}
 	for _, c := range sd.Children(doc.Team(), doc.DomainName()) {
-		di.Children = append(di.Children, c.Team()+"/"+c.DomainName())
+		di.Children = append(di.Children, bp.NodeName(c.Team(), c.DomainName()))
 	}
 	h, err := d.heldAt(live)
 	if err != nil || h.dir.Name != doc.Team() {
@@ -285,7 +285,7 @@ func (s storeDomains) versions(team, domain string) map[int64]*bp.Document {
 		}
 		releases := f.Doc.FileReleases()
 		if len(releases) == 0 {
-			if v := f.Doc.DomainVersion(); v > 0 {
+			if v := f.Doc.DomainVersion(); v > 0 || f.Doc.Team() == "" {
 				put(v, f.Doc, false)
 			}
 			continue

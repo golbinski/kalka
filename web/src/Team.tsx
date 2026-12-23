@@ -662,11 +662,11 @@ export function DomainsPage({ team, reloadKey, list }: { team: string; reloadKey
                   <td>
                     <a href={docHref(r.rel)}>{r.title || r.domain}</a>
                     <div className="muted small mono">
-                      {r.team}/{r.domain}
+                      {r.team ? `${r.team}/${r.domain}` : r.domain}
                     </div>
                     {r.extends && (
                       <div className="muted small">
-                        {r.team}/{r.domain} extends {r.extends}
+                        {r.team ? `${r.team}/${r.domain}` : r.domain} extends {r.extends}
                       </div>
                     )}
                   </td>
