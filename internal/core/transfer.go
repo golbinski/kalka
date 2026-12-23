@@ -139,7 +139,7 @@ func (d *Node) transfer(path, to, mode string, takeOver bool) (TransferResult, e
 
 	unlock, ok := d.Store.Lock(id, syncproto.LockWait)
 	if !ok {
-		return res, errors.New("this document is busy in a sync; try again")
+		return res, errBusy
 	}
 	defer unlock()
 	cur, err := d.Store.Load(f.Path)

@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type Doc, type ProposalView } from './api'
-import { Foundings, proposalState, Proposals } from './Proposals'
+import { AdoptFromDialog, Foundings, proposalState, Proposals } from './Proposals'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -82,6 +82,52 @@ it('lists founding requests; only an owner of the target team answers', async ()
   const spy = vi.spyOn(api, 'found').mockResolvedValue({ decision: 'd', domain: 'loans.night', team: 'parcels', path: '/f/Personal/loans.night-domain.md' })
   await act(async () => root.render(<Foundings doc={d(true)} reload={() => {}} />))
   await act(async () => (host.querySelector('[data-action="domain.found"]') as HTMLButtonElement).click())
-  expect(spy).toHaveBeenCalledWith('parcels/night.md', open.id, false)
+  expect(spy).toHaveBeenCalledWith('parcels/night.md', open.id, false, '')
   expect(host.textContent).toContain('is in Personal, unpublished')
+})
+
+/** type sets an input's value as a person typing would. */
+async function type(el: HTMLInputElement, v: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+it('declines a founding request with a reason, and keeps the dialog on a refusal', async () => {
+  const req = { ...open, can_answer: true, proposal: { ...open.proposal, target: 'parcels/loans.night', found: 'parcels/loans@v2' } }
+  const spy = vi.spyOn(api, 'found').mockRejectedValueOnce(new Error('answered already')).mockResolvedValue({ decision: 'd', domain: 'loans.night', team: 'parcels' })
+  await act(async () => root.render(<Foundings doc={{ rel: 'parcels/night.md', foundings: [req] } as unknown as Doc} reload={() => {}} />))
+  await act(async () => ([...host.querySelectorAll('button')].find((b) => b.textContent === 'Decline…') as HTMLButtonElement).click())
+  expect(spy).not.toHaveBeenCalled()
+  await type(document.querySelector('[aria-label="Reason"]')!, ' the night desk closes ')
+  const submit = () => act(async () => (document.querySelector('form button[type=submit]') as HTMLButtonElement).click())
+  await submit()
+  expect(document.querySelector('form')!.textContent).toContain('answered already')
+  await submit()
+  expect(spy).toHaveBeenLastCalledWith('parcels/night.md', open.id, true, 'the night desk closes')
+  expect(document.querySelector('form')).toBeNull()
+})
+
+it('adopts from a blueprint that was not proposed', async () => {
+  const src = (n: string) => ({ kalka_id: n, rel: n + '.md', title: 'Plan ' + n, version: 1, items: [{ ...open.proposal.items[0], name: n }] })
+  vi.spyOn(api, 'adoptSources').mockResolvedValue([src('A'), src('B')])
+  const spy = vi.spyOn(api, 'adoptFrom').mockResolvedValue({ path: '', decision: 'd', outcome: 'adopted', adopted: {}, declined: [] })
+  const done = vi.fn()
+  await act(async () => root.render(<AdoptFromDialog doc={doc(true)} onClose={() => {}} onDone={done} />))
+  const pick = document.querySelector('select')!
+  await act(async () => {
+    pick.value = 'B'
+    pick.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await type(document.querySelector('[aria-label="Name for B"]')!, 'L9')
+  await act(async () => (document.querySelector('form button[type=submit]') as HTMLButtonElement).click())
+  expect(spy).toHaveBeenCalledWith('parcels/loans-domain.md', 'B', { B: 'L9' }, {})
+  expect(done).toHaveBeenCalled()
+})
+
+it('says when there is nothing to adopt from', async () => {
+  vi.spyOn(api, 'adoptSources').mockResolvedValue([])
+  await act(async () => root.render(<AdoptFromDialog doc={doc(true)} onClose={() => {}} onDone={() => {}} />))
+  expect(document.body.textContent).toContain('No approved blueprint held here')
 })

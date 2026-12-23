@@ -4,7 +4,10 @@ package core
 // root plan node, the goal tree with computed states, and the children.
 
 import (
+	"maps"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
@@ -31,6 +34,46 @@ type PlanView struct {
 	// naming this one as their parent.
 	Goals    []check.GoalNode `json:"goals"`
 	Children []Crumb          `json:"children"`
+	// Moved are children that moved to teams not held here. A child made
+	// in such a team is not known here at all.
+	Moved []MovedChildren `json:"moved,omitempty"`
+}
+
+// MovedChildren counts the children that moved to one team not held here.
+type MovedChildren struct {
+	Team  string `json:"team"`
+	Count int    `json:"count"`
+}
+
+// movedChildren are the children of the plan node id that moved to teams
+// not held here: their tombstones keep the parent, and where they went.
+func (d *Node) movedChildren(id string) []MovedChildren {
+	held := map[string]bool{}
+	for _, t := range d.teamDirs() {
+		held[t.Name] = true
+	}
+	count := map[string]int{}
+	for _, t := range d.teamDirs() {
+		stubs, _ := filepath.Glob(filepath.Join(t.Dir, ".kalka", "tombstones", "*.md"))
+		for _, p := range stubs {
+			raw, err := os.ReadFile(p)
+			if err != nil {
+				continue
+			}
+			doc, err := bp.Parse(raw)
+			if err != nil || !strings.EqualFold(doc.PlanParent(), id) {
+				continue
+			}
+			if to, _, ok := strings.Cut(doc.MovedTo(), "/"); ok && !held[to] {
+				count[to]++
+			}
+		}
+	}
+	var out []MovedChildren
+	for _, team := range slices.Sorted(maps.Keys(count)) {
+		out = append(out, MovedChildren{Team: team, Count: count[team]})
+	}
+	return out
 }
 
 // storeDocs serves the plan graph to the checker from the documents held
@@ -130,13 +173,14 @@ func (d *Node) crumb(doc *bp.Document) Crumb {
 func (d *Node) planView(at string, doc *bp.Document) *PlanView {
 	docs := d.docsAt(at)
 	var kids []*bp.Document
+	var moved []MovedChildren
 	if id := doc.KalkaID(); id != "" {
-		kids = docs.Children(id)
+		kids, moved = docs.Children(id), d.movedChildren(id)
 	}
-	if doc.PlanParent() == "" && len(doc.Goals()) == 0 && len(kids) == 0 {
+	if doc.PlanParent() == "" && len(doc.Goals()) == 0 && len(kids) == 0 && len(moved) == 0 {
 		return nil
 	}
-	v := &PlanView{Path: []Crumb{}, Children: []Crumb{}}
+	v := &PlanView{Path: []Crumb{}, Children: []Crumb{}, Moved: moved}
 	path, missing, cycle := check.PlanPath(doc, docs)
 	for _, p := range path {
 		v.Path = append(v.Path, d.crumb(p))

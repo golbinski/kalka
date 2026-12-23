@@ -1,9 +1,9 @@
 // Adoption (spec 6.21): the proposals filed on a domain, what became of
 // each, and the owner's Decide… dialog. The daemon computes the states
 // from the review log; the page lists them and never computes one.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { act } from './actions'
-import { api, type Doc, type ProposalItem, type ProposalView } from './api'
+import { api, type AdoptSource, type Doc, type ProposalItem, type ProposalView } from './api'
 import { Modal } from './Modal'
 import { docHref, plural } from './util'
 
@@ -86,63 +86,168 @@ export function Proposals({ doc, reload }: { doc: Doc; reload: () => void }) {
   )
 }
 
-/** DecideDialog is the owner's answer to one proposal: per item adopt,
- * with the id it gets for a new invariant, or decline with a reason. */
-export function DecideDialog({ doc, p, onClose, onDone }: { doc: Doc; p: ProposalView; onClose: () => void; onDone: () => void }) {
-  const [adopt, setAdopt] = useState<Record<string, boolean>>(() => Object.fromEntries(p.proposal.items.map((it) => [it.name, true])))
+/** useChoices is the owner's answer per item: adopt, with the name a new
+ * invariant gets, or decline with a reason. */
+function useChoices(items: ProposalItem[]) {
+  const [declined, setDeclined] = useState<Record<string, boolean>>({})
   const [ids, setIds] = useState<Record<string, string>>({})
   const [reasons, setReasons] = useState<Record<string, string>>({})
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
-  const submit = async (ev: React.FormEvent) => {
-    ev.preventDefault()
-    setBusy(true)
-    setErr('')
+  const answer = (): [Record<string, string>, Record<string, string>] => {
     const a: Record<string, string> = {}
     const d: Record<string, string> = {}
-    for (const it of p.proposal.items) {
-      if (adopt[it.name]) a[it.name] = ids[it.name]?.trim() ?? ''
-      else d[it.name] = reasons[it.name]?.trim() ?? ''
+    for (const it of items) {
+      if (declined[it.name]) d[it.name] = reasons[it.name]?.trim() ?? ''
+      else a[it.name] = ids[it.name]?.trim() ?? ''
     }
+    return [a, d]
+  }
+  const fields = items.map((it) => (
+    <fieldset key={it.name} className="decide-item">
+      <legend>{itemLabel(it)}</legend>
+      {it.case !== 'retire' && <pre className="small">{it.text}</pre>}
+      <label>
+        <input type="radio" checked={!declined[it.name]} onChange={() => setDeclined({ ...declined, [it.name]: false })} /> Adopt
+      </label>
+      {!declined[it.name] && it.kind === 'invariant' && it.case === 'new' && (
+        <input placeholder="name (as proposed when empty)" aria-label={`Name for ${it.name}`} value={ids[it.name] ?? ''} onChange={(e) => setIds({ ...ids, [it.name]: e.target.value })} />
+      )}
+      <label>
+        <input type="radio" checked={!!declined[it.name]} onChange={() => setDeclined({ ...declined, [it.name]: true })} /> Decline
+      </label>
+      {declined[it.name] && (
+        <input placeholder="Why (optional)" aria-label={`Reason for ${it.name}`} value={reasons[it.name] ?? ''} onChange={(e) => setReasons({ ...reasons, [it.name]: e.target.value })} />
+      )}
+    </fieldset>
+  ))
+  return { fields, answer }
+}
+
+/** AdoptForm decides on items: a proposal's, or a blueprint's. */
+function AdoptForm({ items, send, onClose, onDone, setBusy: tell }: { items: ProposalItem[]; send: (adopt: Record<string, string>, decline: Record<string, string>) => Promise<unknown>; onClose: () => void; onDone: () => void; setBusy: (b: boolean) => void }) {
+  const { fields, answer } = useChoices(items)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const set = (b: boolean) => {
+    setBusy(b)
+    tell(b)
+  }
+  const submit = async (ev: React.FormEvent) => {
+    ev.preventDefault()
+    set(true)
+    setErr('')
     try {
-      await api.adopt(doc.rel, p.id, a, d)
+      await send(...answer())
       onDone()
     } catch (e) {
       setErr((e as Error).message)
-      setBusy(false)
+      set(false)
     }
   }
   return (
+    <form onSubmit={submit}>
+      <p className="small muted">
+        Adopted items are written into this domain as unreleased edits; review them, then release. The decision is final: a changed item comes back as a new proposal.
+      </p>
+      {fields}
+      {err && <p className="error-text">{err}</p>}
+      <div className="row end">
+        <button type="button" onClick={onClose} disabled={busy}>
+          Cancel
+        </button>
+        <button type="submit" className="primary" {...act('domain.adopt')} disabled={busy}>
+          Decide
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** DecideDialog is the owner's answer to one proposal. */
+export function DecideDialog({ doc, p, onClose, onDone }: { doc: Doc; p: ProposalView; onClose: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState(false)
+  return (
     <Modal title="Decide on the proposal" busy={busy} wide onClose={onClose}>
-      <form onSubmit={submit}>
-        <p className="small muted">
-          Adopted items are written into this domain as unreleased edits; review them, then release. The decision is final: a changed item comes back as a new proposal.
-        </p>
-        {p.proposal.items.map((it) => (
-          <fieldset key={it.name} className="decide-item">
-            <legend>{itemLabel(it)}</legend>
-            {it.case !== 'retire' && <pre className="small">{it.text}</pre>}
-            <label>
-              <input type="radio" checked={!!adopt[it.name]} onChange={() => setAdopt({ ...adopt, [it.name]: true })} /> Adopt
-            </label>
-            {adopt[it.name] && it.kind === 'invariant' && it.case === 'new' && (
-              <input placeholder="name (as proposed when empty)" aria-label={`Name for ${it.name}`} value={ids[it.name] ?? ''} onChange={(e) => setIds({ ...ids, [it.name]: e.target.value })} />
-            )}
-            <label>
-              <input type="radio" checked={!adopt[it.name]} onChange={() => setAdopt({ ...adopt, [it.name]: false })} /> Decline
-            </label>
-            {!adopt[it.name] && (
-              <input placeholder="Why (optional)" aria-label={`Reason for ${it.name}`} value={reasons[it.name] ?? ''} onChange={(e) => setReasons({ ...reasons, [it.name]: e.target.value })} />
-            )}
-          </fieldset>
-        ))}
+      <AdoptForm items={p.proposal.items} send={(a, d) => api.adopt(doc.rel, p.id, a, d)} onClose={onClose} onDone={onDone} setBusy={setBusy} />
+    </Modal>
+  )
+}
+
+/** AdoptFromDialog lets the domain's owner start from an approved blueprint
+ * that was not proposed: the proposal and the decision are written together. */
+export function AdoptFromDialog({ doc, onClose, onDone }: { doc: Doc; onClose: () => void; onDone: () => void }) {
+  const [sources, setSources] = useState<AdoptSource[] | null>(null)
+  const [id, setID] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    let live = true
+    api
+      .adoptSources(doc.rel)
+      .then((s) => {
+        if (!live) return
+        setSources(s)
+        setID(s[0]?.kalka_id ?? '')
+      })
+      .catch((e: Error) => live && setErr(e.message))
+    return () => {
+      live = false
+    }
+  }, [doc.rel])
+  const src = sources?.find((s) => s.kalka_id === id)
+  return (
+    <Modal title={`Adopt from a blueprint into ${doc.domain!.name}`} busy={busy} wide onClose={onClose}>
+      {err && <p className="error-text">{err}</p>}
+      {!sources && !err && <p className="muted">Looking for blueprints…</p>}
+      {sources?.length === 0 && <p>No approved blueprint held here has items for this domain that were not proposed to it already.</p>}
+      {src && (
+        <>
+          <label>
+            Blueprint{' '}
+            <select value={id} disabled={busy} onChange={(e) => setID(e.target.value)}>
+              {sources!.map((s) => (
+                <option key={s.kalka_id} value={s.kalka_id}>
+                  {s.title} v{s.version}
+                </option>
+              ))}
+            </select>
+          </label>
+          <AdoptForm key={id} items={src.items} send={(a, d) => api.adoptFrom(doc.rel, id, a, d)} onClose={onClose} onDone={onDone} setBusy={setBusy} />
+        </>
+      )}
+      {!src && (
+        <div className="row end">
+          <button type="button" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+/** DeclineFoundingDialog declines a request to found a subdomain, with an
+ * optional reason its author reads. */
+function DeclineFoundingDialog({ p, busy, err, onClose, onDecline }: { p: ProposalView; busy: boolean; err: string; onClose: () => void; onDecline: (reason: string) => void }) {
+  const [reason, setReason] = useState('')
+  return (
+    <Modal title={`Decline to found ${p.proposal.target}`} busy={busy} onClose={onClose}>
+      <form
+        onSubmit={(ev) => {
+          ev.preventDefault()
+          onDecline(reason.trim())
+        }}
+      >
+        <p className="small muted">All its items are declined. The first answer by an owner of the team settles the request.</p>
+        <label>
+          Why (optional) <input aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+        </label>
         {err && <p className="error-text">{err}</p>}
         <div className="row end">
           <button type="button" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className="primary" {...act('domain.adopt')} disabled={busy}>
-            Decide
+          <button type="submit" className="primary" {...act('domain.found')} disabled={busy}>
+            Decline
           </button>
         </div>
       </form>
@@ -197,13 +302,15 @@ export function Foundings({ doc, reload }: { doc: Doc; reload: () => void }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [made, setMade] = useState('')
+  const [declining, setDeclining] = useState<ProposalView | null>(null)
   const fs = (doc.foundings ?? []).filter((f) => !f.superseded)
   if (fs.length === 0) return null
-  const answer = async (id: string, decline: boolean) => {
+  const answer = async (id: string, decline: boolean, reason = '') => {
     setBusy(true)
     setErr('')
     try {
-      const r = await api.found(doc.rel, id, decline)
+      const r = await api.found(doc.rel, id, decline, reason)
+      setDeclining(null)
       if (r.path) setMade(`${r.team}/${r.domain} is in Personal, unpublished: add its prose, then publish it to ${r.team}.`)
       reload()
     } catch (e) {
@@ -223,8 +330,8 @@ export function Foundings({ doc, reload }: { doc: Doc; reload: () => void }) {
                 <button type="button" className="primary small" {...act('domain.found')} disabled={busy} onClick={() => answer(p.id, false)}>
                   Found it
                 </button>
-                <button type="button" className="small" disabled={busy} onClick={() => answer(p.id, true)}>
-                  Decline
+                <button type="button" className="small" disabled={busy} onClick={() => setDeclining(p)}>
+                  Decline…
                 </button>
               </>
             )}
@@ -240,7 +347,19 @@ export function Foundings({ doc, reload }: { doc: Doc; reload: () => void }) {
         </details>
       ))}
       {made && <p className="small">{made}</p>}
-      {err && <p className="error-text">{err}</p>}
+      {declining && (
+        <DeclineFoundingDialog
+          p={declining}
+          busy={busy}
+          err={err}
+          onClose={() => {
+            setDeclining(null)
+            setErr('')
+          }}
+          onDecline={(reason) => answer(declining.id, true, reason)}
+        />
+      )}
+      {err && !declining && <p className="error-text">{err}</p>}
     </section>
   )
 }

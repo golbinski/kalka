@@ -617,6 +617,8 @@ export interface GoalNode {
 }
 
 export interface PlanView {
+  /** Children that moved to teams not held here. */
+  moved?: { team: string; count: number }[]
   path: Crumb[]
   missing?: string
   cycle?: boolean
@@ -802,6 +804,14 @@ export interface ProposalView {
   source_title?: string
 }
 
+/** An approved blueprint with items for a domain that were not proposed. */
+export interface AdoptSource {
+  kalka_id: string
+  rel: string
+  title: string
+  version: number
+  items: ProposalItem[]
+}
 export interface AdoptResult {
   path: string
   decision: string
@@ -1163,6 +1173,10 @@ export const api = {
   /** The domain owner's decision on a proposal. */
   adopt: (path: string, proposal: string, adopt: Record<string, string>, decline: Record<string, string>) =>
     call<AdoptResult>('POST', '/api/adopt', { path, proposal, adopt, decline }),
+  adoptSources: (path: string) => call<AdoptSource[]>('GET', '/api/adopt/sources?path=' + encodeURIComponent(path)),
+  /** The proposal and the owner's decision together, from a blueprint that was not proposed. */
+  adoptFrom: (path: string, from: string, adopt: Record<string, string>, decline: Record<string, string>) =>
+    call<AdoptResult>('POST', '/api/adopt', { path, from, adopt, decline }),
   approve: (path: string, note: string, incorporates: string[], takeOver = false) =>
     call<ApproveResult>('POST', '/api/approve', { path, note, incorporates, take_over: takeOver }),
   /** The graph, and the reader's tracker status of its cards' issues: an overlay, never in kalka graph. */

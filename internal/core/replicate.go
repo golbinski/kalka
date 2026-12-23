@@ -1090,6 +1090,7 @@ type replication struct {
 	lastRun map[string]time.Time
 	push    map[string]bool // teams with a pending push
 	kick    chan string
+	later   map[string]bool      // documents settleLater tries again, with its arrived
 	pushed  map[string]time.Time // documents written by replication, to not push them back at once
 	running map[string]bool
 	ended   map[string]chan struct{} // closed when the team's running round ends
@@ -1098,7 +1099,7 @@ type replication struct {
 func newReplication() *replication {
 	return &replication{status: map[string]*TeamStatus{}, lastRun: map[string]time.Time{}, push: map[string]bool{},
 		kick: make(chan string, 64), pushed: map[string]time.Time{}, running: map[string]bool{},
-		ended: map[string]chan struct{}{}}
+		ended: map[string]chan struct{}{}, later: map[string]bool{}}
 }
 
 func (d *Node) notePushed(id string) {

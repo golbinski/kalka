@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/fsutil"
@@ -69,15 +70,48 @@ func (d *Node) officialText(h *held, doc *bp.Document, ch merge.ReleaseChain) (t
 
 // settle makes the live file of id show the version that counts, when it
 // shows one that does not any more (spec 7.5). arrived says that the text
-// of that version has only just come. It takes the document's lock.
-func (d *Node) settle(h *held, id string, arrived bool) {
+// of that version has only just come. It takes the document's lock, and
+// reports false when the document stayed busy: settleLater tries again.
+func (d *Node) settle(h *held, id string, arrived bool) bool {
 	unlock, ok := d.Store.Lock(id, syncproto.LockWait)
 	if !ok {
-		d.logf("%s is busy; its text is brought up to date in the next round", id)
-		return
+		d.logf("%s is busy; its text is brought up to date once it is free", id)
+		d.settleLater(h.dir.Team, id, arrived)
+		return false
 	}
 	defer unlock()
 	d.settleLocked(h, id, arrived)
+	return true
+}
+
+// settleLater tries again what a busy document kept from being done: its
+// text, and the release a new owner owes. No later session would, as both
+// sides hold the same by then; a stop leaves it to the next start.
+func (d *Node) settleLater(team, id string, arrived bool) {
+	r := d.repl
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	again, waiting := r.later[id]
+	r.later[id] = again || arrived
+	if waiting {
+		return
+	}
+	time.AfterFunc(syncproto.LockWait, func() {
+		r.mu.Lock()
+		arrived := r.later[id]
+		delete(r.later, id)
+		r.mu.Unlock()
+		if d.isStopping() {
+			return
+		}
+		d.background(func() {
+			if h, err := d.heldTeam(team); err == nil && h.isMember(d.self.Email, d.pub) {
+				if d.settle(h, id, arrived) {
+					d.takeReassigned(h, id, "")
+				}
+			}
+		})
+	})
 }
 
 func (d *Node) settleLocked(h *held, id string, arrived bool) {

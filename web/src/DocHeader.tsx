@@ -16,7 +16,7 @@ import { attestedText } from './scope'
 import { TransferDialog } from './Transfer'
 import { archiveRole } from './Issue'
 import { ApprovalBadge, ApproveDialog, approveRole, approveVersion } from './approval'
-import { Foundings, ProposeDialog, Proposals } from './Proposals'
+import { AdoptFromDialog, Foundings, ProposeDialog, Proposals } from './Proposals'
 import { KeyEditsNote, PropertiesDialog, TrackDialog, canEditProperties, untracked } from './Properties'
 import { docHref, plural, warningOf } from './util'
 
@@ -27,6 +27,7 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
   const [transfer, setTransfer] = useState<'' | 'copy' | 'move'>('')
   const [releasing, setReleasing] = useState(false)
   const [proposing, setProposing] = useState(false)
+  const [adopting, setAdopting] = useState(false)
   const [props, setProps] = useState<'' | 'properties' | 'track'>('')
   const [approving, setApproving] = useState<'' | 'owner' | 'take-over'>('')
   const [note, setNote] = useState('')
@@ -74,6 +75,7 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
   if (untracked(doc)) more.push({ label: 'Track…', sub: 'check it as a blueprint or domain draft', action: 'doc.track', onSelect: () => setProps('track') })
   else if (canEditProperties(doc)) more.push({ label: 'Properties…', sub: 'parents, issue, reference', action: 'doc.meta', onSelect: () => setProps('properties') })
   if (dm?.can_propose) more.push({ label: 'Propose change…', sub: 'new or changed items for its owner to adopt', action: 'domain.propose', onSelect: () => setProposing(true) })
+  if (dm?.can_adopt) more.push({ label: 'Adopt from a blueprint…', sub: 'an approved one that was not proposed', action: 'domain.adopt', onSelect: () => setAdopting(true) })
   if (st.primary === 'publish' && onPublish) more.push({ label: 'Publish to team…', sub: 'for your teammates to comment on', action: 'doc.publish', onSelect: onPublish })
   if (onSeed && !dm?.viewing && !errors) more.push({ label: 'Split off a seed…', sub: 'park an idea without changing the plan', onSelect: onSeed })
   if (live && (t!.can_act || t!.team_owner) && !t!.disputed && !doc.transfer?.moving_to) {
@@ -286,6 +288,16 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
           }}
         />
       )}
+      {adopting && (
+        <AdoptFromDialog
+          doc={doc}
+          onClose={() => setAdopting(false)}
+          onDone={() => {
+            setAdopting(false)
+            reload()
+          }}
+        />
+      )}
       {doc.plan && !dm && (
         <div className="doc-head-line row center">
           <span className="grow">{planLine(doc)}</span>
@@ -340,6 +352,7 @@ function planLine(doc: Doc): string {
     parts.push(plural(goals.length, 'goal') + (by.length > 0 ? ': ' + by.join(', ') : ''))
   }
   if (p.children.length > 0) parts.push(plural(p.children.length, 'child', 'children'))
+  for (const m of p.moved ?? []) parts.push(`${plural(m.count, 'child', 'children')} moved to ${m.team}, not held here`)
   return parts.join(' · ') || 'Part of a plan.'
 }
 

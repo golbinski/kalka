@@ -176,7 +176,9 @@ func (d *Node) reassign(path, email, note string) (ReassignResult, error) {
 // publish any text. While the latest version's text is not here it waits:
 // that text is what the new owner takes over.
 func (d *Node) takeReassigned(h *held, id, note string) (PublishResult, bool) {
-	d.settle(h, id, false)
+	if !d.settle(h, id, false) {
+		return PublishResult{}, false // tried again once it is free
+	}
 	f, err := d.Store.FindIn(h.dir.Dir, id)
 	if err != nil || f == nil || f.Doc.Team() != h.dir.Name || f.Doc.Blocked() {
 		return PublishResult{}, false
@@ -194,6 +196,9 @@ func (d *Node) takeReassigned(h *held, id, note string) (PublishResult, bool) {
 	}
 	r, err := d.release(f.Path, relOpts{mode: modeAuto, note: note})
 	if err != nil {
+		if err == errBusy {
+			d.settleLater(h.dir.Team, id, false)
+		}
 		if err != errTaken {
 			d.logf("taking over %s: %v", f.Path, err)
 		}

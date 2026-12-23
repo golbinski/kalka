@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/syncproto"
 )
 
 const loansDomainDoc = "---\nkalka_kind: domain\nkalka_domain: loans\n---\n# Loans\n\n" +
@@ -149,4 +150,49 @@ func must2[T any](v T, err error) T {
 		panic(err)
 	}
 	return v
+}
+
+// What the owner can adopt from (spec 6.21): an approved blueprint whose
+// items were not proposed, looked at without writing anything.
+func TestAdoptSources(t *testing.T) {
+	_, ns := teamOfN(t, "depot@parcels.example", "courier@parcels.example")
+	depot, courier := ns[0], ns[1]
+	team := filepath.Base(depot.d.teamDirs()[0].Dir)
+	depot.write(filepath.Join(team, "loans-domain.md"), loansDomainDoc)
+	dpath := depot.path(filepath.Join(team, "loans-domain.md"))
+	waitStored(t, depot, dpath, "ten loans")
+	depot.release(dpath, "")
+	depot.replicate(courier)
+	courier.write("renewals.md", renewalPlan)
+	waitStored(t, courier, courier.path("renewals.md"), "Online renewals")
+	courier.publish("renewals.md")
+	path := courier.path("renewals.md")
+	if _, err := courier.d.Approve(path, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := courier.d.AdoptSources(must(courier.teamFile(must2(depot.d.Store.Load(dpath)).Doc.KalkaID()))); err != nil || len(got) != 0 {
+		t.Fatalf("proposed already, yet listed: %+v %v", got, err)
+	}
+	// Only the blueprint reaches the owner, not the proposal it made.
+	f := must2(courier.d.Store.Load(path))
+	id := f.Doc.KalkaID()
+	h := depot.held(t, depot.d.teamDirs()[0].Team)
+	if ok, ref := depot.d.applyReplica(h, courier.email, syncproto.TeamDoc{Team: h.dir.Team, KalkaID: id, Filename: "renewals.md", Content: string(f.Raw)}); !ok {
+		t.Fatalf("not taken: %+v", ref)
+	}
+	before := depot.read(filepath.Join(team, "loans-domain.md"))
+	got, err := depot.d.AdoptSources(dpath)
+	if err != nil || len(got) != 1 || got[0].KalkaID != id || len(got[0].Items) != 4 {
+		t.Fatalf("sources %+v %v", got, err)
+	}
+	if depot.read(filepath.Join(team, "loans-domain.md")) != before {
+		t.Fatal("looking changed the domain")
+	}
+	res, err := depot.d.AdoptFrom(AdoptRequest{Path: dpath, Adopt: map[string]string{"N1": "L9"}, Decline: map[string]string{"L3": "still used"}}, id)
+	if err != nil || res.Adopted["N1"] != "L9" || len(res.Adopted) != 1 {
+		t.Fatalf("adopted %+v %v", res, err)
+	}
+	if got, err := depot.d.AdoptSources(dpath); err != nil || len(got) != 0 {
+		t.Fatalf("decided already, yet listed: %+v %v", got, err)
+	}
 }

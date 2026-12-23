@@ -594,3 +594,48 @@ func TestRefusedDoNotBlock(t *testing.T) {
 	}
 	t.Errorf("after 40 sessions the good document is not here, or nothing was refused (%v)", refused)
 }
+
+// A document locked for longer than a write waits is brought up to date,
+// and taken over, once it is free.
+func TestReassignedWhileBusy(t *testing.T) {
+	noCatchUp(t)
+	old := syncproto.LockWait
+	syncproto.LockWait = 200 * time.Millisecond
+	t.Cleanup(func() { syncproto.LockWait = old })
+	x := newOffTeam(t, 1)
+	x.settled(t)
+	marek, olga := x.ns[0], x.ns[3]
+	p, _ := marek.file(t, x.id[0])
+	if _, err := marek.d.Reassign(p, olga.email); err != nil {
+		t.Fatal(err)
+	}
+	marek.d.bg.Wait()
+	unlock, ok := olga.d.Store.Lock(x.id[0], time.Second)
+	if !ok {
+		t.Fatal("locked already")
+	}
+	early := make(chan bool, 1)
+	time.AfterFunc(time.Second, func() {
+		_, doc := olga.file(t, x.id[0])
+		early <- doc.Owner() == olga.email
+		unlock()
+	})
+	// meetOff waits for the work in the background, the later tries too.
+	if _, err := meetOff(t, olga, marek, -1); err != nil {
+		t.Fatal(err)
+	}
+	if <-early {
+		t.Fatal("taken over in spite of the lock")
+	}
+	waitFor(t, "the release of the new owner", func() bool {
+		_, doc := olga.file(t, x.id[0])
+		return doc.Owner() == olga.email
+	})
+	olga.d.bg.Wait()
+	if !strings.Contains(olga.log.String(), "is busy") {
+		t.Error("the lock was never in the way")
+	}
+	if why := x.settled(t); why != "" {
+		t.Error(why)
+	}
+}

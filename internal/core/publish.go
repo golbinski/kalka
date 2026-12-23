@@ -151,7 +151,7 @@ func (d *Node) release(path string, o relOpts) (PublishResult, error) {
 		id := doc.KalkaID()
 		unlock, ok := d.Store.Lock(id, syncproto.LockWait)
 		if !ok {
-			return res, errors.New("this document is busy in a sync; try again")
+			return res, errBusy
 		}
 		res, again, err := d.releaseLocked(f, doc, h, personal, teamName, id, o)
 		unlock()
@@ -336,6 +336,9 @@ func (d *Node) releaseLocked(f *store.File, doc *bp.Document, h *held, personal 
 	return res, false, nil
 }
 
+// errBusy: the document stayed locked for LockWait.
+var errBusy = errors.New("this document is busy in a sync; try again")
+
 // errTaken: kalka's own release after a reassignment was already made, or
 // waits for the latest version's text.
 var errTaken = errors.New("nothing to release for the new owner now")
@@ -395,7 +398,7 @@ func (d *Node) Delete(path string) error {
 	id := doc.KalkaID()
 	unlock, ok := d.Store.Lock(id, syncproto.LockWait)
 	if !ok {
-		return errors.New("this document is busy in a sync; try again")
+		return errBusy
 	}
 	defer unlock()
 	team := h.team()

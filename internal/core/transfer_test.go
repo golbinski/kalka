@@ -912,3 +912,49 @@ func TestMovedDocumentDeleted(t *testing.T) {
 		}
 	}
 }
+
+// A plan node says which of its children moved to a team not held here
+// (spec 11.1); who holds that team sees the child itself.
+func TestChildMovedAway(t *testing.T) {
+	x := twoTeams(t)
+	x.ewa.write("epic.md", "# Lockers everywhere\n")
+	waitStored(t, x.ewa, x.ewa.path("epic.md"), "everywhere")
+	r, err := x.ewa.d.Publish(x.ewa.path("epic.md"), "parcel-ops", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	epic := must2(x.ewa.d.Store.Load(r.Path)).Doc.KalkaID()
+	x.ewa.write("child.md", "---\nkalka_parent: "+epic+"\n---\n"+lockers)
+	waitStored(t, x.ewa, x.ewa.path("child.md"), "loading bay")
+	c, err := x.ewa.d.Publish(x.ewa.path("child.md"), "parcel-ops", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := must2(x.ewa.d.Store.Load(c.Path)).Doc.KalkaID()
+	m, err := x.ewa.d.Move(c.Path, "library-desk", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roundIn(t, x.ewa, x.jan, x.lib)
+	if _, err := x.jan.d.AcceptTransfer(m.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	roundIn(t, x.jan, x.ewa, x.lib)
+	waitFor(t, "the tombstone", func() bool { return tombstoneOf(t, x.ewa, x.ops, src) != nil })
+	roundIn(t, x.ewa, x.marek, x.ops)
+	roundIn(t, x.jan, x.ewa, x.lib)
+	plan := func(n *node) *PlanView {
+		p, _ := n.fileIn(t, x.ops, epic)
+		v, err := n.d.Document(context.Background(), p)
+		if err != nil || v.Plan == nil {
+			t.Fatalf("%s: plan %+v %v", n.email, v.Plan, err)
+		}
+		return v.Plan
+	}
+	if p := plan(x.marek); len(p.Children) != 0 || len(p.Moved) != 1 || p.Moved[0] != (MovedChildren{"library-desk", 1}) {
+		t.Errorf("marek: %+v", p)
+	}
+	if p := plan(x.ewa); len(p.Children) != 1 || len(p.Moved) != 0 {
+		t.Errorf("ewa: %+v", p)
+	}
+}

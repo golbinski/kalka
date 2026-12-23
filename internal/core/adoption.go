@@ -154,12 +154,13 @@ func (d *Node) approvedBy(path string, doc *bp.Document, owner bool) (int64, str
 // unchanged is not proposed again. Approving calls it; `kalka propose
 // --blueprint` runs it again.
 func (d *Node) ProposeFrom(path string) ([]ProposeLine, error) {
-	return d.proposeFrom(path, true, "")
+	return d.proposeFrom(path, true, "", d.writeProposal)
 }
 
 // proposeFrom proposes the blueprint's for nodes, or only the one whose
-// domain is only (<team>/<domain>); owner as for approvedBy.
-func (d *Node) proposeFrom(path string, owner bool, only string) ([]ProposeLine, error) {
+// domain is only (<team>/<domain>); owner as for approvedBy. put writes
+// each proposal, or only looks at it.
+func (d *Node) proposeFrom(path string, owner bool, only string, put putProposal) ([]ProposeLine, error) {
 	f, err := d.Store.Load(d.resolve(path))
 	if err != nil {
 		return nil, err
@@ -207,7 +208,7 @@ func (d *Node) proposeFrom(path string, owner bool, only string) ([]ProposeLine,
 			p := src
 			p.Target, p.Found = fd.target, fd.parent
 			p.Items, p.Re = newItems(doc.ProposalItems(fn.Ref, nil), fd.log.doc.FileProposals(), src.SourceID, fd.target, "")
-			lines = append(lines, d.writeProposal(fd.log, p, line, f.Path))
+			lines = append(lines, put(fd.log, p, line, f.Path))
 			continue
 		}
 		team, name := node.Team(), node.DomainName()
@@ -227,10 +228,12 @@ func (d *Node) proposeFrom(path string, owner bool, only string) ([]ProposeLine,
 		p := src
 		p.Target = name
 		p.Items, p.Re = newItems(doc.ProposalItems(fn.Ref, node), t.doc.FileProposals(), src.SourceID, name, name)
-		lines = append(lines, d.writeProposal(t, p, line, f.Path))
+		lines = append(lines, put(t, p, line, f.Path))
 	}
 	return lines, nil
 }
+
+type putProposal func(t *domainTarget, p bp.Proposal, line ProposeLine, from string) ProposeLine
 
 // writeProposal appends the proposal p to the log of t, and says so in line.
 func (d *Node) writeProposal(t *domainTarget, p bp.Proposal, line ProposeLine, from string) ProposeLine {
@@ -503,6 +506,46 @@ func (d *Node) Adopt(req AdoptRequest) (AdoptResult, error) {
 	return res, nil
 }
 
+// AdoptSource is an approved blueprint held here with items for a domain
+// that were not proposed to it.
+type AdoptSource struct {
+	KalkaID string            `json:"kalka_id"`
+	Rel     string            `json:"rel"`
+	Title   string            `json:"title"`
+	Version int64             `json:"version"`
+	Items   []bp.ProposalItem `json:"items"`
+}
+
+// AdoptSources lists what AdoptFrom can start from for the domain document
+// at path. It writes nothing.
+func (d *Node) AdoptSources(path string) ([]AdoptSource, error) {
+	f, err := d.Store.Load(d.resolve(path))
+	if err != nil {
+		return nil, err
+	}
+	if !f.Doc.IsDomain() {
+		return nil, fmt.Errorf("%s is not a domain document", d.rel(f.Path))
+	}
+	out := []AdoptSource{}
+	for _, in := range d.Store.List() {
+		if in.Team == "" || in.Domain != "" || in.Duplicate || in.ParseError != "" {
+			continue
+		}
+		b, err := d.Store.Load(in.Path)
+		if err != nil {
+			continue
+		}
+		// A refusal means that there is nothing to adopt from it.
+		_, _ = d.proposeFrom(in.Path, false, f.Doc.Team()+"/"+f.Doc.DomainName(), func(_ *domainTarget, p bp.Proposal, line ProposeLine, _ string) ProposeLine {
+			if p.Found == "" && len(p.Items) > 0 {
+				out = append(out, AdoptSource{KalkaID: b.Doc.KalkaID(), Rel: in.Rel, Title: b.Doc.Title(), Version: p.SourceVersion, Items: p.Items})
+			}
+			return line
+		})
+	}
+	return out, nil
+}
+
 // AdoptFrom is the domain owner's start (spec 6.21): an approved
 // blueprint held here that was not proposed gets its proposal to this
 // domain and the owner's decision together.
@@ -520,7 +563,7 @@ func (d *Node) AdoptFrom(req AdoptRequest, blueprint string) (AdoptResult, error
 			return AdoptResult{}, fmt.Errorf("no blueprint %s is held here", blueprint)
 		}
 	}
-	lines, err := d.proposeFrom(b.Path, false, f.Doc.Team()+"/"+f.Doc.DomainName())
+	lines, err := d.proposeFrom(b.Path, false, f.Doc.Team()+"/"+f.Doc.DomainName(), d.writeProposal)
 	if err != nil {
 		return AdoptResult{}, err
 	}

@@ -192,7 +192,7 @@ func (d *Node) appendApproval(res ApproveResult, note string) (ApproveResult, er
 		}
 		unlock, locked := d.Store.Lock(id, 10*time.Second)
 		if !locked {
-			return res, errors.New("this document is busy in a sync; try again")
+			return res, errBusy
 		}
 		e, err := bp.NewApproval(doc, addr.Canonical(d.self.Email), d.now(), head.Release.Version, head.Release.Plan, note, d.signerIn(h))
 		if err == nil {
