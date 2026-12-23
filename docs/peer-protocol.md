@@ -105,7 +105,9 @@ effective `accept-transfer`: cut-off 0 for a copy, which starts a new chain,
 and N for a move, whose `transfer` entry carries `v:N`, so the moved document
 continues at N+1. An anchor restarts the chain: what lies below it cannot void
 what stands above it, and anything above its cut-off that does not follow from
-it is void. Two valid releases of one version are a dispute: neither counts until a
+it is void. A deletion whose version
+is at or below an anchor's cut-off does not count, and nothing above one that
+counts does. Two valid releases of one version are a dispute: neither counts until a
 team owner reassigns the document.
 
 **The plan** (frontmatter and body) is replaced when the chain's head names

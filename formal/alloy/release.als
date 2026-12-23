@@ -32,16 +32,18 @@ pred disputedAt[w: World, x: Ver] {
   some r, s: w.held & v.x | candidate[w, r] and candidate[w, s] and not same[r, s]
 }
 
+pred overruled[w: World, r: Release] { r in Deletion and some a: w.anchors | gte[a.cut, r.v] }
+
 fact chain {
   all w: World {
-    w.counts = { r: w.held | candidate[w, r] and not disputedAt[w, r.v] }
+    w.counts = { r: w.held | candidate[w, r] and not disputedAt[w, r.v] and not overruled[w, r] }
     all disj a, b: w.anchors | a.cut != b.cut      -- docs/teamlog.md, rule 8
   }
 }
 
 fun latest[w: World]: set Release { { r: w.counts | no s: w.counts | gt[s.v, r.v] } }
 fun settled[w: World]: one Ver { max[w.counts.v + w.anchors.cut + first] }
-fun last[w: World]: lone Anchor { { a: w.anchors | not ended[w, a.cut.next] and no b: w.anchors | gt[b.cut, a.cut] and not ended[w, b.cut.next] } }
+fun last[w: World]: lone Anchor { { a: w.anchors | no b: w.anchors | gt[b.cut, a.cut] } }
 pred disputed[w: World] { some x: Ver | disputedAt[w, x] and (no last[w] or lt[last[w].cut, x]) }
 pred deleted[w: World] { some latest[w] & Deletion }
 fun pending[w: World]: lone Anchor {
@@ -94,11 +96,11 @@ run R5_counts_again {
   some disj w, u: World, r: Release | r in u.counts - w.counts and r in w.held and u.held = w.held and u.anchors in w.anchors
 } for 4 but 2 World expect 1
 
--- The last anchor decides, whatever stands below it, but a deletion.
+-- The last anchor decides, whatever stands below it.
 check R6_last_anchor_decides {
-  all w: World, a: w.anchors | (no b: w.anchors | gt[b.cut, a.cut]) and some a.cut.next implies
-    a in pending[w] or some w.counts & v.(a.cut.next) or disputed[w] or ended[w, a.cut.next]
+  all w: World, a: last[w] | some a.cut.next implies
+    a in pending[w] or some w.counts & v.(a.cut.next) or disputed[w]
 } for 5 but 1 World expect 0
-run R6_overruled_by_deletion {              -- section 5 of the document
-  some w: World, a: w.anchors, d: w.counts & Deletion | gte[a.cut, d.v]
+run R6_deletion_overruled {
+  some w: World, r: w.held & Deletion | candidate[w, r] and overruled[w, r] and some w.counts & v.(last[w].cut.next)
 } for 4 but 1 World expect 1

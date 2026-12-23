@@ -165,3 +165,37 @@ func TestDisputedDeletion(t *testing.T) {
 	x.meetHere()
 	counts(t, x.id, x.marek.team(), 3, x.ewa, x.zofia, x.ewa, x.olga)
 }
+
+// Ewa deletes the document; Zofia, not knowing, gives it to Olga, who
+// releases versions 2 and 3; Lena takes it over after version 3. When
+// Zofia's reassignment is discarded, Ewa's deletion follows version 1
+// again, and Lena's later reassignment overrules it (spec 20.4).
+func TestLaterReassignmentOverrulesDeletion(t *testing.T) {
+	x := numberedTeam(t)
+	if _, err := x.marek.d.SetOwner(x.marek.team(), x.zofia.email, false); err != nil {
+		t.Fatal(err)
+	}
+	x.delete(t, x.ewa)
+	x.reassign(t, x.zofia, x.olga)
+	x.zofia.replicate(x.olga)
+	x.edit(t, x.olga, "OLGA3")
+	x.olga.replicate(x.lena)
+
+	// Lena gives it to Ewa, who is awaited while everyone learns of the
+	// discarded reassignment.
+	x.reassign(t, x.lena, x.ewa)
+	x.marek.replicate(x.lena)
+	if _, doc := x.lena.teamFile(x.id); doc == nil {
+		t.Fatal("the document is gone while its new owner is awaited")
+	}
+	all := []*node{x.marek, x.zofia, x.lena, x.ewa, x.olga}
+	meet(all...)
+	counts(t, x.id, x.marek.team(), 4, x.ewa, all...)
+	for _, n := range all {
+		if _, doc := n.teamFile(x.id); doc == nil {
+			t.Errorf("%s has no file", n.email)
+		} else if r, _, ok := doc.FileRelease(); !ok || r.Version != 4 || r.Deleted {
+			t.Errorf("%s: kalka check reads version %d, deleted %v", n.email, r.Version, r.Deleted)
+		}
+	}
+}

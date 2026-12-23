@@ -139,6 +139,7 @@ func (c ReleaseChain) Follows() string {
 //     when its signer becomes the owner again;
 //   - every release needs a signature under a term the team bound to its
 //     author;
+//   - a deletion below the cut-off of an anchor, or at it, does not count;
 //   - nothing above a tombstone is valid, and nothing above a gap or a
 //     dispute until the next anchor.
 func Releases(entries []*bp.Entry, kalkaID string, team Team) ReleaseChain {
@@ -163,13 +164,14 @@ func Releases(entries []*bp.Entry, kalkaID string, team Team) ReleaseChain {
 	anchors := map[int64]Anchor{}
 	var last *Anchor
 	moved := int64(0) // the version an accepted move continues from
+	top := int64(-1)  // the highest cut-off
 	for _, a := range team.Anchors(kalkaID) {
 		if a.Transfer != "" {
 			a.After = moveAnchor(entries, a.Transfer)
 			moved = a.After
 		}
 		anchors[a.After] = a
-		c.Settled = max(c.Settled, a.After)
+		c.Settled, top = max(c.Settled, a.After), max(top, a.After)
 	}
 	// The chain visits only the versions something names: a release, or
 	// the version after an anchor's cut-off. A version in between holds
@@ -203,7 +205,7 @@ func Releases(entries []*bp.Entry, kalkaID string, team Team) ReleaseChain {
 		}
 		seen = v
 		want, anchored := prevOwner, false
-		if a, ok := anchors[v-1]; ok && !deleted {
+		if a, ok := anchors[v-1]; ok {
 			want, anchored, broken = a.Owner, true, ""
 			prev = map[string]bool{bp.FollowsOp(a.Op): true}
 			c.Disputed = false
@@ -257,6 +259,15 @@ func Releases(entries []*bp.Entry, kalkaID string, team Team) ReleaseChain {
 			}
 			continue
 		}
+		if ok[0].Release.Deleted && v <= top {
+			// Whoever reassigned the document after a later version had
+			// it before them, so it goes on.
+			broken = "a later reassignment overrules this deletion"
+			for _, l := range ok {
+				c.Void[l.Entry.ID] = broken
+			}
+			continue
+		}
 		c.Releases = append(c.Releases, ok[0])
 		prevOwner = ok[0].Release.Owner
 		prev = map[string]bool{}
@@ -268,7 +279,7 @@ func Releases(entries []*bp.Entry, kalkaID string, team Team) ReleaseChain {
 			last = nil // the anchor's owner has released
 		}
 	}
-	if last != nil && !deleted && !c.Disputed {
+	if last != nil && !c.Disputed {
 		c.Pending = last
 		// The source team's releases stay behind when a document moves.
 		c.Awaited = last.After > 0 && last.After != moved && len(byVersion[last.After]) == 0

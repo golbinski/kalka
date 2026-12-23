@@ -35,17 +35,19 @@ candidate[w, r] = r in w.held and not ended[w, r.v] and
      else r.on in standing[w, r.v - 1] and r.by = r.on.owner)
 disputedAt[w, x] = two candidates of version x differ in text, owner or deletion
 
-w.counts = { r | candidate[w, r] and not disputedAt[w, r.v] }
+overruled[w, r]  = r in Deletion and some a: w.anchors | a.cut >= r.v
+
+w.counts = { r | candidate[w, r] and not disputedAt[w, r.v] and not overruled[w, r] }
 ```
 
-*In words:* a release counts when it was made on what stands at the version before, by the owner named there. An anchor stands in place of the version it names, so what lies below it does not matter. Version 1 is made on nothing, by the owner it names. When two different releases could both be one version, neither counts. Nothing after a deletion that counts does. The definition goes up version by version, so there is always exactly one result.
+*In words:* a release counts when it was made on what stands at the version before, by the owner named there. An anchor stands in place of the version it names, so what lies below it does not matter. Version 1 is made on nothing, by the owner it names. When two different releases could both be one version, neither counts. A deletion does not count when an anchor names its version or a later one: whoever reassigned the document had a later version before them. Nothing after a deletion that counts does. The definition goes up version by version, so there is always exactly one result.
 
 ## 3. What follows from it
 
 ```text
 latest[w]   = the releases that count with the highest version
 settled[w]  = the highest of w.counts.v, w.anchors.cut and 0
-last[w]     = the anchor with the highest cut that is not ended
+last[w]     = the anchor with the highest cut
 disputed[w] = some x | disputedAt[w, x] and x is above last[w].cut
 pending[w]  = last[w], when not disputed and no release of version cut + 1 counts
 next[w]     = pending[w], or without one latest[w]; none when disputed or deleted
@@ -68,7 +70,7 @@ An approval cites a version and its text. It counts when that version counts wit
 | R3 | A reassignment by a team owner of a document that is not deleted decides at once: whoever it names is next. It ends a dispute, and every version that counted still does. | Alloy `R3`, Go |
 | R4 | Releases that arrive never void one that counted, but by a dispute or a deletion. | Alloy `R4` |
 | R5 | A void release can count again when the anchor that voided it falls. That is intended; the texts are kept for it (specification 6.19). | Alloy `R5`, an example |
-| R6 | The last anchor decides: its owner is awaited, or has released, or their version is disputed. A deletion is the exception, see section 5. | Alloy `R6` |
+| R6 | The last anchor decides: its owner is awaited, or has released, or their version is disputed. A deletion below it is overruled. | Alloy `R6`, Go |
 | R7 | When members who keep the rules know the same, the document is not disputed, and someone is next unless it is deleted. | Go |
 | R8 | The program computes the versions that count, `settled`, a dispute, who is next and the approval as this model does. | Go |
 
@@ -76,6 +78,4 @@ An approval cites a version and its text. It counts when that version counts wit
 
 ## 5. Discrepancies
 
-Places where the rules contradict each other, or the program differs from the model, until it is decided which side is right.
-
-**A deletion that counts again overrules a later reassignment.** Ewa deletes a document as version 2. Zofia, who has not seen that, reassigns it to Olga after version 1, so the deletion is void, and Olga releases versions 2 and 3. Lena, another team owner, reassigns the document after version 3 to herself and releases version 4. Then Zofia's reassignment is discarded, because her ownership had ended. Ewa's deletion counts again, and nothing after it does: the document is gone for everyone, although Lena's reassignment stands. Without the deletion, Lena's version 4 would have counted, as for any gap below an anchor (section 2). The specification says both: an anchor restarts the chain whatever stands below it, and nothing above a tombstone counts (20.4). Example: Alloy `R6_overruled_by_deletion`.
+Places where the rules contradict each other, or the program differs from the model, until it is decided which side is right. None is open.

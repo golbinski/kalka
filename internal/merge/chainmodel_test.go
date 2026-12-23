@@ -57,6 +57,9 @@ func modelChain(rs []mRelease, as []mAnchor) mChain {
 		at[a.cut], top = &as[i], max(top, a.cut+1)
 		c.settled = max(c.settled, a.cut)
 	}
+	overruled := func(r mRelease) bool {
+		return r.deleted && slices.ContainsFunc(as, func(a mAnchor) bool { return a.cut >= r.v })
+	}
 	ended := func(v int64) bool {
 		for x := int64(1); x < v; x++ {
 			for _, r := range c.counts[x] {
@@ -90,7 +93,7 @@ func modelChain(rs []mRelease, as []mAnchor) mChain {
 		for _, r := range cand {
 			disputes[v] = disputes[v] || r.text != cand[0].text || r.owner != cand[0].owner || r.deleted != cand[0].deleted
 		}
-		if len(cand) > 0 && !disputes[v] {
+		if len(cand) > 0 && !disputes[v] && !overruled(cand[0]) {
 			c.counts[v] = cand
 			c.latest = &cand[0]
 			c.settled = max(c.settled, v)
@@ -98,7 +101,7 @@ func modelChain(rs []mRelease, as []mAnchor) mChain {
 	}
 	var last *mAnchor
 	for i, a := range as {
-		if !ended(a.cut+1) && (last == nil || a.cut > last.cut) {
+		if last == nil || a.cut > last.cut {
 			last = &as[i]
 		}
 	}
@@ -429,8 +432,8 @@ func TestChainModel(t *testing.T) {
 				if err != nil {
 					t.Fatalf("seed %d, all known: %v\n%s", seed, err, l.log.String())
 				}
-				head, ok := ch.Head()
-				gone := ok && head.Release.Deleted
+				head, _ := ch.Head()
+				gone := head.Release.Deleted
 				if !hostile && (ch.Disputed || ch.NextSigner() == "" && !gone) {
 					t.Fatalf("seed %d: disputed %v, nobody is next\n%s", seed, ch.Disputed, l.log.String())
 				}
@@ -438,13 +441,18 @@ func TestChainModel(t *testing.T) {
 					seen["disputed at the end"]++
 				}
 				if gone && m.settled > head.Release.Version {
-					seen["a deletion below a later anchor"]++
+					t.Fatalf("seed %d: a deletion overrules a later reassignment\n%s", seed, l.log.String())
+				}
+				for _, why := range ch.Void {
+					if strings.Contains(why, "overrules this deletion") {
+						seen["deletion overruled"]++
+					}
 				}
 			}
 			t.Logf("%d histories: %v", n, seen)
 			want := []string{"moved", "deleted", "reassigned", "demoted", "approved"}
 			if n >= 1500 {
-				want = append(want, "counted again") // rare
+				want = append(want, "counted again", "deletion overruled") // rare
 			}
 			for _, k := range want {
 				if seen[k] == 0 {

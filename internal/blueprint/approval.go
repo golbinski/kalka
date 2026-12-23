@@ -239,9 +239,10 @@ func (d *Document) FileReleases() []Release {
 
 // fileEntries are the release entries that count as the file says, by
 // version, and the document's other entries, both without the history a
-// transfer brought.
+// transfer brought. A document that is there, and not a tombstone, was not
+// deleted: a deletion in its log does not count (spec 20.6).
 func (d *Document) fileEntries() (releases, others []*Entry) {
-	history := TransferHistory(d)
+	history, stub := TransferHistory(d), d.Deleted()
 	byVersion := map[int64][]*Entry{}
 	for _, it := range d.Items() {
 		e := it.Entry
@@ -252,7 +253,7 @@ func (d *Document) fileEntries() (releases, others []*Entry) {
 			others = append(others, e)
 			continue
 		}
-		if r, ok := e.Release(); ok && e.Valid() {
+		if r, ok := e.Release(); ok && e.Valid() && (stub || !r.Deleted) {
 			byVersion[r.Version] = append(byVersion[r.Version], e)
 		}
 	}
