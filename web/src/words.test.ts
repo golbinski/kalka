@@ -1,7 +1,10 @@
 // The app's words are the program's (testdata/language/words.json, which
 // internal/blueprint/words_test.go compares with the keyword table).
 import { describe, expect, it } from 'vitest'
+import findings from '../../testdata/language/findings.json'
 import words from '../../testdata/language/words.json'
+import type { Divergence } from './api'
+import { findingText } from './traceCard'
 import { attentionText, CHANGE, CLASSES, KEYWORDS, tally } from './words'
 
 describe('the words of the language', () => {
@@ -9,6 +12,12 @@ describe('the words of the language', () => {
     expect(Object.keys(KEYWORDS).sort()).toEqual([...words.keywords].sort())
     expect(Object.keys(CHANGE).sort()).toEqual([...words.change].sort())
     expect(Object.keys(CLASSES).sort()).toEqual([...words.classes].sort())
+  })
+
+  it('says a finding as kalka check does', () => {
+    for (const c of findings) expect(findingText(c.divergence as Divergence)).toBe(c.text)
+    // Every class of the files has a case; the other two depend on the reader.
+    expect([...new Set(findings.map((c) => c.divergence.class)), 'unresolved', 'stale'].sort()).toEqual([...words.classes].sort())
   })
 
   it('counts questions apart', () => {

@@ -216,7 +216,7 @@ func TestCheckUnguardedChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, out, errs := runCLI("check", path)
-	if code != checkClean || !strings.Contains(out, "divergence: trace 1: unguarded-change C1: I1 (loan)\n") {
+	if code != checkClean || !strings.Contains(out, "plan.md:15: divergence: step C1: unguarded-change loan: add guards I1?\n") {
 		t.Fatalf("%d %s%s", code, out, errs)
 	}
 	_, out, _ = runCLI("check", "--json", path)

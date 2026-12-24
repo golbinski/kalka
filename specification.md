@@ -1252,7 +1252,7 @@ Error kinds are not diagnostics (6.17): a diagnostic is about what a document sa
 | `--domain <path>` | Where domain versions and plan nodes are read from: a document, or a folder searched like the files. The files checked are always read too. Without it the local `kalka` folder is used when one is set up; otherwise the rules that need a domain or a parent report "can't check" (`R001`, `P002`). |
 | `--verbose` | Also print notes in the text output (`--json` always has the notes). |
 
-A text line is `<file>:<line>[:<column>]: <severity> [<id> <title>] <message>`, for example `plan.md:18: warning [P010 Goal unclaimed] goal G3: nothing realizes it yet; …`. Unchecked rules are always printed; notes only with `--verbose`. After a file's diagnostics come its traces' divergences (6.10), one a line, `plan.md:12: divergence: trace 1: dropped B2 (C2) in code: told`: findings for a person to judge, so they are always printed and never change the exit code.
+A text line is `<file>:<line>[:<column>]: <severity> [<id> <title>] <message>`, for example `plan.md:18: warning [P010 Goal unclaimed] goal G3: nothing realizes it yet; …`. Unchecked rules are always printed; notes only with `--verbose`. After a file's diagnostics come its traces' divergences (6.10), one a line, `plan.md:15: divergence: step B2: dropped told: no step in code ensures it`, in the app's words and on the step's line: findings for a person to judge, so they are always printed and never change the exit code.
 
 A domain version is found as its snapshot (6.19), or as the live domain document when it holds that release's plan. A document with no release entries stands for the version its `kalka_version:` names (a repository that keeps only the live file).
 

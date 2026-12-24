@@ -71,3 +71,24 @@ func same(t *testing.T, what string, file, program []string) {
 		t.Errorf("%s: testdata/language/words.json has %v, the program %v; add what is missing there and in web/src/words.ts", what, f, p)
 	}
 }
+
+// Every class that comes from the files is worded as the app words it;
+// web/src/words.test.ts reads the same cases.
+func TestFindingText(t *testing.T) {
+	raw, err := os.ReadFile("../../testdata/language/findings.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Divergence Divergence
+		Text       string
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		if got := c.Divergence.Text(); got != c.Text {
+			t.Errorf("%s, want %s", got, c.Text)
+		}
+	}
+}

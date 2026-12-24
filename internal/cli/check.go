@@ -92,6 +92,7 @@ type traceInfo struct {
 	Lanes       []string        `json:"lanes,omitempty"`
 	Nodes       int             `json:"nodes"`
 	Divergences []bp.Divergence `json:"divergences"`
+	lines       map[string]int  // each step's line
 }
 
 func cmdCheck(args []string, stdout, stderr io.Writer) int {
@@ -162,17 +163,7 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 		if !*asJSON {
 			for _, t := range cf.Traces {
 				for _, d := range t.Divergences {
-					fmt.Fprintf(stdout, "%s:%d: divergence: trace %d: %s %s", f, t.Line, t.Index+1, d.Class, d.Node)
-					if len(d.Nodes) > 0 {
-						fmt.Fprintf(stdout, " (%s)", strings.Join(d.Nodes, ", "))
-					}
-					if d.Lane != "" {
-						fmt.Fprintf(stdout, " in %s", d.Lane)
-					}
-					if d.Detail != "" {
-						fmt.Fprintf(stdout, ": %s", d.Detail)
-					}
-					fmt.Fprintln(stdout)
+					fmt.Fprintf(stdout, "%s:%d: divergence: step %s: %s\n", f, t.lines[d.Node], d.Node, d.Text())
 				}
 			}
 		}
@@ -272,6 +263,10 @@ func checkPath(path string, opt check.Options) checkFile {
 	for i, t := range doc.Traces() {
 		ti := traceInfo{Index: t.Index, Line: t.Line, Section: t.Section, Title: t.Title, Valid: t.Valid(),
 			Lanes: t.Lanes, Nodes: len(t.Nodes), Divergences: res.Divergences[i]}
+		ti.lines = map[string]int{}
+		for _, n := range t.Nodes {
+			ti.lines[n.ID] = n.Line
+		}
 		if ti.Divergences == nil {
 			ti.Divergences = []bp.Divergence{}
 		}

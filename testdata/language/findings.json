@@ -1,0 +1,15 @@
+[
+  { "divergence": { "class": "implementation-only", "node": "C2" }, "text": "implementation-only: realizes no step above" },
+  { "divergence": { "class": "unrealized", "node": "B1" }, "text": "unrealized: no step below realizes it" },
+  { "divergence": { "class": "merged", "node": "C1", "nodes": ["B1", "B2"], "lane": "business" }, "text": "merged: realizes B1 and B2" },
+  { "divergence": { "class": "expanded", "node": "B2", "nodes": ["C2", "C3", "C4"], "lane": "code" }, "text": "expanded: realized by C2, C3 and C4" },
+  { "divergence": { "class": "scattered", "node": "B1", "nodes": ["C1", "C3", "C2"], "lane": "code" }, "text": "scattered: C2 runs between C1 and C3" },
+  { "divergence": { "class": "scattered", "node": "B1", "nodes": ["C1", "C3", "C4", "C2"], "lane": "code" }, "text": "scattered: C2 runs among C1, C3 and C4" },
+  { "divergence": { "class": "reordered", "node": "B1", "nodes": ["B2", "C1", "C2"], "lane": "code" }, "text": "reordered: before B2 here, after it in code" },
+  { "divergence": { "class": "skipped", "node": "B2", "nodes": ["D4"], "lane": "service" }, "text": "skipped: no step in service between" },
+  { "divergence": { "class": "unestablished", "node": "S4", "nodes": ["S1"], "detail": "told", "names": ["told"] }, "text": "unestablished told: not true on every route" },
+  { "divergence": { "class": "dropped", "node": "B2", "nodes": ["C2"], "lane": "code", "detail": "told", "names": ["told"] }, "text": "dropped told: no step in code ensures it" },
+  { "divergence": { "class": "dropped", "node": "B2", "nodes": ["C2"], "lane": "code", "detail": "told, sorted", "names": ["told", "sorted"] }, "text": "dropped told, sorted: no step in code ensures them" },
+  { "divergence": { "class": "unguarded-change", "node": "S2", "detail": "loans#I6 (notice)", "names": ["loans#I6", "loans#notice"] }, "text": "unguarded-change notice: add guards loans#I6?" },
+  { "divergence": { "class": "partly-reached", "node": "B2", "nodes": ["B3"], "detail": "G1", "names": ["G1"] }, "text": "partly-reached G1: some routes end without it" }
+]
