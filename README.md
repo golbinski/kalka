@@ -1,13 +1,13 @@
 # kalka
 
-**Review implementation plans with your team, peer to peer.**
+**Plans you can check before anyone writes code.**
 
-A *blueprint* is a Markdown file describing an implementation plan, written
-by a person or an agent with whatever tools they like. kalka passes it
-between the members of a team, collects their comments inside the same
-file, and keeps track of who owns it. It is a pull request for a plan:
-without a server that stores anything, without accounts, and without
-changing how anyone writes.
+A *blueprint* is a Markdown file that says what you are going to build and
+why, written by a person or an agent. kalka adds a small language to it:
+goals, invariants, the words of your domain, and the steps of the process
+from the business down to the code. From what the file says, kalka works out
+where the plan does not hold together. Your team reviews it before the work
+starts, and the agent that does the work gets the context it needs.
 
 *Kalka* is Polish for tracing paper.
 
@@ -15,7 +15,85 @@ changing how anyone writes.
 > the wire protocol and the file formats may change between releases
 > without a migration.
 
-## How it works
+## What it finds
+
+This plan lets a library member know that a copy is kept for them:
+
+````markdown
+# Tell the next reader that a copy waits
+
+```goals
+goal G1: The first member in the queue knows that a copy is kept for them
+```
+
+```trace
+lane business
+
+step B1: A member returns a copy
+  ensures returned: the loan is closed
+  next B2
+step B2: The first member in the queue is told
+  requires returned
+  ensures told: the member knows the copy is kept for them
+  realizes G1
+
+lane code
+
+step C1: Close the loan
+  realizes B1
+  ref gh:src/loans/returns.py#L30-L77
+  ensures returned
+  next C2
+step C2: Pick the first member in the queue
+  realizes B2
+  ref gh:src/holds/queue.py#L12-L40
+  requires returned
+```
+````
+
+Every step has its code, and it reads well. kalka marks step B2:
+
+> **dropped** `told`: no step in code `ensures` it
+
+The code picks the member, and nothing tells them. kalka compares names and
+follows the arrows. It never guesses what a sentence means, so the same file
+gives the same findings on every machine. A finding is for a person to
+judge, and it never stops you from publishing or approving. The app shows it
+on the step, and `kalka check` prints it.
+
+## What you can write
+
+| Block | Says | kalka then finds, for example |
+|---|---|---|
+| `goals` | what the plan is to achieve, down to acceptance | a goal that nothing realizes |
+| `trace` | the process, in lanes from the business to the code | a step missing below, steps in another order, a promise that no step keeps |
+| `invariants` | what must always hold | an invariant that no step guards |
+| `glossary` | what the words mean | a word used in place of the agreed term |
+
+Plain Markdown without any block is a blueprint too: use as much of the
+language as helps. Terms and invariants that several plans share live in
+**domain documents** with versions of their own.
+[docs/language.md](docs/language.md) has the whole language.
+
+## Three ways to use it
+
+- **In a repository.** `kalka check docs/plans` checks a folder of plans, on
+  your machine or in CI, and `kalka view docs/plans` shows it in the app,
+  read only. It needs no setup and no team, and review happens in your pull
+  requests.
+- **With an agent.** `kalka context <file>` prints the goals above a plan,
+  the invariants that bind it, the terms it uses and what is missing.
+  `kalka reference export` writes a guide that teaches an agent to write
+  blueprints.
+- **As a team, with no server that stores anything.** Teammates comment
+  beside the text, the owner releases versions and approves one. Documents
+  travel end to end encrypted between your machines, and the comments stay
+  in the file.
+
+kalka's own domains and plans are in [design](design): try
+`kalka view design`.
+
+## Sharing with your team
 
 1. **Write a plan** in any editor, or let an agent write it: a Markdown
    file in your kalka folder's `personal/` area. Nobody sees it yet.
@@ -28,15 +106,6 @@ changing how anyone writes.
 *Needs you* lists what only you can move forward, across your teams: a
 blueprint that became yours, an offer to decide on, comments you have not
 read yet.
-
-### Plans kept in a repository
-
-When the plans live with the code, the repository already shares them and
-pull requests review them. `kalka view docs/plans` (or *Open project
-folder…* in the app) shows such a folder read only: the same checks,
-glossary, plan graph and traces, with no setup, no team and nothing
-written into the folder. kalka's own domains and plans are kept this way,
-in [design](design): `kalka view design`.
 
 ### Under the hood
 
@@ -60,15 +129,10 @@ in [design](design): `kalka view design`.
   cannot impersonate anyone. Use the public PeerJS cloud to try kalka, or
   run `kalka-rendezvous` on your own host.
 
-Beyond review: **seeds** (ideas split off a growing plan into the team's
-pre-backlog), **domain documents** (a team's shared vocabulary, versioned,
-referenced from blueprints, and arranged in a tree of subdomains),
-**plan trees** (an epic's goals realized by its stories' goals and their
-traces, with states kalka works out), **trace blocks** (a process at
-business level and in code side by side, with kalka pointing out where
-they diverge), **transfers** of documents between teams. Every typed block
-is written in one small line-oriented language, the
-[kalka language](docs/language.md).
+Also: **seeds** (ideas split off a growing plan into the team's
+pre-backlog), **plan trees** (an epic's goals realized by its stories'
+goals and their traces, with states kalka works out) and **transfers** of
+documents between teams.
 
 ## Install
 

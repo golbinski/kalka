@@ -205,7 +205,8 @@ func TestCheckIssueRules(t *testing.T) {
 }
 
 // A step that changes a term and skips the invariant about it is listed
-// with the other divergences, never as a diagnostic.
+// with the other divergences, without --verbose, never as a diagnostic: the
+// exit code says there is no problem.
 func TestCheckUnguardedChange(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "plan.md")
 	body := "# Returns\n\n## Plan\n\n```glossary\nterm loan: One copy lent to one member\n```\n\n" +
@@ -214,7 +215,7 @@ func TestCheckUnguardedChange(t *testing.T) {
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	code, out, errs := runCLI("check", "--verbose", path)
+	code, out, errs := runCLI("check", path)
 	if code != checkClean || !strings.Contains(out, "divergence: trace 1: unguarded-change C1: I1 (loan)\n") {
 		t.Fatalf("%d %s%s", code, out, errs)
 	}
