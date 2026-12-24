@@ -119,7 +119,7 @@ func ReferencedBy(rows []Row, dom *bp.Document, blueprints map[string]*bp.Docume
 	for _, path := range sortedPaths(blueprints) {
 		seen := map[string]bool{}
 		for _, a := range blueprints[path].DomainRefs() {
-			if a.Ref.Domain == name {
+			if a.Ref.Domain == name && !otherTeam(a.Ref, dom) {
 				seen[a.Ref.ID] = true
 			}
 		}
@@ -129,6 +129,11 @@ func ReferencedBy(rows []Row, dom *bp.Document, blueprints map[string]*bp.Docume
 			}
 		}
 	}
+}
+
+// otherTeam says that ref names another team's domain than dom.
+func otherTeam(ref bp.InvRef, dom *bp.Document) bool {
+	return ref.Team != "" && dom.Team() != "" && ref.Team != dom.Team()
 }
 
 // Affected is one held blueprint a domain release would concern.
@@ -155,7 +160,7 @@ func Impact(dom *bp.Document, blueprints map[string]*bp.Document, ds Domains) []
 		doc := blueprints[path]
 		var ref bp.DomainRef
 		for _, r := range doc.DomainRefsNamed() {
-			if r.Domain == name {
+			if r.Domain == name && (dom.Team() == "" || r.Team == dom.Team()) {
 				ref = r
 			}
 		}
@@ -164,7 +169,7 @@ func Impact(dom *bp.Document, blueprints map[string]*bp.Document, ds Domains) []
 		}
 		var ps []bp.Problem
 		for _, a := range doc.DomainRefs() {
-			if a.Ref.Domain == name && dom.Invariant(a.Ref.ID) == nil {
+			if a.Ref.Domain == name && !otherTeam(a.Ref, dom) && dom.Invariant(a.Ref.ID) == nil {
 				ps = append(ps, bp.NewProblem("I005", 0, fmt.Sprintf("references %s, which v%d no longer has", a.Text, next)))
 			}
 		}

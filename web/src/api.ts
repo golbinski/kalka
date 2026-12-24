@@ -584,7 +584,7 @@ export interface Doc {
   seed?: { parent?: string; parent_rel?: string; parent_title?: string }
   team?: TeamDocState
   domain?: DomainInfo
-  domain_ref?: DomainRefView
+  domain_refs?: DomainRefView[]
   /** A document that came by a copy or a move, or is being moved away (spec 20.7). */
   transfer?: TransferInfo
   /** The issue kalka_issue names, and whether you can export to it (spec 10.5). */
@@ -845,7 +845,7 @@ export interface AdoptResult {
   declined: string[]
   stale?: string[]
 }
-/** A blueprint's `kalka_domain:` reference (spec 6.12). */
+/** One domain a blueprint names in kalka_parent (spec 6.12). */
 export interface DomainRefView {
   ref: string
   team: string

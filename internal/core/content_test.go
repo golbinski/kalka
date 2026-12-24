@@ -2,6 +2,7 @@ package core
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -103,5 +104,30 @@ func TestContentNeverBlocks(t *testing.T) {
 		} else if !strings.Contains(err.Error(), "night.md has format errors; run `kalka check ") {
 			t.Errorf("%s: refused with %q", s.name, err)
 		}
+	}
+}
+
+// A Personal file that has an id and names no owner is the local user's:
+// publishing it writes the owner (spec 6.2, 7.1). In a team's folder the
+// refusal says what is missing.
+func TestPublishWithoutOwner(t *testing.T) {
+	x := twoTeams(t)
+	x.ewa.write("night.md", "---\nkalka_id: 8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11\n---\n\n# Night pickup\n")
+	waitStored(t, x.ewa, x.ewa.path("night.md"), "Night pickup")
+	r, err := x.ewa.d.Publish(x.ewa.path("night.md"), "parcel-ops", "")
+	if err != nil || r.Version != 1 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	v, err := x.ewa.d.Document(t.Context(), r.Path)
+	if err != nil || v.Owner != x.ewa.email {
+		t.Fatalf("owner %q %v", v.Owner, err)
+	}
+	path := filepath.Join(filepath.Dir(r.Path), "day.md")
+	if err := os.WriteFile(path, []byte("---\nkalka_id: 8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c12\n---\n\n# Day pickup\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitStored(t, x.ewa, path, "Day pickup")
+	if _, err := x.ewa.d.Publish(path, "", ""); err == nil || !strings.Contains(err.Error(), "names no owner") {
+		t.Errorf("in the team's folder: %v", err)
 	}
 }

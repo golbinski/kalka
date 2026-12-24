@@ -136,8 +136,8 @@ func TestProjectFolder(t *testing.T) {
 	}
 	// A domain document naming no team answers a pin of any team.
 	var on core.DocView
-	if call("GET", "/api/doc?path=area-plan.md", "", &on); on.DomainRef == nil || !on.DomainRef.Held {
-		t.Errorf("a team-less domain is not found for the pin: %+v", on.DomainRef)
+	if call("GET", "/api/doc?path=area-plan.md", "", &on); len(on.DomainRefs) != 1 || !on.DomainRefs[0].Held {
+		t.Errorf("a team-less domain is not found for the pin: %+v", on.DomainRefs)
 	}
 	var e APIError
 	if code := call("POST", "/api/entries", `{"path":"holds-on-return.md","anchor":"","body":"x"}`, &e); code != http.StatusForbidden || e.Kind != core.KindReadOnly {

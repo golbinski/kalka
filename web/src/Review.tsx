@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { act } from './actions'
-import { api, type Doc, type Entry, type Section } from './api'
+import { api, type Doc, type DomainRefView, type Entry, type Section } from './api'
 import { render, renderParts } from './markdown'
 import { Mermaid } from './Mermaid'
 import { RefLayer } from './refs'
@@ -88,16 +88,14 @@ function SeedStrip({ doc, reload }: { doc: Doc; reload: () => void }) {
   )
 }
 
-// DomainRefStrip shows what a blueprint's `kalka_domain:` reference resolves to
+// DomainRefStrip shows what a domain the blueprint names resolves to
 // (spec 6.12): a newer version held here, dismissible; a version not kept
 // here; an ambiguous team name. It never blocks anything.
-function DomainRefStrip({ doc }: { doc: Doc }) {
-  const r = doc.domain_ref
+function DomainRefStrip({ doc, r }: { doc: Doc; r: DomainRefView }) {
   const [, bump] = useState(0)
-  if (!r) return null
   const id = doc.kalka_id || doc.rel
   const newer = r.version > 0 && (r.latest ?? 0) > r.version
-  const code = `domain-newer-v${r.latest}`
+  const code = `domain-newer-${r.team}/${r.domain}-v${r.latest}`
   const lines: { key: string; text: React.ReactNode; dismiss?: boolean }[] = []
   if (r.ambiguous) lines.push({ key: 'amb', text: <>Two of your teams are named {r.team}, so kalka cannot tell which {r.ref} is meant.</> })
   if (!r.held) lines.push({ key: 'none', text: <>Written against {r.ref}; that domain is not on this computer.</> })
@@ -121,7 +119,7 @@ function DomainRefStrip({ doc }: { doc: Doc }) {
     })
   if (lines.length === 0) return null
   return (
-    <div aria-label="Domain reference">
+    <div aria-label={`Domain ${r.ref}`}>
       {lines.map((l) => (
         <div key={l.key} className="side-note">
           <KindIcon kind="domain" />
@@ -687,7 +685,7 @@ export function Review({
       <aside className="doc-side" aria-label="Notes on this document">
         {/* Folded and unfolded anew when the notes change their place. */}
         <div key={String(narrow)}>
-          <DomainRefStrip doc={doc} />
+          {doc.domain_refs?.map((r) => <DomainRefStrip key={r.ref} doc={doc} r={r} />)}
           {!narrow && <Contents doc={doc} bySlug={bySlug} replies={replies} general={general.filter((e) => e.kind === 'comment' || e.kind === 'deviation').length} orphaned={orphaned.length} />}
           <DiagnosticsPanel doc={doc} open={!narrow} />
           <InvariantsPanel doc={doc} open={!narrow} />

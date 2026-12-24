@@ -172,3 +172,40 @@ func TestDomainUsedBy(t *testing.T) {
 		t.Errorf("used by %q", s)
 	}
 }
+
+// What a release of a domain concerns, and which plans name a rule, counts
+// a plan whichever of its pins the domain is, and only the domain of that
+// team.
+func TestImpactOnEveryPin(t *testing.T) {
+	w := newWorld(t)
+	alice := w.node("alice@library.example")
+	alice.write("loans.md", "---\nkalka_kind: domain\nkalka_domain: loans\nkalka_team: lending\nkalka_owner: alice@library.example\n---\n\n# Loans\n\n```invariants\nInvariant L1: A copy is on one loan\n```\n")
+	plan := func(file, pins, guards string) {
+		alice.write(file, "---\nkalka_parent: "+pins+"\n---\n\n# "+file+"\n\n```trace\nlane code\nstep C1: Lend\n  guards "+strings.ReplaceAll(guards, ", ", "\n  guards ")+"\n```\n")
+	}
+	plan("first.md", "[lending/loans@v1, lending/copies@v1]", "loans#L1, loans#L2")
+	plan("second.md", "[lending/copies@v1, lending/loans@v1]", "loans#L1, loans#L2")
+	plan("both.md", "[lending/loans@v1, archive/loans@v1]", "archive/loans#L1, archive/loans#L2")
+	plan("away.md", "archive/loans@v1", "loans#L1, loans#L2")
+	waitIndexed(t, alice, 5)
+	imp, err := alice.d.DomainImpact("loans.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, a := range imp {
+		for _, p := range a.Problems {
+			got = append(got, a.Path+":"+p.Rule)
+		}
+	}
+	if s := strings.Join(got, " "); s != "first.md:I005 second.md:I005" {
+		t.Errorf("impact %q", s)
+	}
+	v, err := alice.d.Document(context.Background(), "loans.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Invariants) != 1 || strings.Join(v.Invariants[0].ReferencedBy, " ") != "first.md second.md" {
+		t.Errorf("named by %+v", v.Invariants)
+	}
+}

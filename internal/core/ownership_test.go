@@ -268,7 +268,7 @@ func TestConcurrentDomainsFlagged(t *testing.T) {
 	}
 	depot.write("locker-pickup.md", "---\nkalka_parent: parcels/lockers@v1\n---\n# Locker pickup\n")
 	waitStored(t, depot, depot.path("locker-pickup.md"), "Locker pickup")
-	if v, err := depot.d.Document(context.Background(), "locker-pickup.md"); err != nil || v.DomainRef == nil || !v.DomainRef.Ambiguous {
-		t.Fatalf("reference: %+v %v", v.DomainRef, err)
+	if v, err := depot.d.Document(context.Background(), "locker-pickup.md"); err != nil || len(v.DomainRefs) != 1 || !v.DomainRefs[0].Ambiguous {
+		t.Fatalf("reference: %+v %v", v.DomainRefs, err)
 	}
 }

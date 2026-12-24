@@ -68,10 +68,10 @@ type DocView struct {
 	Seed *SeedInfo `json:"seed,omitempty"`
 	// Team is set for a document published to a team (spec 20).
 	Team *TeamDocState `json:"team,omitempty"`
-	// Domain is set for a domain document, DomainRef for a document whose
-	// `kalka_domain:` names a domain version (spec 6.12).
-	Domain    *DomainInfo    `json:"domain,omitempty"`
-	DomainRef *DomainRefView `json:"domain_ref,omitempty"`
+	// Domain is set for a domain document, DomainRefs for a blueprint
+	// that names domains in kalka_parent, each in its order (spec 6.12).
+	Domain     *DomainInfo     `json:"domain,omitempty"`
+	DomainRefs []DomainRefView `json:"domain_refs,omitempty"`
 	// Transfer is set for a document that came by a copy or a move, or
 	// that is being moved away (spec 20.7).
 	Transfer *TransferInfo `json:"transfer,omitempty"`
@@ -272,7 +272,7 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 		v.Role = RoleReviewer // a kept version is read only
 		v.Domain, _ = d.domainInfo(path, mustLive(d, path, doc), snapshot)
 	}
-	v.DomainRef = d.domainRef(doc)
+	v.DomainRefs = d.domainRefs(doc)
 	var th *held
 	var att *merge.Attestation
 	if v.Team != nil && v.Team.Held {

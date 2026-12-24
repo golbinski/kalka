@@ -21,6 +21,7 @@ afterEach(() => {
   act(() => root.unmount())
   host.remove()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 const sec = (level: number, text: string, line: number, body: string) => ({ heading: { level, text, slug: text.toLowerCase(), line }, slugs: [text.toLowerCase()], line, markdown: `${'#'.repeat(level)} ${text}\n\n${body}\n` })
@@ -102,4 +103,18 @@ it('asks for a note before releasing, and shows the errors first', async () => {
   expect(host.textContent).toContain('a step is named twice')
   await act(async () => button('Release v2 anyway').click())
   expect(release).toHaveBeenCalledWith('r.md', '', [])
+})
+
+it('says of every domain the plan names when a newer version is here', async () => {
+  const ref = (domain: string, latest: number) => ({ ref: `lending/${domain}@v1`, team: 'lending', domain, version: 1, latest, rel: `${domain}.md`, held: true })
+  const kept = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) })
+  await show(doc({ domain_refs: [ref('loans', 1), ref('copies', 2), ref('members', 2)] }))
+  const notes = () => [...host.querySelectorAll('.side-note')].map((n) => n.textContent)
+  expect(notes()).toHaveLength(2)
+  expect(notes()[0]).toContain('The copies domain has a newer version')
+  // Dismissing one leaves the other, at the same version number.
+  await act(async () => button('Dismiss').click())
+  expect(notes()).toHaveLength(1)
+  expect(notes()[0]).toContain('The members domain')
 })

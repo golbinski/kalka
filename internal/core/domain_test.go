@@ -259,12 +259,12 @@ func TestDomainIncorporatedAndReferences(t *testing.T) {
 	depot.write("locker-pickup.md", "---\nkalka_parent: parcels/lockers@v1\n---\n# Locker pickup\n")
 	waitStored(t, depot, depot.path("locker-pickup.md"), "Locker pickup")
 	v, err = depot.d.Document(context.Background(), "locker-pickup.md")
-	if err != nil || v.DomainRef == nil || !v.DomainRef.Held || v.DomainRef.Latest != 2 || v.DomainRef.Missing {
-		t.Fatalf("reference: %+v %v", v.DomainRef, err)
+	if err != nil || len(v.DomainRefs) != 1 || !v.DomainRefs[0].Held || v.DomainRefs[0].Latest != 2 || v.DomainRefs[0].Missing {
+		t.Fatalf("reference: %+v %v", v.DomainRefs, err)
 	}
 	depot.write("locker-pickup.md", "---\nkalka_parent: parcels/lockers@v9\n---\n# Locker pickup\n")
 	waitStored(t, depot, depot.path("locker-pickup.md"), "@v9")
-	if v, _ = depot.d.Document(context.Background(), "locker-pickup.md"); !v.DomainRef.Missing {
-		t.Fatalf("missing version not flagged: %+v", v.DomainRef)
+	if v, _ = depot.d.Document(context.Background(), "locker-pickup.md"); !v.DomainRefs[0].Missing {
+		t.Fatalf("missing version not flagged: %+v", v.DomainRefs)
 	}
 }

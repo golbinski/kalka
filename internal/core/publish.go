@@ -238,9 +238,16 @@ func (d *Node) releaseLocked(f *store.File, doc *bp.Document, h *held, personal 
 	if o.mode == modeAuto && (ch.Pending == nil || !bp.SameEmail(ch.Pending.Owner, d.self.Email)) {
 		return res, false, errTaken
 	}
-	releaser, v := nextReleaser(ch, doc.Owner())
+	first := doc.Owner()
+	if first == "" && personal {
+		first = d.self.Email // in Personal the owner is the local user (spec 7.1)
+	}
+	releaser, v := nextReleaser(ch, first)
 	if ch.Disputed {
 		return res, false, &Error{Kind: KindDisputed, Msg: "ownership of this document is disputed; a team owner settles it by reassigning the document"}
+	}
+	if releaser == "" && !released {
+		return res, false, fmt.Errorf("%s names no owner: write `%s: <email>` in its frontmatter, the address of the member who is to release it", d.rel(f.Path), name.FrontmatterOwner)
 	}
 	if releaser == "" {
 		return res, false, errors.New("this document has no valid release to build on; a team owner settles it by reassigning the document")

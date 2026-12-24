@@ -61,7 +61,7 @@ type ProposalView struct {
 	SourceTitle string `json:"source_title,omitempty"`
 }
 
-// DomainRefView is a blueprint's `kalka_domain:` reference (spec 6.12).
+// DomainRefView is one domain a blueprint names in kalka_parent (spec 6.12).
 type DomainRefView struct {
 	Ref     string `json:"ref"`
 	Team    string `json:"team"`
@@ -206,14 +206,18 @@ func (d *Node) domainInfo(live string, doc *bp.Document, viewing int64) (*Domain
 	return di, incorporated(ch)
 }
 
-// domainRef resolves a blueprint's `kalka_domain:` reference against the domain
-// documents held here.
-func (d *Node) domainRef(doc *bp.Document) *DomainRefView {
-	ref, ok := doc.DomainRef()
-	if !ok {
-		return nil
+// domainRefs resolves each domain a blueprint names in kalka_parent against
+// the domain documents held here, in the order written.
+func (d *Node) domainRefs(doc *bp.Document) []DomainRefView {
+	var out []DomainRefView
+	for _, ref := range doc.DomainRefsNamed() {
+		out = append(out, d.domainRef(ref))
 	}
-	v := &DomainRefView{Ref: ref.String(), Team: ref.Team, Domain: ref.Domain, Version: ref.Version}
+	return out
+}
+
+func (d *Node) domainRef(ref bp.DomainRef) DomainRefView {
+	v := DomainRefView{Ref: ref.String(), Team: ref.Team, Domain: ref.Domain, Version: ref.Version}
 	n := 0
 	for _, t := range d.teamDirs() {
 		if t.Name == ref.Team {
@@ -424,14 +428,19 @@ func (s storeDomains) Children(team, domain string) []*bp.Document {
 	return out
 }
 
-// blueprintsOf are the held blueprints whose `kalka_domain:` names dom's
-// team and domain, by path relative to the folder.
+// pins says whether a blueprint names dom's domain in kalka_parent, among
+// one or several.
+func pins(doc, dom *bp.Document) bool {
+	name, team := dom.DomainName(), dom.Team()
+	return name != "" && slices.ContainsFunc(doc.DomainRefsNamed(), func(r bp.DomainRef) bool {
+		return r.Domain == name && (team == "" || r.Team == team)
+	})
+}
+
+// blueprintsOf are the held blueprints that name dom's domain in
+// kalka_parent, by path relative to the folder.
 func (d *Node) blueprintsOf(dom *bp.Document) map[string]*bp.Document {
 	out := map[string]*bp.Document{}
-	name, team := dom.DomainName(), dom.Team()
-	if name == "" {
-		return out
-	}
 	for _, in := range d.Store.List() {
 		if in.Domain != "" || in.ParseError != "" {
 			continue
@@ -440,7 +449,7 @@ func (d *Node) blueprintsOf(dom *bp.Document) map[string]*bp.Document {
 		if err != nil {
 			continue
 		}
-		if ref, ok := f.Doc.DomainRef(); ok && ref.Domain == name && (team == "" || ref.Team == team) {
+		if pins(f.Doc, dom) {
 			out[d.rel(in.Path)] = f.Doc
 		}
 	}
@@ -450,16 +459,13 @@ func (d *Node) blueprintsOf(dom *bp.Document) map[string]*bp.Document {
 // usedBy are the held blueprints that name dom's domain in kalka_parent,
 // among one or several, by title.
 func (d *Node) usedBy(dom *bp.Document) []Crumb {
-	name, team := dom.DomainName(), dom.Team()
 	var out []Crumb
 	for _, in := range d.Store.List() {
-		if name == "" || in.Domain != "" || in.ParseError != "" || in.Duplicate || in.Archived {
+		if in.Domain != "" || in.ParseError != "" || in.Duplicate || in.Archived {
 			continue
 		}
 		f, err := d.Store.Load(in.Path)
-		if err != nil || !slices.ContainsFunc(f.Doc.DomainRefsNamed(), func(r bp.DomainRef) bool {
-			return r.Domain == name && (team == "" || r.Team == team)
-		}) {
+		if err != nil || !pins(f.Doc, dom) {
 			continue
 		}
 		c := Crumb{KalkaID: f.Doc.KalkaID(), Rel: d.rel(in.Path), Title: f.Doc.Title()}

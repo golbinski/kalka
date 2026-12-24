@@ -6,11 +6,12 @@ package core
 
 import (
 	"fmt"
-	"github.com/golbinski/kalka/internal/addr"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 
+	"github.com/golbinski/kalka/internal/addr"
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/merge"
 )
@@ -125,10 +126,14 @@ func (d *Node) domainNotice(h *held, doc *bp.Document) {
 		if err != nil || (f.Doc.Owner() != "" && !bp.SameEmail(f.Doc.Owner(), d.self.Email)) {
 			continue
 		}
-		ref, ok := f.Doc.DomainRef()
-		if !ok || ref.Team != h.dir.Name || ref.Domain != dom || ref.Version >= v {
+		refs := f.Doc.DomainRefsNamed()
+		i := slices.IndexFunc(refs, func(r bp.DomainRef) bool {
+			return r.Team == h.dir.Name && r.Domain == dom && r.Version < v
+		})
+		if i < 0 {
 			continue
 		}
+		ref := refs[i]
 		d.notes.mu.Lock()
 		said := d.notes.domainSaid[key]
 		if d.notes.domainSaid == nil {

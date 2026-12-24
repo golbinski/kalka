@@ -130,16 +130,6 @@ func ParseDomainRef(s string) (DomainRef, bool) {
 	return DomainRef{Team: m[1], Domain: m[2], Version: v}, true
 }
 
-// DomainRef is the `kalka_domain:` reference of a document that is not
-// itself a domain document: the first when it names several.
-func (d *Document) DomainRef() (DomainRef, bool) {
-	refs := d.DomainRefsNamed()
-	if len(refs) == 0 {
-		return DomainRef{}, false
-	}
-	return refs[0], true
-}
-
 // DomainRefsNamed are the domain pins a top-level blueprint names in
 // `kalka_parent:`: one, or several written as a list [a, b] (spec 6.12,
 // 6.18). A story names none: it takes its epic's. Malformed items are
