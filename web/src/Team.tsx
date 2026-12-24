@@ -461,7 +461,7 @@ function ReassignPanel({
 }
 
 /** The releases page a new teammate installs kalka from. */
-export const INSTALL_URL = 'https://github.com/golbinski/kalka-blueprint-sharing/releases/latest'
+export const INSTALL_URL = 'https://github.com/golbinski/kalka/releases/latest'
 
 /** inviteMessage is what an owner pastes into a chat (spec 19.7): how to
  * install, the link, and the code for when the link is not clickable. */

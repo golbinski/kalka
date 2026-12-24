@@ -1,6 +1,6 @@
 ---
 kalka_parent: packaging/release@v1
-repo: golbinski/kalka-blueprint-sharing
+repo: golbinski/kalka
 base_sha: 8d56d5b47dbb7bfe0316f8b128fa1b8ed658c160
 repos:
   wails: {repo: wailsapp/wails, base_sha: 4b454e443f6f11ccb64679c5c3d3f3bf5e6fb440}

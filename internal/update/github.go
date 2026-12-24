@@ -18,7 +18,7 @@ import (
 // The project's releases.
 const (
 	DefaultAPI  = "https://api.github.com"
-	DefaultRepo = "golbinski/kalka-blueprint-sharing"
+	DefaultRepo = "golbinski/kalka"
 )
 
 // SumsAsset is the checksum file every release has (spec 15).

@@ -44,7 +44,7 @@ and the decision.
 | `relay-indicator.md` | No frontmatter at all: listed in Personal as a local blueprint until published. |
 
 `push-during-round.md`, `retry-first-release.md` and `join-flow-trace.md`
-name the repository `golbinski/kalka-blueprint-sharing` and a `base_sha` in
+name the repository `golbinski/kalka` and a `base_sha` in
 their frontmatter; every `gh:` path exists there at that commit. With the
 GitHub CLI installed and signed in (`gh auth login`), the bundled
 `kalka-plugin-gh` shows the referenced lines beside the text, as they were

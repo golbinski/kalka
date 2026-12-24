@@ -38,8 +38,10 @@ The first line must print `Signature and comment signature verified` and the tru
 With the [GitHub CLI](https://cli.github.com), the provenance of a file:
 
 ```sh
-gh attestation verify kalka_0.3.1_linux_amd64.tar.gz --repo golbinski/kalka-blueprint-sharing
+gh attestation verify kalka_<v>_linux_amd64.tar.gz --repo golbinski/kalka
 ```
+
+Releases up to 0.7.0 were built when the repository was named `golbinski/kalka-blueprint-sharing`, and an attestation keeps the name it was made under: give that name to `--repo` for them.
 
 It fails unless the file was built by this repository's release workflow; with `--format json` it shows the workflow, tag and commit that built it.
 

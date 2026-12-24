@@ -137,7 +137,7 @@ documents between teams.
 ## Install
 
 Download the installer or archive for your system from the
-[releases](https://github.com/golbinski/kalka-blueprint-sharing/releases)
+[releases](https://github.com/golbinski/kalka/releases)
 page. [docs/install.md](docs/install.md) has the steps for each system.
 Every release is built by CI from its tag, its checksums are signed, and
 each file carries a build provenance attestation; [SECURITY.md](SECURITY.md)

@@ -1,5 +1,5 @@
 ---
-repo: golbinski/kalka-blueprint-sharing
+repo: golbinski/kalka
 base_sha: 618f7edcaba5b7419069a76c039151fd26366718
 ---
 

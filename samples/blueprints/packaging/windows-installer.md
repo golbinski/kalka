@@ -1,6 +1,6 @@
 ---
 kalka_parent: packaging/release@v1
-repo: golbinski/kalka-blueprint-sharing
+repo: golbinski/kalka
 base_sha: 54b089f5733189be0b75fb1704efc8236109de74
 ticket: PKG-12
 labels: [windows, ci]
