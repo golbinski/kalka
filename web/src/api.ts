@@ -496,6 +496,9 @@ export interface Divergence {
 export interface Condition {
   name: string
   text?: string
+  /** The line that gives the text: its step and keyword. */
+  text_node?: string
+  text_by?: string
   node: string
   line: number
 }

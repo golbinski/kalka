@@ -25,7 +25,7 @@ func cmdContext(args []string, stdout, stderr io.Writer) int {
 	asJSON := fs.Bool("json", false, "machine-readable output")
 	domain := fs.String("domain", "", "a document or a folder to read domain versions and plan nodes from (default the local folder)")
 	full := fs.Bool("full", false, "every goal, invariant and term on the paths")
-	term := fs.String("term", "", "print one term of the domain path or the plan, with the rules that mention it")
+	term := fs.String("term", "", "print one term of the domain path or the plan, with the invariants that mention it")
 	pos, err := parseInterspersed(fs, args)
 	if err != nil || len(pos) != 1 || *full && *term != "" {
 		fmt.Fprintf(stderr, "usage: %s context <file> [--full | --term <name>] [--domain <file or folder>] [--json]\n", name.Binary)

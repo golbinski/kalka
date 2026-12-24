@@ -1,0 +1,5 @@
+{
+  "keywords": ["goal", "invariant", "term", "lane", "step", "for", "retires", "realizes", "why", "form", "alias", "see", "next", "back", "ref", "guards", "requires", "ensures", "ends", "changes", "change"],
+  "change": ["new", "modified", "removed"],
+  "classes": ["implementation-only", "unrealized", "merged", "expanded", "scattered", "reordered", "skipped", "unestablished", "dropped", "unguarded-change", "partly-reached", "unresolved", "stale"]
+}

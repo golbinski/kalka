@@ -246,10 +246,10 @@ func touched(doc *bp.Document, team string, node, newer *bp.Document, g Glossary
 func termLine(t bp.Term) string {
 	s := t.Definition
 	if len(t.Forms) > 0 {
-		s += " (forms: " + strings.Join(t.Forms, ", ") + ")"
+		s += " (form: " + strings.Join(t.Forms, ", ") + ")"
 	}
 	if len(t.Aliases) > 0 {
-		s += " (not: " + strings.Join(t.Aliases, ", ") + ")"
+		s += " (alias: " + strings.Join(t.Aliases, ", ") + ")"
 	}
 	return s
 }

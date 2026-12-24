@@ -533,7 +533,7 @@ Checked by: (b) and (c) argued, since no divergence reads `why` or a label; (a) 
 | dropped | both | The first realizer in a lane makes the question arise; one that ensures the condition answers it. |
 | unestablished, unguarded-change, partly-reached | unchanged | They do not read links between steps. |
 
-*In words:* it is safe to tell a reviewer that adding a missing link removes "no code yet"; it is not safe to say it can add nothing else.
+*In words:* it is safe to tell a reviewer that adding a missing link removes *unrealized*; it is not safe to say it can add nothing else.
 Checked by: argued; Alloy, each "only" as a check and each "both" by an example of either.
 
 ### Invariance

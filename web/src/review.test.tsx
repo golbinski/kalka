@@ -83,7 +83,7 @@ it('notes beside the text say what is checked, guarded and meant', async () => {
   expect(side.textContent).toContain('S2 and S4 (removed) guard it')
   expect(side.textContent).not.toContain('One copy lent')
   await act(async () => button('loan').click())
-  expect(side.querySelector('.term-def')!.textContent).toContain('One copy lentNot “borrowing”')
+  expect(side.querySelector('.term-def')!.textContent).toContain('One copy lentalias borrowing')
 })
 
 it('lists what uses a domain, and no comments in a project folder', async () => {

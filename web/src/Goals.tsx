@@ -9,6 +9,7 @@ import type { Doc, GoalNode, GoalState } from './api'
 import type { Fact } from './docstate'
 import { goalNodes } from './goalTree'
 import { Icon } from './icons'
+import { Kw } from './Kw'
 import { atHref, plural } from './util'
 
 const STATE: Record<GoalState, { label: string; title: string; tone: string }> = {
@@ -54,7 +55,7 @@ export function goalsFact(doc: Doc): Fact | undefined {
   const own = ownNodes(doc)
   if (own.length === 0) return undefined
   const open = own.filter((n) => unrealized(doc, n)).length
-  if (open > 0) return { icon: 'goal', text: own.length === 1 ? '1 goal, open' : `${open} of ${own.length} goals open`, title: 'Open: nothing realizes it yet', flag: true }
+  if (open > 0) return { icon: 'goal', text: own.length === 1 ? '1 goal, unclaimed' : `${open} of ${own.length} goals unclaimed`, title: 'Unclaimed: nothing realizes it yet', flag: true }
   const all = own.every((n) => n.state === 'claimed') ? (own.length === 1 ? ', claimed' : own.length === 2 ? ', both claimed' : ', all claimed') : ''
   return { icon: 'goal', text: plural(own.length, 'goal') + all, title: all ? 'Claimed: a goal or a trace step realizes it' : undefined }
 }
@@ -151,7 +152,7 @@ export function GoalsBlock({
             <div className="item-more">
               {(n.realizes ?? []).length > 0 && (
                 <div>
-                  For{' '}
+                  <Kw k="realizes" />{' '}
                   {n.realizes!.map((r, j) => (
                     <span key={r}>
                       {j > 0 && ', '}
@@ -167,10 +168,10 @@ export function GoalsBlock({
               )}
               {steps.length > 0 && (
                 <div>
-                  Realized by {steps.length === 1 ? 'step' : 'steps'} {steps.map((c) => c.id).join(', ')}
+                  realized by {steps.length === 1 ? 'step' : 'steps'} {steps.map((c) => c.id).join(', ')}
                 </div>
               )}
-              {others.length > 0 && <div>Realized by</div>}
+              {others.length > 0 && <div>realized by</div>}
               {claimants(doc, others, full, drawn)}
               {notes > 0 && <div>{plural(notes, 'comment')}</div>}
             </div>

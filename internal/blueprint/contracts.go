@@ -21,6 +21,10 @@ type Condition struct {
 	Name string `json:"name"`
 	// Text is what holds, "" when the block says it nowhere (T027).
 	Text string `json:"text,omitempty"`
+	// TextNode and TextBy are the line that gives the text: its step and
+	// keyword.
+	TextNode string `json:"text_node,omitempty"`
+	TextBy   string `json:"text_by,omitempty"`
 	// Node is the first step that names it, Line where.
 	Node string `json:"node"`
 	Line int    `json:"line"`
@@ -95,7 +99,7 @@ func (p *traceParser) contracts(n *TraceNode, it langItem) {
 		case c.Text != "":
 			p.warn("T025", n.ID, a.Line, "condition %s already has a text: %s; this one is ignored, so write %s %s alone", a.Value, c.Text, a.Keyword, a.Value)
 		default:
-			c.Text = a.Label
+			c.Text, c.TextNode, c.TextBy = a.Label, n.ID, a.Keyword
 			if l := utf8.RuneCountInString(a.Label); l > advisedCondition {
 				p.warn("T011", n.ID, a.Line, "the text of condition %s has %d characters; keep it under %d", a.Value, l, advisedCondition)
 			}

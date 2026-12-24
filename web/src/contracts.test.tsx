@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-// Contracts in traces (docs/trace.md 3, 5.5): chips and assumptions in the
-// diagram, the four contract differences in words, and comments on a
-// condition.
+// Contracts in traces (docs/trace.md 3, 5.5): contract lines and assumptions
+// in the diagram, findings in the keywords of the file, a condition followed
+// through the trace, and comments on one.
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Divergence, Doc, Entry, Trace, TraceNode } from './api'
-import { badgeText, divCard, nodeEntries, TracePage } from './Trace'
+import { divCard, nodeEntries, TracePage } from './Trace'
+import { cardNeed, cardsOf, contractLines, finding, findingText } from './traceCard'
 import { CARD_H, groupDivs, HEAD_H, layout, ROW } from './traceLayout'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -29,8 +30,8 @@ const trace: Trace = {
     n('C2', 'code', { realizes: ['B2'] }),
   ],
   conditions: [
-    { name: 'returned', text: 'the loan is closed', node: 'B1', line: 2 },
-    { name: 'queued', text: 'the title has an open reservation', node: 'B2', line: 5 },
+    { name: 'returned', text: 'the loan is closed', text_node: 'B1', text_by: 'ensures', node: 'B1', line: 2 },
+    { name: 'queued', text: 'the title has an open reservation', text_node: 'B2', text_by: 'requires', node: 'B2', line: 5 },
     { name: 'notified', node: 'B2', line: 6 },
   ],
   assumes: [{ lane: 'business', conditions: ['queued'] }],
@@ -82,19 +83,21 @@ describe('layout with contracts', () => {
     expect(l.height).toBe(HEAD_H + 2 * ROW - (ROW - CARD_H) + 24)
   })
 
-  it('makes room for chips, badges and assumptions, without overlap', () => {
-    const l = layout(trace)
-    expect(l.head).toBeGreaterThan(HEAD_H)
-    const [b1, b2] = [l.placed.get('B1')!, l.placed.get('B2')!]
-    expect(b1.y).toBe(l.head)
-    // Three chips, two differences and the comment line.
-    expect(b2.h).toBeGreaterThanOrEqual(68 + 6 * 22)
-    expect(b2.y).toBe(b1.y + b1.h + (ROW - CARD_H))
-  })
+  const drawn = (t: Trace, all: boolean) => {
+    const cards = cardsOf(t, all, () => 0)
+    return { cards, l: layout(t, (x) => cardNeed(t, x, cards.get(x.id)!)) }
+  }
 
-  it('counts a condition a step ends as a chip', () => {
-    const ends = plain.nodes!.map((x) => (x.id === 'B1' ? { ...x, ends: ['returned'] } : x))
-    expect(layout({ ...plain, nodes: ends }).placed.get('B1')!.h).toBeGreaterThan(layout(plain).placed.get('B1')!.h)
+  it('makes room for lines, findings and assumptions, without overlap', () => {
+    for (const all of [false, true]) {
+      const { cards, l } = drawn(trace, all)
+      expect(l.head).toBeGreaterThan(HEAD_H)
+      for (const p of l.placed.values()) expect(p.h).toBeGreaterThanOrEqual(cardNeed(trace, p.node, cards.get(p.node.id)!))
+      const [b1, b2] = [l.placed.get('B1')!, l.placed.get('B2')!]
+      expect(b1.y).toBe(l.head)
+      expect(b2.y).toBe(b1.y + b1.h + (ROW - CARD_H))
+    }
+    expect(drawn(trace, true).l.height).toBeGreaterThan(drawn(trace, false).l.height)
   })
 
   it('grows the last row of a stretched card that needs more', () => {
@@ -102,37 +105,75 @@ describe('layout with contracts', () => {
       ...plain,
       nodes: [n('B1', 'business', { next: [{ to: 'B2' }] }), n('B2', 'business'), n('C1', 'code', { realizes: ['B1', 'B2'], ensures: Array.from({ length: 12 }, (_, i) => 'c' + i) })],
     }
-    const l = layout(t)
-    expect(l.placed.get('C1')!.h).toBeGreaterThanOrEqual(68 + 13 * 22)
+    const { l } = drawn(t, true)
+    expect(l.placed.get('C1')!.h).toBeGreaterThanOrEqual(12 * 20)
     expect(l.placed.get('B1')!.h).toBeLessThan(ROW)
     expect(l.placed.get('B2')!.y + l.placed.get('B2')!.h).toBe(l.placed.get('C1')!.y + l.placed.get('C1')!.h)
   })
 })
 
-describe('contract differences in words', () => {
+describe('what a card quotes', () => {
+  const at = (id: string, all: boolean) => contractLines(trace, trace.nodes!.find((x) => x.id === id)!, all).map((l) => `${l.keyword} ${l.value}${l.text ? ': ' + l.text : ''}`)
+
+  it('has every line, with the text where the file gives it', () => {
+    expect(at('B1', true)).toEqual(['ensures returned: the loan is closed'])
+    expect(at('B2', true)).toEqual(['requires returned', 'requires queued: the title has an open reservation', 'ensures notified'])
+  })
+
+  it('has by itself only the lines a finding is about', () => {
+    expect(at('B1', false)).toEqual([])
+    expect(at('B2', false)).toEqual(['ensures notified'])
+    expect(at('C1', false)).toEqual(['changes library#loan'])
+    const t: Trace = {
+      ...trace,
+      nodes: [n('B1', 'business', { ends: ['returned', 'other'], next: [{ to: 'B2' }] }), n('B2', 'business', { requires: ['returned', 'queued'] })],
+      divergences: [{ class: 'unestablished', node: 'B2', nodes: ['B1'], names: ['returned'] }],
+    }
+    expect(t.nodes!.map((x) => contractLines(t, x, false).map((l) => l.keyword + ' ' + l.value))).toEqual([['ends returned'], ['requires returned']])
+  })
+})
+
+describe('findings in the keywords of the file', () => {
   const d = groupDivs(trace.divergences)
 
   it('groups the unguarded changes of a step', () => {
     expect(d.map((x) => x.class)).toEqual(['unestablished', 'dropped', 'unguarded-change', 'partly-reached'])
-    expect(badgeText(d[2], trace)).toBe('changes loan: 2 rules not guarded')
-    expect(badgeText(trace.divergences[2], trace)).toBe('changes loan: L3 not guarded')
-    const c = divCard(trace, d[2], doc)
-    expect(c.items).toEqual([
+    expect(findingText(d[2], trace)).toBe('unguarded-change loan: add guards for 2 invariants?')
+    expect(findingText(trace.divergences[2], trace)).toBe('unguarded-change loan: add guards L3?')
+    expect(divCard(trace, d[2], doc).items).toEqual([
       { ref: 'L3', statement: 'A closed loan is never reopened' },
       { ref: 'library#L4', statement: 'A loan has one copy' },
     ])
   })
 
-  it('words each class', () => {
-    expect(badgeText(d[0], trace)).toBe('returned missing on some routes')
-    expect(badgeText(d[1], trace)).toBe('code drops notified')
-    expect(badgeText(d[3], trace)).toBe('G1 not reached on every route?')
-    expect(divCard(trace, d[0]).text).toBe('C2 needs returned (the loan is closed). The code lane provides it, but not on the way from C1 step C1.')
+  it('leads with the class', () => {
+    const say = (x: Partial<Divergence>) => findingText({ node: 'B1', ...x } as Divergence, trace)
+    expect(findingText(d[0], trace)).toBe('unestablished returned: not true on every route')
+    expect(findingText(d[1], trace)).toBe('dropped notified: no step in code ensures it')
+    expect(findingText(d[3], trace)).toBe('partly-reached G1: some routes end without it')
+    expect(say({ class: 'implementation-only' })).toBe('implementation-only: realizes no step above')
+    expect(say({ class: 'unrealized' })).toBe('unrealized: no step below realizes it')
+    expect(say({ class: 'merged', nodes: ['J3', 'J4'] })).toBe('merged: realizes J3 and J4')
+    expect(say({ class: 'expanded', nodes: ['K2', 'K3'] })).toBe('expanded: realized by K2 and K3')
+    expect(say({ class: 'scattered', nodes: ['K2', 'K5', 'K4'] })).toBe('scattered: K4 runs between K2 and K5')
+    expect(say({ class: 'reordered', nodes: ['B2', 'C1', 'C2'], lane: 'code' })).toBe('reordered: before B2 here, after it in code')
+    expect(say({ class: 'skipped', lane: 'service' })).toBe('skipped: no step in service between')
+    expect(say({ class: 'unresolved' })).toBe('unresolved: no ref')
+    expect(say({ class: 'stale' })).toBe('stale: ref changed')
+    expect(finding(d[0], trace).name).toBe('unestablished')
+  })
+
+  it('explains each at length', () => {
+    expect(divCard(trace, d[0]).head).toBe('unestablished returned · C2')
+    expect(divCard(trace, d[0]).text).toBe('C2 `requires` returned (the loan is closed). A step in code `ensures` it, but not on every route from C1 step C1.')
     // A step that ends the condition is said to, whatever else misses it.
     const ended: Trace = { ...trace, nodes: trace.nodes!.map((x) => (x.id === 'C1' ? { ...x, ensures: [], ends: ['returned'] } : x)) }
-    expect(divCard(ended, d[0]).text).toBe('C2 needs returned (the loan is closed). C1 step C1 ends it before.')
-    expect(divCard(trace, d[1]).text).toContain('Every link exists, but part of what the step promises is not provided below: C2 step C2, in code, gives no notified.')
-    expect(divCard(trace, d[3]).text).toBe('G1 is not reached when the flow ends at C4. Intended?')
+    expect(divCard(ended, d[0]).text).toBe('C2 `requires` returned (the loan is closed). C1 step C1 `ends` it on a route to C2.')
+    // A step a loop brings back without what it ended itself.
+    const loop: Trace = { ...trace, nodes: trace.nodes!.map((x) => (x.id === 'C2' ? { ...x, ends: ['returned'] } : x)) }
+    expect(divCard(loop, { ...d[0], nodes: ['C2'] }).text).toBe('C2 `requires` returned (the loan is closed). C2 `ends` it itself, and the flow comes back to C2 without it.')
+    expect(divCard(trace, d[1]).text).toBe('B2 `ensures` notified. In code, B2 is realized by C2 step C2, and no step of these `ensures` it.')
+    expect(divCard(trace, d[3]).text).toBe('A question: a route that ends at C4 has no step that `realizes` G1. Is that intended?')
   })
 })
 
@@ -154,22 +195,56 @@ describe('the trace view with contracts', () => {
   })
 
   const all = (sel: string) => [...host.querySelectorAll<HTMLElement>(sel)]
-  const card = (id: string) => all('button.tnode').find((b) => b.querySelector('.tid')!.textContent === id)!
+  const card = (id: string) => all('.tnode').find((b) => b.querySelector('.tid')!.textContent === id)!
+  const ids = (sel: string) => all(sel).map((e) => e.querySelector('.tid')!.textContent).sort()
+  const quotes = (id: string) => [...card(id).querySelectorAll('.tline')].map((c) => c.textContent)
+  const show = () => all('button').find((b) => b.textContent === 'Show contracts')!
   const click = (el: Element) => act(async () => (el as HTMLElement).click())
   const divcard = (words: string) => all('.divcard').find((b) => b.textContent!.includes(words))!
 
-  it('shows chips, assumptions, and notes apart from warnings', () => {
-    expect([...card('B2').querySelectorAll('.tchip')].map((c) => c.textContent)).toEqual(['needs returned', 'needs queued', 'gives notified'])
-    const changes = card('C1').querySelector('.tchip.term')!
-    expect(changes.textContent).toBe('changes loan')
+  it('quotes only what a finding is about, until told to show contracts', async () => {
+    expect(quotes('B1')).toEqual([])
+    expect(quotes('B2')).toEqual(['ensures notified'])
+    expect(card('B2').querySelector('.tfinding')!.textContent).toBe('dropped notified: no step in code ensures it')
+    const kept = vi.fn()
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: kept })
+    await click(show())
+    expect(show().getAttribute('aria-pressed')).toBe('true')
+    expect(kept).toHaveBeenCalledWith('kalka.trace.contracts', '1')
+    expect(quotes('B1')).toEqual(['ensures returned: the loan is closed'])
+    expect(quotes('B2')).toEqual(['requires returned', 'requires queued: the title has an open reservation', 'ensures notified'])
+    const changes = card('C1').querySelector('.tline [data-def]')!
+    expect(changes.textContent).toBe('library#loan')
     expect(changes.getAttribute('data-def')).toContain('A copy lent to a member')
-    expect(changes.getAttribute('tabindex')).toBeNull()
+  })
+
+  it('shows assumptions, and notes apart from warnings', () => {
     expect(host.querySelector('.tassumes')!.textContent).toBe('Assumesqueued: the title has an open reservation')
-    expect(host.querySelector('.tsummary-assumes')!.textContent).toContain('Business assumes')
+    expect(host.querySelector('.tsummary-assumes')!.textContent).toContain('Assumes · business')
     expect(host.querySelector('.twarnings')!.textContent).toContain('1 warning on this trace')
     expect(host.querySelector('.tnotes')!.textContent).toContain('T027')
     expect(host.querySelector('.twarnings')!.textContent).not.toContain('T027')
-    expect(host.textContent).toContain('4 places to look at in business and code')
+    expect(host.querySelector('.panel-title')!.textContent).toBe('3 places need attention · 1 question')
+  })
+
+  it('follows a condition, until it is chosen again or Escape', async () => {
+    await click(show())
+    const name = () => [...card('B2').querySelectorAll('.cond')].find((b) => b.textContent === 'returned')!
+    await click(name())
+    expect(name().getAttribute('aria-pressed')).toBe('true')
+    // Only the condition is chosen, not the step it stands on.
+    expect(all('.tnode.selected')).toHaveLength(0)
+    expect(ids('.tnode.hl')).toEqual(['B1', 'B2', 'C1'])
+    expect(ids('.tnode.dim')).toEqual(['C2'])
+    expect(host.querySelector('.glegend')!.textContent).toContain('returned: ensures B1, C1 · requires B2')
+    await click(name())
+    expect(all('.tnode.hl, .tnode.dim')).toHaveLength(0)
+    await click(host.querySelector('.tassumes .cond')!)
+    expect(ids('.tnode.hl')).toEqual(['B2'])
+    await act(async () => {
+      host.querySelector('.tassumes .cond')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(all('.tnode.hl')).toHaveLength(0)
   })
 
   it('counts a comment on a condition at the step that names it first', () => {
@@ -178,22 +253,21 @@ describe('the trace view with contracts', () => {
   })
 
   it('lights up a picked difference until something else is picked', async () => {
-    await click(divcard('Not on every route'))
+    await click(divcard('unestablished'))
     expect(all('.tnode.hl').map((e) => e.querySelector('.tid')!.textContent).sort()).toEqual(['C1', 'C2'])
-    expect(all('.tchip.hl').map((e) => e.textContent).sort()).toEqual(['gives returned', 'gives returned', 'needs returned'])
-    await click(card('B1'))
+    await click(card('B1').querySelector('button')!)
     expect(all('.hl')).toHaveLength(0)
-    await click(card('B1'))
-    await click(divcard('Not all of it'))
+    await click(card('B1').querySelector('button')!)
+    await click(divcard('dropped'))
     expect(all('.tnode.hl')).toHaveLength(2)
     await click(host.querySelector('button[aria-label="Close panel"]')!)
     expect(all('.hl')).toHaveLength(0)
   })
 
-  it('lists needs and gives, and takes a comment on a condition', async () => {
-    await click(card('B2'))
+  it('lists every contract line of the step, and takes a comment on a condition', async () => {
+    await click(card('B2').querySelector('button')!)
     const panel = host.querySelector('.trace-panel')!
-    expect(panel.textContent).toContain('Needs:')
+    expect([...panel.querySelectorAll('.tattr-name')].map((x) => x.textContent)).toEqual(['realizes', 'realized by', 'requires', 'ensures'])
     expect(panel.textContent).toContain('queued: the title has an open reservation')
     expect(panel.querySelector('.entry')!.textContent).toContain('on condition queued')
     expect(panel.querySelector('.anchor-fixed')!.textContent).toBe('on step B2')
@@ -203,27 +277,27 @@ describe('the trace view with contracts', () => {
 
   it('opens and closes the list, and names what is in it', async () => {
     const button = host.querySelector('.gopen')!
-    expect(button.textContent).toBe('4 places to look at · 1 warning')
+    expect(button.textContent).toBe('3 places need attention · 1 question · 1 warning')
     expect(host.querySelector('.trace-panel')).not.toBeNull()
     await click(button)
     expect(host.querySelector('.trace-panel')).toBeNull()
     // A step opens the panel by itself; the button goes back to the list.
-    await click(card('B1'))
+    await click(card('B1').querySelector('button')!)
     expect(all('.divcard')).toHaveLength(0)
     await click(button)
     expect(all('.divcard').length).toBeGreaterThan(0)
   })
 
   it('dims what a selected step has nothing to do with', async () => {
-    await click(card('B1'))
+    await click(card('B1').querySelector('button')!)
     expect(all('.tnode.dim').map((e) => e.querySelector('.tid')!.textContent).sort()).toEqual(['B2', 'C2'])
     expect(host.querySelectorAll('g.twire.is-realizes.on')).toHaveLength(1)
-    await click(card('B1'))
+    await click(card('B1').querySelector('button')!)
     expect(all('.tnode.dim')).toHaveLength(0)
   })
 
   it('keeps a comment being written when the drawing is clicked', async () => {
-    await click(card('B2'))
+    await click(card('B2').querySelector('button')!)
     const text = host.querySelector('textarea')!
     text.value = 'Half a thought'
     await click(host.querySelector('.graph-area')!)

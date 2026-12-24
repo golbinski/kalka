@@ -146,7 +146,7 @@ describe('trace layout', () => {
     const l = layout(t)
     expect(l.edges).toHaveLength(10)
     expect(through(l)).toEqual([])
-    // The three steps that carry out B1 share the line that leaves it.
+    // The three steps that realize B1 share the line that leaves it.
     const out = l.edges.filter((e) => e.to === 'B1').map((e) => e.points[0].join())
     expect(new Set(out).size).toBe(1)
   })
@@ -177,7 +177,7 @@ describe('trace layout', () => {
     }
   })
 
-  it('follows what a step carries out, and what carries it out, all the way', () => {
+  it('follows what a step realizes, and what it is realized by, all the way', () => {
     const t: Trace = {
       ...spec,
       lanes: ['a', 'b', 'c'],

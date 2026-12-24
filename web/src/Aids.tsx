@@ -7,6 +7,7 @@ import { api, type Affected, type Doc, type Entry, type InvariantRow, type Term 
 import { isFrom, Matcher, phraseKey } from './glossary'
 import { goalNodes } from './goalTree'
 import { Icon, type IconName } from './icons'
+import { Kw } from './Kw'
 import { itemDef, linkPlain, termCounts, type ItemRef, type Linker } from './markdown'
 import { atHref, docHref, plural, traceHref } from './util'
 
@@ -181,7 +182,7 @@ function Gaps({ r }: { r: InvariantRow }) {
 }
 
 /** What a blueprint's invariant does to a domain node, or '' for its own. */
-const forText = (r: InvariantRow) => (!r.for || (r.kind !== 'new' && r.kind !== 'changed') ? '' : (r.kind === 'new' ? 'New in ' : 'Changes ') + r.for)
+const forText = (r: InvariantRow) => (!r.for || (r.kind !== 'new' && r.kind !== 'changed') ? '' : `for ${r.for} · ${r.kind === 'new' ? 'new' : 'change'}`)
 
 /** guardText says which steps guard an invariant: "S2 and S4 guard it". */
 export function guardText(r: Pick<InvariantRow, 'guarded_by'>): string {
@@ -264,10 +265,10 @@ export function TermsPanel({ doc, open }: { doc: Doc; open: boolean }) {
           <>
             {t.definition}
             {t.for && ` (for ${t.for})`}
-            {(t.aliases ?? []).length > 0 && <small>Not {t.aliases!.map((a) => `“${a}”`).join(', ')}</small>}
+            {(t.aliases ?? []).length > 0 && <small><Kw k="alias" /> {t.aliases!.join(', ')}</small>}
             <small>
               From {t.domain ?? g.ref ?? 'this blueprint'}
-              {(t.rules ?? []).length > 0 && `. Rules that mention it: ${t.rules!.map((x) => x.ref).join(', ')}`}
+              {(t.rules ?? []).length > 0 && `. Invariants that mention it: ${t.rules!.map((x) => x.ref).join(', ')}`}
             </small>
           </>
         ) : (
@@ -331,7 +332,7 @@ export function InvariantBlock({
               <span className="item-id">{r.id}</span> <span dangerouslySetInnerHTML={{ __html: texts[i] }} />
             </div>
             <div className="item-more">
-              {r.why && <div>Because {r.why}</div>}
+              {r.why && <div><Kw k="why" /> {r.why}</div>}
               {forText(r) && <div>{forText(r)}</div>}
               {r.was && <div>The domain says: {r.was}</div>}
               {!doc.domain && r.guarded_by.length > 0 && <div>{guardText(r)}</div>}
@@ -356,16 +357,16 @@ export function GlossaryBlock({ doc, line, end, source }: { doc: Doc; line: numb
         <div key={t.term} className="gloss-entry">
           <dt>
             {t.term}
-            {(t.forms ?? []).length > 0 && <small> {t.forms!.join(', ')}</small>}
+            {(t.forms ?? []).length > 0 && <small> <Kw k="form" /> {t.forms!.join(', ')}</small>}
           </dt>
           <dd>
             {t.definition}
-            {t.for && <small>For {t.for}</small>}
-            {(t.aliases ?? []).length > 0 && <small>Not {t.aliases!.map((a) => `“${a}”`).join(', ')}</small>}
-            {(t.see ?? []).length > 0 && <small>See {t.see!.join(', ')}</small>}
+            {t.for && <small><Kw k="for" /> {t.for}</small>}
+            {(t.aliases ?? []).length > 0 && <small><Kw k="alias" /> {t.aliases!.join(', ')}</small>}
+            {(t.see ?? []).length > 0 && <small><Kw k="see" /> {t.see!.join(', ')}</small>}
             {(t.rules ?? []).length > 0 && (
               <small>
-                Rules that mention it:{' '}
+                Invariants that mention it:{' '}
                 {t.rules!.map((r, i) => (
                   <span key={r.ref}>
                     {i > 0 && ', '}
@@ -417,22 +418,19 @@ export function ItemRefLink({ doc, refName, label }: { doc: Doc; refName: string
 }
 
 /** GuardsList is the invariants a trace step guards, with their statements. */
-export function GuardsList({ doc, guards }: { doc: Doc; guards?: string[] }) {
-  if (!guards?.length) return null
+export function GuardsList({ doc, guards }: { doc: Doc; guards: string[] }) {
   return (
-    <div className="mt2">
-      <b>Guards:</b>{' '}
-      {guards.map((g, i) => {
+    <ul className="plain">
+      {guards.map((g) => {
         const r = invariantOf(doc, g)
         return (
-          <span key={g}>
-            {i > 0 && ', '}
+          <li key={g}>
             <ItemRefLink doc={doc} refName={g} />
-            {r?.statement && <span className="muted"> ({r.statement})</span>}
-          </span>
+            {r?.statement && `: ${r.statement}`}
+          </li>
         )
       })}
-    </div>
+    </ul>
   )
 }
 

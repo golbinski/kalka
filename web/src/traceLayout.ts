@@ -16,9 +16,8 @@
 //   do: a card is an obstacle. The steps that realize one step share the
 //   line that leaves it.
 // - A label at the side of a lane makes the lane wider, so it has a place.
-// - A trace with requires, ensures, ends or changes makes a row as tall as its
-//   fullest card, and a lane's assumptions make room above the first row.
-//   Without those keywords every row is ROW and every card CARD_H.
+// - A row is as tall as its fullest card, CARD_H at least; what a card needs
+//   is traceCard's to say. A lane's assumptions make room above the first row.
 //
 // Nothing is saved: the same block always gives the same picture.
 import type { Divergence, Trace, TraceNode } from './api'
@@ -32,15 +31,7 @@ export const LANE_GAP = 48
 export const PAD_X = 40 // card inset inside its lane
 export const HEAD_H = 48 // lane title band above the first row
 
-export const LINE_H = 22 // one chip or badge line of a contract card
 export const ASSUME_LINE = 18 // one line of a lane's assumptions
-
-/** usesContracts reports whether a step has requires, ensures, ends or changes. */
-export function usesContracts(t: Trace): boolean {
-  return (t.nodes ?? []).some((n) => chipCount(n) > 0)
-}
-
-const chipCount = (n: TraceNode) => (n.requires?.length ?? 0) + (n.ensures?.length ?? 0) + (n.ends?.length ?? 0) + (n.changes?.length ?? 0)
 
 /** A divergence, or the unguarded changes of one step taken together. */
 export type Grouped = Divergence & { merged?: Divergence[] }
@@ -58,14 +49,6 @@ export function groupDivs(divs: Divergence[]): Grouped[] {
     } else out[i] = { ...out[i], merged: [...(out[i].merged ?? [out[i]]), d] }
   }
   return out
-}
-
-// cardNeed is the height a card of a contract trace needs: two lines of
-// text, the reference, and one line for each chip and badge. One badge
-// line is kept for the comment count, which layout does not know.
-function cardNeed(t: Trace, n: TraceNode): number {
-  const badges = groupDivs((t.divergences ?? []).filter((d) => d.node === n.id)).length + (n.change ? 1 : 0) + 1
-  return 68 + (n.ref ? 18 : 0) + (chipCount(n) + badges) * LINE_H
 }
 
 export interface Placed {
@@ -135,7 +118,8 @@ export function flowOrder(nodes: TraceNode[]): TraceNode[] {
   return out
 }
 
-export function layout(t: Trace): Layout {
+/** layout places a trace; need is the height the card of a step needs. */
+export function layout(t: Trace, need: (n: TraceNode) => number = () => CARD_H): Layout {
   const lanes = t.lanes ?? []
   const nodes = t.nodes ?? []
   const placed = new Map<string, Placed>()
@@ -190,17 +174,13 @@ export function layout(t: Trace): Layout {
   let rows = 0
   for (const p of placed.values()) rows = Math.max(rows, p.end + 1)
 
-  // Row heights: all CARD_H, unless the trace uses contracts. A card over
-  // several rows that needs more than they give grows its last one.
+  // A card over several rows that needs more than they give grows its last.
   const heights: number[] = Array(Math.max(rows, 1)).fill(CARD_H)
-  if (usesContracts(t)) {
-    const byEnd = [...placed.values()].sort((a, b) => a.end - a.row - (b.end - b.row))
-    for (const p of byEnd) {
-      let have = (p.end - p.row) * (ROW - CARD_H)
-      for (let r = p.row; r <= p.end; r++) have += heights[r]
-      const need = cardNeed(t, p.node)
-      if (need > have) heights[p.end] += need - have
-    }
+  for (const p of [...placed.values()].sort((a, b) => a.end - a.row - (b.end - b.row))) {
+    let have = (p.end - p.row) * (ROW - CARD_H)
+    for (let r = p.row; r <= p.end; r++) have += heights[r]
+    const more = need(p.node) - have
+    if (more > 0) heights[p.end] += more
   }
   const assumed = Math.max(0, ...(t.assumes ?? []).map((a) => a.conditions.length))
   const head = assumed > 0 ? HEAD_H + (assumed + 1) * ASSUME_LINE : HEAD_H

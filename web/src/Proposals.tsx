@@ -17,7 +17,7 @@ export function proposalState(p: ProposalView): string {
 }
 
 function itemLabel(it: ProposalItem): string {
-  const what = it.case === 'new' ? 'new' : it.case === 'change' ? `change${it.base ? ' of v' + it.base : ''}` : 'retire'
+  const what = it.case === 'new' ? 'new' : it.case === 'change' ? `change${it.base ? ' of v' + it.base : ''}` : 'retires'
   return `${it.kind} ${it.name} · ${what}`
 }
 

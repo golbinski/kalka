@@ -30,9 +30,10 @@ import {
   type Wire,
 } from './graphLayout'
 import { Icon, type IconName } from './icons'
-import { badgeText } from './Trace'
+import { findingText, loud as isLoud } from './traceCard'
 import { groupDivs } from './traceLayout'
 import { atHref, docHref, graphHref, localTime, plural, traceHref } from './util'
+import { attentionText, tally } from './words'
 
 const STORE = 'kalka.graph.'
 
@@ -61,9 +62,9 @@ export function saveExpansion(focus: string, e: Expansion, storage?: Storage): v
 
 const toggle = (xs: string[], x: string) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x])
 
-/** stepTrace is enough of a trace for badgeText to word a step's divergence. */
+/** stepTrace is enough of a trace for findingText to word a step's divergence. */
 function stepTrace(g: Graph, n: GraphNode): Trace {
-  const nodes = g.nodes.filter((s) => s.card === n.card && s.kind === 'step' && s.trace === n.trace).map((s) => ({ id: s.item, lane: s.lane }))
+  const nodes = g.nodes.filter((s) => s.card === n.card && s.kind === 'step' && s.trace === n.trace).map((s) => ({ id: s.item, lane: s.lane, ref: s.ref }))
   return { lanes: n.lanes ?? [], nodes } as unknown as Trace
 }
 
@@ -77,22 +78,28 @@ const MARKER_WORDS: Record<string, string> = {
   archived: 'archived',
 }
 
-/** openText is an open item in words. */
-export function openText(g: Graph, o: OpenItem): string {
-  const n = g.nodes.find((x) => x.id === o.node)
-  if (n?.kind === 'step') {
-    const d = groupDivs(n.divergences ?? []).find((x) => x.class === o.kind)
-    if (d) return `step ${n.item}: ${badgeText(d, stepTrace(g, n))}`
-  }
-  return o.text
+/** openIn are the open items in words, each finding of a step once, as the
+ * trace view has them. */
+export function openIn(g: Graph): OpenItem[] {
+  const seen = new Set<string>()
+  return g.open.flatMap((o) => {
+    const n = g.nodes.find((x) => x.id === o.node)
+    if (n?.kind !== 'step') return [o]
+    const key = o.node + ' ' + o.kind
+    if (seen.has(key)) return []
+    seen.add(key)
+    const of = groupDivs(n.divergences ?? []).filter((d) => d.class === o.kind)
+    return of.length === 0 ? [o] : of.map((d) => ({ ...o, text: `step ${n.item}: ${findingText(d, stepTrace(g, n))}` }))
+  })
 }
 
 /** flagsOf is what is said at an item, in words: loud where it needs a
- * person, quiet where it depends on the reader, as a link not opened does. */
+ * person, quiet where it only asks or depends on the reader, as a link not
+ * opened does. */
 function flagsOf(g: Graph, n: GraphNode): { text: string; loud: boolean }[] {
   const open = new Set(g.open.filter((o) => o.node === n.id).map((o) => o.kind))
   const out = (n.markers ?? []).filter((m) => !m.startsWith('divergence:')).map((m) => ({ text: MARKER_WORDS[m] ?? m, loud: true }))
-  for (const d of groupDivs(n.divergences ?? [])) out.push({ text: badgeText(d, stepTrace(g, n)), loud: open.has(d.class) })
+  for (const d of groupDivs(n.divergences ?? [])) out.push({ text: findingText(d, stepTrace(g, n)), loud: open.has(d.class) && isLoud(d) })
   if (open.has('unclaimed')) out.push({ text: 'nothing realizes it yet', loud: true })
   return out
 }
@@ -229,6 +236,7 @@ function Card({ c, n, issue, dim }: { c: Ctx; n: GraphNode; issue?: IssueView; d
   const cls = ['gcard', 'doc-' + (n.kind === 'domain' ? 'domain' : 'blueprint'), n.focus && 'focus', n.placeholder && 'placeholder', mark('archived') && 'archived', c.selected === n.id && 'selected', dim && 'dim']
     .filter(Boolean)
     .join(' ')
+  const { places, questions } = tally(openIn(g).flatMap((o) => (o.card === n.id ? [o.kind] : [])))
   const talk = [
     (n.prose ?? 0) > 0 && plural(n.prose!, 'comment') + ' in prose',
     (n.general ?? 0) > 0 && plural(n.general!, 'general comment'),
@@ -316,12 +324,13 @@ function Card({ c, n, issue, dim }: { c: Ctx; n: GraphNode; issue?: IssueView; d
                 </span>
               ))
           )}
-          {!expanded && (n.open ?? 0) > 0 && (
-            <span className="gflag" title={plural(n.open!, 'place') + (n.open === 1 ? ' needs' : ' need') + ' attention'}>
+          {!expanded && places > 0 && (
+            <span className="gflag" title={attentionText(places, 0)}>
               <Icon name="attention" />
-              {n.open}
+              {places}
             </span>
           )}
+          {!expanded && questions > 0 && <span className="gquiet">{attentionText(0, questions)}</span>}
           <span className="grow" />
           <Icon name={expanded ? 'up' : 'down'} />
         </button>
@@ -337,14 +346,14 @@ function Links({ g, id, onGo }: { g: Graph; id: string; onGo: (id: string) => vo
   const groups = new Map<string, Set<string>>()
   for (const e of connections(g, id)) {
     const out = mine.has(e.from)
-    const word = e.kind === 'guards' ? (out ? 'Guards' : 'Guarded by') : out ? 'Realizes' : 'Realized by'
+    const word = e.kind === 'guards' ? (out ? 'guards' : 'guarded by') : out ? 'realizes' : 'realized by'
     groups.set(word, (groups.get(word) ?? new Set()).add(out ? e.to : e.from))
   }
   return (
     <>
       {[...groups].map(([word, ids]) => (
         <div key={word} className="glinks">
-          <h4>{word}</h4>
+          <h4 className="kw">{word}</h4>
           {[...ids].map((x) => {
             const n = g.nodes.find((y) => y.id === x)
             const card = g.nodes.find((y) => y.id === n?.card)
@@ -440,7 +449,7 @@ function Detail({ g, doc, id, onFocus, onGo }: { g: Graph; doc: Doc; id: string;
 /** OpenList is what needs a person, grouped by document. */
 function OpenList({ g, onReveal }: { g: Graph; onReveal: (o: OpenItem) => void }) {
   const groups: { card: GraphNode; items: OpenItem[] }[] = []
-  for (const o of g.open) {
+  for (const o of openIn(g)) {
     let grp = groups.find((x) => x.card.id === o.card)
     if (!grp) {
       const card = g.nodes.find((x) => x.id === o.card)
@@ -460,9 +469,9 @@ function OpenList({ g, onReveal }: { g: Graph; onReveal: (o: OpenItem) => void }
           <div className="small b">{cardLabel(grp.card)}</div>
           <ul className="plain">
             {grp.items.map((o) => (
-              <li key={o.node + o.kind}>
+              <li key={o.node + o.text}>
                 <button type="button" className="link" onClick={() => onReveal(o)}>
-                  {openText(g, o)}
+                  {o.text}
                 </button>
               </li>
             ))}
@@ -545,6 +554,7 @@ export function GraphPage({ doc }: { doc: Doc }) {
   const [hovered, setHovered] = useState('')
   const [reveal, setReveal] = useState('')
   const [listing, setListing] = useState(false)
+  const { places, questions } = useMemo(() => tally(g ? openIn(g).map((o) => o.kind) : []), [g])
   const [drawn, setDrawn] = useState<{ boxes: Map<string, Box>; structure: Wire[]; links: Wire[] }>({ boxes: new Map(), structure: [], links: [] })
   const focusRef = useRef('')
   // What was last placed: for which focus, and the card to keep in place.
@@ -722,9 +732,9 @@ export function GraphPage({ doc }: { doc: Doc }) {
           )}
         </div>
         <div className="gfloat gtop">
-          <button type="button" className={'gopen' + (g.open.length > 0 ? ' attention' : '')} aria-expanded={g.open.length > 0 ? listing : undefined} disabled={g.open.length === 0} onClick={() => setListing(!listing)}>
-            {g.open.length > 0 && <Icon name="attention" />}
-            <span aria-live="polite">{g.open.length === 0 ? 'Nothing needs attention' : `${plural(g.open.length, 'place needs', 'places need')} attention`}</span>
+          <button type="button" className={'gopen' + (places > 0 ? ' attention' : '')} aria-expanded={g.open.length > 0 ? listing : undefined} disabled={g.open.length === 0} onClick={() => setListing(!listing)}>
+            {places > 0 && <Icon name="attention" />}
+            <span aria-live="polite">{g.open.length === 0 ? 'Nothing needs attention' : attentionText(places, questions)}</span>
             {g.open.length > 0 && <Icon name={listing ? 'up' : 'down'} />}
           </button>
           {listing && (

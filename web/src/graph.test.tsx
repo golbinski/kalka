@@ -231,7 +231,7 @@ describe('the graph page', () => {
     expect(button('3 places need attention').querySelector('[aria-live="polite"]')).toBeTruthy()
     await click(button('3 places need attention'))
     const panel = host.querySelector('[aria-labelledby="gopen-title"]')!
-    expect([...panel.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['goal G3: nothing realizes it yet', 'step C2: code only', 'step C5: code only'])
+    expect([...panel.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['goal G3: nothing realizes it yet', 'step C2: implementation-only: realizes no step above', 'step C5: implementation-only: realizes no step above'])
   })
   it('opens AC1 into B3 and C4, and C4 into the Trace view', async () => {
     await render(<GraphPage doc={doc} />)
@@ -274,19 +274,19 @@ describe('the graph page', () => {
     await render(<GraphPage doc={doc} />)
     await click(button('steps under no goal'))
     const row = node(FOCUS + '/step:1:C5')!
-    expect([...row.querySelectorAll('.gflag')].map((f) => f.textContent)).toEqual(['code only'])
-    expect([...row.querySelectorAll('.gquiet')].map((f) => f.textContent)).toEqual(['link not opened'])
+    expect([...row.querySelectorAll('.gflag')].map((f) => f.textContent)).toEqual(['implementation-only: realizes no step above'])
+    expect([...row.querySelectorAll('.gquiet')].map((f) => f.textContent)).toEqual(['unresolved: ref not opened'])
   })
   it('names the connections of a selected item, and goes to one', async () => {
     await render(<GraphPage doc={doc} />)
     await click(node(FOCUS + '/goal:AC2')!)
-    expect([...host.querySelectorAll('.glinks')].map((l) => l.querySelector('h4')!.textContent + ' ' + l.querySelector('.gid')!.textContent)).toEqual(['Realizes G2', 'Guards R1'])
+    expect([...host.querySelectorAll('.glinks')].map((l) => l.querySelector('h4')!.textContent + ' ' + l.querySelector('.gid')!.textContent)).toEqual(['realizes G2', 'guards R1'])
     // The library is not part of it.
     expect(host.querySelector(`[data-card="${LIBRARY}"]`)!.classList.contains('dim')).toBe(true)
     expect(host.querySelector(`[data-card="${RESERVATIONS}"]`)!.classList.contains('dim')).toBe(false)
     await click(host.querySelectorAll('.glinks button')[1])
     expect(ids('.gcard .gitem.selected')).toEqual(['R1'])
-    expect(host.querySelector('.glinks h4')!.textContent).toBe('Guarded by')
+    expect(host.querySelector('.glinks h4')!.textContent).toBe('guarded by')
   })
   it('shows the first nodes of a long list, and a hidden one when something names it', async () => {
     const far = FOCUS + '/invariant:X' + (MORE_LIMIT + 4)

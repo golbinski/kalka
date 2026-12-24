@@ -205,9 +205,9 @@ step B2: The queue head is told
   back B2
 `)
 	want := []Condition{
-		{"returned", "the loan is closed", "B1", 12},
-		{"queued", strings.Repeat("a", 101), "B2", 17},
-		{"told", "", "B2", 19},
+		{"returned", "the loan is closed", "B2", "requires", "B1", 12},
+		{"queued", strings.Repeat("a", 101), "B2", "requires", "B2", 17},
+		{"told", "", "", "", "B2", 19},
 	}
 	if !reflect.DeepEqual(tr.Conditions, want) {
 		t.Fatalf("conditions %+v", tr.Conditions)

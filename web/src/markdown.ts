@@ -251,11 +251,11 @@ md.core.ruler.push('kalka_link', (state) => {
 })
 
 // termDef is a term's hover text: the definition, where it is defined in
-// a domain path, and the rules on the path that mention it (spec 6.16).
+// a domain path, and the invariants on the path that mention it (spec 6.16).
 export function termDef(t: Term, alias = false): string {
   let def = (alias ? `An alias of “${t.term}”: ` : '') + t.definition + (t.for ? ` (for ${t.for})` : '')
   if (t.domain) def += ` — ${t.domain}`
-  if ((t.rules ?? []).length > 0) def += '\nRules that mention it:'
+  if ((t.rules ?? []).length > 0) def += '\nInvariants that mention it:'
   for (const r of t.rules ?? []) def += `\n${r.ref}: ${r.statement}${r.changed ? ' (as the plan changes it)' : ''}`
   return def
 }

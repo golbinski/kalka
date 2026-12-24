@@ -645,8 +645,8 @@ export function DomainsPage({ team, project, reloadKey, list }: { team: string; 
       <h1>Domains</h1>
       <p className="muted">
         {project
-          ? "The project's shared vocabulary: its terms and rules. The blueprints here read each domain as the folder holds it; its history is the repository's."
-          : "Your team's shared vocabulary: a glossary, its contexts, rules and events, in a blueprint its owner releases in versions. Blueprints say which version they were written against, so a newer one never changes what an older plan meant."}
+          ? "The project's shared vocabulary: its terms and invariants. The blueprints here read each domain as the folder holds it; its history is the repository's."
+          : "Your team's shared vocabulary: a glossary, its contexts, invariants and events, in a blueprint its owner releases in versions. Blueprints say which version they were written against, so a newer one never changes what an older plan meant."}
       </p>
       {err && <div className="error-box">{err}</div>}
       {rows && rows.length === 0 && (project ? <p>No domain documents in this folder.</p> : <DomainEmpty team={team} />)}

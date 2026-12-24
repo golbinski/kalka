@@ -893,10 +893,10 @@ func TermMarkdown(t ContextTerm) string {
 	}
 	fmt.Fprintf(&b, "%s: %s\n\n", t.Term, t.Definition)
 	if len(t.Forms) > 0 {
-		fmt.Fprintf(&b, "- forms: %s\n", strings.Join(t.Forms, ", "))
+		fmt.Fprintf(&b, "- form: %s\n", strings.Join(t.Forms, ", "))
 	}
 	if len(t.Aliases) > 0 {
-		fmt.Fprintf(&b, "- not: %s\n", strings.Join(t.Aliases, ", "))
+		fmt.Fprintf(&b, "- alias: %s\n", strings.Join(t.Aliases, ", "))
 	}
 	if len(t.See) > 0 {
 		fmt.Fprintf(&b, "- see: %s\n", strings.Join(t.See, ", "))
@@ -904,7 +904,7 @@ func TermMarkdown(t ContextTerm) string {
 	if len(t.Rules) == 0 {
 		b.WriteString("- no invariant on the path mentions it\n")
 	} else {
-		b.WriteString("- rules that mention it:\n")
+		b.WriteString("- invariants that mention it:\n")
 	}
 	for _, r := range t.Rules {
 		note := ""
@@ -1066,7 +1066,7 @@ func (c AgentContext) Markdown() string {
 		for _, t := range c.Terms {
 			fmt.Fprintf(&b, "- %s: %s", t.Ref, t.Definition)
 			if len(t.Aliases) > 0 {
-				fmt.Fprintf(&b, " (not: %s)", strings.Join(t.Aliases, ", "))
+				fmt.Fprintf(&b, " (alias: %s)", strings.Join(t.Aliases, ", "))
 			}
 			b.WriteString("\n")
 		}
@@ -1116,7 +1116,7 @@ func (c AgentContext) writeContracts(b *strings.Builder) {
 			fmt.Fprintf(b, "- Lane %s assumes: %s\n", a.Lane, strings.Join(a.Conditions, ", "))
 		}
 		for _, r := range t.AtRisk {
-			fmt.Fprintf(b, "- At risk: %s changes %s and does not guard %s: %s\n", r.Step, strings.Join(r.Terms, ", "), r.Invariant, r.Statement)
+			fmt.Fprintf(b, "- %s: %s changes %s and does not guard %s: %s\n", bp.DivUnguardedChange, r.Step, strings.Join(r.Terms, ", "), r.Invariant, r.Statement)
 		}
 		b.WriteString("\n")
 	}

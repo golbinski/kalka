@@ -205,7 +205,7 @@ step C2: Send the hold email
   ref gh:src/holds/notify.py#L9-L40
 ```
 
-A step may also say what it needs and gives. `requires`, `ensures` and `ends` name *conditions*, local facts of the block such as `ensures returned: the loan is closed`, that a step needs, makes true or makes untrue; `changes` names a glossary term the step modifies. kalka compares the names and walks the flow: it lists a condition not established on every route or ended before it is needed, a promise no lower step provides, an invariant that mentions a changed term and is not guarded, and a goal some route misses (`trace.md`, 5.5). It never reads a condition's text.
+A step may also have a contract. `requires`, `ensures` and `ends` name *conditions*, local facts of the block such as `ensures returned: the loan is closed`, that a step needs, makes true or makes untrue; `changes` names a glossary term the step modifies. kalka compares the names and walks the flow: it lists a condition not established on every route or ended before it is needed, a promise no lower step provides, an invariant that mentions a changed term and is not guarded, and a goal some route misses (`trace.md`, 5.5). It never reads a condition's text.
 
 An invariant always holds; a goal holds eventually, once a step reaches it; a condition holds locally, between the step that makes it true and the steps that need it.
 

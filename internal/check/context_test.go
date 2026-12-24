@@ -224,7 +224,7 @@ func TestContextTermSelection(t *testing.T) {
 	newer := strings.Replace(strings.Replace(string(raw), "kalka_version: 1", "kalka_version: 2", 1), "A copy set aside for the queue head after a return", "A copy kept for the queue head for seven days", 1)
 	write("team-lending-library.reservations-domain@v2.md", newer)
 	md := contextIn(t, dir, "return-creates-hold.md", false).Markdown()
-	if !strings.Contains(md, "Newer version available: v2 of team-lending/library.reservations changes term hold, which said: A copy set aside for the queue head after a return (forms: holds, held); it now says: A copy kept for the queue head for seven days (forms: holds, held); the plan uses it.") {
+	if !strings.Contains(md, "Newer version available: v2 of team-lending/library.reservations changes term hold, which said: A copy set aside for the queue head after a return (form: holds, held); it now says: A copy kept for the queue head for seven days (form: holds, held); the plan uses it.") {
 		t.Errorf("newer version:\n%s", md)
 	}
 }
@@ -349,7 +349,7 @@ func TestTermContext(t *testing.T) {
 	if err != nil || tc.Ref != "library#loan" || len(tc.Rules) != 2 || tc.Rules[0].Ref != "library#L1" || tc.Rules[1].Ref != "library.reservations#R2" {
 		t.Fatalf("%v %+v", err, tc)
 	}
-	if md := TermMarkdown(tc); !strings.Contains(md, "- rules that mention it:\n  - library#L1: A copy is on at most one loan at a time\n  - library.reservations#R2: A loan of a copy") || !strings.Contains(md, "- forms: loans") {
+	if md := TermMarkdown(tc); !strings.Contains(md, "- invariants that mention it:\n  - library#L1: A copy is on at most one loan at a time\n  - library.reservations#R2: A loan of a copy") || !strings.Contains(md, "- form: loans") {
 		t.Errorf("term:\n%s", md)
 	}
 	if tc, err := TermContext(d, o, "library.reservations#held"); err != nil || tc.Ref != "library.reservations#hold" {

@@ -155,7 +155,7 @@ it('says a proposal and its answer in words, not as they are stored', async () =
 it('draws a glossary block for a domain; an unreadable one stays code', async () => {
   const d = { glossary: { state: 'held', terms: [] }, block_terms: [{ term: 'night locker', definition: 'Opens late', for: 'loans.night', line: 12 }] } as unknown as Doc
   await act(async () => root.render(<GlossaryBlock doc={d} line={10} end={13} source="for loans.night" />))
-  expect(host.textContent).toContain('For loans.night')
+  expect(host.textContent).toContain('for loans.night')
   expect(host.textContent).not.toContain('cannot read')
   await act(async () => root.render(<GlossaryBlock doc={d} line={20} end={23} source="term" />))
   expect(host.textContent).toContain('cannot read this block')

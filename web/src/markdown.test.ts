@@ -107,7 +107,7 @@ describe('the kalka language blocks', () => {
     expect([g.line, g.end]).toEqual([12, 14])
     expect(plainText(src)).toBe('Intro [goals] After')
   })
-  it('says where a term is defined and which rules mention it', async () => {
+  it('says where a term is defined and which invariants mention it', async () => {
     const { termDef } = await import('./markdown')
     const def = termDef({
       term: 'loan',
@@ -120,7 +120,7 @@ describe('the kalka language blocks', () => {
         { ref: 'N1', statement: 'A loan is online' },
       ],
     })
-    expect(def).toBe('One copy lent to one member — library\nRules that mention it:\nlibrary.reservations#R2: A loan with a queue cannot be renewed\nlibrary#L3: A loan lasts a week (as the plan changes it)\nN1: A loan is online')
+    expect(def).toBe('One copy lent to one member — library\nInvariants that mention it:\nlibrary.reservations#R2: A loan with a queue cannot be renewed\nlibrary#L3: A loan lasts a week (as the plan changes it)\nN1: A loan is online')
   })
 })
 

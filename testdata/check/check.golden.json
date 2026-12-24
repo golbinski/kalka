@@ -97,7 +97,7 @@
           "rule": "R002",
           "severity": "note",
           "title": "Newer domain version",
-          "message": "v2 of lending/loans changes term reader, which said: Someone with a library card (forms: readers); it now says: Someone with a library card (forms: readers) (not: patron); the plan uses it and is written against v1"
+          "message": "v2 of lending/loans changes term reader, which said: Someone with a library card (form: readers); it now says: Someone with a library card (form: readers) (alias: patron); the plan uses it and is written against v1"
         },
         {
           "line": 2,

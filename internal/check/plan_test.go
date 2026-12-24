@@ -545,7 +545,7 @@ func TestTermRulesOfThePlan(t *testing.T) {
 			t.Errorf("%s, %s of %q: %v", c.file, c.term, c.top, err)
 			continue
 		}
-		_, md, _ := strings.Cut(TermMarkdown(tc), "- rules that mention it:\n  - ")
+		_, md, _ := strings.Cut(TermMarkdown(tc), "- invariants that mention it:\n  - ")
 		if got := strings.ReplaceAll(strings.TrimSpace(md), "\n  - ", "|"); got != c.want {
 			t.Errorf("%s, %s of %q:\n got %s\nwant %s", c.file, c.term, c.top, got, c.want)
 		}
