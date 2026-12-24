@@ -58,7 +58,7 @@ invariant I1: Only a release by the current owner changes the plan other members
 
 invariant I2: Every member who replays the same team log gets the same roster
 
-invariant I3: A merge never drops an entry either side holds
+invariant I3: Unless the document was deleted for the team, a merge keeps every valid entry already held and every incoming one signed for the team
   why entries are the review; a lost one is a lost comment
 
 invariant I4: A team holds at most one document per domain
