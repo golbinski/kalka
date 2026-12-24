@@ -74,7 +74,7 @@ func cmdApprove(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "print JSON")
 	note := fs.String("m", "", "a note: on the release when there are unreleased edits, else on the approval")
-	inc := fs.String("incorporates", "", "comma-separated ids of the deviations the release takes up")
+	inc := fs.String("incorporates", "", "comma-separated ids of the deviations the release incorporates")
 	pos, err := parseInterspersed(fs, args)
 	if err != nil || len(pos) != 1 {
 		fmt.Fprintf(stderr, "usage: %s approve <file> [-m <note>] [--incorporates <id>,...] [--json]\n", name.Binary)

@@ -1946,6 +1946,9 @@ button.icon {
   white-space: nowrap;
   pointer-events: none;
 }
+.gwire-label[title] {
+  pointer-events: auto;
+}
 .gwire-label.struct:not(.parent-newer, .cycle) {
   border-color: var(--line);
   color: var(--muted);

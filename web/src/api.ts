@@ -774,7 +774,7 @@ export interface DomainInfo {
   owner?: string
   /** The parent version the node pins, such as team-lending/library@v2. */
   parent?: string
-  /** The newest version of the parent held here: newer than the pin is "parent newer". */
+  /** The newest version of the parent held here: newer than the pin is "newer parent". */
   parent_latest?: number
   parent_rel?: string
   /** Subdomains held here. */

@@ -3,6 +3,7 @@
 // and a ⋯ menu (Make team owner, Give their blueprints to someone,
 // Remove), transfers, and folded the history and the technical details.
 // Creating and joining teams is in the switcher.
+import { PARENT } from './words'
 import domainStart from './domain-start.md?raw'
 import { useCallback, useEffect, useState } from 'react'
 import { act } from './actions'
@@ -677,7 +678,7 @@ export function DomainsPage({ team, project, reloadKey, list }: { team: string; 
                     </div>
                     {r.extends && (
                       <div className="muted small">
-                        {r.team ? `${r.team}/${r.domain}` : r.domain} extends {r.extends}
+                        <span title={PARENT}>parent</span> {r.extends}
                       </div>
                     )}
                   </td>

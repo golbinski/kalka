@@ -373,7 +373,7 @@ export function Foundings({ doc, reload }: { doc: Doc; reload: () => void }) {
       {fs.map((p) => (
         <details key={p.id} open={p.open}>
           <summary>
-            <span className={'tbadge ' + (p.open ? 'warn' : p.outcome === 'declined' ? 'outline' : 'ok')}>{p.open ? 'open' : p.outcome}</span> {p.proposal.target} extending {p.proposal.found}, {plural(p.proposal.items.length, 'item')} <Source p={p} />
+            <span className={'tbadge ' + (p.open ? 'warn' : p.outcome === 'declined' ? 'outline' : 'ok')}>{p.open ? 'open' : p.outcome}</span> {p.proposal.target}, parent {p.proposal.found}, {plural(p.proposal.items.length, 'item')} <Source p={p} />
             {p.can_answer && (
               <>
                 <button type="button" className="primary small" {...act('domain.found')} disabled={busy} onClick={() => answer(p.id, false)}>

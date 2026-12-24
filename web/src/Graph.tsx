@@ -33,7 +33,7 @@ import { Icon, type IconName } from './icons'
 import { findingText, loud as isLoud } from './traceCard'
 import { groupDivs } from './traceLayout'
 import { atHref, docHref, graphHref, localTime, plural, traceHref } from './util'
-import { attentionText, tally } from './words'
+import { attentionText, tally, USED_BY } from './words'
 
 const STORE = 'kalka.graph.'
 
@@ -725,7 +725,7 @@ export function GraphPage({ doc }: { doc: Doc }) {
           {wires.map(
             ({ w, link }) =>
               w.at && (
-                <span key={[w.from, w.to, w.kind, w.at].join(' ')} className={'gwire-label ' + wireClass(w, link)} style={{ left: w.at[0], top: w.at[1] }}>
+                <span key={[w.from, w.to, w.kind, w.at].join(' ')} className={'gwire-label ' + wireClass(w, link)} title={w.label === 'used by' ? USED_BY : undefined} style={{ left: w.at[0], top: w.at[1] }}>
                   {w.label}
                 </span>
               ),

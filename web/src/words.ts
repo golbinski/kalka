@@ -59,6 +59,10 @@ export type DivergenceClass = keyof typeof CLASSES
 /** The class that asks and finds no fault. */
 export const QUESTION: DivergenceClass = 'partly-reached'
 
+/** What "used by" and "parent" stand for in the file. */
+export const USED_BY = 'kalka_parent, read from the other end: the document names this domain version there.'
+export const PARENT = 'What kalka_parent in the file names.'
+
 /** plain is a text without the marks round its keywords. */
 export const plain = (text: string) => text.replaceAll('`', '')
 

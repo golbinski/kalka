@@ -2,6 +2,7 @@
 // one primary action, and the rest under More. Releasing, changing the
 // owner, deleting for the team and taking a blueprint over open a line
 // below it, to say more or to confirm.
+import { PARENT } from './words'
 import { useEffect, useState } from 'react'
 import { ReleaseImpact } from './Aids'
 import { ErrorConfirm } from './Diagnostics'
@@ -364,8 +365,8 @@ function facts(doc: Doc, of: Fact[]): Fact[] {
   return out
 }
 
-// ParentLine says which parent version a domain node extends, and that a
-// newer one is out ("parent newer", D005): its owner moves the pin when
+// ParentLine says which version of its parent a domain node names, and that a
+// newer one is out ("newer parent", D005): its owner moves the pin when
 // they choose (spec 6.12).
 function ParentLine({ dm }: { dm: DomainInfo }) {
   const pinned = Number(/@v(\d+)$/.exec(dm.parent ?? '')?.[1] ?? 0)
@@ -373,12 +374,12 @@ function ParentLine({ dm }: { dm: DomainInfo }) {
   const parent = dm.parent_rel ? <a href={docHref(dm.parent_rel, newer ? pinned : undefined)}>{dm.parent}</a> : dm.parent
   return (
     <div className="doc-head-line">
-      Extends {parent}.
+      <span title={PARENT}>parent</span> {parent}.
       {newer && (
         <>
           {' '}
           <span className="tbadge outline" title="A newer version of the parent domain is out (D005)">
-            parent newer
+            newer parent
           </span>{' '}
           v{dm.parent_latest} is available; this node moves to it when its owner changes kalka_parent.
         </>
@@ -442,7 +443,7 @@ export function AgentContextDialog({ doc, onClose }: { doc: Doc; onClose: () => 
 }
 
 // ReleaseDialog releases the next domain version (spec 6.12): a summary
-// and the open comments it takes up, which then fold as taken up.
+// and the open comments it incorporates, which then fold.
 function ReleaseDialog({ doc, onClose, onDone }: { doc: Doc; onClose: () => void; onDone: () => void }) {
   const open = doc.entries.filter((e) => e.valid && e.kind !== 'release' && !e.reply_to && !e.incorporated_in)
   const [picked, setPicked] = useState<Set<string>>(new Set())
@@ -476,7 +477,7 @@ function ReleaseDialog({ doc, onClose, onDone }: { doc: Doc; onClose: () => void
         </label>
         {open.length > 0 ? (
           <fieldset className="incorporate">
-            <legend>Comments this version takes up</legend>
+            <legend>Comments this version incorporates</legend>
             {open.map((e) => (
               <label key={e.id} className="check">
                 <input

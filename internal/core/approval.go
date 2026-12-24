@@ -149,7 +149,7 @@ func (d *Node) Approve(path, note string, incorporates []string) (ApproveResult,
 		}
 		res.Path, res.Released, approvalNote = r.Path, true, ""
 	} else if len(incorporates) > 0 {
-		return res, errors.New("there are no unreleased edits: --incorporates names the deviations a release takes up")
+		return res, errors.New("there are no unreleased edits: --incorporates names the deviations a release incorporates")
 	}
 	res, err = d.appendApproval(res, approvalNote)
 	if err == nil && res.Changed {

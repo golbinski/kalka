@@ -78,7 +78,7 @@ export const notAsked = (lines?: ProposeLine[]): ProposeLine[] => (lines ?? []).
 
 /**
  * ApproveDialog is Approve vN (spec 6.18): with unreleased edits, the
- * release dialog (a note, the deviations it takes up, "anyway" over
+ * release dialog (a note, the deviations it incorporates, "anyway" over
  * errors) and the open items, behind one confirmation; without, the open
  * items and an optional note. After the approval, when the document names
  * an issue and a plugin can export, it asks whether to attach the
@@ -213,7 +213,7 @@ export function ApproveDialog({ doc, takeOver, onClose, onDone }: { doc: Doc; ta
         </label>
         {edits && devs.length > 0 && (
           <fieldset className="incorporate">
-            <legend>Deviations this version takes up</legend>
+            <legend>Deviations this version incorporates</legend>
             {devs.map((e) => (
               <label key={e.id} className="check">
                 <input

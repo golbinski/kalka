@@ -337,7 +337,7 @@ func (b *graphBuilder) cardsOf(file string) {
 		focusID = domainKey(doc.DomainName(), doc.DomainVersion())
 		b.card(doc, focusID, "domain")
 	}
-	// Domain-tree edges, with the pinned version and "parent newer".
+	// Domain-tree edges, with the pinned version and "newer parent".
 	for _, p := range l.Domains.Paths {
 		for i, n := range p.Nodes {
 			up, ok := n.DomainParent()

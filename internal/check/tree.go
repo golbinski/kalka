@@ -520,7 +520,7 @@ func nodeProblems(doc *bp.Document, p DomainPath, ds Domains) []bp.Problem {
 	// The parent is newer than the pin (D005).
 	if up, ok := doc.DomainParent(); ok && ds != nil && !(up.Domain == name && up.Team == doc.Team()) {
 		if l := ds.Latest(up.Team, up.Domain); !up.Unversioned() && l > up.Version {
-			out = append(out, bp.NewProblem("D005", doc.Frontmatter().KeyLine(bp.KeyParent), fmt.Sprintf("v%d of %s is available; this node extends v%d, and moves when its owner chooses", l, up.Domain, up.Version)))
+			out = append(out, bp.NewProblem("D005", doc.Frontmatter().KeyLine(bp.KeyParent), fmt.Sprintf("v%d of %s is available; this node's parent is v%d, and moves when its owner chooses", l, up.Domain, up.Version)))
 		}
 		// Siblings that define a term the same way (D008).
 		if sib, ok := ds.(Siblings); ok {

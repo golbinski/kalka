@@ -8,6 +8,7 @@ import { isFrom, Matcher, phraseKey } from './glossary'
 import { goalNodes } from './goalTree'
 import { Icon, type IconName } from './icons'
 import { Kw } from './Kw'
+import { USED_BY } from './words'
 import { itemDef, linkPlain, termCounts, type ItemRef, type Linker } from './markdown'
 import { atHref, docHref, plural, traceHref } from './util'
 
@@ -287,7 +288,7 @@ export function UsedByPanel({ doc, open }: { doc: Doc; open: boolean }) {
   const subs = doc.domain?.children ?? []
   if (plans.length + subs.length === 0) return null
   return (
-    <SideFold icon="blueprint" tone="blueprint" name="Used by" count={plans.length + subs.length} open={open}>
+    <SideFold icon="blueprint" tone="blueprint" name="Used by" title={USED_BY} count={plans.length + subs.length} open={open}>
       {plans.map((c) => (
         <div key={c.rel} className="side-row">
           <a href={docHref(c.rel!)}>{c.title}</a>
@@ -295,7 +296,7 @@ export function UsedByPanel({ doc, open }: { doc: Doc; open: boolean }) {
       ))}
       {subs.map((c) => (
         <div key={c} className="side-row">
-          {c} <small>a subdomain that extends it</small>
+          {c} <small>a subdomain</small>
         </div>
       ))}
     </SideFold>

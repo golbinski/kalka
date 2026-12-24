@@ -469,7 +469,7 @@ func cmdRelease(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "print JSON")
 	note := fs.String("m", "", "a summary of the version")
-	inc := fs.String("incorporates", "", "comma-separated ids of the comments this version takes up")
+	inc := fs.String("incorporates", "", "comma-separated ids of the comments this version incorporates")
 	pos, err := parseInterspersed(fs, args)
 	if err != nil {
 		return exitUsage
@@ -550,7 +550,7 @@ func cmdDomains(args []string, stdout, stderr io.Writer) int {
 	tw.Flush()
 	for _, r := range rows {
 		if r.Extends != "" {
-			fmt.Fprintf(stdout, "%s/%s extends %s\n", r.Team, r.Domain, r.Extends)
+			fmt.Fprintf(stdout, "%s/%s parent %s\n", r.Team, r.Domain, r.Extends)
 		}
 	}
 	if !vs.live() {

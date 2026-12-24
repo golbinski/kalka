@@ -249,7 +249,7 @@ kalka_domain: library.reservations
 kalka_parent: team-lending/library@v2
 ```
 
-A subdomain's text is linked against its whole path, so it writes in its parent's words. A new parent version bumps nothing below it: the subdomain shows "parent newer" (`D005`) until its owner moves the pin. A subdomain only adds words and invariants; redefining an inherited term is an error (`D006`). To narrow an inherited term, write an invariant that says so in the inherited words; the term's hover lists the invariants that mention it:
+A subdomain's text is linked against its whole path, so it writes in its parent's words. A new parent version bumps nothing below it: the subdomain shows "newer parent" (`D005`) until its owner moves the pin. A subdomain only adds words and invariants; redefining an inherited term is an error (`D006`). To narrow an inherited term, write an invariant that says so in the inherited words; the term's hover lists the invariants that mention it:
 
 ````markdown
 ```invariants

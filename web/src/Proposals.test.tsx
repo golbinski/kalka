@@ -81,7 +81,7 @@ it('lists founding requests; only an owner of the target team answers', async ()
   const req = { ...open, proposal: { ...open.proposal, target: 'parcels/loans.night', found: 'parcels/loans@v2' } }
   const d = (can: boolean) => ({ rel: 'parcels/night.md', foundings: [{ ...req, can_answer: can }] }) as unknown as Doc
   await act(async () => root.render(<Foundings doc={d(false)} reload={() => {}} />))
-  expect(host.textContent).toContain('parcels/loans.night extending parcels/loans@v2')
+  expect(host.textContent).toContain('parcels/loans.night, parent parcels/loans@v2')
   expect(host.querySelector('[data-action="domain.found"]')).toBeNull()
   const spy = vi.spyOn(api, 'found').mockResolvedValue({ decision: 'd', domain: 'loans.night', team: 'parcels', path: '/f/Personal/loans.night-domain.md' })
   await act(async () => root.render(<Foundings doc={d(true)} reload={() => {}} />))

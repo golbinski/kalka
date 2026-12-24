@@ -31,7 +31,7 @@ type DomainInfo struct {
 	Owner string `json:"owner,omitempty"`
 	// Parent is the parent version the node pins (kalka_parent), and
 	// ParentLatest the newest version of the parent held here: newer than
-	// the pin is "parent newer" (spec 6.12). ParentRel is the parent's
+	// the pin is a "newer parent" (spec 6.12). ParentRel is the parent's
 	// live document.
 	Parent       string `json:"parent,omitempty"`
 	ParentLatest int64  `json:"parent_latest,omitempty"`

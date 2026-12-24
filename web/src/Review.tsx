@@ -180,7 +180,7 @@ function badges(e: Entry, version: number): Badge[] {
   if (e.valid && e.team_state === 'local-only' && e.sig !== 'unsigned' && e.sig !== 'invalid')
     out.push({ label: 'only in your copy', why: 'Signed by someone who is not in the team, so it is not shared with the team.' })
   if (e.valid && e.sig === 'attested') out.push({ label: 'carried over', why: cap(attestedBadge(e.author)) + '.' })
-  if (e.incorporated_in) out.push({ label: `taken up in v${e.incorporated_in}`, why: `The release of version ${e.incorporated_in} took this up.` })
+  if (e.incorporated_in) out.push({ label: `incorporated in v${e.incorporated_in}`, why: `The release of version ${e.incorporated_in} incorporates this.` })
   if (e.valid && e.team_state === 'removed-member')
     out.push({ label: 'former member', why: `${e.author} is no longer in the team. They wrote this while they were, so it stays.` })
   return out
@@ -196,7 +196,7 @@ function VersionLine({ e }: { e: Entry }) {
     <div className="version-line" id={'e-' + e.id} title={`plan ${r.plan}`}>
       <b>{r.deleted ? `Deleted for the team at v${r.version}` : `v${r.version}`}</b> · {localTime(e.timestamp)} · {shortName(r.owner)}
       {r.note && <> · {r.note.replace(/\s+/g, ' ')}</>}
-      {!!r.incorporates && <span className="muted"> · takes up {plural(r.incorporates, 'comment')}</span>}
+      {!!r.incorporates && <span className="muted"> · incorporates {plural(r.incorporates, 'comment')}</span>}
     </div>
   )
 }
@@ -321,7 +321,7 @@ export function EntryCard({
     return (
       <div className={'entry folded kind-' + e.kind} id={'e-' + e.id}>
         <button type="button" className="link" onClick={() => setUnfolded(true)}>
-          {e.kind === 'deviation' ? 'Deviation' : 'Comment'} by {shortName(e.author)} · taken up in v{e.incorporated_in}
+          {e.kind === 'deviation' ? 'Deviation' : 'Comment'} by {shortName(e.author)} · incorporated in v{e.incorporated_in}
           {kids.length > 0 ? ` · ${plural(kids.length, 'reply', 'replies')}` : ''}
         </button>
       </div>
