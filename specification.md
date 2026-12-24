@@ -403,7 +403,7 @@ A keyword starting with `x-` belongs to the author and is ignored silently; any 
 | Unresolved | A live node not marked new with no `ref` in the least abstract lane of two or more, or whose `ref`, in any lane, has no plugin or fails to resolve. |
 | Stale | A plugin returned a warning for the node's `ref`. |
 
-The last two depend on the reader's plugins and may differ between peers. Unestablished, dropped and unguarded-change arise only from `requires`, `ensures`, `ends` and `changes`; partly-reached reads the flow and the goals of any trace. Unguarded-change needs the documents of the knowledge path and is left out when one is not here. The exact definitions and a reference algorithm are in `docs/trace.md`, section 5.
+The last two depend on the reader's plugins and may differ between peers. Unestablished, dropped and unguarded-change arise only from `requires`, `ensures`, `ends` and `changes`; partly-reached reads the flow and the goals of any trace. Both unestablished and partly-reached follow routes, and a route follows `back` edges too: a condition that a loop ends does not hold the next time round. Unguarded-change needs the documents of the knowledge path and is left out when one is not here. The exact definitions and a reference algorithm are in `docs/trace.md`, section 5.
 
 A trace shows that a mapping was claimed and that referenced code exists, not that the mapping is correct. The divergence list exists to make each claim quick for a reviewer to check.
 

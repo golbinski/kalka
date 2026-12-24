@@ -27,28 +27,33 @@ fun idOf[x: Goal + Invariant + Step + Cond]: set Id {
 fun provides[c: Cond]: set Step { live & ensures.c }
 fun start: set Step { { s: Step | no next.s } }
 fun end: set Step { { s: Step | no s.next } }
-fun openEdges[c: Cond]: Step -> Step { (Step - provides[c]) <: (Step <: next) }  -- the document's open[c]
+-- A route is a path of `flow` (trace.als), next and back. props.als asks what
+-- the loops add, so what reads routes takes the edges as `e`.
+fun openEdges[e: Step -> Step, c: Cond]: Step -> Step { (Step - provides[c]) <: e }  -- the document's open[c]
 
 fun ofLane[s: Step]: set Step { live & block.(s.block) & lane.(s.lane) }
 fun assumed[s: Step]: set Cond { ofLane[s].requires - ofLane[s].ensures }  -- by the lane of s
 fun without[c: Cond]: set Step { { s: start | c not in assumed[s] } }
 fun ended[c: Cond]: set Step { { s: live | c in s.ends - s.ensures } }
-fun established: Step -> Cond {
+fun establishedBy[e: Step -> Step]: Step -> Cond {
   { s: Step, c: Cond | c.block = s.block
-      and no without[c] & s.*~(openEdges[c]) and no ended[c] & s.^~(openEdges[c]) }
+      and no without[c] & s.*~(openEdges[e, c]) and no ended[c] & s.^~(openEdges[e, c]) }
 }
-fun unestablished: Step -> Cond { { s: live, c: s.requires - s.established } }
+fun established: Step -> Cond { establishedBy[flow] }
+fun unestablishedBy[e: Step -> Step]: Step -> Cond { { s: live, c: s.requires - s.(establishedBy[e]) } }
+fun unestablished: Step -> Cond { unestablishedBy[flow] }
 fun dropped[r: Step -> Step]: Step -> Lane {
   { m: live, l: m.lower | some real[r, m, l] and some m.ensures - real[r, m, l].ensures }
 }
 fun unguarded_change: Step -> Invariant {
   { s: live, i: effective[s.block.holder] - s.guards | some i.mentions & s.changes }
 }
-fun partly_reached: set Goal {
+fun partlyReachedBy[e: Step -> Step]: set Goal {
   { g: Goal | let p = live & reachesGoal.g | some p and
       some s: start - p | s.block in p.block and s.lane = first[s] and
-        some e: end - p | e in s.*((Step - p) <: (Step <: next) :> (Step - p)) }
+        some x: end - p | x in s.*((Step - p) <: e :> (Step - p)) }
 }
+fun partly_reached: set Goal { partlyReachedBy[flow] }
 fun T027: set Cond { { c: Cond | no c.text } }
 fun T028: set Step { { s: Step | some s.requires & s.ensures } }
 fun T029: set Step { { s: Step | some s.ends & s.ensures } }

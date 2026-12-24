@@ -200,20 +200,45 @@ run K8_skipped_removed { some n, m: Step | newLink[n, m] and some skipped[R] - s
 run K8_dropped_added { some n, m: Step | newLink[n, m] and some dropped[R + n->m] - dropped[R] } for 1 but 7 Step, 7 Id, 4 Lane, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 4 seq expect 1
 run K8_dropped_removed { some n, m: Step | newLink[n, m] and some dropped[R] - dropped[R + n->m] } for 1 but 7 Step, 7 Id, 4 Lane, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 4 seq expect 1
 
----- K11: one pass equals all routes ----
+---- K11: the greatest solution equals all routes ----
 
--- IN and OUT as docs/trace.md, section 3, computes them.
-one sig Pass { IN, OUT: Step -> Cond }
-pred pass {
-  all s: Step, c: Cond {
-    s->c in Pass.IN iff (c.block = s.block and (no next.s implies c in assumed[s]) and (all p: next.s | p->c in Pass.OUT))
-    s->c in Pass.OUT iff ((s->c in Pass.IN and not (s in live and c in s.ends)) or (s in live and c in s.ensures))
-  }
+-- IN and OUT as docs/trace.md, section 3, relates them. With loops they can
+-- have several solutions. Alloy cannot ask for the greatest one, so two
+-- checks do: the definition by routes is a solution, and holds every other.
+one sig Sol { IN: Step -> Cond }
+pred stillAfter[p: Step, c: Cond, i: Step -> Cond] {
+  (p->c in i and not (p in live and c in p.ends)) or (p in live and c in p.ensures)
 }
-check K11 { valid and pass implies Pass.IN = established }
+pred solves[i: Step -> Cond] {
+  all s: Step, c: Cond |
+    s->c in i iff (c.block = s.block and (no next.s implies c in assumed[s]) and all p: flow.s | stillAfter[p, c, i])
+}
+check K11_solution { valid implies solves[established] }
   for 1 but 6 Step, 7 Id, 1 Lane, 1 Cond, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 1 seq expect 0
-run K11_not_empty { valid and pass and some Pass.IN and some Step - live and some c: Cond | some ended[c] and some s: Step | not lone next.s }
+check K11_greatest { valid and solves[Sol.IN] implies Sol.IN in established }
+  for 1 but 6 Step, 7 Id, 1 Lane, 1 Cond, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 1 seq expect 0
+run K11_not_empty { valid and solves[Sol.IN] and some Sol.IN and some back and some Step - live and some c: Cond | some ended[c] and some s: Step | not lone flow.s }
   for 1 but 6 Step, 7 Id, 1 Lane, 1 Cond, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 1 seq expect 1
+-- Why the greatest: a smaller one misses what holds all the way round a loop.
+run K11_smaller { valid and solves[Sol.IN] and Sol.IN != established }
+  for 1 but 6 Step, 7 Id, 1 Lane, 1 Cond, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 1 seq expect 1
+
+---- K16: loops only add findings ----
+
+fun straight: Step -> Step { Step <: next }  -- the routes without back
+check K16_unestablished {
+  valid implies unestablishedBy[straight] in unestablished
+} for 1 but 6 Step, 7 Id, 1 Lane, 1 Cond, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 1 seq expect 0
+check K16_partly_reached {
+  valid implies partlyReachedBy[straight] in partly_reached
+} for 1 but 6 Step, 7 Id, 1 Lane, 0 Cond, 0 Term, 0 Invariant, 1 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 1 seq expect 0
+check K16_without_back {
+  valid and no back implies unestablishedBy[straight] = unestablished and partlyReachedBy[straight] = partly_reached
+} for 1 but 6 Step, 8 Id, 1 Lane, 1 Cond, 0 Term, 0 Invariant, 1 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 1 seq expect 0
+run K16_unestablished_added { valid and some unestablished - unestablishedBy[straight] }
+  for 1 but 6 Step, 7 Id, 1 Lane, 1 Cond, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 1 seq expect 1
+run K16_partly_reached_added { valid and some partly_reached - partlyReachedBy[straight] }
+  for 1 but 6 Step, 7 Id, 1 Lane, 0 Cond, 0 Term, 0 Invariant, 1 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 1 seq expect 1
 
 ---- K12 to K14: the hierarchy ----
 

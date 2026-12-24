@@ -474,10 +474,10 @@ func (m *model) contracts() []Record {
 	for i, s := range steps {
 		for _, c := range unique(s.Requires) {
 			provides := m.set(func(p int) bool { return m.live[p] && slices.Contains(steps[p].Ensures, c) })
-			// open[c], the edges that leave steps not providing c. Back
+			// open[c], the edges of the flow that leave steps not providing c. Back
 			// along them, c is established unless one comes to a start
 			// without c or, before i, to a step that ended it.
-			open := m.next.within(not(provides), all).closure()
+			open := m.next.or(m.back).within(not(provides), all).closure()
 			without := m.set(func(p int) bool { return start[p] && !m.assumed(m.lane(p), c) })
 			ended := m.set(func(p int) bool {
 				return m.live[p] && slices.Contains(steps[p].Ends, c) && !slices.Contains(steps[p].Ensures, c)
@@ -525,7 +525,7 @@ func (m *model) contracts() []Record {
 			}
 			seen = append(seen, g)
 			misses := not(m.set(func(p int) bool { return m.live[p] && slices.Contains(steps[p].Goals, g) }))
-			route := m.next.within(misses, misses).closure()
+			route := m.next.or(m.back).within(misses, misses).closure()
 			ends := m.set(func(e int) bool {
 				return end[e] && misses[e] && m.set(func(b int) bool {
 					return start[b] && misses[b] && m.lane(b) == 0 && (b == e || route[b][e])

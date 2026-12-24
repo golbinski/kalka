@@ -8,8 +8,8 @@ import (
 
 // Contracts in traces (docs/trace.md 3 and 5.5): what must hold before a
 // step runs (requires), what holds once it is done (ensures), what no
-// longer does (ends), and the glossary terms it modifies (changes). kalka compares names and walks the
-// graph; it never reads a condition's text.
+// longer does (ends), and the glossary terms it modifies (changes). kalka
+// compares names and walks the graph; it never reads a condition's text.
 
 // advisedCondition is the advised length of a condition's text.
 const advisedCondition = 100
@@ -167,77 +167,68 @@ func assumed(t *Trace, lane string) []string {
 }
 
 // established is IN of docs/trace.md 3: for each node, the conditions
-// that hold on every route to it. next has no cycles, so one pass in flow
-// order is enough; back edges take no part. A start has those its lane
-// assumes, and a removed node passes conditions through and changes none.
+// that hold on every route to it. A route may go round a loop, so the
+// equations can have several solutions; the greatest is meant. It is
+// reached from above: every node but a start begins with all conditions,
+// and what does not hold is taken away until nothing changes. From empty
+// sets, a condition true all the way round a loop would be missing.
 func established(t *Trace) map[string]map[string]bool {
-	preds, takes := predecessors(t), map[string][]string{}
+	preds, start, takes := predecessors(t), starts(t), map[string][]string{}
 	for _, a := range assumptions(t) {
 		takes[a.Lane] = a.Conditions
 	}
-	left, next := map[string]int{}, map[string][]string{}
-	var ready []string
+	in := map[string]map[string]bool{}
 	for _, n := range t.Nodes {
-		left[n.ID] = len(preds[n.ID])
-		if left[n.ID] == 0 {
-			ready = append(ready, n.ID)
-		}
-		for _, e := range n.Next {
-			next[n.ID] = append(next[n.ID], e.To)
+		in[n.ID] = map[string]bool{}
+		for _, c := range t.Conditions {
+			if !start[n.ID] || slices.Contains(takes[n.Lane], c.Name) {
+				in[n.ID][c.Name] = true
+			}
 		}
 	}
-	in, out := map[string]map[string]bool{}, map[string]map[string]bool{}
-	for len(ready) > 0 {
-		id := ready[0]
-		ready = ready[1:]
-		s := map[string]bool{}
-		if len(preds[id]) == 0 {
-			for _, c := range takes[t.Node(id).Lane] {
-				s[c] = true
-			}
+	// after is whether c is in OUT of the node.
+	after := func(id, c string) bool {
+		n := t.Node(id)
+		if n.Live() && slices.Contains(n.Ensures, c) {
+			return true
 		}
-		for i, p := range preds[id] {
-			for c := range out[p] {
-				if i == 0 {
-					s[c] = true
+		return in[id][c] && !(n.Live() && slices.Contains(n.Ends, c))
+	}
+	for changed := true; changed; {
+		changed = false
+		for _, n := range t.Nodes {
+			for _, c := range t.Conditions {
+				if in[n.ID][c.Name] && slices.ContainsFunc(preds[n.ID], func(p string) bool { return !after(p, c.Name) }) {
+					delete(in[n.ID], c.Name)
+					changed = true
 				}
-			}
-			for c := range s {
-				if !out[p][c] {
-					delete(s, c)
-				}
-			}
-		}
-		in[id] = s
-		o := s
-		if n := t.Node(id); n.Live() && len(n.Ensures)+len(n.Ends) > 0 {
-			o = map[string]bool{}
-			for c := range s {
-				o[c] = true
-			}
-			for _, c := range n.Ends {
-				delete(o, c)
-			}
-			for _, c := range n.Ensures {
-				o[c] = true
-			}
-		}
-		out[id] = o
-		for _, m := range next[id] {
-			if left[m]--; left[m] == 0 {
-				ready = append(ready, m)
 			}
 		}
 	}
 	return in
 }
 
-// predecessors are the nodes whose next names each node, in block order.
+// predecessors are the nodes whose next or back names each node, in block
+// order: one edge back along a route.
 func predecessors(t *Trace) map[string][]string {
 	out := map[string][]string{}
 	for _, n := range t.Nodes {
-		for _, e := range n.Next {
+		for _, e := range slices.Concat(n.Next, n.Back) {
 			out[e.To] = append(out[e.To], n.ID)
+		}
+	}
+	return out
+}
+
+// starts are the nodes no next edge leads to. A back edge may.
+func starts(t *Trace) map[string]bool {
+	out := map[string]bool{}
+	for _, n := range t.Nodes {
+		out[n.ID] = true
+	}
+	for _, n := range t.Nodes {
+		for _, e := range n.Next {
+			delete(out, e.To)
 		}
 	}
 	return out
@@ -248,7 +239,7 @@ func predecessors(t *Trace) map[string][]string {
 // block position of its node, then by lane (docs/trace.md 5.5).
 func contractDivergences(t *Trace) []Divergence {
 	g := newGraph(t)
-	preds := predecessors(t)
+	preds, start := predecessors(t), starts(t)
 	in := established(t)
 	takes := map[string][]string{}
 	for _, a := range t.Assumes {
@@ -269,15 +260,16 @@ func contractDivergences(t *Trace) []Divergence {
 			}
 			// Where c is missing from: back from s, never through a live
 			// step that ensures it, to a start or to a step that ends it.
-			// A start of a lane that assumes c has it.
-			before := walk([]string{s.ID}, preds, func(id string) bool {
+			// A start of a lane that assumes c has it. s itself is before s
+			// only where a loop leads from it to it.
+			before := walk(preds[s.ID], preds, func(id string) bool {
 				n := t.Node(id)
-				return id != s.ID && n.Live() && slices.Contains(n.Ensures, c)
+				return n.Live() && slices.Contains(n.Ensures, c)
 			})
 			add(DivUnestablished, s.ID, g.pick(func(id string) bool {
 				n := t.Node(id)
-				return before[id] && (len(preds[id]) == 0 && !slices.Contains(takes[n.Lane], c) ||
-					id != s.ID && n.Live() && slices.Contains(n.Ends, c))
+				return (id == s.ID || before[id]) && start[id] && !slices.Contains(takes[n.Lane], c) ||
+					before[id] && n.Live() && slices.Contains(n.Ends, c)
 			}), "", c)
 		}
 	}
@@ -304,13 +296,13 @@ func contractDivergences(t *Trace) []Divergence {
 	}
 	// Partly reached: a route of the first lane, start to end, on which no
 	// live step realizes the goal.
-	next := map[string][]string{}
+	flow := map[string][]string{}
 	for _, n := range t.Nodes {
-		for _, e := range n.Next {
-			next[n.ID] = append(next[n.ID], e.To)
+		for _, e := range slices.Concat(n.Next, n.Back) {
+			flow[n.ID] = append(flow[n.ID], e.To)
 		}
 	}
-	starts := g.pick(func(id string) bool { return g.lane(id) == 0 && len(preds[id]) == 0 })
+	from := g.pick(func(id string) bool { return g.lane(id) == 0 && start[id] })
 	seen := map[string]bool{}
 	for i := range t.Nodes {
 		s := &t.Nodes[i]
@@ -322,11 +314,11 @@ func contractDivergences(t *Trace) []Divergence {
 				continue
 			}
 			seen[goal] = true
-			missed := walk(starts, next, func(id string) bool {
+			missed := walk(from, flow, func(id string) bool {
 				n := t.Node(id)
 				return n.Live() && slices.Contains(n.Goals, goal)
 			})
-			if ends := g.pick(func(id string) bool { return missed[id] && len(next[id]) == 0 }); len(ends) > 0 {
+			if ends := g.pick(func(id string) bool { return missed[id] && len(t.Node(id).Next) == 0 }); len(ends) > 0 {
 				add(DivPartlyReached, s.ID, ends, "", goal)
 			}
 		}

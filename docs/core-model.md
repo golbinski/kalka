@@ -298,12 +298,12 @@ fun end               = { s: Step | no s.next }
 assumed[l: Lane]      = (live & lane.l).requires - (live & lane.l).ensures
 fun without[c: Cond]  = { s: start | c not in assumed[s.lane] }
 fun ended[c: Cond]    = { s: live | c in s.ends - s.ensures }
-fun open[c: Cond]     = (Step - provides[c]) <: next
+fun open[c: Cond]     = (Step - provides[c]) <: (next + back)
 
 established           = { s: Step, c: Cond | no without[c] & s.*~(open[c]) and no ended[c] & s.^~(open[c]) }
 ```
 
-*In words:* a lane assumes what it requires and never ensures; that holds where the lane starts. `c` is established at `s` when on every route to `s` it is true at the start or made true on the way, and not ended after that. The formula says it by its opposite: going back from `s` along edges that leave steps not providing `c`, one reaches no start that is without `c`, and no step before `s` that ends it. A step that both ends and ensures `c` leaves it true. This is the definition by routes. trace.md, section 3, computes the same with one pass over `IN` and `OUT`; that the two agree is property K11.
+*In words:* a lane assumes what it requires and never ensures; that holds where the lane starts. `c` is established at `s` when on every route to `s` it is true at the start or made true on the way, and not ended after that. The formula says it by its opposite: going back from `s` along `next` and `back` edges that leave steps not providing `c`, one reaches no start that is without `c`, and no step before `s` that ends it. A step that both ends and ensures `c` leaves it true. `s` itself is before `s` where a loop leads from it back to it. This is the definition by routes; a route may go round a loop. trace.md, section 3, computes the same as the greatest solution of its equations for `IN` and `OUT`; that the two agree is property K11.
 
 ```text
 unestablished     = { s: live, c: s.requires - s.established }
@@ -316,7 +316,7 @@ unguarded-change  = { s: live, i: effective[s.block.holder] - s.guards |
 
 partly-reached    = { g: Goal | let p = { s: live | g in s.reachesGoal } |
                       some p and some s: start - p | s.lane = first and
-                        some e: end - p | e in s.*((Step - p) <: next :> (Step - p)) }
+                        some e: end - p | e in s.*((Step - p) <: (next + back) :> (Step - p)) }
 ```
 
 *In words, in the same order:*
@@ -324,7 +324,7 @@ partly-reached    = { g: Goal | let p = { s: live | g in s.reachesGoal } |
 - **unestablished:** a step requires a condition that is not true on every route to it: nothing on the route makes it true, or a step on it ends it.
 - **dropped:** a step has realizers in a lane, and none of them ensures something the step ensures.
 - **unguarded-change:** a step changes a term that an invariant it can name mentions, and does not guard it.
-- **partly-reached:** some route of the first lane, from a start to an end, passes no live step that reaches the goal.
+- **partly-reached:** some route of the first lane, from a start to an end and round loops too, passes no live step that reaches the goal.
 
 The first three are empty for a block where no step uses `requires`, `ensures`, `ends` or `changes`. The last one reads the flow and the goals only, so any block can have it.
 
@@ -548,9 +548,14 @@ Checked by: argued, since neither the formulas of 5.2 nor partly-reached read th
 
 ### Correctness of the contracts analysis
 
-**K11. One pass equals all routes.** On every valid lane, `IN` as trace.md computes it is `established` as section 6 defines it.
+**K11. The greatest solution equals all routes.** On every valid lane, the greatest solution of the `IN` and `OUT` equations of trace.md, section 3, is `established` as section 6 defines it, with `back` edges.
 *In words:* the quick calculation gives the right answer.
-Checked by: Go, on 400 random lanes of up to 8 steps, with steps that end conditions, against a definition by routes (`TestEstablishedIsAllPaths`); Alloy. It is the classic result that, on a graph without cycles, a distributive analysis computes the meet over all paths.
+Checked by: Go, on 1000 random lanes of up to 8 steps, with loops and steps that end conditions, against a definition by routes (`TestEstablishedIsAllRoutes`); Alloy, which cannot compute a greatest solution, in two parts: `established` is a solution, and every solution is contained in it. It is the classic result that the greatest solution of a distributive analysis is the meet over all paths.
+A check of this kind shows that two descriptions agree, not that they describe the right thing: while both said that `back` edges take no part, K11 held, and a plan whose loop used up a condition had no finding.
+
+**K16. Loops only add findings.** Every *unestablished* and *partly-reached* record that the `next` edges alone give is there with the `back` edges too, with at least the same steps; a trace without `back` has the same records either way; and no other class reads `back`.
+*In words:* a loop can break a promise, never mend one.
+Checked by: argued: more edges make more routes, and both classes ask for one bad route. Go (`TestLoopsOnlyAdd`); Alloy, for the two classes.
 
 ### The hierarchy
 
@@ -598,12 +603,13 @@ The files are in `formal/alloy/`, with the names of this document; `make formal`
 | K7 (b), (c) | `K7bc`, `K7bc_not_empty` | 2 Block, 8 Step, 3 Lane | holds |
 | K8 | `K8_only` | 7 Step, 4 Lane | holds |
 | K8 | `K8_*_added`, `K8_*_removed` | 7 Step, 4 Lane | an example of each direction exists for the four classes marked both |
-| K11 | `K11`, `K11_not_empty` | 6 Step, 1 Lane, 1 Cond | holds; each condition is computed on its own, so one is enough |
+| K11 | `K11_solution`, `K11_greatest`, `K11_not_empty`, `K11_smaller` | 6 Step, 1 Lane, 1 Cond | holds; each condition is computed on its own, so one is enough; a smaller solution exists, so which one is meant has to be said |
+| K16 | `K16_unestablished`, `K16_partly_reached`, `K16_without_back`, `K16_*_added` | 6 Step, 1 Lane, 1 Cond, 1 Goal | holds; an example where a loop adds a record exists for each |
 | K12 | `K12` | 5 of each of layers 0 and 1 | holds |
 | K13 | `K13` | 5 of each of layers 0 and 1, and Term | holds |
 | K14 | `K14` | 5 of each of layers 0 to 2 but Goal | holds |
 
-Alloy 6.2.0, 2026-12-22, all 81 commands.
+Alloy 6.2.0, 2026-12-24, all 100 commands.
 
 No check found a counterexample. As a control, the check of K7(a) finds one when T021 counts removed steps too.
 

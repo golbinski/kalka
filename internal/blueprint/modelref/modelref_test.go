@@ -312,6 +312,46 @@ func TestConservativeExtension(t *testing.T) {
 	}
 }
 
+// K16: loops only add findings. Without its back edges a trace has the
+// records of its next edges alone; with them, each of those is still there,
+// with at least the same steps, and only the classes that read routes have
+// more.
+func TestLoopsOnlyAdd(t *testing.T) {
+	t.Parallel()
+	added := map[string]int{}
+	for seed := range int64(seeds) {
+		tr := inBlockOrder(generate(seeded(seed)))
+		straight := clone(tr)
+		for i := range straight.Steps {
+			straight.Steps[i].Back = nil
+		}
+		_, with := read(t, document(tr))
+		_, without := read(t, document(straight))
+		same := func(a, b Record) bool {
+			return a.Class == b.Class && a.Node == b.Node && a.Lane == b.Lane && slices.Equal(a.Names, b.Names)
+		}
+		for _, r := range without {
+			i := slices.IndexFunc(with, func(o Record) bool { return same(o, r) && (r.Class != "reordered" || slices.Equal(o.Nodes, r.Nodes)) })
+			// The first step that reaches a goal and the starts and ends of
+			// the lane are the same, so a record only gains steps.
+			if i < 0 || slices.ContainsFunc(r.Nodes, func(n string) bool { return !slices.Contains(with[i].Nodes, n) }) {
+				t.Fatalf("seed %d: the loops lose %v\n%s", seed, r, document(tr))
+			}
+		}
+		for _, r := range with {
+			if !slices.ContainsFunc(without, func(o Record) bool { return same(o, r) && slices.Equal(o.Nodes, r.Nodes) }) {
+				if r.Class != "unestablished" && r.Class != "partly-reached" {
+					t.Fatalf("seed %d: a loop changes %v\n%s", seed, r, document(tr))
+				}
+				added[r.Class]++
+			}
+		}
+	}
+	if seeds >= 3000 && (added["unestablished"] < 20 || added["partly-reached"] < 5) {
+		t.Errorf("loops added only %v", added)
+	}
+}
+
 // K2: a trace at the limits, 40 steps in 5 lanes with every pair that may
 // be linked, is read and compared in little time.
 func BenchmarkAtLimits(b *testing.B) {

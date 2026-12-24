@@ -69,9 +69,10 @@ func generate(c chooser) Trace {
 		t.Steps = append(t.Steps, s)
 	}
 	m := build(t)
+	loops := []int{12, 12, 3}[c(3)]
 	for i := range t.Steps {
 		for j := range t.Steps {
-			if (i == j || m.prec[j][i]) && c.oneIn(12) {
+			if (i == j || m.prec[j][i]) && c.oneIn(loops) {
 				t.Steps[i].Back = append(t.Steps[i].Back, Edge{id(j), label(2)})
 			}
 		}

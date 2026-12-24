@@ -21,7 +21,7 @@ Words used throughout:
 | step, node | One step in one lane. "Node" is used where the graph is meant. |
 | flow | The `next` and `back` edges between nodes of one lane. |
 | condition | A named fact that a step needs (`requires`), makes true (`ensures`) or makes untrue (`ends`). |
-| start, end, route | A node with no incoming `next` edge; one with no outgoing `next` edge; a path of `next` edges. |
+| start, end, route | A node with no incoming `next` edge; one with no outgoing `next` edge; a path of `next` and `back` edges. A route may go round a loop, and a `back` edge may return to a start. |
 | realization link | A `realizes` entry: a node implements a node in a more abstract lane. |
 | live node | A node whose `change` is not `removed`. |
 | above, below | Lane A is above lane B when A is opened earlier in the block (A is more abstract). |
@@ -118,16 +118,20 @@ Edges cannot be marked. An edge is taken to exist after the plan when both its e
 
 Invariants are the properties that *always* hold: every step keeps them, and a step that changes what they talk about guards them. Goals are the properties that hold *eventually*: some step reaches them. Conditions are the local facts between steps that connect the two.
 
-**Flow of conditions.** Conditions flow along the `next` edges of one lane; `back` edges take no part, as in ≺. For every node S of a lane, in an order consistent with ≺ (`next` has no cycles, so one pass is enough):
+**Flow of conditions.** Conditions flow along the routes of one lane, so along `back` edges too, unlike ≺: what holds the first time round a loop may be gone the second time. For every node S of a lane:
 
 ```text
-IN[S]  = assumed(lane of S)                      S has no incoming next edge
-       = intersection of OUT[P], P --next--> S   otherwise
-OUT[S] = (IN[S] - ends(S)) + ensures(S)          S is live
-       = IN[S]                                   S is removed
+preds(S) = every P with P --next--> S or P --back--> S
+
+IN[S]  = assumed(lane of S) ∩ OUT[P] for every P in preds(S)     S is a start
+       = intersection of OUT[P] for every P in preds(S)          otherwise
+OUT[S] = (IN[S] - ends(S)) + ensures(S)                          S is live
+       = IN[S]                                                   S is removed
 ```
 
-So a condition is in IN[S] exactly when on every route from a start to S it is made true, by a live step that ensures it or because the lane assumes it, and no live step after that ends it. A step's own `ensures` never meets its own `requires` (T028). A step may require a condition and end it, as one that uses up what an earlier step prepared; one that ends and ensures the same condition leaves it true (T029). Only what a step says counts: kalka does not guess that a condition ends.
+With loops, several sets can satisfy these lines, and the greatest are meant. Begin with IN[S] = assumed(lane) for a start and all conditions of the block for every other node, and compute again until nothing changes. The sets only shrink, so this ends. Beginning with empty sets is wrong: a condition that holds all the way round a loop would be missing.
+
+So a condition is in IN[S] exactly when on every route from a start to S it is made true, by a live step that ensures it or because the lane assumes it, and no live step after that ends it, however often the route goes round a loop. A step's own `ensures` never meets its own `requires` (T028). A step may require a condition and end it, as one that uses up what an earlier step prepared; one that ends and ensures the same condition leaves it true (T029). Only what a step says counts: kalka does not guess that a condition ends.
 
 **Assumptions.** assumed(L) is the set of conditions that some live step of lane L requires and no live step of L ensures: what the lane takes from outside. It holds where the lane starts, until a step ends it. An assumption is not a divergence. It is shown with the trace, per lane, under "Assumes", and in `kalka context`.
 
@@ -304,13 +308,16 @@ The contract classes, after these:
 
 ```text
 assumed[L] = requires of live nodes of L - ensures of live nodes of L
-for s in every lane, in flow order:
-    IN[s]  = assumed[lane(s)] if s is a start, else intersection of OUT[p] for p --next--> s
-    OUT[s] = (IN[s] - ends(s)) + ensures(s) if s in live, else IN[s]
+IN[s] = assumed[lane(s)] if s is a start, else all conditions of the block
+repeat until no IN changes:
+    for s in every lane:
+        OUT[s] = (IN[s] - ends(s)) + ensures(s) if s in live, else IN[s]
+        IN[s]  = IN[s] ∩ OUT[p] for every p with p --next--> s or p --back--> s
 
 for s in live, c in requires(s), c not in IN[s]:
-    N = the starts, if c is not in assumed[lane(s)], and the live nodes other than s that end c,
-        with a route to s that passes no live node ensuring c before s
+    N = the starts, if c is not in assumed[lane(s)], and the live nodes before s that end c,
+        with a route to s that passes no live node ensuring c before s;
+        s is before itself only where a loop leads from s to s
                                                                  unestablished(s, N, c)
 for m in live, L below lane(m), R = real(m, L) not empty:
     miss = ensures(m) - union of ensures(r) for r in R
@@ -327,13 +334,13 @@ for g named in realizes by a live node of the first lane:
 
 These say whether what a step promises is carried through the flow and down to the code. The first three arise only from `requires`, `ensures`, `ends` and `changes`; **partly-reached** reads the flow and the goals, so any trace can have it. They come after the classes of 5.2 and before those of 5.3. Three of them depend only on the block. **unguarded-change** also reads the glossary and the invariants of the knowledge path, at the versions pinned: every reader who holds those documents computes the same list, and one who does not has no such record and a diagnostic saying what is missing (R001, D001, P001 or P002).
 
-**unestablished.** A live step S requires a condition C that is not in IN[S]: on some route to S nothing establishes C, or a step ends it. One record per (S, C): `node` = S, `names` = [C], `nodes` = the steps from which some route reaches S without passing, before S, a live step that ensures C: the starts, unless the lane assumes C, and the live steps before S that end C, together in block order.
+**unestablished.** A live step S requires a condition C that is not in IN[S]: on some route to S nothing establishes C, or a step ends it. One record per (S, C): `node` = S, `names` = [C], `nodes` = the steps from which some route reaches S without passing, before S, a live step that ensures C: the starts, unless the lane assumes C, and the live steps before S that end C, together in block order. S itself is one of them when it ends C and a loop leads from it back to it: the next time round, C is gone.
 
 **dropped.** A live node M and a lane L below it with real(M, L) not empty, where some condition M ensures is ensured by no node of real(M, L). One record per (M, L): `node` = M, `nodes` = real(M, L), `lane` = L, `names` = the missing conditions in the order M names them. Every link is there, and part of what M promises is not provided. Several realizers may each provide part. Only direct realizers count: with three lanes, code is checked against service and service against business, which chains. A link that skips a lane is a direct link too, so it is checked by the same rule, beside the record **skipped** gives.
 
 **unguarded-change.** A live step S that `changes` a term which the statement of an invariant I mentions, by its name or a form, and that does not name I in `guards`. I is any invariant `guards` could name: the document's own, `parent#<id>`, and `<domain>#<id>` on its domain path. An item of a `for` block counts with the text the plan gives it, in place of the text the node has, and an invariant the plan or a plan node above `retires` does not count. One record per (S, I): `node` = S, `names` = [I, then the terms]. For one S, the document's own invariants come first, then those of the plan nodes above, nearest first, then those of the domain nodes, root first.
 
-**partly-reached.** A goal G that live steps of the first lane name in `realizes`, and a route of that lane, from a start to an end, that passes none of them. Routes through removed nodes count; a removed node reaches nothing. One record per G: `node` = the first such step in block order, `nodes` = the ends of the routes that miss G, in block order, `names` = [G]. It is a question for the reviewer, not a fault: a branch such as "nobody is waiting" may rightly not reach G.
+**partly-reached.** A goal G that live steps of the first lane name in `realizes`, and a route of that lane, from a start to an end, that passes none of them. Routes through removed nodes count; a removed node reaches nothing. A route may go round a loop, and so come to an end by a way that no `next` edges alone make. One record per G: `node` = the first such step in block order, `nodes` = the ends of the routes that miss G, in block order, `names` = [G]. It is a question for the reviewer, not a fault: a branch such as "nobody is waiting" may rightly not reach G.
 
 **Order of the list.** By class in the order above; then by the block position of `node`; then by the position of `lane`; then in the order the step names the conditions or goals.
 
@@ -707,6 +714,30 @@ Divergences:
 
 `H2` requires *held* and ends it: the copy leaves the shelf. That is no divergence, since nothing after `H2` needs it.
 
+### 8.9 A condition used up in a loop
+
+The desk hands out a copy, and goes on to the next member who waits. The shelf held one copy.
+
+```trace
+lane business
+
+step H1: A copy is put on the hold shelf
+  ensures held: a copy waits on the shelf
+  next H2
+step H2: The desk hands the copy to a member
+  requires held
+  next H3
+step H3: The copy leaves the shelf
+  ends held
+  back H2: another member is waiting
+```
+
+Divergences:
+
+- `unestablished:H2[H3]` (*held* is true the first time; `H3` ends it, and the loop returns to `H2` without it)
+
+Either the loop returns to `H1`, where another copy is put on the shelf, or a step in the loop ensures *held* again.
+
 ## 9. How to write a good trace (for agents)
 
 The same guidance is in `BLUEPRINT-REFERENCE.md`, the guide agents are given.
@@ -757,7 +788,7 @@ step C2: Email the first open reservation
     next C5: queue empty
   ```
 
-- A loop or retry is a `back` on the step where the flow returns, with a label saying when: `back C1: while pages remain`. `next` must never lead back to an earlier step.
+- A loop or retry is a `back` on the step where the flow returns, with a label saying when: `back C1: while pages remain`. `next` must never lead back to an earlier step. What a step needs must hold every time round: where the loop ends a condition, a step in it makes it true again, or the loop returns to the step that does.
 - `realizes` names steps in lanes above. In three lanes, link each step to the lane directly above where you can; do not also link it to the top lane.
 - A step of the top lane that reaches a goal of the document names it with `realizes`: `realizes AC1`, or `realizes parent#G1` for a goal of the plan above.
 - A step that keeps an invariant true names it with `guards`: the document's own by id, the parent plan node's as `parent#<id>`, a domain's as `<domain>#<id>`. Put it on the step where the property is enforced, in the lowest lane that shows it.

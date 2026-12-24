@@ -213,7 +213,7 @@ step C2: Send the hold email
     next C5: queue empty
   ```
 
-- A loop or retry is a `back` on the step where the flow returns, with a label saying when: `back C1: while pages remain`. `next` must never lead back to an earlier step.
+- A loop or retry is a `back` on the step where the flow returns, with a label saying when: `back C1: while pages remain`. `next` must never lead back to an earlier step. What a step needs must hold every time round: where the loop ends a condition, a step in it makes it true again, or the loop returns to the step that does.
 - `realizes` names steps in lanes above. In three lanes, link each step to the lane directly above where you can; do not also link it to the top lane.
 - A step of the top lane that reaches a goal names it with `realizes`.
 - A step that keeps an invariant true names it with `guards`: the document's own by name, a plan node's above as `parent#<name>`, a domain's as `<domain>#<name>`. Put it on the step where the property is enforced, in the lowest lane that shows it.
