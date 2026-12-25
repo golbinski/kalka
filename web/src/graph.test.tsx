@@ -231,7 +231,7 @@ describe('the graph page', () => {
     expect(button('3 places need attention').querySelector('[aria-live="polite"]')).toBeTruthy()
     await click(button('3 places need attention'))
     const panel = host.querySelector('[aria-labelledby="gopen-title"]')!
-    expect([...panel.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['goal G3: nothing realizes it yet', 'step C2: implementation-only: realizes no step above', 'step C5: implementation-only: realizes no step above'])
+    expect([...panel.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['goal G3: goal-unclaimed: nothing realizes it yet', 'step C2: implementation-only: realizes no step above', 'step C5: implementation-only: realizes no step above'])
   })
   it('opens AC1 into B3 and C4, and C4 into the Trace view', async () => {
     await render(<GraphPage doc={doc} />)
@@ -242,6 +242,15 @@ describe('the graph page', () => {
     await click(node(FOCUS + '/step:1:C4')!)
     const open = [...host.querySelectorAll('.gdetail a')].find((a) => a.textContent === 'Open in Trace')!
     expect(open.getAttribute('href')).toBe('#/trace/return-creates-hold.md/1?node=C4')
+  })
+  it('marks the button that hides a finding, with how many', async () => {
+    await render(<GraphPage doc={doc} />)
+    const steps = button('under no goal')
+    expect(steps.textContent).toMatch(/^Show \d+ steps under no goal2$/)
+    expect(steps.querySelector('.gflag')!.getAttribute('title')).toBe('2 places need attention')
+    await click(steps)
+    expect(button('under no goal').querySelector('.gflag')).toBeNull()
+    expect(button('2 steps').querySelector('.gflag')).toBeNull()
   })
   it('reaches every card and item from the keyboard, in reading order', async () => {
     await render(<GraphPage doc={doc} />)
@@ -255,7 +264,7 @@ describe('the graph page', () => {
     expect(open.getAttribute('aria-expanded')).toBe('false')
     await click(open)
     expect(host.querySelector('[aria-label="Close Holds and notification on return"]')!.getAttribute('aria-expanded')).toBe('true')
-    expect(node(EPIC + '/goal:G3')!.textContent).toContain('nothing realizes it yet')
+    expect(node(EPIC + '/goal:G3')!.textContent).toContain('goal-unclaimed: nothing realizes it yet')
   })
   it('says what kind each card is, in a word beside its icon', async () => {
     await render(<GraphPage doc={doc} />)

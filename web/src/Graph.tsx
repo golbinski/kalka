@@ -69,7 +69,7 @@ function stepTrace(g: Graph, n: GraphNode): Trace {
 }
 
 const MARKER_WORDS: Record<string, string> = {
-  unguarded: 'no trace step guards it',
+  unguarded: 'invariant-unguarded: no trace step guards it',
   deviation: 'a deviation',
   'block-errors': 'a block has errors and was not read',
   ambiguous: 'ambiguous: two documents claim this domain version',
@@ -100,7 +100,7 @@ function flagsOf(g: Graph, n: GraphNode): { text: string; loud: boolean }[] {
   const open = new Set(g.open.filter((o) => o.node === n.id).map((o) => o.kind))
   const out = (n.markers ?? []).filter((m) => !m.startsWith('divergence:')).map((m) => ({ text: MARKER_WORDS[m] ?? m, loud: true }))
   for (const d of groupDivs(n.divergences ?? [])) out.push({ text: findingText(d, stepTrace(g, n)), loud: open.has(d.class) && isLoud(d) })
-  if (open.has('unclaimed')) out.push({ text: 'nothing realizes it yet', loud: true })
+  if (open.has('unclaimed')) out.push({ text: 'goal-unclaimed: nothing realizes it yet', loud: true })
   return out
 }
 
@@ -152,6 +152,28 @@ interface Ctx {
   onExpand: (e: Expansion, card: string) => void
 }
 
+/** Hidden says beside a button that the items it would show have findings. */
+function Hidden({ c, ids }: { c: Ctx; ids: string[] }) {
+  const { places, questions } = tally(openIn(c.g).flatMap((o) => (ids.includes(o.node) ? [o.kind] : [])))
+  return <Attention places={places} questions={questions} />
+}
+
+/** Attention is a mark with how many places need a person, and quietly how
+ * many only ask. */
+function Attention({ places, questions }: { places: number; questions: number }) {
+  return (
+    <>
+      {places > 0 && (
+        <span className="gflag" title={attentionText(places, 0)}>
+          <Icon name="attention" />
+          {places}
+        </span>
+      )}
+      {questions > 0 && <span className="gquiet">{attentionText(0, questions)}</span>}
+    </>
+  )
+}
+
 function Row({ c, n, path = [] }: { c: Ctx; n: GraphNode; path?: string[] }) {
   const steps = (c.tree.get(n.id) ?? []).filter((s) => !path.includes(s.id))
   const goal = n.kind === 'goal'
@@ -196,6 +218,7 @@ function Row({ c, n, path = [] }: { c: Ctx; n: GraphNode; path?: string[] }) {
         <button type="button" className="gtoggle" aria-expanded={open} onClick={() => c.onExpand({ ...c.exp, goals: toggle(c.exp.goals, n.id) }, n.card!)}>
           <Icon name={open ? 'up' : 'right'} />
           {open ? 'Hide steps' : plural(all, 'step')}
+          {!open && <Hidden c={c} ids={under(c.tree, n.id).slice(1)} />}
         </button>
       )}
     </>
@@ -214,6 +237,7 @@ function Rows({ c, card, list, name }: { c: Ctx; card: string; list: GraphNode[]
       {!all && (
         <button type="button" className="gtoggle" onClick={() => c.onExpand({ ...c.exp, more: [...c.exp.more, key] }, card)}>
           +{list.length - MORE_LIMIT} more
+          <Hidden c={c} ids={list.slice(MORE_LIMIT).flatMap((n) => under(c.tree, n.id))} />
         </button>
       )}
     </>
@@ -299,6 +323,7 @@ function Card({ c, n, issue, dim }: { c: Ctx; n: GraphNode; issue?: IssueView; d
             <button type="button" className="gtoggle flush" aria-expanded={showSteps} onClick={() => c.onExpand({ ...exp, steps: toggle(exp.steps, n.id) }, n.id)}>
               <Icon name={showSteps ? 'up' : 'right'} />
               {showSteps ? 'Hide' : 'Show'} {plural(looseCount, 'step')} {goals.length > 0 ? 'under no goal' : ''}
+              {!showSteps && <Hidden c={c} ids={loose.flatMap((s) => under(c.tree, s.id))} />}
             </button>
           )}
           {showSteps && <Rows c={c} card={n.id} list={loose} name="steps" />}
@@ -324,13 +349,7 @@ function Card({ c, n, issue, dim }: { c: Ctx; n: GraphNode; issue?: IssueView; d
                 </span>
               ))
           )}
-          {!expanded && places > 0 && (
-            <span className="gflag" title={attentionText(places, 0)}>
-              <Icon name="attention" />
-              {places}
-            </span>
-          )}
-          {!expanded && questions > 0 && <span className="gquiet">{attentionText(0, questions)}</span>}
+          {!expanded && <Attention places={places} questions={questions} />}
           <span className="grow" />
           <Icon name={expanded ? 'up' : 'down'} />
         </button>

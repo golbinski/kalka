@@ -402,7 +402,7 @@
       "node": "plan:8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11/goal:G3",
       "card": "plan:8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11",
       "kind": "unclaimed",
-      "text": "goal G3: nothing realizes it yet"
+      "text": "goal G3: goal-unclaimed: nothing realizes it yet"
     },
     {
       "node": "plan:3e9b7a60-1f24-4d8e-b0c5-7a2d91e4f803/step:1:C2",

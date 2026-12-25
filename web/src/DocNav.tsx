@@ -10,7 +10,7 @@ import { ExportButton, IssueChip, IssueParents } from './Issue'
 import { loadCollapsed, NARROW, railHref, saveCollapsed, type DocView } from './rail'
 import { blueprintRows, SECTION_KIND, SECTION_LABEL, sectionOf, type Section } from './section'
 import { PERSONAL, PROJECT } from './scope'
-import { docHref, graphHref, scopeHref, traceHref, type ScopedView } from './util'
+import { docHref, graphHref, scopeHref, scrollWithin, traceHref, type ScopedView } from './util'
 
 /** SectionsNav is the top bar's sections; active is activeSection's answer. */
 export function SectionsNav({ scope, personal, active, needs, project = false }: { scope: string; personal: boolean; active: string; needs: number; project?: boolean }) {
@@ -234,10 +234,12 @@ export function DocRail({
         (l) => live && setDomains(l),
         () => {},
       )
-    api.waiting(scope).then(
-      (l) => live && setWaiting(l),
-      () => {},
-    )
+    // Nothing waits in a project folder.
+    if (scope !== PROJECT)
+      api.waiting(scope).then(
+        (l) => live && setWaiting(l),
+        () => {},
+      )
     return () => {
       live = false
     }
@@ -251,9 +253,11 @@ export function DocRail({
   const grouped = choice.by === 'parent' || choice.by === 'status'
   const lv = levels(issues?.issues ?? {})
   const current = useRef<HTMLAnchorElement>(null)
-  // Keep the open document in sight when the list is long.
+  const listed = useRef<HTMLDivElement>(null)
+  // Keep the open document in sight when the list is long. Only the list
+  // scrolls: the window has the document.
   useLayoutEffect(() => {
-    current.current?.scrollIntoView?.({ block: 'nearest' })
+    if (listed.current && current.current) scrollWithin(listed.current, current.current)
   }, [doc.rel, collapsed, count])
   const label = `Documents in ${where}`
 
@@ -315,7 +319,7 @@ export function DocRail({
         {collapsed ? '»' : '«'}
       </button>
       {!collapsed && (
-        <div id="doc-rail-list" className="doc-rail-list">
+        <div id="doc-rail-list" className="doc-rail-list" ref={listed}>
           {parts.map((p) => {
             const groups: Group<RailRow>[] =
               grouped && p.section === 'list' ? groupRows(p.rows, choice, issues?.issues ?? {}, lv[choice.level - 1]?.label) : [{ key: 'all', kind: 'parent', label: '', rows: p.rows }]

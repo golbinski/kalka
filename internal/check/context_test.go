@@ -314,7 +314,7 @@ func TestContextPlanNodeAndDomain(t *testing.T) {
 	md := contextIn(t, lib, "holds-on-return.md", false).Markdown()
 	for _, s := range []string{
 		"- Claims on this document's goals:\n  - G1: claimed by DEV-123 AC1 (approved v1).\n  - G2: claimed by DEV-123 AC2 (approved v1); also claimed by DEV-124 AC1 (approved v1).\n  - No other children of this document.",
-		"Open items:\n\n- goal G3: nothing realizes it yet",
+		"Open items:\n\n- goal G3: goal-unclaimed: nothing realizes it yet",
 	} {
 		if !strings.Contains(md, s) {
 			t.Errorf("lacks %q:\n%s", s, md)

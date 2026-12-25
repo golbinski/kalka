@@ -5,7 +5,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { GuardsList, invariantOf, Linked, LinkContext, linkerOf, showItem, termFor, useLink } from './Aids'
 import { useCanvas, ZoomButtons } from './Canvas'
-import { arrowHead, wirePath } from './graphLayout'
+import { arrowHead, wirePath, type Box } from './graphLayout'
 import { Icon } from './icons'
 import { classHelp, Condition, FollowContext, Kw, Words, type Follow } from './Kw'
 import type { Doc, Entry, RefView, Trace, TraceNode, TraceProblem } from './api'
@@ -17,7 +17,7 @@ import { cardFinding, cardNeed, cardsOf, changed, commentSteps, finding, finding
 import { ASSUME_LINE, CARD_W, groupDivs, layout, type Edge, type Grouped, type Layout } from './traceLayout'
 import { ruleText } from './diag'
 import { termDef } from './markdown'
-import { plural, traceHref } from './util'
+import { plural, scrollWithin, traceHref } from './util'
 import { attentionText, CHANGE, COMPARES, JUDGE, KEYWORDS, NO_FINDINGS, QUESTION, READING, tally, type Keyword } from './words'
 
 // FindingText is a finding: its class, what it is about, and why, in the
@@ -83,6 +83,23 @@ export function highlightOf(t: Trace, d: Grouped): Highlight {
   lit.nodes = new Set(d.route.map((s) => s.step))
   lit.route = { edges: new Set(d.route.slice(1).map((s, i) => edgeKey(d.route![i].step, s.step, s.by === 'back'))), question: d.class === QUESTION }
   return lit
+}
+
+/** routeBox is the box round the steps and the arrows of a route. */
+export function routeBox(l: Layout, lit?: Highlight): Box | null {
+  if (!lit?.route) return null
+  const [xs, ys]: [number[], number[]] = [[], []]
+  for (const id of lit.nodes) {
+    const p = l.placed.get(id)
+    if (p) (xs.push(p.x, p.x + CARD_W), ys.push(p.y, p.y + p.h))
+  }
+  for (const e of l.edges) {
+    if (e.kind === 'realizes' || !lit.route.edges.has(edgeKey(e.from, e.to, e.kind === 'back'))) continue
+    for (const [x, y] of e.points) (xs.push(x), ys.push(y))
+  }
+  if (xs.length === 0) return null
+  const [x, y] = [Math.min(...xs), Math.min(...ys)]
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
 }
 
 /** followed lights up the steps that name a condition. */
@@ -623,7 +640,8 @@ function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: stri
   const by = [...new Set(Object.values(doc.refs).filter((r) => r.ok && r.plugin).map((r) => r.plugin))]
   // One lane tells a process once: there is nothing to compare.
   const one = lanes.length === 1
-  const of = (c: string) => t.divergences.filter((d) => d.class === c)
+  const withRef = one ? 0 : lastNodes.length
+  const comments = nodeEntries(doc, t).length
   return (
     <>
       <div>
@@ -682,33 +700,29 @@ function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: stri
           ))}
         </div>
       )}
-      <div className="hr" />
-      <dl className="summary">
-        {!one && (
-          <>
-            <div>
-              <dt>
-                <Kw k="ref" /> resolved in {last}
-              </dt>
-              <dd>
-                {lastNodes.filter((n) => !unresolved.some((d) => d.node === n.id)).length} of {lastNodes.length}
-              </dd>
-            </div>
-            <div>
-              <dt title={classHelp('unrealized')}>unrealized steps in {first}</dt>
-              <dd>{of('unrealized').filter((d) => node(t, d.node)?.lane === first).length}</dd>
-            </div>
-            <div>
-              <dt title={classHelp('reordered')}>reordered steps</dt>
-              <dd>{of('reordered').length}</dd>
-            </div>
-          </>
-        )}
-        <div>
-          <dt>Comments on this trace</dt>
-          <dd>{nodeEntries(doc, t).length}</dd>
-        </div>
-      </dl>
+      {(withRef > 0 || comments > 0) && (
+        <>
+          <div className="hr" />
+          <dl className="summary">
+            {withRef > 0 && (
+              <div>
+                <dt>
+                  <Kw k="ref" /> resolved in {last}
+                </dt>
+                <dd>
+                  {lastNodes.filter((n) => !unresolved.some((d) => d.node === n.id)).length} of {withRef}
+                </dd>
+              </div>
+            )}
+            {comments > 0 && (
+              <div>
+                <dt>Comments on this trace</dt>
+                <dd>{comments}</dd>
+              </div>
+            )}
+          </dl>
+        </>
+      )}
       <div className="grow" />
       {t.nodes?.some((n) => n.ref) && (
       <div className="muted small">
@@ -748,6 +762,13 @@ function NodePanel({ t, doc, id, picked, onPick, reload }: { t: Trace; doc: Doc;
     setReplyTo(null)
   }, [id])
   const [saves, setSaves] = useState(0)
+  // The finding that was picked is in sight in the panel.
+  const findings = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = findings.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    const panel = el?.closest<HTMLElement>('.trace-panel')
+    if (el && panel) scrollWithin(panel, el)
+  }, [id, picked])
   const byId = useMemo(() => new Map(doc.entries.map((e) => [e.id, e])), [doc])
   const replies = useMemo(() => {
     const m = new Map<string, Entry[]>()
@@ -830,7 +851,7 @@ function NodePanel({ t, doc, id, picked, onPick, reload }: { t: Trace; doc: Doc;
         </div>
       </div>
       {divs.length > 0 && (
-        <div className="tfindings">
+        <div className="tfindings" ref={findings}>
           {divs.map((d, i) => (
             <DivCard key={i} t={t} d={d} doc={doc} pressed={sameFinding(d, picked)} onClick={() => onPick(sameFinding(d, picked) ? undefined : d)} />
           ))}
@@ -1068,10 +1089,12 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
   const open = listing || !!at
   // The panel is beside the drawing where both can be read, else over it.
   const beside = (w: number) => (w - pw - 3 * EDGE) / (l?.width ?? 1)
-  const { page, area, world, refit, zoom, bring, dragged, handlers, onFocus } = useCanvas({
+  const { page, area, world, refit, zoom, show, dragged, handlers, onFocus } = useCanvas({
     ready: drawn,
     top: EDGE,
     keep: at,
+    // Of a finding with a route, all of the route.
+    keepBox: () => (l && picked ? routeBox(l, highlightOf(t, picked)) : null),
     bounds: () => ({ x: 0, y: 0, w: l?.width ?? 0, h: l?.height ?? 0 }),
     fit: (a, all) => {
       if (!l) return null
@@ -1088,8 +1111,8 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
   }, [index, drawn]) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => refit(), [index, drawn, refit])
   useEffect(() => {
-    if (at) bring(at)
-  }, [at, bring, drawn, all])
+    show()
+  }, [at, picked, show, drawn, all])
 
   if (!t) {
     return (

@@ -714,11 +714,11 @@ func (b *graphBuilder) openItems(docs []*bp.Document) {
 			switch n.Kind {
 			case GraphGoal:
 				if n.State == GoalUnclaimed && GoalsExpected(d, b.o.Docs) {
-					add = append(add, OpenItem{Kind: "unclaimed", Text: "goal " + n.Item + ": nothing realizes it yet"})
+					add = append(add, OpenItem{Kind: "unclaimed", Text: "goal " + n.Item + ": " + rules.GoalUnclaimed + ": nothing realizes it yet"})
 				}
 			case GraphInvariant:
 				if hasMarker(n.Markers, MarkUnguarded) {
-					add = append(add, OpenItem{Kind: MarkUnguarded, Text: "invariant " + n.Item + ": no trace step guards it"})
+					add = append(add, OpenItem{Kind: MarkUnguarded, Text: "invariant " + n.Item + ": " + rules.InvariantUnguarded + ": no trace step guards it"})
 				}
 			case GraphStep:
 				for _, dv := range graphDivs[n.ID] {

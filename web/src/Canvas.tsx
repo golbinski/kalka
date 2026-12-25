@@ -25,23 +25,41 @@ export function within(v: View, b: Box, area: { w: number; h: number }): View {
   return { s: v.s, x: axis(v.x, b.x, b.w, area.w), y: axis(v.y, b.y, b.h, area.h) }
 }
 
+/** beside is the view moved, no further than needed, so that a box of the
+ * drawing is clear of the panels. A panel across the area leaves the room
+ * above it, any other the room at its side. A direction in which the box is
+ * larger than that room is left as it is. */
+export function beside(v: View, b: Box, area: { w: number; h: number }, panels: Box[], top: number): View {
+  let [x0, x1, y0, y1] = [16, area.w - 16, top + 12, area.h - 16]
+  for (const k of panels) {
+    if (k.w > area.w * 0.6) y1 = Math.min(y1, k.y - 20)
+    else if (k.x + k.w / 2 > area.w / 2) x1 = Math.min(x1, k.x - 16)
+    else x0 = Math.max(x0, k.x + k.w + 16)
+  }
+  const axis = (p: number, lo: number, size: number, a: number, z: number) => (size * v.s > z - a ? p : Math.min(z - (lo + size) * v.s, Math.max(a - lo * v.s, p)))
+  return { s: v.s, x: axis(v.x, b.x, b.w, x0, x1), y: axis(v.y, b.y, b.h, y0, y1) }
+}
+
 /** useCanvas moves a world inside an area, both drawn by the caller once
  * ready. fit gives the view for a size of the area, of everything with all;
  * bounds is what is drawn;
  * top is the room to leave for what floats at the top, and keep the node to
- * keep in sight when the area changes its size. */
+ * keep in sight when the area changes its size, with keepBox a box of the
+ * drawing round it, as far as that fits beside the panels. */
 export function useCanvas({
   ready,
   fit,
   bounds,
   top,
   keep = '',
+  keepBox,
 }: {
   ready: boolean
   fit: (area: { w: number; h: number }, all: boolean) => View | null
   bounds: () => Box
   top: number
   keep?: string
+  keepBox?: () => Box | null
 }) {
   const page = useRef<HTMLDivElement>(null)
   const area = useRef<HTMLDivElement>(null)
@@ -53,6 +71,8 @@ export function useCanvas({
   boundsNow.current = bounds
   const keepNow = useRef(keep)
   keepNow.current = keep
+  const boxNow = useRef(keepBox)
+  boxNow.current = keepBox
 
   const look = useCallback((v: View) => {
     view.current = v
@@ -117,6 +137,20 @@ export function useCanvas({
     [look, top],
   )
 
+  /** show brings the box to keep in sight as far as it fits, and the node. */
+  const show = useCallback(() => {
+    const [a, b] = [area.current, boxNow.current?.()]
+    if (a && b) {
+      const p = a.getBoundingClientRect()
+      const panels = [...a.querySelectorAll('.gpanel')].map((f) => {
+        const k = f.getBoundingClientRect()
+        return { x: k.left - p.left, y: k.top - p.top, w: k.width, h: k.height }
+      })
+      look(beside(view.current, b, { w: p.width, h: p.height }, panels, top))
+    }
+    if (keepNow.current) bring(keepNow.current)
+  }, [bring, look, top])
+
   // A wheel moves the canvas, with Ctrl or ⌘ (or a pinch) it zooms; React's
   // own wheel listener cannot stop the page from scrolling.
   useEffect(() => {
@@ -141,7 +175,7 @@ export function useCanvas({
     el?.addEventListener('wheel', wheel, { passive: false })
     const ro = observer(() => {
       refit()
-      if (keepNow.current) bring(keepNow.current)
+      show()
     })
     if (el) ro?.observe(el)
     return () => {
@@ -149,7 +183,7 @@ export function useCanvas({
       ro?.disconnect()
       bo?.disconnect()
     }
-  }, [ready, refit, move, zoom, bring])
+  }, [ready, refit, move, zoom, show])
 
   const drag = useRef<{ x: number; y: number; from: View; on: boolean } | null>(null)
   const dragged = useRef(false)
@@ -183,7 +217,7 @@ export function useCanvas({
     const id = (e.target as HTMLElement).dataset.node
     if (id && !drag.current) bring(id)
   }
-  return { page, area, world, view, look, refit, zoom, bring, dragged, handlers, onFocus }
+  return { page, area, world, view, look, refit, zoom, bring, show, dragged, handlers, onFocus }
 }
 
 export const byNode = (root: HTMLElement, id: string) => [...root.querySelectorAll<HTMLElement>('[data-node]')].find((el) => el.dataset.node === id)

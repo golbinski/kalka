@@ -151,3 +151,12 @@ export function ago(utc?: string, now = Date.now()): string {
   if (d < 7) return `${d} days ago`
   return new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric' })
 }
+
+/** scrollWithin scrolls box, and nothing around it, until el is in sight;
+ * of one taller than the box, its top. */
+export function scrollWithin(box: HTMLElement, el: HTMLElement): void {
+  const [b, e] = [box.getBoundingClientRect(), el.getBoundingClientRect()]
+  const [above, below] = [e.top - b.top - 8, e.bottom - b.bottom + 8]
+  if (above < 0) box.scrollTop += above
+  else if (below > 0) box.scrollTop += Math.min(above, below)
+}

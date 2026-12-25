@@ -201,6 +201,23 @@ describe('the document rail', () => {
     expect(names()).toEqual(['Lockers', 'Night drop'])
     expect(links()[1].querySelector('.doc-rail-needs')).not.toBeNull()
   })
+  it('asks a project folder for nothing that waits', async () => {
+    await render(<DocRail doc={doc('returns.md', { scope: 'project' })} scope="project" where="the folder" list={[row('returns.md')]} view="doc" reloadKey={0} />)
+    expect(api.domains).toHaveBeenCalledWith('project')
+    expect(api.waiting).not.toHaveBeenCalled()
+  })
+  it('scrolls the list, never the window, to the open document', async () => {
+    const into = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { value: into, configurable: true })
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const [top, bottom] = this.id === 'doc-rail-list' ? [0, 200] : this.getAttribute('aria-current') === 'page' ? [300, 330] : [0, 0]
+      return { top, bottom } as DOMRect
+    })
+    await rail(kinds.blueprint.doc, list)
+    expect(host.querySelector('#doc-rail-list')!.scrollTop).toBe(138)
+    expect(into).not.toHaveBeenCalled()
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+  })
   it('opens the next document in the trace view when it has traces, else its document', async () => {
     expect(railHref({ rel: 'redelivery.md', traces: 2 }, 'trace')).toBe('#/trace/redelivery.md/1')
     expect(railHref({ rel: 'address-change.md' }, 'trace')).toBe('#/doc/address-change.md')

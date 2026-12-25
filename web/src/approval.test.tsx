@@ -75,7 +75,7 @@ describe('the approval state', () => {
     expect(approvalText({ state: 'changed', version: 1 })).toBe('changed since approved v1')
   })
   it('lists open items as information', () => {
-    expect(openItems(doc())).toEqual(['goal G1: nothing realizes it yet'])
+    expect(openItems(doc())).toEqual(['goal G1: goal-unclaimed: nothing realizes it yet'])
   })
   it('is for the owner, and only when there is something to approve', () => {
     expect(approveRole(doc())).toBe('owner')
@@ -120,7 +120,7 @@ describe('the approve dialog', () => {
     const exp = vi.spyOn(api, 'exportDoc').mockResolvedValue({ path: '/f/parcels/redelivery.md', issue: 'jira:DEV-123', version: 1, approved: true })
     const done = vi.fn()
     await render(<ApproveDialog doc={withIssue(true)} takeOver={false} onClose={() => {}} onDone={done} />)
-    expect(document.body.textContent).toContain('goal G1: nothing realizes it yet')
+    expect(document.body.textContent).toContain('goal G1: goal-unclaimed: nothing realizes it yet')
     expect(document.body.textContent).toContain('they do not stop the approval')
     await click('Approve v1')
     expect(approve).toHaveBeenCalledWith('parcels/redelivery.md', '', [], false)

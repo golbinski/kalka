@@ -6,9 +6,9 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Divergence, Doc, Entry, RouteStep, Trace, TraceNode } from './api'
-import { divCard, highlightOf, nodeEntries, TracePage } from './Trace'
+import { divCard, highlightOf, nodeEntries, routeBox, TracePage } from './Trace'
 import { cardFinding, cardNeed, cardsOf, contractLines, finding, findingText } from './traceCard'
-import { CARD_H, groupDivs, HEAD_H, layout, ROW } from './traceLayout'
+import { CARD_H, CARD_W, groupDivs, HEAD_H, layout, ROW } from './traceLayout'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -293,6 +293,32 @@ describe('the trace view with contracts', () => {
     expect(all('.hl')).toHaveLength(0)
   })
 
+  it('knows the box round a route, its arrows included', () => {
+    const l = layout(trace, () => CARD_H)
+    const [c1, c2] = [l.placed.get('C1')!, l.placed.get('C2')!]
+    const b = routeBox(l, highlightOf(trace, trace.divergences[0]))!
+    expect(b).toEqual({ x: c1.x, y: c1.y, w: CARD_W, h: c2.y + c2.h - c1.y })
+    // An arrow that runs beside the steps widens it.
+    const e = l.edges.find((x) => x.from === 'C1' && x.to === 'C2')!
+    e.points = [...e.points, [c1.x + CARD_W + 40, c1.y]]
+    expect(routeBox(l, highlightOf(trace, trace.divergences[0]))!.w).toBe(CARD_W + 40)
+    expect(routeBox(l, highlightOf(trace, trace.divergences[1]))).toBeNull()
+  })
+  it('scrolls the panel to the finding that was picked', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const [top, bottom] = this.classList.contains('trace-panel') ? [0, 200] : this.getAttribute('aria-pressed') === 'true' && this.classList.contains('divcard') ? [300, 360] : [0, 0]
+      return { top, bottom, left: 0, right: 0, x: 0, y: top, width: 0, height: bottom - top } as DOMRect
+    })
+    await act(async () => [...host.querySelectorAll<HTMLElement>('.divcard')].find((b) => b.textContent?.startsWith('unestablished'))!.click())
+    expect(host.querySelector('.trace-panel')!.scrollTop).toBe(168)
+  })
+  it('counts only what there is to count', async () => {
+    const totals = () => [...host.querySelectorAll('.summary dt')].map((x) => x.textContent)
+    expect(totals()).toEqual(['ref resolved in code', 'Comments on this trace'])
+    const t = { ...trace, nodes: trace.nodes!.map((x) => (x.lane === 'code' ? { ...x, change: 'new' as const } : x)) }
+    await act(async () => root.render(<TracePage key="none" doc={{ ...doc, entries: [], traces: [t] }} index={0} reload={() => {}} />))
+    expect(totals()).toEqual([])
+  })
   it('explains a finding beside its step, as the list does', async () => {
     const listed = divcard('unguarded-change').querySelectorAll('.divcard-text')
     const words = [...listed].map((x) => x.textContent)
