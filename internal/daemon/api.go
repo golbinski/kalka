@@ -15,9 +15,9 @@ import (
 	"github.com/golbinski/kalka/internal/core"
 	"github.com/golbinski/kalka/internal/doctor"
 	"github.com/golbinski/kalka/internal/fsutil"
-	"github.com/golbinski/kalka/internal/reference"
 	"github.com/golbinski/kalka/internal/rules"
 	"github.com/golbinski/kalka/samples"
+	"github.com/golbinski/kalka/skills"
 )
 
 // DaemonFile tells the CLI where the API is and holds its token (spec 13).
@@ -185,16 +185,14 @@ func (d *Daemon) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, doctor.Run(r.Context(), p))
 	})
 	mux.HandleFunc("GET /api/about", func(w http.ResponseWriter, _ *http.Request) {
-		a := d.opts.About
-		a.Reference = reference.Version
-		writeJSON(w, http.StatusOK, a)
+		writeJSON(w, http.StatusOK, d.opts.About)
 	})
-	// The blueprint reference (spec 6.13) for Settings *save a copy*: the
-	// page offers it as a download, never writes it into the folder.
-	mux.HandleFunc("GET /api/reference", func(w http.ResponseWriter, _ *http.Request) {
+	// The agent guide (spec 6.13) for Settings *Save a copy*: a download,
+	// never written into the folder.
+	mux.HandleFunc("GET /api/agents/guide", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
-		w.Header().Set("Content-Disposition", `attachment; filename="`+reference.FileName+`"`)
-		_, _ = w.Write(reference.Bytes())
+		w.Header().Set("Content-Disposition", `attachment; filename="`+skills.FileName+`"`)
+		_, _ = w.Write(skills.Guide())
 	})
 	mux.HandleFunc("GET /api/summary", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, d.Summary()) })
 	mux.HandleFunc("GET /api/settings", d.apiSettings)

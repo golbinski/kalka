@@ -10,7 +10,6 @@ import (
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/check"
-	"github.com/golbinski/kalka/internal/reference"
 	"github.com/golbinski/kalka/internal/rules"
 )
 
@@ -76,11 +75,15 @@ Not asked about: B1, B2, B3 (a step below realizes them).
 	}
 }
 
-// The plan the guide improves has no findings, before and after, and a
+// The plan docs/writing-blueprints.md improves has no findings, before and after, and a
 // comment on its step holds (Ask what if).
-func TestGuideWhatIfExample(t *testing.T) {
+func TestWhatIfExample(t *testing.T) {
 	t.Setenv("KALKA_CONFIG_DIR", t.TempDir())
-	_, section, _ := strings.Cut(string(reference.Bytes()), "\n## Ask what if\n")
+	raw, err := os.ReadFile(filepath.Join("..", "..", "docs", "writing-blueprints.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, section, _ := strings.Cut(string(raw), "\n## Ask what if\n")
 	section, _, _ = strings.Cut(section, "\n## Check before handing over\n")
 	parts := strings.Split(section, "\n````")
 	if len(parts) != 5 {

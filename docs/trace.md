@@ -760,7 +760,7 @@ Either the loop returns to `H1`, where another copy is put on the shelf, or a st
 
 ## 9. How to write a good trace (for agents)
 
-The same guidance is in `BLUEPRINT-REFERENCE.md`, the guide agents are given.
+The same guidance is in [writing-blueprints.md](writing-blueprints.md), and in short in the agent guide.
 
 ### Trace blocks
 

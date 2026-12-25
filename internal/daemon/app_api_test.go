@@ -9,14 +9,14 @@ import (
 	"testing"
 
 	"github.com/golbinski/kalka/internal/core"
-	"github.com/golbinski/kalka/internal/reference"
 	"github.com/golbinski/kalka/internal/store"
+	"github.com/golbinski/kalka/skills"
 )
 
 // One workflow of each family, through the endpoints and bodies the page
 // sends: the team with presence and Sync now, a Personal
 // document published and handed off, a seed budded and promoted, the
-// settings, and the version line with the reference.
+// settings, and the version line with the agent guide.
 func TestAppWorkflows(t *testing.T) {
 	about := func(o *Options) { o.About = About{Version: "1.2.3", WireProtocol: 1, PluginProtocol: 1} }
 	depot, courier := teamPair(t, about)
@@ -80,13 +80,13 @@ func TestAppWorkflows(t *testing.T) {
 		t.Fatalf("settings: %+v", set)
 	}
 
-	// The version line and the reference.
+	// The version line and the agent guide.
 	var a About
 	call(http.MethodGet, "/api/about", nil, &a)
-	if a.Version != "1.2.3" || a.Reference != reference.Version {
+	if a.Version != "1.2.3" {
 		t.Fatalf("about: %+v", a)
 	}
-	req, _ := http.NewRequest(http.MethodGet, "http://"+depot.d.APIAddr()+"/api/reference", nil)
+	req, _ := http.NewRequest(http.MethodGet, "http://"+depot.d.APIAddr()+"/api/agents/guide", nil)
 	req.Header.Set("Authorization", "Bearer "+depot.d.Token())
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -94,7 +94,7 @@ func TestAppWorkflows(t *testing.T) {
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(resp.Header.Get("Content-Disposition"), reference.FileName) || string(body) != string(reference.Bytes()) {
-		t.Fatalf("reference: %d %q", resp.StatusCode, resp.Header.Get("Content-Disposition"))
+	if resp.StatusCode != http.StatusOK || !strings.Contains(resp.Header.Get("Content-Disposition"), skills.FileName) || string(body) != string(skills.Guide()) {
+		t.Fatalf("guide: %d %q", resp.StatusCode, resp.Header.Get("Content-Disposition"))
 	}
 }

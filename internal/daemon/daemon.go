@@ -68,7 +68,6 @@ type About struct {
 	Version        string `json:"version"`
 	WireProtocol   int    `json:"wire_protocol"`
 	PluginProtocol int    `json:"plugin_protocol"`
-	Reference      string `json:"reference"`
 }
 
 // LockFile is the single-daemon lock in the config directory (spec 4.1).

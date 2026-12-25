@@ -18,7 +18,6 @@ import (
 	"github.com/golbinski/kalka/internal/identity"
 	"github.com/golbinski/kalka/internal/name"
 	"github.com/golbinski/kalka/internal/plugin"
-	"github.com/golbinski/kalka/internal/reference"
 )
 
 // Set at release build time with -ldflags
@@ -106,7 +105,7 @@ func usage(w io.Writer) {
   %[1]s seed <parent> --title <t> [--from <entry id>] [-m <problem>] [--why <text>] [--json]   split off a seed
   %[1]s seed backlink <seed> --parent <file> [--from <entry>] [--json]   add a missing backlink to the seed's parent
   %[1]s promote <file> [--json]   a seed becomes a blueprint
-  %[1]s meta <file> [--parent <id|pin>]… [--no-parent] [--issue <ref>] [--reference <v>] [--json]   set kalka_ keys (a team document is released)
+  %[1]s meta <file> [--parent <id|pin>]… [--no-parent] [--issue <ref>] [--json]   set kalka_ keys (a team document is released)
   %[1]s meta <file> --undo [--json]   restore kalka_ keys edited by hand
   %[1]s track <file> [--as blueprint|domain] [--name <domain>] [--parent <id|pin>]…   give a Personal note its kind
   %[1]s context <file> [--full | --term <name>] [--domain <path>] [--json]   what the document's work needs, for an agent
@@ -136,7 +135,7 @@ func usage(w io.Writer) {
   %[1]s export <file> [--json]   send the released version to its kalka_issue (attachment and comment)
   %[1]s archive <file> [--undo] [--json]   hide a blueprint from lists, or show it again
   %[1]s domains [--team <t>] [--json]   list the team domain documents held here
-  %[1]s reference export [-o <file>] [--force] | reference version   the blueprint reference for agents
+  %[1]s agents guide [-o <file>] [--force]   print the agent guide, or write it to a file
   %[1]s version [--json]
 
 Commands that act through kalka (team changes, join, publish, release, handoff,
@@ -146,7 +145,7 @@ option (--rendezvous alone writes config.yaml when kalka is not running), pause,
 teams, team members|log|invites, waiting, seeds, transfers, domains, settings, plugins,
 plugin settings) never start it: with none running they read the local files (or run
 the plugins) and their JSON says "daemon": false. check, context, what-if, invariants,
-comment, seed, seed backlink, reference, plugin set and plugin clear never need it.
+comment, seed, seed backlink, agents, plugin set and plugin clear never need it.
 `, name.Binary, NoStartEnv)
 }
 
@@ -260,9 +259,9 @@ func cmdVersion(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	if *asJSON {
-		writeJSON(stdout, map[string]any{"version": version, "wire_protocol": wireProtocol, "plugin_protocol": pluginProtocol, "reference": reference.Version})
+		writeJSON(stdout, map[string]any{"version": version, "wire_protocol": wireProtocol, "plugin_protocol": pluginProtocol})
 	} else {
-		fmt.Fprintf(stdout, "%s %s (wire protocol %d, plugin protocol %d, reference %s)\n", name.Binary, version, wireProtocol, pluginProtocol, reference.Version)
+		fmt.Fprintf(stdout, "%s %s (wire protocol %d, plugin protocol %d)\n", name.Binary, version, wireProtocol, pluginProtocol)
 	}
 	return exitOK
 }

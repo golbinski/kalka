@@ -43,7 +43,7 @@ export const ACTIONS = {
   'samples.add': 'Add sample blueprints (kalka samples)',
   'plugin.save': "Set up…, Change…, Save a plugin's settings (kalka plugin set)",
   'plugin.clear': 'Log out of a plugin (kalka plugin clear)',
-  'reference.export': 'Blueprint writing guide for agents: save a copy (kalka reference export)',
+  'agents.guide': 'Agent guide: save a copy (kalka agents guide)',
 } as const
 
 export type ActionId = keyof typeof ACTIONS

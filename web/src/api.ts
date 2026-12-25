@@ -772,7 +772,6 @@ export interface About {
   version: string
   wire_protocol: number
   plugin_protocol: number
-  reference: string
 }
 
 /** A domain document in the document view (spec 6.12). */
@@ -1042,8 +1041,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 const enc = encodeURIComponent
 
-/** GET /api/reference downloads BLUEPRINT-REFERENCE.md. */
-export const referenceURL = '/api/reference'
+/** GET /api/agents/guide downloads the agent guide. */
+export const guideURL = '/api/agents/guide'
 
 // openExternal asks the daemon to open an http(s) address in the system
 // browser (the desktop window, spec 22).
@@ -1249,9 +1248,9 @@ export const api = {
   clearPluginSettings: (scheme: string) => call<PluginSettings>('DELETE', `/api/plugins/${enc(scheme)}/settings`),
   samples: () => call<{ written: string[] }>('POST', '/api/samples'),
   domainImpact: (path: string) => call<Affected[]>('GET', '/api/domain-impact?path=' + enc(path)),
-  /** The blueprint reference as text (spec 6.13). */
-  reference: async () => {
-    const r = await fetch(referenceURL, { credentials: 'same-origin' })
+  /** The agent guide as text (spec 6.13). */
+  agentGuide: async () => {
+    const r = await fetch(guideURL, { credentials: 'same-origin' })
     if (!r.ok) throw new ApiError(r.statusText, r.status)
     return r.text()
   },

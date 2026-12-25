@@ -70,7 +70,7 @@ var commands = []command{
 		return cmdComment(a, in, o, e, now)
 	}},
 	{"version", ClassView, plain(cmdVersion)},
-	{"reference", ClassWorkflow, plain(cmdReference)},
+	{"agents", ClassWorkflow, plain(cmdAgents)},
 	{"seed", ClassWorkflow, withNow(cmdSeed)},
 	{"seeds", ClassView, withNow(cmdSeeds)},
 	{"promote", ClassWorkflow, plain(cmdPromote)},

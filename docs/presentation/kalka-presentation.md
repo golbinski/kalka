@@ -232,7 +232,7 @@ Updates download in the background; nothing restarts until you click **Restart t
 
 ## 17. Agents: built for plans that agents write
 
-**`BLUEPRINT-REFERENCE.md`** is shipped with kalka as an agent skill: what a useful plan contains, and the kalka language. Agents read `kalka context` first and run `kalka check` before handing over.
+**The agent guide** is shipped with kalka as an agent skill: what a useful plan contains, and the kalka language. Agents read `kalka context` first and run `kalka check` before handing over.
 
 ```
 $ kalka context plan.md

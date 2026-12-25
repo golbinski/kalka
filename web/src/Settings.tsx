@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { act } from "./actions";
-import { ApiError, api, referenceURL, type About, type DoctorReport, type Settings, type Status, type Summary, type UpdateStatus } from "./api";
+import { ApiError, api, guideURL, type About, type DoctorReport, type Settings, type Status, type Summary, type UpdateStatus } from "./api";
 import { localTime } from "./util";
 import { AddSamples, OpenFolder } from "./Views";
 import { inDesktopWindow } from "./shell";
@@ -186,11 +186,11 @@ export function SettingsPage({ tick, status }: { tick: number; status: Status })
       <UpdatesSection s={s} busy={busy} change={change} tick={tick} />
       <h2>Plugins</h2>
       <PluginsSection tick={tick} />
-      <h2>Blueprint writing guide for agents</h2>
+      <h2>Agent guide</h2>
       <p className="small">
-        How a blueprint is written, for agents: drop it in as a skill or an
-        instruction file{about ? ` (${about.reference})` : ""}.{" "}
-        <a href={referenceURL} download {...act("reference.export")}>
+        How an agent writes, checks and reviews blueprints, as a skill or an
+        instruction file.{" "}
+        <a href={guideURL} download {...act("agents.guide")}>
           Save a copy
         </a>
         {" · "}
@@ -199,11 +199,11 @@ export function SettingsPage({ tick, status }: { tick: number; status: Status })
           className="link"
           onClick={() =>
             api
-              .reference()
+              .agentGuide()
               .then((t) => navigator.clipboard?.writeText(t))
               .then(
                 () => setCopied("Copied."),
-                () => setCopied("Could not copy; use kalka reference export."),
+                () => setCopied("Could not copy; use kalka agents guide."),
               )
           }
         >
@@ -216,7 +216,7 @@ export function SettingsPage({ tick, status }: { tick: number; status: Status })
           <summary>kalka {about.version}</summary>
           <p className="muted">
             Wire protocol {about.wire_protocol} · plugin protocol{" "}
-            {about.plugin_protocol} · reference {about.reference}
+            {about.plugin_protocol}
             {status.fingerprint && <> · your key {status.fingerprint}</>}
           </p>
         </details>

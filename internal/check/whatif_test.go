@@ -250,9 +250,9 @@ func TestWhatIfOnSamples(t *testing.T) {
 	}
 }
 
-// The guide and docs/what-if.md write the questions as the program does.
+// The two pages write the questions as the program does.
 func TestWhatIfWords(t *testing.T) {
-	for _, file := range []string{"../reference/BLUEPRINT-REFERENCE.md", "../../docs/what-if.md"} {
+	for _, file := range []string{"../../docs/writing-blueprints.md", "../../docs/what-if.md"} {
 		raw, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)

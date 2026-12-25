@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-var update = flag.Bool("update", false, "rewrite docs/rules.md and the rule list in BLUEPRINT-REFERENCE.md")
+var update = flag.Bool("update", false, "rewrite docs/rules.md")
 
 // constants are the names of names.go: the constant of each rule.
 func constants(t *testing.T) map[string]string {
@@ -159,16 +159,11 @@ func severityTable() string {
 		"| `note` | A fact about the document, not a problem: shown with `--verbose` and in the app. | 0 |\n"
 }
 
-// markdown is the rule list for docs/rules.md and the blueprint reference:
-// one section per category, one table per topic.
-func markdown(heading string, links bool) string {
+// markdown is the rule list of docs/rules.md: one section per category, one table per topic.
+func markdown() string {
 	var b strings.Builder
 	for _, c := range categories {
-		q := c.question
-		if !links { // the reference is read without the repository
-			q = q[:strings.Index(q, "?")+1]
-		}
-		fmt.Fprintf(&b, "%s %s\n\n%s\n\n", heading, c.id, q)
+		fmt.Fprintf(&b, "## %s\n\n%s\n\n", c.id, c.question)
 		next := 0
 		for _, r := range All() {
 			if !strings.HasPrefix(r.ID, c.id) {
@@ -197,36 +192,19 @@ func rulesDoc() string {
 		"How diagnostics, command errors and exit codes fit together is in [errors.md](errors.md).\n\n" +
 		"The category says where to look for the fix; the severity says what to do:\n\n" +
 		severityTable() + "\n" +
-		markdown("##", true)
+		markdown()
 }
 
-const (
-	refStart = "<!-- rules -->\n"
-	refEnd   = "<!-- /rules -->\n"
-)
-
-// docs/rules.md and the reference's rule list are what the registry
-// generates; -update rewrites them.
-func TestGeneratedLists(t *testing.T) {
-	root := filepath.Join("..", "..")
-	doc := filepath.Join(root, "docs", "rules.md")
-	ref := filepath.Join(root, "internal", "reference", "BLUEPRINT-REFERENCE.md")
-	raw, _ := os.ReadFile(ref)
-	s := string(raw)
-	i, j := strings.Index(s, refStart), strings.Index(s, refEnd)
-	if i < 0 || j < i {
-		t.Fatalf("BLUEPRINT-REFERENCE.md has no %q … %q block", strings.TrimSpace(refStart), strings.TrimSpace(refEnd))
-	}
-	wantRef := s[:i+len(refStart)] + "\n" + markdown("####", false) + s[j:]
+// docs/rules.md is what the registry generates; -update rewrites it.
+func TestRulesDoc(t *testing.T) {
+	doc := filepath.Join("..", "..", "docs", "rules.md")
 	if *update {
-		os.WriteFile(doc, []byte(rulesDoc()), 0o644)
-		os.WriteFile(ref, []byte(wantRef), 0o644)
+		if err := os.WriteFile(doc, []byte(rulesDoc()), 0o644); err != nil {
+			t.Fatal(err)
+		}
 		return
 	}
 	if got, _ := os.ReadFile(doc); string(got) != rulesDoc() {
 		t.Error("docs/rules.md is out of date; run go test ./internal/rules -update")
-	}
-	if s != wantRef {
-		t.Error("the rule list in BLUEPRINT-REFERENCE.md is out of date; run go test ./internal/rules -update")
 	}
 }

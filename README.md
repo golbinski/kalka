@@ -111,7 +111,7 @@ language as helps. Terms and invariants that several plans share live in
 - **With an agent.** `kalka context <file>` prints the goals above a plan,
   the invariants that bind it, the terms it uses and what is missing.
   `kalka what-if <file>` lists questions that find what a plan forgot.
-  `kalka reference export` writes a guide that teaches an agent to write
+  `kalka agents guide` prints a guide that teaches an agent to write
   blueprints.
 - **As a team, with no server that stores anything.** Teammates comment
   beside the text, the owner releases versions and approves one. Documents
@@ -256,6 +256,7 @@ The specification holds the principles, the architecture, the app, the CLI and t
 | [docs/core-model.md](docs/core-model.md) | The language and the document graph as one formal model, for people who change the rules |
 | [docs/release-model.md](docs/release-model.md) | Which released versions count, who is next, and approval, as a formal model |
 | [docs/session-model.md](docs/session-model.md) | Connections and sessions between members as a model, with what is checked and how |
+| [docs/writing-blueprints.md](docs/writing-blueprints.md) | What a useful blueprint contains, part by part, and why |
 | [docs/what-if.md](docs/what-if.md) | The questions to ask of each step of a trace, and what kalka says beside them |
 | [docs/errors.md](docs/errors.md) | Diagnostics, their severities, command error kinds and exit codes |
 | [docs/teamlog.md](docs/teamlog.md) | The team log's encoding and replay rules |
@@ -264,11 +265,8 @@ The specification holds the principles, the architecture, the app, the CLI and t
 
 ## For agents
 
-- `kalka reference export` writes the **blueprint reference**: a short
-  guide, in the form of an agent skill, to writing blueprints agents can
-  act on safely (scope, critical sections, operations, the deviation log,
-  goals with leaf goals as acceptance, invariants, traces and domains).
-  It is advice: kalka never checks a document against it.
+- `kalka agents guide` prints the **agent guide**: the language and the
+  commands on a few pages, in the form of an agent skill.
 - `kalka context <file>` prints what an agent needs before working on a
   document: the goals and invariants of every plan node above it, and the
   terms and invariants of every domain node it rests on.
@@ -349,7 +347,7 @@ as a draft, signs its checksums, attests its provenance and publishes it
 | `internal/teamlog` | Team logs: operations, replay, invites |
 | `internal/core` | The node: teams, replication, ownership, transfers, seeds, domains |
 | `internal/check`, `internal/rules` | `kalka check`, `context` and `graph`; the rule registry |
-| `internal/reference` | The blueprint reference for agents |
+| `skills` | The agent guide and the review skill |
 | `internal/update` | Updates from GitHub releases, verified against the signed checksums |
 | `internal/daemon`, `internal/cli` | The local HTTP API and the commands |
 | `internal/transport`, `internal/peerjs`, `internal/rendezvous` | WebRTC, signaling and the server side |
