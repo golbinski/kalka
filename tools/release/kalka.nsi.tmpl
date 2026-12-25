@@ -188,7 +188,12 @@ Section "Uninstall"
   Pop $0
   nsExec::Exec '"$INSTDIR\kalka.exe" autostart off'
   Pop $0
-  ; Before kalka.exe is removed: it is what takes the folder out of PATH.
+  ; Before kalka.exe is removed: it is what takes the folder out of PATH,
+  ; and the agent folder out of the tools that use it.
+  nsExec::Exec '"$INSTDIR\kalka.exe" agents disconnect claude'
+  Pop $0
+  nsExec::Exec '"$INSTDIR\kalka.exe" agents disconnect copilot'
+  Pop $0
   nsExec::ExecToLog '"$INSTDIR\kalka.exe" path remove'
   Pop $0
   ${If} $0 != 0

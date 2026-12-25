@@ -55,6 +55,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, now func() ti
 		kept = append(kept, a)
 	}
 	args = kept
+	RefreshAgents()
 	if len(args) == 0 || (strings.HasPrefix(args[0], "-") && args[0] != "-h" && args[0] != "--help") {
 		return cmdStart(args, stdout, stderr)
 	}
@@ -92,7 +93,7 @@ func usage(w io.Writer) {
   %[1]s view [<folder>] [--print] [--standalone] [--port <n>]   read a project folder in the app, read only; needs no setup
   %[1]s setup --email <e> --rendezvous <url|peerjs-cloud> --folder <dir>
   %[1]s check <files or folders>... [--json] [--verbose] [--strict]
-          [--with-plugins] [--domain <path>] | check --explain <rule>
+          [--with-plugins] [--domain <path>] | check --explain <rule> | check --hook
   %[1]s invariants <file> [--json] [--domain <path>]   the invariants matrix
   %[1]s samples               copy the sample blueprints into Personal, to try kalka with
   %[1]s doctor [--json]       check this installation: config, key, daemon, network, clock, folder, plugins
@@ -135,6 +136,9 @@ func usage(w io.Writer) {
   %[1]s export <file> [--json]   send the released version to its kalka_issue (attachment and comment)
   %[1]s archive <file> [--undo] [--json]   hide a blueprint from lists, or show it again
   %[1]s domains [--team <t>] [--json]   list the team domain documents held here
+  %[1]s agents [--json]       whether Claude Code and Copilot CLI are connected to kalka's agent guide
+  %[1]s agents connect|disconnect <claude|copilot> [--json]
+  %[1]s agents --check-after-edit on|off [--json]   tell an agent the errors of a kalka file as it saves it
   %[1]s agents guide [-o <file>] [--force]   print the agent guide, or write it to a file
   %[1]s version [--json]
 

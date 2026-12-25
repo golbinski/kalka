@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golbinski/kalka/internal/agents"
 	"github.com/golbinski/kalka/internal/plugin"
 )
 
@@ -196,6 +197,28 @@ func TestPluginRows(t *testing.T) {
 	for _, x := range r.Results {
 		if x.State == Fail {
 			t.Errorf("fails: %+v", x)
+		}
+	}
+}
+
+// The row of the connected tools warns at most (docs/agents.md).
+func TestAgentsRow(t *testing.T) {
+	tool := func(state string) []agents.ToolState {
+		return []agents.ToolState{{ID: "claude", Name: "Claude Code", State: state, Problem: "it says no"}}
+	}
+	for name, c := range map[string]struct {
+		s     agents.State
+		state string
+		says  string
+	}{
+		"none":      {agents.State{Tools: tool(agents.NotConnected)}, OK, "no agent tool is connected"},
+		"connected": {agents.State{Tools: tool(agents.Connected)}, OK, "connected: Claude Code"},
+		"problem":   {agents.State{Tools: tool(agents.Connected), Problem: "the folder is missing", Fix: "connect"}, Warn, "the folder is missing"},
+		"unknown":   {agents.State{Tools: tool(agents.Unknown)}, Warn, "Claude Code did not answer: it says no"},
+	} {
+		r := Run(context.Background(), Probes{OS: "linux", Agents: func() agents.State { return c.s }})
+		if len(r.Results) != 1 || r.Results[0].Check != "agents" || r.Results[0].State != c.state || r.Results[0].Detail != c.says {
+			t.Errorf("%s: %+v", name, r.Results)
 		}
 	}
 }

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { act } from "./actions";
-import { ApiError, api, guideURL, type About, type DoctorReport, type Settings, type Status, type Summary, type UpdateStatus } from "./api";
+import { ApiError, api, type About, type DoctorReport, type Settings, type Status, type Summary, type UpdateStatus } from "./api";
 import { localTime } from "./util";
 import { AddSamples, OpenFolder } from "./Views";
 import { inDesktopWindow } from "./shell";
 import { PluginsSection } from "./Plugins";
+import { AgentsSection } from "./Agents";
 
 // SettingsPage is the Settings view (spec 11, 22.2): the daemon keeps the
 // values in state.yaml; start at login is the system's own entry.
@@ -14,7 +15,6 @@ export function SettingsPage({ tick, status }: { tick: number; status: Status })
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [about, setAbout] = useState<About | null>(null);
-  const [copied, setCopied] = useState("");
   const load = useCallback(() => {
     api.settings().then(setS, (e: Error) => setErr(e.message));
     api.summary().then(setSum, () => {});
@@ -186,31 +186,8 @@ export function SettingsPage({ tick, status }: { tick: number; status: Status })
       <UpdatesSection s={s} busy={busy} change={change} tick={tick} />
       <h2>Plugins</h2>
       <PluginsSection tick={tick} />
-      <h2>Agent guide</h2>
-      <p className="small">
-        How an agent writes, checks and reviews blueprints, as a skill or an
-        instruction file.{" "}
-        <a href={guideURL} download {...act("agents.guide")}>
-          Save a copy
-        </a>
-        {" · "}
-        <button
-          type="button"
-          className="link"
-          onClick={() =>
-            api
-              .agentGuide()
-              .then((t) => navigator.clipboard?.writeText(t))
-              .then(
-                () => setCopied("Copied."),
-                () => setCopied("Could not copy; use kalka agents guide."),
-              )
-          }
-        >
-          Copy
-        </button>{" "}
-        <span className="muted">{copied}</span>
-      </p>
+      <h2>Agents</h2>
+      <AgentsSection tick={tick} />
       {about && (
         <details className="small">
           <summary>kalka {about.version}</summary>

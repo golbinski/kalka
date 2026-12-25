@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"strings"
 	"time"
 
+	"github.com/golbinski/kalka/internal/agents"
 	"github.com/golbinski/kalka/internal/plugin"
 )
 
@@ -94,6 +96,8 @@ type Probes struct {
 	// Plugins: each installed plugin's state, checked against its service
 	// (spec 10.6).
 	Plugins func(ctx context.Context) []plugin.Survey
+	// Agents: the tools connected to the agent folder (docs/agents.md).
+	Agents func() agents.State
 }
 
 // ErrNoConfig is a configuration that does not exist.
@@ -248,7 +252,33 @@ func Run(ctx context.Context, p Probes) Report {
 			pluginRow(add, s)
 		}
 	}
+	if p.Agents != nil {
+		agentsRow(add, p.Agents())
+	}
 	return r
+}
+
+// agentsRow is the row of the connected tools: never a failure, since
+// nothing of kalka needs them.
+func agentsRow(add func(check, state, detail, fix string), s agents.State) {
+	var names, asleep []string
+	for _, t := range s.Tools {
+		if t.State == agents.Connected {
+			names = append(names, t.Name)
+		} else if t.State == agents.Unknown {
+			asleep = append(asleep, t.Name+" did not answer: "+t.Problem)
+		}
+	}
+	switch {
+	case s.Problem != "":
+		add("agents", Warn, s.Problem, s.Fix)
+	case len(asleep) > 0:
+		add("agents", Warn, strings.Join(asleep, "; "), "run `kalka agents` to ask again")
+	case len(names) == 0:
+		add("agents", OK, "no agent tool is connected", "")
+	default:
+		add("agents", OK, "connected: "+strings.Join(names, ", "), "")
+	}
 }
 
 // pluginRow is a plugin's row: never a failure, since plugins are

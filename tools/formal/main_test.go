@@ -48,9 +48,9 @@ func testCommands(t *testing.T, file, src string, seen map[string]bool) {
 
 func TestAnswer(t *testing.T) {
 	for line, want := range map[string]string{
-		"07. run   K5_next_to_itself_alone            0       UNSAT":    "K5_next_to_itself_alone UNSAT",
-		"00. check K11                      0    1/1     SAT": "K11 SAT",
-		"[main] ERROR alloy - SAT":                            "",
+		"07. run   K5_next_to_itself_alone            0       UNSAT": "K5_next_to_itself_alone UNSAT",
+		"00. check K11                      0    1/1     SAT":        "K11 SAT",
+		"[main] ERROR alloy - SAT":                                   "",
 	} {
 		got := ""
 		if m := answer.FindStringSubmatch(line); m != nil {

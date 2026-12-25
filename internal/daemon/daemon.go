@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/golbinski/kalka/internal/agents"
 	"github.com/golbinski/kalka/internal/core"
 	"github.com/golbinski/kalka/internal/doctor"
 	"github.com/golbinski/kalka/internal/lockfile"
@@ -59,6 +60,8 @@ type Options struct {
 	Lock *lockfile.Lock
 	// About is the version line of Settings (GET /api/about).
 	About About
+	// Agents, if set, replaces the agents of this computer (tests).
+	Agents *agents.Agents
 	// Update, if set, turns on the check for new releases (spec 24).
 	Update *UpdateOptions
 }
@@ -266,5 +269,6 @@ func (d *Daemon) doctorProbes() doctor.Probes {
 	if h := d.pluginHost(); h != nil {
 		p.Plugins = h.SurveyAll
 	}
+	p.Agents = d.agents().State
 	return p
 }

@@ -129,7 +129,7 @@ type traceInfo struct {
 	lines       map[string]int  // each step's line
 }
 
-func cmdCheck(args []string, stdout, stderr io.Writer) int {
+func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "machine-readable output")
@@ -139,9 +139,13 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 	withPlugins := fs.Bool("with-plugins", false, "resolve reference targets with the installed plugins")
 	domain := fs.String("domain", "", "a document or a folder to read domain versions and plan nodes from (default the local folder)")
 	base := fs.String("base", "", "a commit: also say what changed since in the domains a project folder's plans use (needs git)")
+	hook := fs.Bool("hook", false, "after an agent's edit: read the tool's JSON from standard input and tell the agent the errors of the file")
 	paths, err := parseInterspersed(fs, args)
 	if err != nil {
 		return checkUsage
+	}
+	if *hook {
+		return cmdCheckHook(stdin, stdout)
 	}
 	if *explain != "" {
 		return explainRule(*explain, *asJSON, stdout, stderr)

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golbinski/kalka/internal/agents/agentstest"
 	"github.com/golbinski/kalka/skills"
 )
 
@@ -58,5 +59,44 @@ func TestAgentsGuide(t *testing.T) {
 
 	if code, _, _ := runCLI("agents", "bogus"); code != exitUsage {
 		t.Fatal("bogus subcommand")
+	}
+}
+
+// kalka agents with tools that are not the developer's (docs/agents.md).
+func TestAgentsCommand(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("KALKA_CONFIG_DIR", dir)
+	oldHere, oldVersion := agentsHere, version
+	defer func() { agentsHere, version = oldHere, oldVersion }()
+	_, tools := agentstest.New(dir, "", "claude", "kalka")
+	agentsHere = tools.Agents
+	version = "1.0.0"
+
+	expect := func(code int, want string, args ...string) {
+		t.Helper()
+		got, out, errs := runCLI(args...)
+		if got != code || !strings.Contains(out+errs, want) {
+			t.Errorf("%v: exit %d\n%s%s", args, got, out, errs)
+		}
+	}
+	expect(exitOK, "Claude Code  not connected (kalka agents connect claude)\nCopilot CLI  not found\n", "agents")
+	expect(exitProblems, "connect Claude Code or Copilot CLI first", "agents", "--check-after-edit", "on")
+	expect(exitProblems, "copilot plugin install kalka@kalka", "agents", "connect", "copilot")
+	expect(exitOK, "Claude Code is connected.", "agents", "connect", "claude")
+	expect(exitOK, "Check files after each edit: on.", "agents", "--check-after-edit", "on")
+	expect(exitOK, "version 1.0.0\nCheck files after each edit: on\n", "agents")
+
+	// Any command of a newer kalka rewrites the folder, and keeps the choice.
+	version = "1.1.0"
+	expect(exitOK, "kalka 1.1.0", "version")
+	expect(exitOK, `"folder_version": "1.1.0"`, "agents", "--json")
+	expect(exitOK, `"check_after_edit": true`, "agents", "--json")
+	version = "1.0.5"
+	expect(exitOK, "version 1.1.0", "agents")
+
+	expect(exitOK, "not connected any more", "agents", "disconnect", "claude")
+	expect(exitOK, "Folder: none", "agents")
+	for _, args := range [][]string{{"agents", "connect"}, {"agents", "connect", "cursor"}, {"agents", "--check-after-edit", "maybe"}, {"agents", "bogus"}} {
+		expect(exitUsage, "", args...)
 	}
 }

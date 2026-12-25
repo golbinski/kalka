@@ -57,6 +57,7 @@ func Main(args []string) int {
 		return 1
 	}
 	_ = os.MkdirAll(dir, 0o700)
+	cli.RefreshAgents()
 	logw := io.Writer(io.Discard)
 	if f, err := os.OpenFile(filepath.Join(dir, name.Product+".log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
 		defer f.Close()

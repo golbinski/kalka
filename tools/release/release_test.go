@@ -164,8 +164,10 @@ func TestNSISScript(t *testing.T) {
 			t.Errorf("the script touches PATH itself: %q", never)
 		}
 	}
-	if i, j := strings.Index(s, "path remove"), strings.Index(s, `Delete "$INSTDIR\kalka.exe"`); i < 0 || j < i {
-		t.Error("kalka.exe is removed before it takes the folder out of PATH")
+	for _, last := range []string{"path remove", "agents disconnect claude", "agents disconnect copilot"} {
+		if i, j := strings.Index(s, `"$INSTDIR\kalka.exe" `+last), strings.Index(s, `Delete "$INSTDIR\kalka.exe"`); i < 0 || j < i {
+			t.Errorf("kalka.exe is removed before it runs %s", last)
+		}
 	}
 	if strings.Contains(s, "[[") {
 		t.Error("unexpanded template field")

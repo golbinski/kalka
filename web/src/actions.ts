@@ -43,6 +43,9 @@ export const ACTIONS = {
   'samples.add': 'Add sample blueprints (kalka samples)',
   'plugin.save': "Set up…, Change…, Save a plugin's settings (kalka plugin set)",
   'plugin.clear': 'Log out of a plugin (kalka plugin clear)',
+  'agents.connect': 'Connect Claude Code or Copilot CLI (kalka agents connect)',
+  'agents.disconnect': 'Disconnect one (kalka agents disconnect)',
+  'agents.check': 'Check files after each edit (kalka agents --check-after-edit)',
   'agents.guide': 'Agent guide: save a copy (kalka agents guide)',
 } as const
 

@@ -774,6 +774,26 @@ export interface About {
   plugin_protocol: number
 }
 
+/** A tool that agents run in, as kalka finds it (GET /api/agents). */
+export interface AgentTool {
+  id: string
+  name: string
+  state: 'not-found' | 'not-connected' | 'connected' | 'unknown'
+  problem?: string
+  /** The commands kalka runs, as a person types them. */
+  connect: string[]
+  disconnect: string[]
+}
+export interface Agents {
+  tools: AgentTool[]
+  folder: string
+  folder_version?: string
+  check_after_edit: boolean
+  on_path: boolean
+  problem?: string
+  fix?: string
+}
+
 /** A domain document in the document view (spec 6.12). */
 export interface DomainInfo {
   name: string
@@ -1248,6 +1268,10 @@ export const api = {
   clearPluginSettings: (scheme: string) => call<PluginSettings>('DELETE', `/api/plugins/${enc(scheme)}/settings`),
   samples: () => call<{ written: string[] }>('POST', '/api/samples'),
   domainImpact: (path: string) => call<Affected[]>('GET', '/api/domain-impact?path=' + enc(path)),
+  agents: () => call<Agents>('GET', '/api/agents'),
+  connectAgent: (id: string) => call<Agents>('POST', `/api/agents/${enc(id)}/connect`),
+  disconnectAgent: (id: string) => call<Agents>('POST', `/api/agents/${enc(id)}/disconnect`),
+  checkAfterEdit: (on: boolean) => call<Agents>('PUT', '/api/agents', { check_after_edit: on }),
   /** The agent guide as text (spec 6.13). */
   agentGuide: async () => {
     const r = await fetch(guideURL, { credentials: 'same-origin' })

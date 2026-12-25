@@ -58,7 +58,9 @@ var commands = []command{
 	{"autostart", ClassWorkflow, plain(cmdAutostart)},
 	{"path", ClassProcess, plain(cmdPath)},
 	{"setup", ClassWorkflow, plain(cmdSetup)},
-	{"check", ClassView, plain(cmdCheck)},
+	{"check", ClassView, func(_ string, a []string, in io.Reader, o, e io.Writer, _ func() time.Time) int {
+		return cmdCheck(a, in, o, e)
+	}},
 	{"invariants", ClassView, plain(cmdInvariants)},
 	{"doctor", ClassView, plain(cmdDoctor)},
 	{"plugins", ClassView, plain(cmdPlugins)},

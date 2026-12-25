@@ -3738,6 +3738,24 @@ ul.goal-claimants {
   white-space: pre-wrap;
 }
 
+/* Agents in Settings (docs/agents.md): one row per tool. */
+.agent-tool {
+  border-top: 1px solid var(--line, #ddd);
+  padding: 0.6rem 0;
+}
+.agent-tool button {
+  margin-left: auto;
+}
+.agent-ask button {
+  margin-left: 0;
+}
+.agent-ask pre,
+.agents-error {
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* Plugins in Settings (spec 10.6, 11.1): one block per plugin. */
 .plugins .plugin {
   border-top: 1px solid var(--line, #ddd);

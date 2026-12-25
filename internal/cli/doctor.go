@@ -39,6 +39,7 @@ var doctorProbes = func(dir string) doctor.Probes {
 		}
 		return pluginHost(dir).SurveyAll(ctx)
 	}
+	p.Agents = agentsHere(dir, version).State
 	return p
 }
 
