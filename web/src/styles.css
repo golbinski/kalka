@@ -2014,9 +2014,11 @@ button.icon {
   gap: 7px;
   min-height: 40px;
 }
-.gopen:disabled {
-  opacity: 1;
-  cursor: default;
+.gopen.none {
+  padding: 0 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
   color: var(--muted);
 }
 .gopen.attention {

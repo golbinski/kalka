@@ -17,7 +17,7 @@ import { cardFinding, cardNeed, cardsOf, changed, commentSteps, finding, finding
 import { ASSUME_LINE, CARD_W, groupDivs, layout, type Edge, type Grouped, type Layout } from './traceLayout'
 import { termDef } from './markdown'
 import { plural, traceHref } from './util'
-import { attentionText, CHANGE, KEYWORDS, tally, QUESTION, type Keyword } from './words'
+import { attentionText, CHANGE, COMPARES, JUDGE, KEYWORDS, NO_FINDINGS, QUESTION, tally, type Keyword } from './words'
 
 // FindingText is a finding: its class, what it is about, and why, in the
 // words of the file. A question and what depends on this reader are quiet.
@@ -619,14 +619,15 @@ function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: stri
   return (
     <>
       <div>
-        <div className="panel-title">{shown.length > 0 ? attentionText(places, questions) : one ? `One lane: ${first}` : `${lanes.slice(0, -1).join(', ')} and ${last} line up`}</div>
+        <div className="panel-title">{attentionText(places, questions) || NO_FINDINGS}</div>
         <div className="muted small">
           {shown.length > 0
             ? 'kalka worked these out from what the steps say; the author did not write them. They are for you to judge, not errors. Click one for the step.'
             : one
-              ? 'With one lane there is nothing to compare. Add a lane below it to compare it with the code.'
+              ? `There is one lane, ${first}, and nothing to compare it with. Add a lane below it to compare it with the code.`
               : 'kalka compared the lanes and found no difference.'}
         </div>
+        {shown.length === 0 && <div className="muted small">{JUDGE}</div>}
       </div>
       <TraceWarnings t={t} />
       <TraceNotes t={t} />
@@ -1041,10 +1042,7 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
   const { places, questions } = tally(findingsOf(t).map((d) => d.class))
   const warned = t.warnings?.length ?? 0
   const wide = pw >= widePreset(window.innerWidth)
-  const says = [
-    attentionText(places, questions),
-    warned > 0 && plural(warned, 'warning'),
-  ].filter(Boolean)
+  const says = [attentionText(places, questions) || NO_FINDINGS, warned > 0 && plural(warned, 'warning')].filter(Boolean)
   return (
     <LinkContext.Provider value={link}>
       <FollowContext.Provider value={follow}>
@@ -1082,6 +1080,7 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
               <button
                 type="button"
                 className={'gopen' + (places + warned > 0 ? ' attention' : '')}
+                title={places + questions > 0 ? undefined : COMPARES}
                 aria-expanded={listing && !at}
                 onClick={() => {
                   setListing(!listing || !!at)
@@ -1089,7 +1088,7 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
                 }}
               >
                 {places + warned > 0 && <Icon name="attention" />}
-                {says.join(' · ') || 'About this trace'}
+                {says.join(' · ')}
                 <Icon name={listing && !at ? 'up' : 'down'} />
               </button>
               {hasContracts(t) && (

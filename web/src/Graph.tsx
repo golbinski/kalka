@@ -33,7 +33,7 @@ import { Icon, type IconName } from './icons'
 import { findingText, loud as isLoud } from './traceCard'
 import { groupDivs } from './traceLayout'
 import { atHref, docHref, graphHref, localTime, plural, traceHref } from './util'
-import { attentionText, tally, USED_BY } from './words'
+import { attentionText, COMPARES, NO_FINDINGS, tally, USED_BY } from './words'
 
 const STORE = 'kalka.graph.'
 
@@ -732,11 +732,17 @@ export function GraphPage({ doc }: { doc: Doc }) {
           )}
         </div>
         <div className="gfloat gtop">
-          <button type="button" className={'gopen' + (places > 0 ? ' attention' : '')} aria-expanded={g.open.length > 0 ? listing : undefined} disabled={g.open.length === 0} onClick={() => setListing(!listing)}>
-            {places > 0 && <Icon name="attention" />}
-            <span aria-live="polite">{g.open.length === 0 ? 'Nothing needs attention' : attentionText(places, questions)}</span>
-            {g.open.length > 0 && <Icon name={listing ? 'up' : 'down'} />}
-          </button>
+          {g.open.length === 0 ? (
+            <div className="gopen none" title={COMPARES}>
+              <span aria-live="polite">{NO_FINDINGS}</span>
+            </div>
+          ) : (
+            <button type="button" className={'gopen' + (places > 0 ? ' attention' : '')} aria-expanded={listing} onClick={() => setListing(!listing)}>
+              {places > 0 && <Icon name="attention" />}
+              <span aria-live="polite">{attentionText(places, questions)}</span>
+              <Icon name={listing ? 'up' : 'down'} />
+            </button>
+          )}
           {listing && (
             <div className="gpanel">
               <OpenList g={g} onReveal={(o) => go(o.node)} />

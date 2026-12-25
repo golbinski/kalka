@@ -343,6 +343,18 @@ describe('the trace view with contracts', () => {
     expect(all('.tnode.dim')).toHaveLength(0)
   })
 
+  it('says no more than "No findings" when there are none', async () => {
+    const none = { ...plain, warnings: undefined, notes: undefined }
+    await act(async () => root.render(<TracePage key="none" doc={{ ...doc, traces: [none] }} index={0} reload={() => {}} />))
+    const button = host.querySelector<HTMLElement>('.gopen')!
+    expect(button.textContent).toBe('No findings')
+    expect(button.title).toContain('Whether the plan is right is for you to judge.')
+    expect(button.querySelectorAll('.icon-svg')).toHaveLength(1) // it opens the panel
+    if (!host.querySelector('.trace-panel')) await click(button)
+    expect(host.querySelector('.panel-title')!.textContent).toBe('No findings')
+    expect(host.querySelector('.trace-panel')!.textContent).toContain('found no difference.Whether the plan is right is for you to judge.')
+  })
+
   it('keeps a comment being written when the drawing is clicked', async () => {
     await click(card('B2').querySelector('button')!)
     const text = host.querySelector('textarea')!

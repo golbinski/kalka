@@ -73,6 +73,12 @@ export function attentionText(places: number, questions: number): string {
   return [places > 0 && several(places, 'place needs', 'places need') + ' attention', questions > 0 && several(questions, 'question', 'questions')].filter(Boolean).join(' · ')
 }
 
+/** What is said where there is nothing to report: never that the plan is
+ * right. */
+export const NO_FINDINGS = 'No findings'
+export const JUDGE = 'Whether the plan is right is for you to judge.'
+export const COMPARES = 'kalka compares names and follows the arrows. ' + JUDGE
+
 /** tally counts findings, by their class. */
 export function tally(classes: string[]): { places: number; questions: number } {
   const questions = classes.filter((c) => c === QUESTION).length
