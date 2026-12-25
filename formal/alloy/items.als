@@ -42,15 +42,15 @@ fun aboutNode[x: Term + Invariant + Retire]: set Node {
 fun aboutItem[x: Term + Invariant + Retire]: set Term + Invariant { x.item + (x - Retire) }
 pred sameItem[x, y: Term + Invariant] { x.id = y.id and some x.id or some x.words & y.words }
 
-pred G001 { all disj s, t: Term | s.holder = t.holder implies no s.words & t.words }
-pred D006 {
+pred word_used_twice { all disj s, t: Term | s.holder = t.holder implies no s.words & t.words }
+pred term_redefined {
   all t: Term | no t.forNode implies
     no s: visibleTerms[t.holder] - t |
       s.holder != t.holder and some s.words & t.words and not repeats[t, s]
 }
-pred P008 { all g: Goal | g.realizes.holder in g.holder + planAbove[g.holder] }
-pred P009 { no g: Goal | g in g.^(realizes & { a, b: Goal | a.holder = b.holder }) }
-pred P011 {
+pred unknown_goal { all g: Goal | g.realizes.holder in g.holder + planAbove[g.holder] }
+pred goal_cycle { no g: Goal | g in g.^(realizes & { a, b: Goal | a.holder = b.holder }) }
+pred inherited_item_redefined {
   all p: Plan {
     no i, j: Invariant |
       i.holder = p and j.holder in planAbove[p] and i.id = j.id and no i.forNode
@@ -58,27 +58,27 @@ pred P011 {
       and sameItem[aboutItem[x], aboutItem[y]]
   }
 }
-pred A004 {
+pred for_off_path {
   all p: Plan, k: aboutNode[saidIn[p]] |
     k in domainPath[p].node or
     (k not in Reader.held.node and some m: domainPath[p].node | m.name = k.name.up)
 }
-pred A005 {
+pred retires_unknown_item {
   all r: Retire | let h = saidBy[r.item] | h in domainPath[r.holder] and h.node = r.target
 }
 
-fun G005: set Term { { t: Term | t.see not in visibleTerms[t.holder].words } }
-fun G006: set Use { { u: Use | u.word in u.term.aliases } }
-fun D007: set Term {
+fun unknown_term: set Term { { t: Term | t.see not in visibleTerms[t.holder].words } }
+fun alias_used: set Use { { u: Use | u.word in u.term.aliases } }
+fun term_repeated: set Term {
   { t: Term | no t.forNode and some s: visibleTerms[t.holder] - t |
       s.holder != t.holder and repeats[t, s] }
 }
-fun D008: set Term {
+fun term_shared_by_siblings: set Term {
   { t: Term | some s: Term | some t.holder.pin and s.holder.pin.node = t.holder.pin.node
       and s.holder.node != t.holder.node and some s.words & t.words and s.def = t.def }
 }
-fun D009: set Use {
+fun word_ambiguous: set Use {
   { u: Use - qualified | some disj s, t: visibleTerms[u.holder] |
       u.word in s.words & t.words and s.def != t.def }
 }
-fun A006: set Term + Invariant + Retire { { x: Term + Invariant + Retire | some aboutNode[x] } }
+fun for_item_effect: set Term + Invariant + Retire { { x: Term + Invariant + Retire | some aboutNode[x] } }

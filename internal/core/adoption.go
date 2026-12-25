@@ -211,7 +211,7 @@ func (d *Node) proposeFrom(path string, owner bool, only string, put putProposal
 		line := ProposeLine{Node: fn.Ref}
 		node, amb := ctx.LookupNode(fn.Ref)
 		if amb != nil {
-			line.Skipped = "the name needs its team (D010)"
+			line.Skipped = "the name needs its team (domain-needs-team)"
 			lines = append(lines, line)
 			continue
 		}
@@ -383,7 +383,7 @@ var blockOpenRe = regexp.MustCompile("^```(invariants|glossary)\\s*$")
 // refusesProposal reports whether a diagnostic of the text of a direct
 // proposal refuses it: the text cannot be read, or a for is misplaced.
 func refusesProposal(p bp.Problem) bool {
-	return p.Severity == bp.Error && (p.Is(rules.Lexical) || p.Rule == "A001")
+	return p.Severity == bp.Error && (p.Is(rules.Lexical) || p.Rule == rules.ForMisplaced)
 }
 
 // Propose files a direct proposal on the domain document at path (spec

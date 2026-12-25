@@ -1,6 +1,10 @@
 package blueprint
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/golbinski/kalka/internal/rules"
+)
 
 // `for` and `retires` (docs/language.md): what a blueprint does to the
 // domain. A block with `for <node>` is meant for that domain node: an
@@ -37,7 +41,7 @@ func (d *Document) ForNodes() []Retire {
 
 // forDecls takes a block's for and retires lines out of items: the node
 // the block is for, and the rest. A domain document has neither (warn
-// with code); for is written once, before the block's items (A001).
+// with code); for is written once, before the block's items (for-misplaced).
 func (d *Document) forDecls(p *langParser, items []langItem, block, code string) (string, []langItem) {
 	forNode := ""
 	var rest []langItem
@@ -51,26 +55,26 @@ func (d *Document) forDecls(p *langParser, items []langItem, block, code string)
 			}
 			if it.Keyword == "retires" {
 				if forNode == "" {
-					p.fail("A002", "", it.Line, "retires %s removes an item of a domain node; write it in a block that starts with for <domain node>", it.Text)
+					p.fail(rules.RetiresWithoutFor, "", it.Line, "retires %s removes an item of a domain node; write it in a block that starts with for <domain node>", it.Text)
 					continue
 				}
 				if strings.Contains(it.Text, "#") {
-					p.fail("S016", "", it.Line, "%q is written as a reference; an item is named plainly%s", it.Text, p.plainly("retires", it.Text))
+					p.fail(rules.NameInvalid, "", it.Line, "%q is written as a reference; an item is named plainly%s", it.Text, p.plainly("retires", it.Text))
 					continue
 				}
 				if block == InvariantsInfo && !langIDRe.MatchString(it.Text) {
-					p.fail("S016", "", it.Line, "retires names an invariant of the node by its id, such as retires L5, not %q", it.Text)
+					p.fail(rules.NameInvalid, "", it.Line, "retires names an invariant of the node by its id, such as retires L5, not %q", it.Text)
 					continue
 				}
 				d.retires = append(d.retires, Retire{Ref: it.Text, For: forNode, Line: it.Line, Block: block})
 				continue
 			}
 			if _, _, ok := ParseNode(it.Text); !ok {
-				p.fail("S009", "", it.Line, "for names a domain node, such as library.loans or platform/library.loans, not %q", it.Text)
+				p.fail(rules.ReferenceWithSpaces, "", it.Line, "for names a domain node, such as library.loans or platform/library.loans, not %q", it.Text)
 				continue
 			}
 			if forNode != "" || seenItem {
-				p.fail("A001", "", it.Line, "a block is for one domain node: write for once, as the block's first line, and start another block for another node")
+				p.fail(rules.ForMisplaced, "", it.Line, "a block is for one domain node: write for once, as the block's first line, and start another block for another node")
 				continue
 			}
 			forNode = it.Text

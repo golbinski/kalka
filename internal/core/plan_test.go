@@ -198,7 +198,7 @@ func TestImpactOnEveryPin(t *testing.T) {
 			got = append(got, a.Path+":"+p.Rule)
 		}
 	}
-	if s := strings.Join(got, " "); s != "first.md:I005 second.md:I005" {
+	if s := strings.Join(got, " "); s != "first.md:invariant-gone-in-newer second.md:invariant-gone-in-newer" {
 		t.Errorf("impact %q", s)
 	}
 	v, err := alice.d.Document(context.Background(), "loans.md")

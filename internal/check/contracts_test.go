@@ -89,7 +89,7 @@ func unguarded(doc *bp.Document, o Options) []string {
 func t026(r Result) []string {
 	var out []string
 	for _, p := range r.Problems {
-		if p.Rule == "T026" {
+		if p.Rule == "changes-unknown-term" {
 			out = append(out, p.Message)
 		}
 	}

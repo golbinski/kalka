@@ -5,41 +5,41 @@ module props
 open contracts
 
 -- The rules of severity error, as things, so that a command can say which
--- ones a structure breaks. T008 is only a count and is left out.
+-- ones a structure breaks. too_many_steps is only a count and is left out.
 abstract sig Rule {}
-one sig rD002, rD003, rP003, rG001, rD006, rP008, rP009, rP011, rA004, rA005, rT001, rT002, rT005, rT006, rT009, rT015, rT016, rT017, rT018, rT020, rI003, rS018 extends Rule {}
+one sig r_subdomain_name_mismatch, r_parent_cycle_domain, r_parent_cycle_plan, r_word_used_twice, r_term_redefined, r_unknown_goal, r_goal_cycle, r_inherited_item_redefined, r_for_off_path, r_retires_unknown_item, r_too_many_lanes, r_lane_name_invalid, r_step_before_lane, r_no_steps, r_name_used_twice_step, r_edge_across_lanes, r_next_to_itself, r_next_cycle, r_back_goes_forward, r_realizes_not_above, r_unknown_invariant, r_name_used_twice_item extends Rule {}
 fun broken: set Rule {
-  { r: rD002 | not (D002) } +
-  { r: rD003 | not (D003) } +
-  { r: rP003 | not (P003) } +
-  { r: rG001 | not (G001) } +
-  { r: rD006 | not (D006) } +
-  { r: rP008 | not (P008 and P008step) } +
-  { r: rP009 | not (P009) } +
-  { r: rP011 | not (P011) } +
-  { r: rA004 | not (A004) } +
-  { r: rA005 | not (A005) } +
-  { r: rT001 | not (T001) } +
-  { r: rT002 | not (T002) } +
-  { r: rT005 | not (T005) } +
-  { r: rT006 | not (T006) } +
-  { r: rT009 | not (T009) } +
-  { r: rT015 | not (T015) } +
-  { r: rT016 | not (T016) } +
-  { r: rT017 | not (T017) } +
-  { r: rT018 | not (T018) } +
-  { r: rT020 | not (T020) } +
-  { r: rI003 | not (I003) } +
-  { r: rS018 | not (S018) }
+  { r: r_subdomain_name_mismatch | not (subdomain_name_mismatch) } +
+  { r: r_parent_cycle_domain | not (parent_cycle_domain) } +
+  { r: r_parent_cycle_plan | not (parent_cycle_plan) } +
+  { r: r_word_used_twice | not (word_used_twice) } +
+  { r: r_term_redefined | not (term_redefined) } +
+  { r: r_unknown_goal | not (unknown_goal and unknown_goal_step) } +
+  { r: r_goal_cycle | not (goal_cycle) } +
+  { r: r_inherited_item_redefined | not (inherited_item_redefined) } +
+  { r: r_for_off_path | not (for_off_path) } +
+  { r: r_retires_unknown_item | not (retires_unknown_item) } +
+  { r: r_too_many_lanes | not (too_many_lanes) } +
+  { r: r_lane_name_invalid | not (lane_name_invalid) } +
+  { r: r_step_before_lane | not (step_before_lane) } +
+  { r: r_no_steps | not (no_steps) } +
+  { r: r_name_used_twice_step | not (name_used_twice_step) } +
+  { r: r_edge_across_lanes | not (edge_across_lanes) } +
+  { r: r_next_to_itself | not (next_to_itself) } +
+  { r: r_next_cycle | not (next_cycle) } +
+  { r: r_back_goes_forward | not (back_goes_forward) } +
+  { r: r_realizes_not_above | not (realizes_not_above) } +
+  { r: r_unknown_invariant | not (unknown_invariant) } +
+  { r: r_name_used_twice_item | not (name_used_twice_item) }
 }
 pred valid { no broken }
--- No warning and no note. T007, more than 20 steps, is left out: the
+-- No warning and no note. many_steps, more than 20 steps, is left out: the
 -- scopes below hold fewer, and 20 is past what their numbers reach.
 pred quiet {
-  no D004 and no D005 and no D010 and no G005 and no G006 and no D007 and no D008 and no D009
-  no A006 and no P010 and no I004 and no D011
-  no T003 and no T004 and no T012 and no T019 and no T021[R] and no T024
-  no T027 and no T028 and no T029
+  no ancestor_versions_differ and no parent_domain_newer and no domain_needs_team and no unknown_term and no alias_used and no term_repeated and no term_shared_by_siblings and no word_ambiguous
+  no for_item_effect and no goal_unclaimed and no invariant_unguarded and no ref_in_domain
+  no lane_empty and no lane_disconnected and no step_without_why and no next_unlabelled and no realizes_redundant[R] and no back_unlabelled
+  no condition_without_text and no condition_required_and_ensured and no condition_ended_and_ensured
 }
 pred noDivergence {
   no implementation_only[R] and no unrealized[R] and no merged[R] and no expanded[R]
@@ -57,53 +57,53 @@ run K5_silent {
 } for 4 but 6 Step, 6 Id, 8 Word, 8 Text, 5 Int, 3 seq expect 1
 
 -- An error fires with every other error rule kept: no rule only repeats others.
-run K5_D002_alone { broken = rD002 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_D003 { not D003 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_D003_alone { broken = rD003 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 0
-run K5_P003_alone { broken = rP003 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_G001_alone { broken = rG001 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_D006_alone { broken = rD006 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_P008_alone { broken = rP008 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_P009_alone { broken = rP009 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_P011_alone { broken = rP011 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_A004_alone { broken = rA004 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_A005_alone { broken = rA005 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T001_alone { broken = rT001 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 6 seq, 6 Lane expect 1
-run K5_T002_alone { broken = rT002 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T005_alone { broken = rT005 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T006_alone { broken = rT006 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T009_alone { broken = rT009 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T015_alone { broken = rT015 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T016 { not T016 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T016_alone { broken = rT016 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 0
-run K5_T017_alone { broken = rT017 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T018_alone { broken = rT018 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T020_alone { broken = rT020 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_I003_alone { broken = rI003 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_S018_alone { broken = rS018 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_subdomain_name_mismatch_alone { broken = r_subdomain_name_mismatch } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_parent_cycle_domain { not parent_cycle_domain } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_parent_cycle_domain_alone { broken = r_parent_cycle_domain } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 0
+run K5_parent_cycle_plan_alone { broken = r_parent_cycle_plan } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_word_used_twice_alone { broken = r_word_used_twice } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_term_redefined_alone { broken = r_term_redefined } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_unknown_goal_alone { broken = r_unknown_goal } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_goal_cycle_alone { broken = r_goal_cycle } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_inherited_item_redefined_alone { broken = r_inherited_item_redefined } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_for_off_path_alone { broken = r_for_off_path } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_retires_unknown_item_alone { broken = r_retires_unknown_item } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_too_many_lanes_alone { broken = r_too_many_lanes } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 6 seq, 6 Lane expect 1
+run K5_lane_name_invalid_alone { broken = r_lane_name_invalid } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_step_before_lane_alone { broken = r_step_before_lane } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_no_steps_alone { broken = r_no_steps } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_name_used_twice_step_alone { broken = r_name_used_twice_step } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_edge_across_lanes_alone { broken = r_edge_across_lanes } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_next_to_itself { not next_to_itself } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_next_to_itself_alone { broken = r_next_to_itself } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 0
+run K5_next_cycle_alone { broken = r_next_cycle } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_back_goes_forward_alone { broken = r_back_goes_forward } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_realizes_not_above_alone { broken = r_realizes_not_above } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_unknown_invariant_alone { broken = r_unknown_invariant } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_name_used_twice_item_alone { broken = r_name_used_twice_item } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
 
 -- A warning, a note or a divergence fires in a valid structure.
-run K5_D004 { valid and some D004 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_D005 { valid and some D005 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_D010 { valid and some D010 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_G005 { valid and some G005 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_G006 { valid and some G006 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_D007 { valid and some D007 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_D008 { valid and some D008 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_D009 { valid and some D009 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_A006 { valid and some A006 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_P010 { valid and some P010 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_I004 { valid and some I004 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_D011 { valid and some D011 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T003 { valid and some T003 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T004 { valid and some T004 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T012 { valid and some T012 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T019 { valid and some T019 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T021 { valid and some T021[R] } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T024 { valid and some T024 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T027 { valid and some T027 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T028 { valid and some T028 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T029 { valid and some T029 } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_ancestor_versions_differ { valid and some ancestor_versions_differ } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_parent_domain_newer { valid and some parent_domain_newer } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_domain_needs_team { valid and some domain_needs_team } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_unknown_term { valid and some unknown_term } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_alias_used { valid and some alias_used } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_term_repeated { valid and some term_repeated } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_term_shared_by_siblings { valid and some term_shared_by_siblings } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_word_ambiguous { valid and some word_ambiguous } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_for_item_effect { valid and some for_item_effect } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_goal_unclaimed { valid and some goal_unclaimed } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_invariant_unguarded { valid and some invariant_unguarded } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_ref_in_domain { valid and some ref_in_domain } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_lane_empty { valid and some lane_empty } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_lane_disconnected { valid and some lane_disconnected } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_step_without_why { valid and some step_without_why } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_next_unlabelled { valid and some next_unlabelled } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_realizes_redundant { valid and some realizes_redundant[R] } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_back_unlabelled { valid and some back_unlabelled } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_condition_without_text { valid and some condition_without_text } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_condition_required_and_ensured { valid and some condition_required_and_ensured } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_condition_ended_and_ensured { valid and some condition_ended_and_ensured } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
 run K5_implementation_only { valid and some implementation_only[R] } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
 run K5_unrealized { valid and some unrealized[R] } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
 run K5_merged { valid and some merged[R] } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
@@ -115,7 +115,7 @@ run K5_unestablished { valid and some unestablished } for 3 but 4 Step, 6 Id, 6 
 run K5_dropped { valid and some dropped[R] } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
 run K5_unguarded_change { valid and some unguarded_change } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
 run K5_partly_reached { valid and some partly_reached } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
-run K5_T007 { valid and some T007 } for 1 but 21 Step, 21 Id, 6 Int, 1 seq expect 1
+run K5_many_steps { valid and some many_steps } for 1 but 21 Step, 21 Id, 6 Int, 1 seq expect 1
 
 ---- K6: a trace without a warning, for each number of lanes ----
 
@@ -142,9 +142,9 @@ run K6_5 {
 
 ---- K7: doing what a warning says ----
 
--- (a) T021: without the direct link from s to m.
+-- (a) realizes_redundant: without the direct link from s to m.
 check K7a {
-  valid implies all s, m: Step | s->m in T021[R] implies let q = R - s->m {
+  valid implies all s, m: Step | s->m in realizes_redundant[R] implies let q = R - s->m {
     skipped[q] in skipped[R]
     unrealized[q] in unrealized[R]
     implementation_only[q] in implementation_only[R]
@@ -152,9 +152,9 @@ check K7a {
 } for 1 but 6 Step, 6 Id, 4 Lane, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 4 seq expect 0
 -- The property names three classes, because a reordered record can appear.
 run K7a_reordered {
-  valid and some s, m: Step | s->m in T021[R] and some reordered[R - s->m] - reordered[R]
+  valid and some s, m: Step | s->m in realizes_redundant[R] and some reordered[R - s->m] - reordered[R]
 } for 1 but 7 Step, 7 Id, 4 Lane, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 4 Int, 4 seq expect 1
--- (b), (c) T012, T019, T024: two blocks alike but for why and labels.
+-- (b), (c) step_without_why, next_unlabelled, back_unlabelled: two blocks alike but for why and labels.
 pred alike[b, c: Block, f: Step -> Step] {
   b.lanes = c.lanes and f in stepsOf[b] one -> one stepsOf[c]
   all s: stepsOf[b] {

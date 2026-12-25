@@ -6,7 +6,6 @@ package rules
 import (
 	"fmt"
 	"regexp"
-	"sort"
 	"strings"
 )
 
@@ -51,36 +50,27 @@ const (
 
 // Rule is one registered rule.
 type Rule struct {
+	// Name says what is wrong, ID is short and exact: a category and a
+	// number. Both name the rule; a reader always sees the name.
+	Name     string   `json:"name"`
 	ID       string   `json:"id"`
 	Severity Severity `json:"severity"`
 	// Traits are what all of the rule's diagnostics are.
 	Traits Trait `json:"-"`
-	// Title names the rule in a few words; Meaning says when it fires and
-	// Why why it exists. Wrong and Right are short examples.
-	Title   string `json:"title"`
+	// Meaning says when it fires and Why why it exists. Wrong and Right are
+	// short examples.
 	Meaning string `json:"meaning"`
 	Why     string `json:"why"`
 	Wrong   string `json:"wrong,omitempty"`
 	Right   string `json:"right,omitempty"`
 }
 
-// Groups are the id letters, in the order the lists show them.
-var Groups = []struct{ Letter, Name string }{
-	{"F", "Frontmatter"},
-	{"B", "The body and the review log"},
-	{"S", "The kalka language"},
-	{"T", "Trace blocks"},
-	{"G", "Glossary"},
-	{"I", "Invariants"},
-	{"P", "Plan graph and goals"},
-	{"D", "Domain tree"},
-	{"A", "for blocks and adoption"},
-	{"R", "References to other documents"},
-}
+var idRe = regexp.MustCompile(`^(SYNTAX|MODEL|DOC)[0-9]{2}$`)
 
-var idRe = regexp.MustCompile(`^[FBSTGIPDAR][0-9]{3}$`)
-
-var byID = map[string]*Rule{}
+var (
+	byName, byID = map[string]*Rule{}, map[string]*Rule{}
+	order        = map[string]int{}
+)
 
 func init() {
 	for i := range all {
@@ -88,61 +78,49 @@ func init() {
 		if !idRe.MatchString(r.ID) {
 			panic("rules: bad id " + r.ID)
 		}
-		if byID[r.ID] != nil {
-			panic("rules: " + r.ID + " registered twice")
+		if byName[r.Name] != nil || byID[r.ID] != nil {
+			panic("rules: " + r.Name + " or " + r.ID + " registered twice")
 		}
-		byID[r.ID] = r
+		byName[r.Name], byID[r.ID], order[r.Name] = r, r, i
 	}
-	sort.SliceStable(all, func(i, j int) bool { return less(all[i].ID, all[j].ID) })
 }
 
-// less orders ids by group, then number.
-func less(a, b string) bool {
-	ga, gb := groupIndex(a[:1]), groupIndex(b[:1])
-	if ga != gb {
-		return ga < gb
+// Lookup returns the rule with this name or id, in any letter case.
+func Lookup(s string) (Rule, bool) {
+	r := byName[strings.ToLower(s)]
+	if r == nil {
+		r = byID[strings.ToUpper(s)]
 	}
-	return a < b
-}
-
-func groupIndex(l string) int {
-	for i, g := range Groups {
-		if g.Letter == l {
-			return i
-		}
-	}
-	return len(Groups)
-}
-
-// Lookup returns the rule with this id.
-func Lookup(id string) (Rule, bool) {
-	r := byID[strings.ToUpper(id)]
 	if r == nil {
 		return Rule{}, false
 	}
 	return *r, true
 }
 
-// Must returns the rule with this id and panics for an unregistered one:
-// emitting an id the registry does not know is a programming error.
-func Must(id string) Rule {
-	r, ok := byID[id]
+// Must returns the rule with this name and panics for an unregistered one:
+// reporting a rule the registry does not know is a programming error.
+func Must(name string) Rule {
+	r, ok := byName[name]
 	if !ok {
-		panic("rules: unregistered rule " + id)
+		panic("rules: unregistered rule " + name)
 	}
 	return *r
 }
 
-// All returns every rule, by group and number.
+// All returns every rule, in the order of the ids: SYNTAX, MODEL, DOC.
 func All() []Rule { return append([]Rule(nil), all...) }
 
+// Order is the rule's place in All: how a block is written comes before what
+// the plan says, and that before the document's own state.
+func Order(name string) int { return order[name] }
+
 // Known reports whether the rule is registered.
-func Known(id string) bool { return byID[id] != nil }
+func Known(name string) bool { return byName[name] != nil }
 
 // Explain is what `kalka check --explain` prints.
 func Explain(r Rule) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s (%s): %s\n\n%s\n\nWhy: %s\n", r.ID, r.Severity, r.Title, r.Meaning, r.Why)
+	fmt.Fprintf(&b, "%s (%s), %s\n\n%s\n\nWhy: %s\n", r.Name, r.ID, r.Severity, r.Meaning, r.Why)
 	if r.Wrong != "" {
 		fmt.Fprintf(&b, "\nWrong:\n%s\n", indent(r.Wrong))
 	}
@@ -158,37 +136,4 @@ func indent(s string) string {
 		lines[i] = "    " + l
 	}
 	return strings.Join(lines, "\n")
-}
-
-// SeverityTable is the table of severities the generated lists open with.
-func SeverityTable() string {
-	return "| Severity | What it means | kalka check exits |\n|---|---|---|\n" +
-		"| `blocking` | The file cannot be signed or merged safely: publishing, releasing, transfers, a change of owner and splitting off a seed refuse it. | 1 |\n" +
-		"| `error` | The document says something wrong. Publish and Release show it and ask \"anyway?\". | 1 |\n" +
-		"| `warning` | Most likely a mistake. Nothing asks. | 2 (1 with `--strict`) |\n" +
-		"| `unchecked` | A rule could not run because what it needs is not here; the message says what is missing. | 0 |\n" +
-		"| `note` | A fact about the document, not a problem: shown with `--verbose` and in the app. | 0 |\n"
-}
-
-// Markdown is the rule list for docs/rules.md and the blueprint reference:
-// one table per group.
-func Markdown(heading string) string {
-	var b strings.Builder
-	for _, g := range Groups {
-		var rs []Rule
-		for _, r := range all {
-			if r.ID[:1] == g.Letter {
-				rs = append(rs, r)
-			}
-		}
-		if len(rs) == 0 {
-			continue
-		}
-		fmt.Fprintf(&b, "%s %s (%s)\n\n| Rule | Severity | What it means |\n|---|---|---|\n", heading, g.Name, g.Letter)
-		for _, r := range rs {
-			fmt.Fprintf(&b, "| `%s` | %s | **%s.** %s |\n", r.ID, r.Severity, r.Title, strings.ReplaceAll(r.Meaning, "|", `\|`))
-		}
-		b.WriteString("\n")
-	}
-	return b.String()
 }

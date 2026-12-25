@@ -18,7 +18,7 @@ type invariantsOutput struct {
 	// Domain is the domain version the references resolve against.
 	Domain     string      `json:"domain,omitempty"`
 	Invariants []check.Row `json:"invariants"`
-	// Diagnostics are check's invariant rules (I…) and R001 when the
+	// Diagnostics are check's invariant rules (I…) and domain-not-here when the
 	// domain version is not here.
 	Diagnostics []bp.Problem `json:"diagnostics"`
 }

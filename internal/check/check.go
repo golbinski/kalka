@@ -43,7 +43,7 @@ type Options struct {
 	// the entries that count in the team.
 	Approval func(*bp.Document) bp.Approval
 	// Base, when set, is where the domains of a project folder stood
-	// before, at the commit BaseName: R002 says what changed since for the
+	// before, at the commit BaseName: domain-newer says what changed since for the
 	// pins without a version (spec 12.4, 14.1).
 	Base     Domains
 	BaseName string
@@ -105,8 +105,8 @@ func Document(doc *bp.Document, o Options) Result {
 	return r
 }
 
-// Sort orders diagnostics by line, column and rule, keeping the order of
-// equal ones.
+// Sort orders diagnostics by line, column and the order of the rules, keeping
+// the order of equal ones.
 func Sort(ps []bp.Problem) {
 	sort.SliceStable(ps, func(i, j int) bool {
 		a, b := ps[i], ps[j]
@@ -116,12 +116,12 @@ func Sort(ps []bp.Problem) {
 		if a.Column != b.Column {
 			return a.Column < b.Column
 		}
-		return a.Rule < b.Rule
+		return rules.Order(a.Rule) < rules.Order(b.Rule)
 	})
 }
 
 // domainRefProblems checks the domain pins a blueprint rests on, its own
-// in `kalka_parent:` or, for a story, its epic's (R001 to R003).
+// in `kalka_parent:` or, for a story, its epic's (domain-not-here, domain-newer).
 func domainRefProblems(doc *bp.Document, c DomainContext, g Glossary, ds Domains) []bp.Problem {
 	if doc.IsDomain() {
 		return nil
@@ -138,15 +138,15 @@ func domainRefProblems(doc *bp.Document, c DomainContext, g Glossary, ds Domains
 		switch {
 		case node != nil:
 		case ref.Unversioned() && latest > 0:
-			out = append(out, bp.NewProblem("R001", line, fmt.Sprintf("the document of %s here has versions (v%d), and a pin without one names a document that has none, so the glossary and invariant rules were not run; remove kalka_version from it", ref, latest)))
+			out = append(out, notHere(line, fmt.Sprintf("the document of %s here has versions (v%d), and a pin without one names a document that has none, so the glossary and invariant rules were not run; remove kalka_version from it", ref, latest)))
 		case ref.Unversioned():
-			out = append(out, bp.NewProblem("R001", line, fmt.Sprintf("no document of domain %s without a team is here, so the glossary and invariant rules were not run; a team's domain is named at a version, <team>/%s@v<N>", ref, ref)))
+			out = append(out, notHere(line, fmt.Sprintf("no document of domain %s without a team is here, so the glossary and invariant rules were not run; a team's domain is named at a version, <team>/%s@v<N>", ref, ref)))
 		case latest == 0 && ds != nil && ds.Version("", ref.Domain, 0) != nil:
-			out = append(out, bp.NewProblem("R001", line, fmt.Sprintf("%s is not here, so the glossary and invariant rules were not run; the document of %s here has no version: name it without one, kalka_parent: %s", ref, ref.Domain, ref.Domain)))
+			out = append(out, notHere(line, fmt.Sprintf("%s is not here, so the glossary and invariant rules were not run; the document of %s here has no version: name it without one, kalka_parent: %s", ref, ref.Domain, ref.Domain)))
 		case latest == 0:
-			out = append(out, bp.NewProblem("R001", line, fmt.Sprintf("no document of domain %s/%s is here, so the glossary and invariant rules were not run; point --domain at it", ref.Team, ref.Domain)))
+			out = append(out, notHere(line, fmt.Sprintf("no document of domain %s/%s is here, so the glossary and invariant rules were not run; point --domain at it", ref.Team, ref.Domain)))
 		default:
-			out = append(out, bp.NewProblem("R001", line, fmt.Sprintf("%s is not kept here (v%d is), so the glossary and invariant rules were not run; another version is never used instead", ref, latest)))
+			out = append(out, notHere(line, fmt.Sprintf("%s is not kept here (v%d is), so the glossary and invariant rules were not run; another version is never used instead", ref, latest)))
 		}
 		if !ref.Unversioned() && latest > ref.Version {
 			var newer *bp.Document
@@ -154,11 +154,19 @@ func domainRefProblems(doc *bp.Document, c DomainContext, g Glossary, ds Domains
 				newer = ds.Version(ref.Team, ref.Domain, latest)
 			}
 			for _, what := range touched(doc, ref.Team, node, newer, g) {
-				out = append(out, bp.NewProblem("R002", line, fmt.Sprintf("v%d of %s/%s %s; the plan uses it and is written against v%d", latest, ref.Team, ref.Domain, what, ref.Version)))
+				out = append(out, bp.NewProblem(rules.DomainNewer, line, fmt.Sprintf("v%d of %s/%s %s; the plan uses it and is written against v%d", latest, ref.Team, ref.Domain, what, ref.Version)))
 			}
 		}
 	}
 	return out
+}
+
+// notHere is the diagnostic of a domain the document names that is not here:
+// its invariants cannot be found, which kalka invariants says too.
+func notHere(line int, msg string) bp.Problem {
+	p := bp.NewProblem(rules.DomainNotHere, line, msg)
+	p.Traits = rules.Invariants
+	return p
 }
 
 // sinceBase says what changed since the base in the domains the plan rests
@@ -181,11 +189,11 @@ func sinceBase(doc *bp.Document, now DomainContext, o Options) []bp.Problem {
 			k := key(p.Refs[i].Team, old.DomainName())
 			n := now.nodes[k]
 			if seen[k] || n == nil {
-				continue // R001 or D001 says that it is not here
+				continue // domain-not-here says that it is not here
 			}
 			seen[k] = true
 			for _, what := range touched(doc, p.Refs[i].Team, old, n, g) {
-				out = append(out, bp.NewProblem("R002", line, fmt.Sprintf("since %s, %s %s; the plan uses it", o.BaseName, old.DomainName(), what)))
+				out = append(out, bp.NewProblem(rules.DomainNewer, line, fmt.Sprintf("since %s, %s %s; the plan uses it", o.BaseName, old.DomainName(), what)))
 			}
 		}
 	}
@@ -259,7 +267,7 @@ func sameTerm(a, b bp.Term) bool {
 }
 
 // refProblems resolves the reference targets of the typed blocks with the
-// plugins (R004, R005).
+// plugins (ref-unresolved, ref-stale).
 func refProblems(doc *bp.Document, o Options) []bp.Problem {
 	var uses []refUse
 	for _, t := range doc.Traces() {
@@ -311,9 +319,9 @@ func refProblems(doc *bp.Document, o Options) []bp.Problem {
 			if msg == "" {
 				msg = "the plugin could not resolve it"
 			}
-			p = bp.NewProblem("R004", u.line, fmt.Sprintf("%s: %s: %s", u.what, u.ref, msg))
+			p = bp.NewProblem(rules.RefUnresolved, u.line, fmt.Sprintf("%s: %s: %s", u.what, u.ref, msg))
 		case len(r.Warnings) > 0:
-			p = bp.NewProblem("R005", u.line, fmt.Sprintf("%s: %s: %s", u.what, u.ref, r.Warnings[0].Text))
+			p = bp.NewProblem(rules.RefStale, u.line, fmt.Sprintf("%s: %s: %s", u.what, u.ref, r.Warnings[0].Text))
 		default:
 			continue
 		}

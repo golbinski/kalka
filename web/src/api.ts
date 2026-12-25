@@ -340,10 +340,10 @@ export type Severity = 'blocking' | 'error' | 'warning' | 'unchecked' | 'note'
 
 /** A diagnostic (spec 6.17), as kalka check reports it. */
 export interface Problem {
+  /** The rule's name, and its id. */
   rule: string
+  id: string
   severity: Severity
-  /** The rule's title. */
-  title?: string
   line?: number
   column?: number
   end_line?: number
@@ -355,9 +355,9 @@ export interface Problem {
 
 /** A rule of the registry (spec 6.17). */
 export interface Rule {
+  name: string
   id: string
   severity: Severity
-  title: string
   meaning: string
   why: string
   wrong?: string
@@ -519,9 +519,10 @@ export interface Assumption {
   conditions: string[]
 }
 
-// TraceProblem is a validation error or warning (T001…).
+// TraceProblem is an error or a warning of a trace block, by its rule.
 export interface TraceProblem {
-  code: string
+  rule: string
+  id: string
   node?: string
   line: number
   message: string
@@ -538,7 +539,7 @@ export interface Trace {
   nodes?: TraceNode[]
   errors?: TraceProblem[]
   warnings?: TraceProblem[]
-  /** Facts worth a look that are not mistakes (T027). */
+  /** Facts worth a look that are not mistakes (condition-without-text). */
   notes?: TraceProblem[]
   conditions?: Condition[]
   assumes?: Assumption[]

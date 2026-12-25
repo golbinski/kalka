@@ -76,9 +76,9 @@ func (c counts) exit(strict bool) int {
 }
 
 // printProblem writes one diagnostic as a line: where, the severity, the
-// rule's id and title, and the message.
+// rule's name and id, and the message.
 func printProblem(w io.Writer, file string, p bp.Problem) {
-	fmt.Fprintf(w, "%s: %s [%s %s] %s\n", location(file, p), p.Severity, p.Rule, p.Title, p.Message)
+	fmt.Fprintf(w, "%s: %s [%s %s] %s\n", location(file, p), p.Severity, p.Rule, p.ID, p.Message)
 }
 
 // traceInfo is a trace block for agents: where it is, whether it is
@@ -112,7 +112,7 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 	if *explain != "" {
 		r, ok := rules.Lookup(*explain)
 		if !ok {
-			fmt.Fprintf(stderr, "check: no rule %s; kalka check --explain takes an id such as T013\n", *explain)
+			fmt.Fprintf(stderr, "check: no rule %s; kalka check --explain takes a name or an id, such as unknown-step\n", *explain)
 			return checkUsage
 		}
 		if *asJSON {
@@ -155,7 +155,7 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 		cf := checkPath(f, opt)
 		for _, p := range cf.Diagnostics {
 			out.Summary.add(p)
-			if *asJSON || (p.Severity == bp.Note && !*verbose && !(*base != "" && p.Rule == "R002")) {
+			if *asJSON || (p.Severity == bp.Note && !*verbose && !(*base != "" && p.Rule == rules.DomainNewer)) {
 				continue
 			}
 			printProblem(stdout, f, p)
@@ -214,7 +214,7 @@ func expandPaths(paths []string) ([]string, error) {
 	for _, p := range paths {
 		st, err := os.Stat(p)
 		if err != nil || !st.IsDir() {
-			out = append(out, p) // a missing file is a diagnostic (B001)
+			out = append(out, p) // a missing file is a diagnostic (file-unreadable)
 			continue
 		}
 		var found []string
@@ -258,7 +258,7 @@ func checkPath(path string, opt check.Options) checkFile {
 		if os.IsNotExist(err) {
 			msg = "no such file"
 		}
-		cf.Diagnostics = append(cf.Diagnostics, bp.NewProblem("B001", 0, msg))
+		cf.Diagnostics = append(cf.Diagnostics, bp.NewProblem(rules.FileUnreadable, 0, msg))
 		return cf
 	}
 	res := check.Document(doc, opt)

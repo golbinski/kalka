@@ -41,7 +41,7 @@ export function ApprovalBadge({ a, small }: { a?: { state: Approval['state']; ve
 
 /** openItems are the document's open structural items, listed before
  * approving as information: goals nothing realizes where something is
- * meant to (P010), unguarded invariants, and errors. Nothing
+ * meant to (goal-unclaimed), unguarded invariants, and errors. Nothing
  * here blocks an approval, and approving changes none of them. */
 export function openItems(doc: Doc, errors = true): string[] {
   const out: string[] = []

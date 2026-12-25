@@ -30,11 +30,11 @@ kalka_parent: team-lending/library.reservations@v1
 kalka_issue: jira:DEV-123
 ```
 
-A top-level blueprint names the domains it rests on in `kalka_parent`; a story names only its epic's `kalka_id` there and takes the epic's domains (naming its own is `P005`). One pin is enough: the domain node names its parent's version, so the plan rests on the whole path from the root domain (`library@v2`) to the node. Write the plan in the glossary's terms. Where the domain lists a word as an alias ("book" for "copy"), use the term: `kalka check` warns about each alias it finds, with the term to write instead (`G006`).
+A top-level blueprint names the domains it rests on in `kalka_parent`; a story names only its epic's `kalka_id` there and takes the epic's domains (naming its own is `story-names-domains`, DOC20). One pin is enough: the domain node names its parent's version, so the plan rests on the whole path from the root domain (`library@v2`) to the node. Write the plan in the glossary's terms. Where the domain lists a word as an alias ("book" for "copy"), use the term: `kalka check` warns about each alias it finds, with the term to write instead (`alias-used`, MODEL16).
 
-The part of `kalka_issue` before the colon picks the tracker's plugin (`jira:` for Jira); the rest is the issue's key. One issue per blueprint. kalka shows each reader the issue's title and status through their own plugin and credentials, and never writes them into the file. Once a version is released, the owner can export it to that issue (`kalka export`), which attaches the file and records an `exported` entry; do not write those yourself. `kalka check` warns about a malformed key (`F012`).
+The part of `kalka_issue` before the colon picks the tracker's plugin (`jira:` for Jira); the rest is the issue's key. One issue per blueprint. kalka shows each reader the issue's title and status through their own plugin and credentials, and never writes them into the file. Once a version is released, the owner can export it to that issue (`kalka export`), which attaches the file and records an `exported` entry; do not write those yourself. `kalka check` warns about a malformed key (`issue-invalid`, DOC13).
 
-*Why agents benefit:* the domain documents define the team's words (what a "hold" is, when a copy counts as "returned"). An agent that reads the right versions uses the same names and respects the same invariants as the rest of the code. When a newer version changes or retires an item the plan uses, kalka lists each one with its text before and after (`R002`), so the plan's author can decide whether it matters.
+*Why agents benefit:* the domain documents define the team's words (what a "hold" is, when a copy counts as "returned"). An agent that reads the right versions uses the same names and respects the same invariants as the rest of the code. When a newer version changes or retires an item the plan uses, kalka lists each one with its text before and after (`domain-newer`, DOC26), so the plan's author can decide whether it matters.
 
 ## The sections
 
@@ -109,9 +109,9 @@ goal AC2: A copy returned with no open reservation goes back on the shelf
 ```
 ````
 
-- A goal realizes a goal of its own document (`realizes G1`) or of a plan node above (`realizes parent#G1`: the nearest plan node above with a goal of that name). It may name several. A goal that leads back to itself is an error (`P009`).
+- A goal realizes a goal of its own document (`realizes G1`) or of a plan node above (`realizes parent#G1`: the nearest plan node above with a goal of that name). It may name several. A goal that leads back to itself is an error (`goal-cycle`, MODEL35).
 - A goal's state is computed, never written: *claimed* (a goal or a trace step realizes it) or *unclaimed*. kalka cannot tell whether anything is implemented or tested, and never says so; the tracker, git and CI do.
-- An unclaimed goal is a warning (`P010`) only where something is meant to realize it: the document has documents below it, or a trace. In a document with neither, the goals are the acceptance level, and need nothing below them.
+- An unclaimed goal is a warning (`goal-unclaimed`, MODEL36) only where something is meant to realize it: the document has documents below it, or a trace. In a document with neither, the goals are the acceptance level, and need nothing below them.
 - A team document also has an approval state, computed from its review log: *draft*, *approved vN* or *changed since approved vN*. The owner approves with `kalka approve <file>`; never write it by hand.
 - In a trace, a step of the first lane may name the goal it reaches with `realizes AC1`. One chain then runs from the epic's goal through the goals below it and the steps to code with a `ref`.
 
@@ -132,8 +132,8 @@ invariant N2: A member who cancels a reservation while a hold is created gets no
 
 - `invariant <name>: <statement>`: one sentence saying what holds, not what the code does or how it is tested. `why` says why it must hold.
 - The plan answers for its own invariants, for the ones its trace steps `guards` (a domain's as `<domain>#<name>`, a plan node's above as `parent#<name>`), and for its `for` items. Do not list other invariants it only touches.
-- In a trace, the step that keeps an invariant true names it with `guards`, in the lowest lane that shows it. With a trace, an own invariant no step guards is a gap (`I004`). How an invariant is tested belongs in the tests.
-- Inherited invariants (from the plan nodes above) may not be loosened or removed: do not give an invariant of your own the name of an inherited one (`P011`).
+- In a trace, the step that keeps an invariant true names it with `guards`, in the lowest lane that shows it. With a trace, an own invariant no step guards is a gap (`invariant-unguarded`, MODEL37). How an invariant is tested belongs in the tests.
+- Inherited invariants (from the plan nodes above) may not be loosened or removed: do not give an invariant of your own the name of an inherited one (`inherited-item-redefined`, MODEL18).
 
 *Why agents benefit:* an agent cannot know which properties matter most to the team. Invariants written up front become the tests the agent writes first, and tell the reviewer where to spend their attention instead of rereading everything.
 
@@ -149,7 +149,7 @@ retires L5
 ```
 ````
 
-`kalka check` labels each item with what it does to the node at the pinned version (`A006`): new, changes it (with the text it has now), or retires it (with the text it removes). Read the labels: a name you meant as new that the node already has is a change. `retires` outside a `for` block is an error (`A002`). Approving the blueprint proposes the items to the node's owner, who adopts or declines each; `A007`–`A010` say what became of each item. An adopted item keeps the plan's name unless the owner gives another. Once it is released, reference it in the domain rather than copying it. A `for` block may name a new child of a node on the path, `for library.renewals`: approving asks the owners of the team it would live in to found it.
+`kalka check` labels each item with what it does to the node at the pinned version (`for-item-effect`, MODEL40): new, changes it (with the text it has now), or retires it (with the text it removes). Read the labels: a name you meant as new that the node already has is a change. `retires` outside a `for` block is an error (`retires-without-for`, SYNTAX26). Approving the blueprint proposes the items to the node's owner, who adopts or declines each; `proposal-open` (DOC30)–`proposal-declined` (DOC31) say what became of each item. An adopted item keeps the plan's name unless the owner gives another. Once it is released, reference it in the domain rather than copying it. A `for` block may name a new child of a node on the path, `for library.renewals`: approving asks the owners of the team it would live in to found it.
 
 ## The kalka language
 
@@ -160,11 +160,11 @@ Every typed block is written in one line-oriented language, readable as plain te
 - A line indented by four spaces continues the text above it, joined with one space. A list is a repeated keyword (`alias patron`, then `alias reader`); there is no `and`.
 - Keywords are lower case, singular and whole words (`goal`, `realizes`), and come only at the start of a line. Never put a colon after a keyword: `why because`, not `why: because`.
 - Free text may hold commas, colons and quotes; nothing needs escaping or quoting.
-- Names (`goal`, `invariant`, `step`) start with a letter and use letters, digits, `-` and `_`, at most 32 characters. A `term` may hold spaces and ends at the first `: `. Goals, invariants, steps and terms share one set of names in a document (`S018`).
+- Names (`goal`, `invariant`, `step`) start with a letter and use letters, digits, `-` and `_`, at most 32 characters. A `term` may hold spaces and ends at the first `: `. Goals, invariants, steps and terms share one set of names in a document (`name-used-twice`, MODEL01).
 - References: `<name>` within the document, `parent#<name>` for the nearest plan node above with that name, `<domain>#<name>` for a domain node (`library.reservations#R1`). Every reference, in a block or in prose, shows the item's text, where it comes from and its state on hover, and goes there on a click.
 - No tabs and no comments: say it in the prose around the block. A keyword of your own starts with `x-` and is ignored.
 - The fence names the block and nothing else: `goals`, not `goals v2`.
-- Do not drift into familiar formats: no `Scenario:` or `Given` (Gherkin), no `- id:` or `lanes:` (YAML). `kalka check` reports them with the form to write (`S010`).
+- Do not drift into familiar formats: no `Scenario:` or `Given` (Gherkin), no `- id:` or `lanes:` (YAML). `kalka check` reports them with the form to write (`foreign-format`, SYNTAX01).
 
 ## Trace blocks
 
@@ -239,9 +239,9 @@ Renaming the heading above a block detaches the comments on its steps, as it doe
 
 ## Domain documents
 
-A domain document (`kalka_kind: domain`) holds a team's shared language and what must always hold. Blueprints rest on one released version of it, named in their `kalka_parent: <team>/<domain>@v<N>`, and kalka links their text against that version. A domain document says what holds, in the domain's words; it points at no code (a step `ref` in it is `D011`). Code references belong to the blueprints, which pin the commit they were written against.
+A domain document (`kalka_kind: domain`) holds a team's shared language and what must always hold. Blueprints rest on one released version of it, named in their `kalka_parent: <team>/<domain>@v<N>`, and kalka links their text against that version. A domain document says what holds, in the domain's words; it points at no code (a step `ref` in it is `ref-in-domain`, SYNTAX19). Code references belong to the blueprints, which pin the commit they were written against.
 
-**The domain tree.** Domains form a tree: a root domain, its subdomains, theirs and so on. The tree may span teams: a product team's subdomain can pin a domain team's node, `kalka_parent: platform/library@v2`. Where nodes of two teams on your paths share a name, write references with the team, `platform/library#L1` (`D010`). A name is a path, `library.reservations`, and starts with its parent's name. A subdomain pins its parent's version:
+**The domain tree.** Domains form a tree: a root domain, its subdomains, theirs and so on. The tree may span teams: a product team's subdomain can pin a domain team's node, `kalka_parent: platform/library@v2`. Where nodes of two teams on your paths share a name, write references with the team, `platform/library#L1` (`domain-needs-team`, MODEL11). A name is a path, `library.reservations`, and starts with its parent's name. A subdomain pins its parent's version:
 
 ```yaml
 kalka_kind: domain
@@ -249,7 +249,7 @@ kalka_domain: library.reservations
 kalka_parent: team-lending/library@v2
 ```
 
-A subdomain's text is linked against its whole path, so it writes in its parent's words. A new parent version bumps nothing below it: the subdomain shows "newer parent" (`D005`) until its owner moves the pin. A subdomain only adds words and invariants; redefining an inherited term is an error (`D006`). To narrow an inherited term, write an invariant that says so in the inherited words; the term's hover lists the invariants that mention it:
+A subdomain's text is linked against its whole path, so it writes in its parent's words. A new parent version bumps nothing below it: the subdomain shows "newer parent" (`parent-domain-newer`, DOC25) until its owner moves the pin. A subdomain only adds words and invariants; redefining an inherited term is an error (`term-redefined`, MODEL17). To narrow an inherited term, write an invariant that says so in the inherited words; the term's hover lists the invariants that mention it:
 
 ````markdown
 ```invariants
@@ -258,7 +258,7 @@ invariant R2: A loan of a copy whose title has open reservations cannot be renew
 ```
 ````
 
-When two branches need different meanings of one word, use two terms, or move the term down into each branch. A top-level blueprint may name several domain nodes, as a list `kalka_parent: [team-lending/library.reservations@v1, team-lending/library.fines@v1]`; where two of them define a word differently, write it qualified, `library.reservations#hold` (`D009`).
+When two branches need different meanings of one word, use two terms, or move the term down into each branch. A top-level blueprint may name several domain nodes, as a list `kalka_parent: [team-lending/library.reservations@v1, team-lending/library.fines@v1]`; where two of them define a word differently, write it qualified, `library.reservations#hold` (`word-ambiguous`, MODEL15).
 
 **Glossary.** Define the terms in one or more `glossary` blocks:
 
@@ -280,7 +280,7 @@ term queue head: The member whose reservation is first in the queue
 - Matching ignores case and works on whole words; a term interrupted by markup does not match. Code, link targets and the frontmatter are never matched.
 - To rename a term, write the new term in a `for` block, give the old word as an `alias` if people should stop using it, and `retires` the old term.
 
-**A plan's own words.** A blueprint may define its own words in a `glossary` block. kalka links and checks the plan against them together with its domain path's; they only add, so redefining a word of the path is an error (`D006`). To change or add a domain word, write it in a `for <domain node>` block, as for invariants.
+**A plan's own words.** A blueprint may define its own words in a `glossary` block. kalka links and checks the plan against them together with its domain path's; they only add, so redefining a word of the path is an error (`term-redefined`, MODEL17). To change or add a domain word, write it in a `for <domain node>` block, as for invariants.
 
 **Invariants.** List them in an `invariants` block, as in a plan but without `for` or `retires`. Blueprints reference them as `<domain>#<name>`. When the owner releases a version that changes or retires an invariant or adds an alias, kalka lists the held blueprints that rely on it.
 
@@ -311,182 +311,198 @@ Each diagnostic has a rule id and its title, a severity, a line and a message sa
 
 `kalka check --explain <id>` says what a rule means and why it exists. kalka never rewrites the file for you.
 
-The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or errors, 2 for warnings only. kalka check reads the domain versions and plan nodes it needs from the files it is given and from the local kalka folder; when they are elsewhere, point `--domain` at a document or a folder. A domain version that is not there is reported once (`R001 Domain version not here`, `D001 Domain path not here`), and the rules that need it are not run.
+The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or errors, 2 for warnings only. kalka check reads the domain versions and plan nodes it needs from the files it is given and from the local kalka folder; when they are elsewhere, point `--domain` at a document or a folder. A domain version that is not there is reported once (`domain-not-here`, DOC24), and the rules that need it are not run.
 
 ### Rules
 
 <!-- rules -->
 
-#### Frontmatter (F)
+#### SYNTAX
 
-| Rule | Severity | What it means |
-|---|---|---|
-| `F001` | blocking | **Frontmatter never closed.** The file opens frontmatter with `---` and never closes it, so all of it is read as body. |
-| `F002` | error | **Format not read.** `kalka_format:` names a format this kalka does not read: anything but 1. The typed blocks are shown as code. |
-| `F003` | blocking | **kalka_id is not a UUID.** `kalka_id:` is not a version 4 UUID. |
-| `F004` | blocking | **Team document has no owner.** The document has a `kalka_id:` and a `kalka_team:` but no `kalka_owner:`. Either alone needs no owner: an id names a document of a project folder for `kalka_parent`, a team names the team of a domain copied into a repository. |
-| `F005` | blocking | **Owner is not an email address.** `kalka_owner:` is not an email address. |
-| `F006` | note | **Not published.** The document has no `kalka_id:`: it is in no team yet, and publishing gives it one. |
-| `F007` | warning | **Domain name missing or malformed.** A domain document (`kalka_kind: domain`) has no valid `kalka_domain:` name: segments of lower-case letters, digits and dashes, a subdomain's joined by dots. |
-| `F008` | warning | **Domain version is not a number.** `kalka_version:` of a domain document is not a positive number. |
-| `F009` | error | **Domain named parent.** A domain document is named `parent`, the reserved name of the parent plan node in references. |
-| `F010` | warning | **kalka_parent malformed.** An item of `kalka_parent:` is not what the document can name: a blueprint names a parent plan node by its `kalka_id`, or domains as pins `<team>/<domain>@v<N>`; a domain document names the version of its parent domain, `<team>/<domain>@v<N>`. A document that belongs to no team can also name a domain without a version, `<domain>`. The item is ignored. |
-| `F011` | warning | **kalka_domain on a blueprint.** A blueprint has `kalka_domain:`, which is a domain document's own name; it is ignored. A blueprint names the domains it rests on in `kalka_parent:`. |
-| `F012` | warning | **Issue link malformed.** `kalka_issue:` is not `<scheme>:<issue>`: a plugin scheme, a colon and the issue's key, with no spaces. |
-| `F013` | note | **Issue scheme without a shipped plugin.** `kalka_issue:` names a scheme no plugin shipped with kalka handles; a plugin installed for it may. |
-| `F014` | warning | **Archive time malformed.** `kalka_archived:` is not a UTC time; the blueprint is not treated as archived. |
+Is the block **written** the way the language wants?
 
-#### The body and the review log (B)
+**Lines and keywords**
 
-| Rule | Severity | What it means |
-|---|---|---|
-| `B001` | blocking | **File cannot be read.** The file cannot be read, is not UTF-8 text kalka can parse, or is over the limits (2 MiB). |
-| `B002` | blocking | **Body ends inside an open block.** The body ends inside an unclosed code fence or HTML block. |
-| `B003` | warning | **Second review log heading.** A second `## Review log` heading is ordinary body text; only the first is the review log. |
-| `B004` | warning | **Unparsed text in the review log.** Text in the review log is not an entry; it is kept as it is but takes no part in review. |
-| `B005` | warning | **Edited entry.** An entry's id no longer matches its content: it was edited after it was written. |
-| `B006` | warning | **Entry appears twice.** The same entry appears more than once in the log. |
-| `B007` | blocking | **Entry too large.** An entry's body is larger than 64 KiB. |
-| `B008` | blocking | **Entry opens a fence it never closes.** An entry body opens a code fence and never closes it. |
-| `B009` | warning | **Heading inside an entry.** Headings inside an entry must be level 4 or deeper. |
-| `B010` | warning | **Comment on a removed section.** An entry is anchored to a section, trace step or invariant that is no longer in the body. |
-| `B011` | note | **Comment on an earlier version.** An entry was written against an earlier text of the body. |
+| Rule | Id | Severity | What it means |
+|---|---|---|---|
+| `foreign-format` | `SYNTAX01` | error | The block drifts into a familiar format: Gherkin (`Scenario:`, `Given`, `When`, `Then`, `And`) or YAML (`- id:`, `lanes:`). The message, and where it can a fix, shows the form to write. A scenario is said as a goal, the outcome that is true when it is done, and its steps are left to the test. |
+| `tab-in-block` | `SYNTAX02` | error | A line of a typed block holds a tab. The fix replaces each tab with two spaces. |
+| `wrong-indentation` | `SYNTAX03` | error | A line is indented by something other than nothing (a header), two spaces (an attribute) or four spaces (the text above, continued). Four spaces with no text above to continue, after a reference for instance, is this error too. |
+| `comment-in-block` | `SYNTAX04` | error | A line of a typed block starts with `#` or `//`. |
+| `word-after-kind` | `SYNTAX05` | warning | The fence names the block and something more, such as a version. The block is read all the same; the fix removes the word. |
+| `block-empty` | `SYNTAX06` | error | A typed block has no items. |
+| `unknown-keyword` | `SYNTAX07` | warning | A line starts with a word that is not a keyword of the block and does not start with `x-`; the line, and for a header its attributes, is ignored. The message names the nearest keyword. |
+| `keyword-not-lowercase` | `SYNTAX08` | error | A keyword is written with capitals. The fix writes it in lower case. |
+| `colon-after-keyword` | `SYNTAX09` | error | A keyword is followed by a colon, as in YAML. The fix removes the colon. |
+| `keyword-misplaced` | `SYNTAX10` | error | An attribute keyword starts a line in column 0, or a header keyword is indented. |
+| `keyword-repeated` | `SYNTAX11` | error | A keyword that takes one value (`why`, `ref`, `change`) appears twice under one item; the second is ignored. |
+| `header-incomplete` | `SYNTAX12` | error | A header is not `<keyword> <name>: <text>` (an item) or `<keyword> <text>` (a section): the name, the colon or the text is missing. |
+| `attribute-without-item` | `SYNTAX13` | error | An indented attribute line comes before any item it could belong to. |
+| `value-missing` | `SYNTAX14` | error | A keyword has no value after it, or a label after `: ` is empty. |
+| `value-not-allowed` | `SYNTAX15` | error | A trace step's `change` is not `new`, `modified` or `removed`. |
+| `name-invalid` | `SYNTAX16` | error | The name of an invariant, goal or step is not an id: a letter, then letters, digits, `-` and `_`, at most 32 characters. Or an invariant or a term is named as a reference, `library#L3`: in a `for` block, too, an item has its plain name, since the block says whose it is. |
+| `reference-with-spaces` | `SYNTAX17` | error | A keyword of type reference has a value with spaces, or several references on one line. |
 
-#### The kalka language (S)
+**What a block may hold**
 
-| Rule | Severity | What it means |
-|---|---|---|
-| `S001` | error | **Tab in a block.** A line of a typed block holds a tab. The fix replaces each tab with two spaces. |
-| `S002` | error | **Keyword not in lower case.** A keyword is written with capitals. The fix writes it in lower case. |
-| `S003` | error | **Colon after a keyword.** A keyword is followed by a colon, as in YAML. The fix removes the colon. |
-| `S004` | error | **Wrong indentation.** A line is indented by something other than nothing (a header), two spaces (an attribute) or four spaces (the text above, continued). Four spaces with no text above to continue, after a reference for instance, is this error too. |
-| `S005` | error | **Header line incomplete.** A header is not `<keyword> <name>: <text>` (an item) or `<keyword> <text>` (a section): the name, the colon or the text is missing. |
-| `S006` | error | **Attribute with no item.** An indented attribute line comes before any item it could belong to. |
-| `S007` | error | **Empty value.** A keyword has no value after it, or a label after `: ` is empty. |
-| `S008` | error | **Keyword on the wrong level.** An attribute keyword starts a line in column 0, or a header keyword is indented. |
-| `S009` | error | **Reference with spaces.** A keyword of type reference has a value with spaces, or several references on one line. |
-| `S010` | error | **Familiar format instead of the kalka language.** The block drifts into a familiar format: Gherkin (`Scenario:`, `Given`, `When`, `Then`, `And`) or YAML (`- id:`, `lanes:`). The message, and where it can a fix, shows the form to write. A scenario is said as a goal, the outcome that is true when it is done, and its steps are left to the test. |
-| `S011` | error | **Comment in a block.** A line of a typed block starts with `#` or `//`. |
-| `S012` | warning | **Word after the block kind.** The fence names the block and something more, such as a version. The block is read all the same; the fix removes the word. |
-| `S013` | warning | **Unknown keyword.** A line starts with a word that is not a keyword of the block and does not start with `x-`; the line, and for a header its attributes, is ignored. The message names the nearest keyword. |
-| `S014` | error | **Keyword written twice.** A keyword that takes one value (`why`, `ref`, `change`) appears twice under one item; the second is ignored. |
-| `S015` | error | **Value not one of the allowed words.** A trace step's `change` is not `new`, `modified` or `removed`. |
-| `S016` | error | **Not an id.** The name of an invariant, goal or step is not an id: a letter, then letters, digits, `-` and `_`, at most 32 characters. Or an invariant or a term is named as a reference, `library#L3`: in a `for` block, too, an item has its plain name, since the block says whose it is. |
-| `S017` | error | **Empty block.** A typed block has no items. |
-| `S018` | error | **Name used twice.** Two items of the document have one name: goals, invariants, trace steps, conditions and terms share one set of names, so a reference names one thing. A term clashes with an id regardless of case. Two steps of one trace block are T009. |
+| Rule | Id | Severity | What it means |
+|---|---|---|---|
+| `ref-invalid` | `SYNTAX18` | warning | `ref` is not of the form `scheme:payload`. |
+| `ref-in-domain` | `SYNTAX19` | warning | A trace step of a domain document has a `ref`. |
+| `trace-without-heading` | `SYNTAX20` | warning | The block has no heading above it, so its steps cannot be commented on. |
+| `step-before-lane` | `SYNTAX21` | error | A step comes before the first `lane` line. |
+| `no-steps` | `SYNTAX22` | error | The block has lanes and no steps. |
+| `lane-empty` | `SYNTAX23` | warning | A lane has no steps. |
+| `lane-name-invalid` | `SYNTAX24` | error | A lane name is longer than 40 characters, or a lane is opened twice. |
+| `for-misplaced` | `SYNTAX25` | error | `for` is not the first line of its block, or a block has two; the line is ignored. |
+| `retires-without-for` | `SYNTAX26` | error | A `retires` line is in a block without `for`; it is ignored. |
+| `for-in-domain` | `SYNTAX27` | warning | A domain document's glossary or invariants block uses `for` or `retires`, which say what a blueprint does to a domain; they are ignored. |
 
-#### Trace blocks (T)
+**Limits**
 
-| Rule | Severity | What it means |
-|---|---|---|
-| `T001` | error | **Wrong number of lanes.** More than 5 lanes. A trace has 1 to 5, most abstract first; with one lane it tells a process once and has nothing to compare. |
-| `T002` | error | **Bad lane name.** A lane name is longer than 40 characters, or a lane is opened twice. |
-| `T003` | warning | **Empty lane.** A lane has no steps. |
-| `T004` | warning | **Lane in pieces.** The steps of a lane fall into groups that no `next` or `back` edge joins. A group of removed steps only does not count. |
-| `T005` | error | **Step before any lane.** A step comes before the first `lane` line. |
-| `T006` | error | **No steps.** The block has lanes and no steps. |
-| `T007` | warning | **Many steps.** More than 20 steps. |
-| `T008` | error | **Too many steps.** More than 40 steps. |
-| `T009` | error | **Step id used twice.** Two steps have the same id. |
-| `T010` | warning | **Ids differ only in case.** Two ids of the document, of goals, invariants, trace steps or conditions, differ only in letter case. They are two names; a reference is written in the letters of the one it means. |
-| `T011` | warning | **Text too long.** A step's text longer than 100 characters, `why` longer than 300, or a label longer than 40. |
-| `T012` | warning | **Step without why.** A live step outside the first lane realizes nothing and has no `why`. |
-| `T013` | error | **Unknown step named.** `next`, `back` or `realizes` names an id that is not a step of the block, nor, for `realizes`, a goal. |
-| `T014` | warning | **Id named twice.** An id is named twice by one keyword of a step. |
-| `T015` | error | **Edge across lanes.** `next` or `back` names a step in another lane. |
-| `T016` | error | **Step follows itself.** `next` names the step itself. |
-| `T017` | error | **Cycle in next.** The `next` edges form a cycle. |
-| `T018` | error | **back goes forward.** `back` names a step that is neither the step itself nor one before it. |
-| `T019` | warning | **Some branches unlabelled.** A step has several `next` edges and only some have a label. |
-| `T020` | error | **realizes names nothing above.** `realizes` names a step that is not in a lane above, or a step below the first lane names a goal, `G1` or `parent#G1`. |
-| `T021` | warning | **Redundant realizes.** A step realizes a step directly and also through another step it realizes. Steps with `change removed` do not count. |
-| `T022` | warning | **ref is not scheme:payload.** `ref` is not of the form `scheme:payload`. |
-| `T023` | warning | **Trace without a heading.** The block has no heading above it, so its steps cannot be commented on. |
-| `T024` | warning | **Unlabelled back.** A `back` edge has no label. |
-| `T025` | warning | **Condition declared twice.** A condition of `requires`, `ensures` or `ends` is given a text a second time in the block; the second text is ignored. |
-| `T026` | warning | **changes names no term.** A `changes` value matches no term, form or alias of the glossary on the document's knowledge path. Not run when a document on that path is not here. |
-| `T027` | note | **Condition without text.** A condition is named in `requires`, `ensures` or `ends` and no line of the block says what it means. |
-| `T028` | warning | **Condition required and ensured.** A step names one condition under both `requires` and `ensures`. |
-| `T029` | warning | **Condition ended and ensured.** A step names one condition under both `ends` and `ensures`. The condition counts as true after the step. |
+| Rule | Id | Severity | What it means |
+|---|---|---|---|
+| `too-many-lanes` | `SYNTAX28` | error | More than 5 lanes. A trace has 1 to 5, most abstract first; with one lane it tells a process once and has nothing to compare. |
+| `many-steps` | `SYNTAX29` | warning | More than 20 steps. |
+| `too-many-steps` | `SYNTAX30` | error | More than 40 steps. |
+| `too-many-items` | `SYNTAX31` | warning | The glossary has more than 500 terms, or the document more than 100 invariants; the rest are not read. |
+| `text-too-long` | `SYNTAX32` | warning | A text is longer than advised: a step's text or the text of a condition over 100 characters, a step's `why` over 300, the label of an edge over 40, a term's definition over 400, an invariant's statement over 300. |
+| `term-too-long` | `SYNTAX33` | error | A term is longer than 60 characters. |
 
-#### Glossary (G)
+#### MODEL
 
-| Rule | Severity | What it means |
-|---|---|---|
-| `G001` | error | **A word names two glossary entries.** A term, form or alias is the same (ignoring case) as a term, form or alias of another entry of the document. |
-| `G002` | error | **Term too long.** A term is longer than 60 characters. |
-| `G003` | warning | **Too many terms.** The glossary has more than 500 terms; the rest are not read. |
-| `G004` | warning | **Definition too long.** A definition is longer than 400 characters. |
-| `G005` | warning | **see names an unknown term.** `see` names a word that is not a term of the same glossary, or of a domain above it. |
-| `G006` | warning | **Alias used instead of the term.** The text uses an alias of a glossary term; the diagnostic offers the term as a replacement. |
-| `G007` | note | **Release would make held blueprints use an alias.** Shown to a domain owner releasing a new version: a held blueprint uses, as a word, an alias the new version introduces. |
+Does what the plan **says** hold together: its names and words, the flow, the links?
 
-#### Invariants (I)
+**Names and words**
 
-| Rule | Severity | What it means |
-|---|---|---|
-| `I001` | warning | **Too many invariants.** The document has more than 100 invariants; the rest are not read. |
-| `I002` | warning | **Statement too long.** An invariant's statement is longer than 300 characters. |
-| `I003` | error | **Invariant reference does not resolve.** A `guards` line names an invariant that does not exist: an unknown id, `parent#<id>` that no plan node above has, or a domain that is not on the path from the pinned domain node to the root. In a story whose epic is not here, references to domains are not judged. |
-| `I004` | warning | **No trace step guards the invariant.** The document has a trace, and no step lists one of its own invariants under `guards`. A step with `change removed` does not count. Held back while a trace of the document has an error, since the guard may be in it. Another document's invariant is the plan's concern only where a step guards it. |
-| `I005` | note | **Referenced invariant removed in a newer domain version.** A blueprint references a domain invariant that a newer version of the domain no longer has. Also shown to the domain owner releasing that version, listing the held blueprints concerned. |
+| Rule | Id | Severity | What it means |
+|---|---|---|---|
+| `name-used-twice` | `MODEL01` | error | Two items of the document have one name: goals, invariants, trace steps, conditions and terms share one set of names, so a reference names one thing. A term clashes with an id regardless of case. |
+| `names-differ-in-case` | `MODEL02` | warning | Two ids of the document, of goals, invariants, trace steps or conditions, differ only in letter case. They are two names; a reference is written in the letters of the one it means. |
+| `word-used-twice` | `MODEL03` | error | A term, form or alias is the same (ignoring case) as a term, form or alias of another entry of the document. |
+| `unknown-step` | `MODEL04` | error | `next`, `back` or `realizes` names an id that is not a step of the block, nor, for `realizes`, a goal. |
+| `unknown-goal` | `MODEL05` | error | `realizes <id>`, on a goal or a step of the first lane of a trace, names no goal of its own document; or `realizes parent#<id>` names a goal no plan node above has. `parent#<id>` names the nearest plan node above with that goal; the parent must be here. |
+| `unknown-invariant` | `MODEL06` | error | A `guards` line names an invariant that does not exist: an unknown id, `parent#<id>` that no plan node above has, or a domain that is not on the path from the pinned domain node to the root. In a story whose epic is not here, references to domains are not judged. |
+| `unknown-term` | `MODEL07` | warning | `see` names a word that is not a term of the same glossary, or of a domain above it. |
+| `changes-unknown-term` | `MODEL08` | warning | A `changes` value matches no term, form or alias of the glossary on the document's knowledge path. Not run when a document on that path is not here. |
+| `retires-unknown-item` | `MODEL09` | error | `retires` names an item the node of its `for` block does not have at the pinned version: an invariant by its id, a term by its name. |
+| `parent-reference-without-parent` | `MODEL10` | error | The document writes `parent#<id>` and has no `kalka_parent:`. |
+| `domain-needs-team` | `MODEL11` | error | A reference, `for` or `retires` names a domain node by its name alone, and nodes of two teams on the domain paths have that name. |
+| `reference-repeated` | `MODEL12` | warning | An id is named twice by one keyword of a step. |
+| `ref-unresolved` | `MODEL13` | warning | With --with-plugins: a trace `ref` has no plugin or does not resolve. |
+| `ref-stale` | `MODEL14` | warning | With --with-plugins: a plugin warns about a reference, for example that its lines changed since the plan was written. |
+| `word-ambiguous` | `MODEL15` | error | The document names several domain nodes, two of them define the same word differently, and the text uses it without saying which: `library.reservations#hold`, or `platform/library#hold` where nodes of two teams share the name. |
+| `alias-used` | `MODEL16` | warning | The text uses an alias of a glossary term; the diagnostic offers the term as a replacement. |
+| `term-redefined` | `MODEL17` | error | A subdomain, or a blueprint's own glossary outside a `for` block, defines a term, form or alias that a domain on its path already defines, with another definition or with a form, alias or `see` that one lacks. |
+| `inherited-item-redefined` | `MODEL18` | error | The document defines an invariant with the id of one it inherits from a plan node above it. Or, in a `for` block, it adds, changes or retires an item of a domain node, an invariant or a term, of which a plan node above already says so. |
+| `term-repeated` | `MODEL19` | note | A subdomain, or a blueprint's own glossary, defines a term the same way the domain path or a plan node above already does, and adds no form, alias or `see`. |
+| `term-shared-by-siblings` | `MODEL20` | note | Two subdomains with the same parent define the same term the same way. |
 
-#### Plan graph and goals (P)
+**Flow and conditions**
 
-| Rule | Severity | What it means |
-|---|---|---|
-| `P001` | error | **Parent plan node not found.** `kalka_parent:` names a document that is not here, or a plan node further up names one that is not. |
-| `P002` | unchecked | **Plan graph not checked.** Only the files checked were read, with no folder to look plan nodes up in, and a parent, an ancestor or the children the rules need are not among them, so those rules were not run. Or a document below has a trace with an error, so whether its steps realize a goal is not known. |
-| `P003` | error | **Parent cycle.** Following `kalka_parent:` from the document leads back to it. |
-| `P004` | error | **Two parent plan nodes.** `kalka_parent:` names more than one plan node; only the first is followed. |
-| `P005` | error | **Story names domains.** `kalka_parent:` names a parent plan node and domain pins too. A story takes its epic's domains and names none of its own; the pins are ignored. |
-| `P006` | error | **parent# with no parent.** The document writes `parent#<id>` and has no `kalka_parent:`. |
-| `P007` | error | **realizes names something other than a goal.** A goal's `realizes` names neither a goal of its own document (`G1`) nor one of a plan node above (`parent#G1`). |
-| `P008` | error | **realizes names no such goal.** `realizes <id>`, on a goal or a step of the first lane of a trace, names no goal of its own document; or `realizes parent#<id>` names a goal no plan node above has. `parent#<id>` names the nearest plan node above with that goal; the parent must be here. |
-| `P009` | error | **Goals realize each other in a circle.** Following the `realizes` of a document's own goals leads back to the goal it started from. |
-| `P010` | warning | **Goal unclaimed.** Nothing realizes the goal, where something is meant to: the document has documents below it whose goals or steps could name it, or a trace whose first lane could. A document with neither is the acceptance level, and its goals get no warning. Held back while a trace of the document, or of one below it, has an error, since a step of it may realize the goal. Reported the same whether the document is a draft or approved. |
-| `P011` | error | **Inherited item redefined.** The document defines an invariant with the id of one it inherits from a plan node above it. Or, in a `for` block, it adds, changes or retires an item of a domain node, an invariant or a term, of which a plan node above already says so. |
+| Rule | Id | Severity | What it means |
+|---|---|---|---|
+| `edge-across-lanes` | `MODEL21` | error | `next` or `back` names a step in another lane. |
+| `next-to-itself` | `MODEL22` | error | `next` names the step itself. |
+| `next-cycle` | `MODEL23` | error | The `next` edges form a cycle. |
+| `back-goes-forward` | `MODEL24` | error | `back` names a step that is neither the step itself nor one before it. |
+| `lane-disconnected` | `MODEL25` | warning | The steps of a lane fall into groups that no `next` or `back` edge joins. A group of removed steps only does not count. |
+| `next-unlabelled` | `MODEL26` | warning | A step has several `next` edges and only some have a label. |
+| `back-unlabelled` | `MODEL27` | warning | A `back` edge has no label. |
+| `condition-text-repeated` | `MODEL28` | warning | A condition of `requires`, `ensures` or `ends` is given a text a second time in the block; the second text is ignored. |
+| `condition-without-text` | `MODEL29` | note | A condition is named in `requires`, `ensures` or `ends` and no line of the block says what it means. |
+| `condition-required-and-ensured` | `MODEL30` | warning | A step names one condition under both `requires` and `ensures`. |
+| `condition-ended-and-ensured` | `MODEL31` | warning | A step names one condition under both `ends` and `ensures`. The condition counts as true after the step. |
 
-#### Domain tree (D)
+**Links: `realizes` and `guards`**
 
-| Rule | Severity | What it means |
-|---|---|---|
-| `D001` | unchecked | **Domain path not here.** A version on the path from a domain node to the root is not available, so the rules that need it were not run. |
-| `D002` | error | **Subdomain name not under its parent.** A domain node's name does not start with its parent's name and a dot. |
-| `D003` | error | **Domain parent cycle.** Following the domain nodes' `kalka_parent:` pins leads back to the node, at any of its versions: a node is no part of itself. |
-| `D004` | warning | **Inconsistent ancestor versions.** Two domain nodes the document names pin different versions of a common ancestor; the message shows both paths. |
-| `D005` | note | **Parent domain newer.** A domain node pins an older version of its parent than the newest held. |
-| `D006` | error | **Subdomain redefines a term.** A subdomain, or a blueprint's own glossary outside a `for` block, defines a term, form or alias that a domain on its path already defines, with another definition or with a form, alias or `see` that one lacks. |
-| `D007` | note | **Term repeated as is.** A subdomain, or a blueprint's own glossary, defines a term the same way the domain path or a plan node above already does, and adds no form, alias or `see`. |
-| `D008` | note | **Siblings share a term.** Two subdomains with the same parent define the same term the same way. |
-| `D009` | error | **Word needs qualifying.** The document names several domain nodes, two of them define the same word differently, and the text uses it without saying which: `library.reservations#hold`, or `platform/library#hold` where nodes of two teams share the name. |
-| `D010` | error | **Domain name needs its team.** A reference, `for` or `retires` names a domain node by its name alone, and nodes of two teams on the domain paths have that name. |
-| `D011` | warning | **Code reference in a domain document.** A trace step of a domain document has a `ref`. |
+| Rule | Id | Severity | What it means |
+|---|---|---|---|
+| `realizes-not-above` | `MODEL32` | error | `realizes` names a step that is not in a lane above, or a step below the first lane names a goal, `G1` or `parent#G1`. |
+| `realizes-not-a-goal` | `MODEL33` | error | A goal's `realizes` names neither a goal of its own document (`G1`) nor one of a plan node above (`parent#G1`). |
+| `realizes-redundant` | `MODEL34` | warning | A step realizes a step directly and also through another step it realizes. Steps with `change removed` do not count. |
+| `goal-cycle` | `MODEL35` | error | Following the `realizes` of a document's own goals leads back to the goal it started from. |
+| `goal-unclaimed` | `MODEL36` | warning | Nothing realizes the goal, where something is meant to: the document has documents below it whose goals or steps could name it, or a trace whose first lane could. A document with neither is the acceptance level, and its goals get no warning. Held back while a trace of the document, or of one below it, has an error, since a step of it may realize the goal. Reported the same whether the document is a draft or approved. |
+| `invariant-unguarded` | `MODEL37` | warning | The document has a trace, and no step lists one of its own invariants under `guards`. A step with `change removed` does not count. Held back while a trace of the document has an error, since the guard may be in it. Another document's invariant is the plan's concern only where a step guards it. |
+| `step-without-why` | `MODEL38` | warning | A live step outside the first lane realizes nothing and has no `why`. |
 
-#### for blocks and adoption (A)
+**Changes to a domain**
 
-| Rule | Severity | What it means |
-|---|---|---|
-| `A001` | error | **for misplaced.** `for` is not the first line of its block, or a block has two; the line is ignored. |
-| `A002` | error | **retires outside a for block.** A `retires` line is in a block without `for`; it is ignored. |
-| `A003` | warning | **Blueprint-only keyword in a domain document.** A domain document's glossary or invariants block uses `for` or `retires`, which say what a blueprint does to a domain; they are ignored. |
-| `A004` | error | **for names a node off the path.** A `for` block names a domain node that is neither on the blueprint's domain path nor a new child of a node on it; or it names a child that exists here already, off the path, which it would found a second time. A bare new child is in the blueprint's own team; one of that name in its parent's team is reported too. |
-| `A005` | error | **retires names nothing.** `retires` names an item the node of its `for` block does not have at the pinned version: an invariant by its id, a term by its name. |
-| `A006` | note | **What a for item does.** Each item of a `for` block, labelled by what it does to the node at the pinned version: new (a name the node does not have), changes (a name it has, with the text it has now), or retires (with the text it removes). |
-| `A007` | note | **Proposal open.** An item of a for block was proposed to its domain, and the owner has not decided yet. |
-| `A008` | note | **Adopted, not released yet.** The domain's owner adopted an item of a for block; no release of the domain carries it yet. |
-| `A009` | note | **Adopted and released.** An item of a for block was adopted by the domain's owner, and a release of the domain carries it; the message names its id there. |
-| `A010` | note | **Declined.** The domain's owner declined an item of a for block, with the reason when one was given. |
+| Rule | Id | Severity | What it means |
+|---|---|---|---|
+| `for-off-path` | `MODEL39` | error | A `for` block names a domain node that is neither on the blueprint's domain path nor a new child of a node on it; or it names a child that exists here already, off the path, which it would found a second time. A bare new child is in the blueprint's own team; one of that name in its parent's team is reported too. |
+| `for-item-effect` | `MODEL40` | note | Each item of a `for` block, labelled by what it does to the node at the pinned version: new (a name the node does not have), changes (a name it has, with the text it has now), or retires (with the text it removes). |
 
-#### References to other documents (R)
+#### DOC
 
-| Rule | Severity | What it means |
-|---|---|---|
-| `R001` | unchecked | **Domain version not here.** A domain version the blueprint rests on (its `kalka_parent:` pins, or its epic's) is not available, so the glossary, invariant and domain-tree rules that need it were not run. |
-| `R002` | note | **Newer domain version.** A newer version of the referenced domain node is available, and it changes a term or an invariant the document uses. A newer version that changes nothing the document uses is not reported. For a domain without a version, in a project folder, `kalka check --base <commit>` reports what changed since that commit. |
-| `R003` | note | **Domain moved.** A pin names a domain whose document moved to another team; the old versions keep resolving where they are kept. The fix repins to the first version in the new team. |
-| `R004` | warning | **Reference does not resolve.** With --with-plugins: a trace `ref` has no plugin or does not resolve. |
-| `R005` | warning | **Referenced lines changed.** With --with-plugins: a plugin warns about a reference, for example that its lines changed since the plan was written. |
+Is the **document** in order: its frontmatter, parents, versions, proposals and review log?
+
+**The file and its keys**
+
+| Rule | Id | Severity | What it means |
+|---|---|---|---|
+| `file-unreadable` | `DOC01` | blocking | The file cannot be read, is not UTF-8 text kalka can parse, or is over the limits (2 MiB). |
+| `frontmatter-not-closed` | `DOC02` | blocking | The file opens frontmatter with `---` and never closes it, so all of it is read as body. |
+| `body-not-closed` | `DOC03` | blocking | The body ends inside an unclosed code fence or HTML block. |
+| `format-unknown` | `DOC04` | error | `kalka_format:` names a format this kalka does not read: anything but 1. The typed blocks are shown as code. |
+| `kalka-id-invalid` | `DOC05` | blocking | `kalka_id:` is not a version 4 UUID. |
+| `owner-missing` | `DOC06` | blocking | The document has a `kalka_id:` and a `kalka_team:` but no `kalka_owner:`. Either alone needs no owner: an id names a document of a project folder for `kalka_parent`, a team names the team of a domain copied into a repository. |
+| `owner-invalid` | `DOC07` | blocking | `kalka_owner:` is not an email address. |
+| `parent-invalid` | `DOC08` | warning | An item of `kalka_parent:` is not what the document can name: a blueprint names a parent plan node by its `kalka_id`, or domains as pins `<team>/<domain>@v<N>`; a domain document names the version of its parent domain, `<team>/<domain>@v<N>`. A document that belongs to no team can also name a domain without a version, `<domain>`. The item is ignored. |
+| `domain-name-invalid` | `DOC09` | warning | A domain document (`kalka_kind: domain`) has no valid `kalka_domain:` name: segments of lower-case letters, digits and dashes, a subdomain's joined by dots. |
+| `domain-name-reserved` | `DOC10` | error | A domain document is named `parent`, the reserved name of the parent plan node in references. |
+| `domain-version-invalid` | `DOC11` | warning | `kalka_version:` of a domain document is not a positive number. |
+| `domain-key-on-blueprint` | `DOC12` | warning | A blueprint has `kalka_domain:`, which is a domain document's own name; it is ignored. A blueprint names the domains it rests on in `kalka_parent:`. |
+| `issue-invalid` | `DOC13` | warning | `kalka_issue:` is not `<scheme>:<issue>`: a plugin scheme, a colon and the issue's key, with no spaces. |
+| `issue-plugin-unknown` | `DOC14` | note | `kalka_issue:` names a scheme no plugin shipped with kalka handles; a plugin installed for it may. |
+| `archive-time-invalid` | `DOC15` | warning | `kalka_archived:` is not a UTC time; the blueprint is not treated as archived. |
+| `not-published` | `DOC16` | note | The document has no `kalka_id:`: it is in no team yet, and publishing gives it one. |
+
+**Parents**
+
+| Rule | Id | Severity | What it means |
+|---|---|---|---|
+| `parent-not-found` | `DOC17` | error | `kalka_parent:` names a document that is not here, or a plan node further up names one that is not. |
+| `parent-cycle` | `DOC18` | error | Following `kalka_parent:` leads back: from a plan node to itself, or from a domain node to itself, at any of its versions. |
+| `two-parents` | `DOC19` | error | `kalka_parent:` names more than one plan node; only the first is followed. |
+| `story-names-domains` | `DOC20` | error | `kalka_parent:` names a parent plan node and domain pins too. A story takes its epic's domains and names none of its own; the pins are ignored. |
+| `subdomain-name-mismatch` | `DOC21` | error | A domain node's name does not start with its parent's name and a dot. |
+| `ancestor-versions-differ` | `DOC22` | warning | Two domain nodes the document names pin different versions of a common ancestor; the message shows both paths. |
+
+**What is not here, and what is newer**
+
+| Rule | Id | Severity | What it means |
+|---|---|---|---|
+| `plans-not-here` | `DOC23` | unchecked | Only the files checked were read, with no folder to look plan nodes up in, and a parent, an ancestor or the children the rules need are not among them, so those rules were not run. Or a document below has a trace with an error, so whether its steps realize a goal is not known. |
+| `domain-not-here` | `DOC24` | unchecked | A domain version the document rests on is not available: one that its `kalka_parent:`, or its epic's, names, or one further up on the path to the root. The rules that need it were not run. |
+| `parent-domain-newer` | `DOC25` | note | A domain node pins an older version of its parent than the newest held. |
+| `domain-newer` | `DOC26` | note | A newer version of the referenced domain node is available, and it changes a term or an invariant the document uses. A newer version that changes nothing the document uses is not reported. For a domain without a version, in a project folder, `kalka check --base <commit>` reports what changed since that commit. |
+| `domain-moved` | `DOC27` | note | A pin names a domain whose document moved to another team; the old versions keep resolving where they are kept. The fix repins to the first version in the new team. |
+| `invariant-gone-in-newer` | `DOC28` | note | A blueprint references a domain invariant that a newer version of the domain no longer has. Also shown to the domain owner releasing that version, listing the held blueprints concerned. |
+| `alias-in-new-version` | `DOC29` | note | Shown to a domain owner releasing a new version: a held blueprint uses, as a word, an alias the new version introduces. |
+
+**Proposals**
+
+| Rule | Id | Severity | What it means |
+|---|---|---|---|
+| `proposal-open` | `DOC30` | note | An item of a for block was proposed to its domain, and the owner has not decided yet. |
+| `proposal-declined` | `DOC31` | note | The domain's owner declined an item of a for block, with the reason when one was given. |
+| `adopted-unreleased` | `DOC32` | note | The domain's owner adopted an item of a for block; no release of the domain carries it yet. |
+| `adopted-released` | `DOC33` | note | An item of a for block was adopted by the domain's owner, and a release of the domain carries it; the message names its id there. |
+
+**The review log**
+
+| Rule | Id | Severity | What it means |
+|---|---|---|---|
+| `second-review-log` | `DOC34` | warning | A second `## Review log` heading is ordinary body text; only the first is the review log. |
+| `log-text-unparsed` | `DOC35` | warning | Text in the review log is not an entry; it is kept as it is but takes no part in review. |
+| `entry-edited` | `DOC36` | warning | An entry's id no longer matches its content: it was edited after it was written. |
+| `entry-repeated` | `DOC37` | warning | The same entry appears more than once in the log. |
+| `entry-too-large` | `DOC38` | blocking | An entry's body is larger than 64 KiB. |
+| `entry-not-closed` | `DOC39` | blocking | An entry body opens a code fence and never closes it. |
+| `entry-heading-level` | `DOC40` | warning | Headings inside an entry must be level 4 or deeper. |
+| `comment-on-removed` | `DOC41` | warning | An entry is anchored to a section, trace step or invariant that is no longer in the body. |
+| `comment-on-earlier-version` | `DOC42` | note | An entry was written against an earlier text of the body. |
 
 <!-- /rules -->
 

@@ -38,7 +38,7 @@ const doc = (more: Partial<Doc> = {}): Doc => {
     sections,
     headings: sections.map((s) => s.heading),
     entries: [{ id: 'e1', kind: 'comment', author: 'jan@library.example', timestamp: '2026-11-01T10:00:00Z', body: 'Why one?', anchor: 'scope', section: 'scope', valid: true, sig: 'ok' }],
-    problems: [{ rule: 'P010', severity: 'warning', message: 'goal G1: nothing realizes it' }],
+    problems: [{ rule: 'goal-unclaimed', id: 'MODEL36', severity: 'warning', message: 'goal G1: nothing realizes it' }],
     invariants: [{ ref: 'loans#I1', id: 'I1', domain: 'loans', statement: 'One loan at a time', line: 3, resolved: true, gaps: [], guarded_by: [{ trace: 0, node: 'S2' }, { trace: 0, node: 'S4', removed: true }] }],
     glossary: { state: 'held', ref: 'lending/loans@v1', terms: [{ term: 'loan', definition: 'One copy lent', aliases: ['borrowing'], line: 1 }] },
     traces: [],
@@ -97,7 +97,7 @@ it('lists what uses a domain, and no comments in a project folder', async () => 
 
 it('asks for a note before releasing, and shows the errors first', async () => {
   const release = vi.spyOn(api, 'release').mockResolvedValue({} as never)
-  await act(async () => root.render(<DocHeader doc={doc({ problems: [{ rule: 'T013', severity: 'error', message: 'a step is named twice' }] })} reload={() => {}} />))
+  await act(async () => root.render(<DocHeader doc={doc({ problems: [{ rule: 'unknown-step', id: 'MODEL04', severity: 'error', message: 'a step is named twice' }] })} reload={() => {}} />))
   await act(async () => button('Release v2…').click())
   expect(release).not.toHaveBeenCalled()
   expect(host.textContent).toContain('a step is named twice')

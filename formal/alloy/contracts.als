@@ -10,8 +10,8 @@ fact contracts {
   all s: Step | (s.requires + s.ensures + s.ends).block in s.block and s.changes in visibleTerms[s.block.holder]
 }
 
--- S018 reads conditions too, so it is here.
-pred S018 {
+-- name_used_twice_item reads conditions too, so it is here.
+pred name_used_twice_item {
   no disj x, y: Goal + Invariant + Step + Cond |
     idOf[x] = idOf[y] and holderOf[x] = holderOf[y] and not (x + y in Step and x.(Step <: block) = y.(Step <: block))
   no x: Goal + Invariant + Step + Cond, t: Term |
@@ -54,6 +54,6 @@ fun partlyReachedBy[e: Step -> Step]: set Goal {
         some x: end - p | x in s.*((Step - p) <: e :> (Step - p)) }
 }
 fun partly_reached: set Goal { partlyReachedBy[flow] }
-fun T027: set Cond { { c: Cond | no c.text } }
-fun T028: set Step { { s: Step | some s.requires & s.ensures } }
-fun T029: set Step { { s: Step | some s.ends & s.ensures } }
+fun condition_without_text: set Cond { { c: Cond | no c.text } }
+fun condition_required_and_ensured: set Step { { s: Step | some s.requires & s.ensures } }
+fun condition_ended_and_ensured: set Step { { s: Step | some s.ends & s.ensures } }

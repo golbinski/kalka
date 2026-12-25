@@ -10,12 +10,13 @@ import (
 )
 
 // The rules that refuse a direct proposal, as its text cannot be read.
+// name-used-twice does for an item, by the diagnostic: TestAdoption.
 func TestRefusesProposalRules(t *testing.T) {
-	want := strings.Fields(`S001 S002 S003 S004 S005 S006 S007 S008 S009 S010 S011 S014 S015 S016 S017 S018 A001`)
+	want := strings.Fields(`tab-in-block keyword-not-lowercase colon-after-keyword wrong-indentation header-incomplete attribute-without-item value-missing keyword-misplaced reference-with-spaces foreign-format comment-in-block keyword-repeated value-not-allowed name-invalid block-empty for-misplaced`)
 	var got []string
 	for _, r := range rules.All() {
-		if refusesProposal(bp.NewProblem(r.ID, 1, "")) {
-			got = append(got, r.ID)
+		if refusesProposal(bp.NewProblem(r.Name, 1, "")) {
+			got = append(got, r.Name)
 		}
 	}
 	slices.Sort(got)

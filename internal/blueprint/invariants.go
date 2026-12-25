@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // InvariantsInfo is the first word of an invariants block's fence (spec
@@ -156,7 +158,7 @@ func (d *Document) buildInvariants(fences []fence) {
 		}
 		for _, v := range invs {
 			if first, dup := byID[v.ID]; dup {
-				p.fail("S018", v.ID, v.Line, "%s", nameTwice(v.ID, first))
+				p.twice(v.ID, v.Line, first)
 				continue
 			}
 			byID[v.ID] = v.Line
@@ -166,7 +168,8 @@ func (d *Document) buildInvariants(fences []fence) {
 		d.blockProblems(what, "invariant ", p.errors, p.warns)
 	}
 	if len(d.invariants) > MaxInvariants {
-		d.problem("I001", 0, fmt.Sprintf("the document has %d invariants; at most %d are read", len(d.invariants), MaxInvariants))
+		d.problem(rules.TooManyItems, 0, fmt.Sprintf("the document has %d invariants; at most %d are read", len(d.invariants), MaxInvariants))
+		d.problems[len(d.problems)-1].Traits = rules.Invariants
 		d.invariants = d.invariants[:MaxInvariants]
 	}
 	d.invariantChecks()
@@ -177,26 +180,28 @@ func (d *Document) invariantBlock(p *langParser, f fence) []Invariant {
 	p.fence(f.info, f.raw)
 	items := p.parse(f.source)
 	if len(items) == 0 && len(p.errors) == 0 {
-		p.fail("S017", "", f.line, "the block is empty; write invariant I1: <what must hold>")
+		p.fail(rules.BlockEmpty, "", f.line, "the block is empty; write invariant I1: <what must hold>")
 		return nil
 	}
 	var out []Invariant
-	forNode, items := d.forDecls(p, items, InvariantsInfo, "A003")
+	forNode, items := d.forDecls(p, items, InvariantsInfo, rules.ForInDomain)
 	for _, it := range items {
 		v := Invariant{ID: it.Name, Statement: it.Text, Line: it.Line, Why: it.one("why"), For: forNode}
 		if utf8.RuneCountInString(v.Statement) > advisedStatement {
-			p.warn("I002", v.ID, it.Line, "the statement has %d characters; keep it under %d and put the rest in why", utf8.RuneCountInString(v.Statement), advisedStatement)
+			p.warn(rules.TextTooLong, v.ID, it.Line, "the statement has %d characters; keep it under %d and put the rest in why", utf8.RuneCountInString(v.Statement), advisedStatement)
+			p.warns[len(p.warns)-1].Traits = rules.Invariants
 		}
 		out = append(out, v)
 	}
 	return out
 }
 
-// invariantChecks are the checks of spec 6.15 that need no other
-// document: guards naming the document's own invariants (I003), and its
-// own invariants no step guards where there is a trace (I004). A step
-// the plan removes keeps nothing true once it is carried out. A trace
-// with an error may hold the guard, so I004 waits until it is read.
+// invariantChecks are the checks of spec 6.15 that need no other document:
+// guards naming the document's own invariants (unknown-invariant), and its
+// own invariants no step guards where there is a trace (invariant-unguarded).
+// A step the plan removes keeps nothing true once it is carried out. A trace
+// with an error may hold the guard, so invariant-unguarded waits until it is
+// read.
 func (d *Document) invariantChecks() {
 	guarded := map[string]bool{}
 	for _, t := range d.traces {
@@ -211,7 +216,7 @@ func (d *Document) invariantChecks() {
 					guarded[r.String()] = true
 				}
 				if r.Domain == "" && d.Invariant(r.ID) == nil {
-					p := NewProblem("I003", n.Line, fmt.Sprintf("trace %d, node %s: guards %s, which is not an invariant of this document%s", t.Index+1, n.ID, g, CaseHint(r.ID, "", d.InvariantIDs())))
+					p := NewProblem(rules.UnknownInvariant, n.Line, fmt.Sprintf("trace %d, node %s: guards %s, which is not an invariant of this document%s", t.Index+1, n.ID, g, CaseHint(r.ID, "", d.InvariantIDs())))
 					p.Node = n.ID
 					d.problems = append(d.problems, p)
 				}
@@ -226,7 +231,7 @@ func (d *Document) invariantChecks() {
 			} else if len(gone) > 1 {
 				by = "only " + guardNames(gone) + " guard it, and the plan removes those steps"
 			}
-			d.invProblem("I004", v, "%s; add guards %s to the steps that keep it true, or say in the text why none does", by, v.ID)
+			d.invProblem(rules.InvariantUnguarded, v, "%s; add guards %s to the steps that keep it true, or say in the text why none does", by, v.ID)
 		}
 	}
 }

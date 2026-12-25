@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // Contracts in traces (docs/trace.md 3 and 5.5): what must hold before a
@@ -19,7 +21,8 @@ const advisedCondition = 100
 // fact at each lane's level.
 type Condition struct {
 	Name string `json:"name"`
-	// Text is what holds, "" when the block says it nowhere (T027).
+	// Text is what holds, "" when the block says it nowhere
+	// (condition-without-text).
 	Text string `json:"text,omitempty"`
 	// TextNode and TextBy are the line that gives the text: its step and
 	// keyword.
@@ -67,8 +70,9 @@ func (d *Document) HasCondition(slug, name string) bool {
 	return false
 }
 
-// contracts reads a step's requires, ensures, ends and changes (T014,
-// T011, T025, T028, T029).
+// contracts reads a step's requires, ensures, ends and changes
+// (reference-repeated, text-too-long, condition-text-repeated,
+// condition-required-and-ensured, condition-ended-and-ensured).
 func (p *traceParser) contracts(n *TraceNode, it langItem) {
 	// In the order of the lines, whichever the keyword: a condition is
 	// declared where its name first has a text.
@@ -85,7 +89,7 @@ func (p *traceParser) contracts(n *TraceNode, it langItem) {
 			continue
 		}
 		if slices.Contains(*to, a.Value) {
-			p.warn("T014", n.ID, a.Line, "%s names %s twice", a.Keyword, a.Value)
+			p.warn(rules.ReferenceRepeated, n.ID, a.Line, "%s names %s twice", a.Keyword, a.Value)
 		} else {
 			*to = append(*to, a.Value)
 		}
@@ -97,27 +101,27 @@ func (p *traceParser) contracts(n *TraceNode, it langItem) {
 		switch c := &p.conds[i]; {
 		case a.Label == "":
 		case c.Text != "":
-			p.warn("T025", n.ID, a.Line, "condition %s already has a text: %s; this one is ignored, so write %s %s alone", a.Value, c.Text, a.Keyword, a.Value)
+			p.warn(rules.ConditionTextRepeated, n.ID, a.Line, "condition %s already has a text: %s; this one is ignored, so write %s %s alone", a.Value, c.Text, a.Keyword, a.Value)
 		default:
 			c.Text, c.TextNode, c.TextBy = a.Label, n.ID, a.Keyword
 			if l := utf8.RuneCountInString(a.Label); l > advisedCondition {
-				p.warn("T011", n.ID, a.Line, "the text of condition %s has %d characters; keep it under %d", a.Value, l, advisedCondition)
+				p.warn(rules.TextTooLong, n.ID, a.Line, "the text of condition %s has %d characters; keep it under %d", a.Value, l, advisedCondition)
 			}
 		}
 	}
 	for _, c := range n.Requires {
 		if slices.Contains(n.Ensures, c) {
-			p.warn("T028", n.ID, n.Line, "%s is both required and ensured; a step's own ensures never meets its requires, so keep one, or say in why that the step keeps it", c)
+			p.warn(rules.ConditionRequiredAndEnsured, n.ID, n.Line, "%s is both required and ensured; a step's own ensures never meets its requires, so keep one, or say in why that the step keeps it", c)
 		}
 	}
 	for _, c := range n.Ends {
 		if slices.Contains(n.Ensures, c) {
-			p.warn("T029", n.ID, n.Line, "%s is both ended and ensured; it holds once the step is done, so drop ends %s, or split the step where it does not hold in between", c, c)
+			p.warn(rules.ConditionEndedAndEnsured, n.ID, n.Line, "%s is both ended and ensured; it holds once the step is done, so drop ends %s, or split the step where it does not hold in between", c, c)
 		}
 	}
 	for _, a := range it.all("changes") {
 		if slices.ContainsFunc(n.Changes, func(v string) bool { return PhraseKey(v) == PhraseKey(a.Value) }) {
-			p.warn("T014", n.ID, a.Line, "changes names %s twice", a.Value)
+			p.warn(rules.ReferenceRepeated, n.ID, a.Line, "changes names %s twice", a.Value)
 			continue
 		}
 		n.Changes = append(n.Changes, a.Value)
@@ -125,11 +129,11 @@ func (p *traceParser) contracts(n *TraceNode, it langItem) {
 }
 
 // conditionNotes are the conditions no line of the block gives a text
-// (T027).
+// (condition-without-text).
 func (p *traceParser) conditionNotes() {
 	for _, c := range p.conds {
 		if c.Text == "" {
-			p.note("T027", c.Node, c.Line, "condition %s has no text; say once what holds, e.g. ensures %s: the loan is closed", c.Name, c.Name)
+			p.note(rules.ConditionWithoutText, c.Node, c.Line, "condition %s has no text; say once what holds, e.g. ensures %s: the loan is closed", c.Name, c.Name)
 		}
 	}
 }

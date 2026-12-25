@@ -789,7 +789,7 @@ kalka_domain: lockers
 ` + "```glossary\nterm locker bank: The lockers at one depot\n```\n"
 
 // A domain moved at v3 continues at v4 in its new team; pins to the
-// source keep resolving to v3 from its tombstone and snapshots, with R003
+// source keep resolving to v3 from its tombstone and snapshots, with domain-moved
 // offering the new pin. A team that holds the domain refuses the move.
 func TestDomainMove(t *testing.T) {
 	x := twoTeams(t)
@@ -840,15 +840,15 @@ func TestDomainMove(t *testing.T) {
 	}
 	var r004 *bp.Problem
 	for i, p := range v.Problems {
-		if p.Rule == "R001" {
+		if p.Rule == "domain-not-here" {
 			t.Errorf("the old pin no longer resolves: %s", p.Message)
 		}
-		if p.Rule == "R003" {
+		if p.Rule == "domain-moved" {
 			r004 = &v.Problems[i]
 		}
 	}
 	if r004 == nil || r004.Fix == nil || r004.Fix.Text != "library-desk/lockers@v4" {
-		t.Fatalf("R003 %+v", r004)
+		t.Fatalf("domain-moved %+v", r004)
 	}
 
 	// library-desk holds lockers now: moving another lockers there is refused.

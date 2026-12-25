@@ -45,12 +45,12 @@ var about = regexp.MustCompile(`^lane (\S+) has no|steps of lane (\S+) fall|^con
 func findings(tr bp.Trace) []Finding {
 	seen := map[Finding]bool{}
 	for _, e := range append(slices.Clone(tr.Warnings), tr.Notes...) {
-		switch e.Code {
-		case "T003", "T004", "T027":
+		switch e.Rule {
+		case "lane-empty", "lane-disconnected", "condition-without-text":
 			m := about.FindStringSubmatch(e.Message)
-			seen[Finding{e.Code, strings.Join(m[1:], "")}] = true
-		case "T007", "T012", "T019", "T021", "T024", "T028", "T029":
-			seen[Finding{e.Code, e.Node}] = true
+			seen[Finding{e.Rule, strings.Join(m[1:], "")}] = true
+		case "many-steps", "step-without-why", "next-unlabelled", "realizes-redundant", "back-unlabelled", "condition-required-and-ensured", "condition-ended-and-ensured":
+			seen[Finding{e.Rule, e.Node}] = true
 		}
 	}
 	return sorted(slices.Collect(maps.Keys(seen)))
@@ -70,7 +70,7 @@ func compare(t *testing.T, tr Trace) (records []Record) {
 	want := Errors(tr)
 	var codes []string
 	for _, e := range got.Errors {
-		codes = append(codes, e.Code)
+		codes = append(codes, e.Rule)
 	}
 	// The program leaves out errors that may only follow from another, such
 	// as those of a step whose id is there twice.
@@ -121,7 +121,7 @@ func TestProgramIsModel(t *testing.T) {
 			t.Errorf("%s: only %d records", k, classes[k])
 		}
 	}
-	for _, k := range strings.Fields("T001 T002 T003 T004 T006 T007 T009 T012 T013 T015 T016 T017 T018 T019 T020 T021 T024 T027 T028 T029") {
+	for _, k := range strings.Fields("too-many-lanes lane-name-invalid lane-empty lane-disconnected no-steps many-steps name-used-twice step-without-why unknown-step edge-across-lanes next-to-itself next-cycle back-goes-forward next-unlabelled realizes-not-above realizes-redundant back-unlabelled condition-without-text condition-required-and-ensured condition-ended-and-ensured") {
 		if rules[k] < 5 {
 			t.Errorf("%s: only %d times", k, rules[k])
 		}
@@ -177,16 +177,16 @@ func TestFollowingAWarning(t *testing.T) {
 		for _, f := range findings(got) {
 			i := slices.IndexFunc(same.Steps, func(s Step) bool { return s.ID == f.On })
 			switch f.Rule {
-			case "T012":
+			case "step-without-why":
 				same.Steps[i].Why = "a courtesy"
-			case "T019", "T024":
+			case "next-unlabelled", "back-unlabelled":
 				for j := range same.Steps[i].Next {
 					same.Steps[i].Next[j].Label = "now"
 				}
 				for j := range same.Steps[i].Back {
 					same.Steps[i].Back[j].Label = "again"
 				}
-			case "T021":
+			case "realizes-redundant":
 				redundant = append(redundant, f.On)
 			}
 		}
@@ -195,7 +195,7 @@ func TestFollowingAWarning(t *testing.T) {
 		}
 		for _, id := range redundant {
 			for _, w := range got.Warnings {
-				if w.Code != "T021" || w.Node != id {
+				if w.Rule != "realizes-redundant" || w.Node != id {
 					continue
 				}
 				link := strings.Fields(w.Message)[1]

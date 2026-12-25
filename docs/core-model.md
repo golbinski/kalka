@@ -27,7 +27,7 @@ First-order logic over relations, written as in Alloy.
 
 **Errors are facts, the rest are sets.** A rule of severity error says what a valid structure never has, so it is written as a fact that holds of every valid one. Warnings, notes and divergences do not exclude anything: each is a set computed from a valid structure, and it is reported when the set is not empty.
 
-**Written references.** An author writes a name; kalka finds what it names. Relations below hold what was found. A name that finds nothing is an error of its own (T013, I003, P006, P008), so in a valid structure every written name has its target.
+**Written references.** An author writes a name; kalka finds what it names. Relations below hold what was found. A name that finds nothing is an error of its own (`unknown-step`, `unknown-invariant`, `parent-reference-without-parent`, `unknown-goal`), so in a valid structure every written name has its target.
 
 **What is held.** A reader may not have every document. `held` is the set of documents this reader has. Everything in layers 1 to 3 is stated as if all documents named were held; the rules that report one missing are in the table as reader-dependent.
 
@@ -79,24 +79,24 @@ fun knowledge[d: DomainVersion]  = domainPath[d]
 
 ```text
 all disj a, b: DomainVersion | a.node != b.node or a.n != b.n
-D003   no d: DomainVersion | d.node in d.^pin.node
-P003   no p: Plan | p in p.^epic
-D002   all d: DomainVersion | some d.pin implies d.pin.node.name in d.node.name.^up
-P004   Story.epic is `one`                  -- by the signature
-P005   Story has no `pins`                  -- by the signature
+parent_cycle_domain      no d: DomainVersion | d.node in d.^pin.node
+parent_cycle_plan        no p: Plan | p in p.^epic
+subdomain_name_mismatch  all d: DomainVersion | some d.pin implies d.pin.node.name in d.node.name.^up
+two_parents              Story.epic is `one`                  -- by the signature
+story_names_domains      Story has no `pins`                  -- by the signature
 ```
 
-*In words:* following pins never comes back to the same node, at any version (D003). Following plan parents never comes back (P003). A subdomain's name continues its parent's name (D002). A story has one parent (P004) and names no domains of its own (P005).
+*In words:* following pins never comes back to the same node, at any version, and neither does following plan parents (`parent-cycle`). A subdomain's name continues its parent's name (`subdomain-name-mismatch`). A story has one parent (`two-parents`) and names no domains of its own (`story-names-domains`).
 
 **Computed.**
 
 ```text
-D004   { a, b: domainPath[p] | a.node = b.node and a.n != b.n }
-D005   { d: DomainVersion | some e: held | e.node = d.pin.node and e.n > d.pin.n }
-D010   { r written with a bare name | #{ m: domainPath[p].node | m.name = r.name } > 1 }
+ancestor_versions_differ  { a, b: domainPath[p] | a.node = b.node and a.n != b.n }
+parent_domain_newer       { d: DomainVersion | some e: held | e.node = d.pin.node and e.n > d.pin.n }
+domain_needs_team         { r written with a bare name | #{ m: domainPath[p].node | m.name = r.name } > 1 }
 ```
 
-*In words:* two paths of a plan reach one node at different versions (D004). A node pins an older version of its parent than the newest held (D005). A reference gives a domain's name without its team, and two nodes on the paths have that name (D010).
+*In words:* two paths of a plan reach one node at different versions (`ancestor-versions-differ`). A node pins an older version of its parent than the newest held (`parent-domain-newer`). A reference gives a domain's name without its team, and two nodes on the paths have that name (`domain-needs-team`).
 
 ## 4. Layer 2: items
 
@@ -127,53 +127,53 @@ fun effective[p: Holder]         = visibleInvariants[p]
 **Facts.**
 
 ```text
-G001   all disj s, t: Term | s.holder = t.holder implies no s.words & t.words
-S018   within a holder, no two of Goal, Invariant, Step, Cond have one id,
-       and no id i of them has word[i] in some Term.words
-       (two steps of one block: T009)
-D006   all t: Term | no t.for implies
-         no s: visibleTerms[t.holder] - t | s.holder != t.holder and some s.words & t.words
-           and not repeats[t, s]
-         where repeats[t, s] = s.def = t.def and t.words in s.words and t.see in s.see
-P007   Goal.realizes in Goal                -- by the signature
-P008   all g: Goal | g.realizes.holder in g.holder + planAbove[g.holder]
-       and the same for the goals a step reaches, from the step's document
-P009   no g: Goal | g in g.^(realizes & same holder)
-P011   all p: Plan | no { i, j: Invariant |
-         i.holder = p and j.holder in planAbove[p] and i.id = j.id and no i.for }
-       and no x of p, y of planAbove[p], each an item with a for or a Retire,
-         that are for one node and name one item
-I003   every written guards names a member of visibleInvariants[its document]
-A004   all n: Node | n is the for of some item or the target of some Retire of p implies
-         n in domainPath[p].node or
-         (n not in held.node and some m: domainPath[p].node | m.name = n.name.up)
-A005   all r: Retire | r.item.holder in domainPath[r.holder] and r.item.holder.node = r.target
+word_used_twice           all disj s, t: Term | s.holder = t.holder implies no s.words & t.words
+name_used_twice_item      within a holder, no two of Goal, Invariant, Step, Cond have one id,
+                          and no id i of them has word[i] in some Term.words
+                          (two steps of one block: name_used_twice_step)
+term_redefined            all t: Term | no t.for implies
+                            no s: visibleTerms[t.holder] - t | s.holder != t.holder and some s.words & t.words
+                              and not repeats[t, s]
+                            where repeats[t, s] = s.def = t.def and t.words in s.words and t.see in s.see
+realizes_not_a_goal       Goal.realizes in Goal                -- by the signature
+unknown_goal              all g: Goal | g.realizes.holder in g.holder + planAbove[g.holder]
+                          and the same for the goals a step reaches, from the step's document
+goal_cycle                no g: Goal | g in g.^(realizes & same holder)
+inherited_item_redefined  all p: Plan | no { i, j: Invariant |
+                            i.holder = p and j.holder in planAbove[p] and i.id = j.id and no i.for }
+                          and no x of p, y of planAbove[p], each an item with a for or a Retire,
+                            that are for one node and name one item
+unknown_invariant         every written guards names a member of visibleInvariants[its document]
+for_off_path              all n: Node | n is the for of some item or the target of some Retire of p implies
+                            n in domainPath[p].node or
+                            (n not in held.node and some m: domainPath[p].node | m.name = n.name.up)
+retires_unknown_item      all r: Retire | r.item.holder in domainPath[r.holder] and r.item.holder.node = r.target
 ```
 
-*In words:* one word names one entry in a document (G001), and one id names one item (S018). No document defines a word again that its path already defines, except by repeating the entry unchanged (D006). A goal serves goals of its own document or of plan nodes above it (P007, P008), and never itself, directly or round a circle (P009). A plan never gives an inherited invariant's id to one of its own, and says nothing of a domain's item that a plan node above already adds, changes or retires (P011). A guard names an invariant the document can see (I003). A `for` block is for a node on the domain path, or for a child, not yet there, of one that is (A004; a child written without a team is the blueprint's own, and is refused too where the parent's team has one of that name), and what it retires exists there (A005).
+*In words:* one word names one entry in a document (`word-used-twice`), and one id names one item (`name-used-twice`). No document defines a word again that its path already defines, except by repeating the entry unchanged (`term-redefined`). A goal serves goals of its own document or of plan nodes above it (`realizes-not-a-goal`, `unknown-goal`), and never itself, directly or round a circle (`goal-cycle`). A plan never gives an inherited invariant's id to one of its own, and says nothing of a domain's item that a plan node above already adds, changes or retires (`inherited-item-redefined`). A guard names an invariant the document can see (`unknown-invariant`). A `for` block is for a node on the domain path, or for a child, not yet there, of one that is (`for-off-path`; a child written without a team is the blueprint's own, and is refused too where the parent's team has one of that name), and what it retires exists there (`retires-unknown-item`).
 
-**Computed.** `traced[p]` means that `p` has a trace block, `below[p]` is `epic.p`, the documents that name `p` as their parent, and `use[p]` gives each term use the matcher found in `p`, with its word and whether it is qualified. A trace with an error is no trace of the model, and its steps are not known: while `p` has one, I004 is not computed for `p`, and while `p` or a document below it has one, neither is P010 for `p`.
+**Computed.** `traced[p]` means that `p` has a trace block, `below[p]` is `epic.p`, the documents that name `p` as their parent, and `use[p]` gives each term use the matcher found in `p`, with its word and whether it is qualified. A trace with an error is no trace of the model, and its steps are not known: while `p` has one, `invariant-unguarded` is not computed for `p`, and while `p` or a document below it has one, neither is `goal-unclaimed` for `p`.
 
 ```text
-P010   { g: Goal | no (claims.g) and (traced[g.holder] or some below[g.holder]) }
-         where claims = Goal<:realizes + live<:reachesGoal
-I004   { i: Invariant | traced[i.holder] and i not in (i.holder.steps & live).guards }
-G005   { t: Term | t.see not in visibleTerms[t.holder].words }
-G006   { u: use[p] | u.word in u.term.aliases }
-D007   { t: Term | no t.for and some s: visibleTerms[t.holder] - t | s.holder != t.holder
-           and repeats[t, s] }                             -- then D006 is not reported
-D008   { t: Term | some s: Term | some t.holder.pin and s.holder.pin.node = t.holder.pin.node
-           and s.holder.node != t.holder.node and some s.words & t.words and s.def = t.def }
-D009   { u: use[p] | not qualified[u] and some disj s, t: visibleTerms[p] |
-           u.word in s.words & t.words and s.def != t.def }
-D011   { s: Step | s.block.holder in DomainVersion and some s.ref }
-A006   { x: items with a for + Retire }  labelled
-           retires  if x in Retire
-           changes  if the node, at the version on the path, has an item of x's name
-           new      otherwise
+goal_unclaimed           { g: Goal | no (claims.g) and (traced[g.holder] or some below[g.holder]) }
+                           where claims = Goal<:realizes + live<:reachesGoal
+invariant_unguarded      { i: Invariant | traced[i.holder] and i not in (i.holder.steps & live).guards }
+unknown_term             { t: Term | t.see not in visibleTerms[t.holder].words }
+alias_used               { u: use[p] | u.word in u.term.aliases }
+term_repeated            { t: Term | no t.for and some s: visibleTerms[t.holder] - t | s.holder != t.holder
+                             and repeats[t, s] }                             -- then term_redefined is not reported
+term_shared_by_siblings  { t: Term | some s: Term | some t.holder.pin and s.holder.pin.node = t.holder.pin.node
+                             and s.holder.node != t.holder.node and some s.words & t.words and s.def = t.def }
+word_ambiguous           { u: use[p] | not qualified[u] and some disj s, t: visibleTerms[p] |
+                             u.word in s.words & t.words and s.def != t.def }
+ref_in_domain            { s: Step | s.block.holder in DomainVersion and some s.ref }
+for_item_effect          { x: items with a for + Retire }  labelled
+                             retires  if x in Retire
+                             changes  if the node, at the version on the path, has an item of x's name
+                             new      otherwise
 ```
 
-*In words:* a goal nothing serves, where the document has a trace or documents below it that could (P010). An own invariant that no live step guards, by its id or, for one that changes a node's, by the node's name for it (I004). A `see` that names no visible term (G005). Text that uses an alias (G006). A document that repeats a term exactly as its path has it (D007). Two subdomains of one parent with the same term (D008). A word with two meanings on the paths, used without saying which (D009). A domain document that points at code (D011). What each item of a `for` block does to its node (A006).
+*In words:* a goal nothing serves, where the document has a trace or documents below it that could (`goal-unclaimed`). An own invariant that no live step guards, by its id or, for one that changes a node's, by the node's name for it (`invariant-unguarded`). A `see` that names no visible term (`unknown-term`). Text that uses an alias (`alias-used`). A document that repeats a term exactly as its path has it (`term-repeated`). Two subdomains of one parent with the same term (`term-shared-by-siblings`). A word with two meanings on the paths, used without saying which (`word-ambiguous`). A domain document that points at code (`ref-in-domain`). What each item of a `for` block does to its node (`for-item-effect`).
 
 ## 5. Layer 3: traces
 
@@ -201,16 +201,19 @@ fun first, last                             -- the first and the last lane of th
 **Facts.**
 
 ```text
-T001   1 <= #lanes <= 5            T002   no lane twice
-T005   every step has a lane       T006   some Step        T008   #Step <= 40
-T009   no two steps with one id
-T013   every written next, back and realizes finds its target
-T015   all s: Step | (s.next + s.back).lane in s.lane
-T016   no s: Step | s in s.next
-T017   no s: Step | s in s.^next
-T018   all s: Step | s.back in s + { b: Step | s in b.prec }
-T020   all s: Step, m: s.realizes | m.lane above s.lane
-       and some s.reachesGoal implies s.lane = first
+too_many_lanes        1 <= #lanes <= 5
+lane_name_invalid     no lane twice
+step_before_lane      every step has a lane
+no_steps              some Step
+too_many_steps        #Step <= 40
+name_used_twice_step  no two steps with one id
+unknown_step          every written next, back and realizes finds its target
+edge_across_lanes     all s: Step | (s.next + s.back).lane in s.lane
+next_to_itself        no s: Step | s in s.next
+next_cycle            no s: Step | s in s.^next
+back_goes_forward     all s: Step | s.back in s + { b: Step | s in b.prec }
+realizes_not_above    all s: Step, m: s.realizes | m.lane above s.lane
+                      and some s.reachesGoal implies s.lane = first
 ```
 
 *In words:* a block has one to five lanes, one to forty steps, and no two steps of one id. `next` and `back` stay in their lane. A step never follows itself, directly or round a circle. `back` goes to the step itself or to one before it. A step realizes steps in lanes above, and only a step of the first lane reaches a goal.
@@ -218,18 +221,18 @@ T020   all s: Step, m: s.realizes | m.lane above s.lane
 **Warnings and notes.**
 
 ```text
-T003   { l: Lane | no lane.l }
-T004   { l: Lane | some a, b: live & lane.l | b not in a.*(next + ~next + back + ~back) }
-T007   #Step > 20
-T012   { s: live | s.lane != first and no s.realizes & live and no s.why }
-T014   a target written twice under one keyword
-T019   { s: Step | #s.next > 1 and some s.next & s.labelled and s.next not in s.labelled }
-T021   { s: live, m: s.realizes & live | some k: (s.realizes & live) - m |
-         m in k.^(realizes :> live) }
-T024   { s: Step, b: s.back | b not in s.labelled }
+lane_empty          { l: Lane | no lane.l }
+lane_disconnected   { l: Lane | some a, b: live & lane.l | b not in a.*(next + ~next + back + ~back) }
+many_steps          #Step > 20
+step_without_why    { s: live | s.lane != first and no s.realizes & live and no s.why }
+reference_repeated  a target written twice under one keyword
+next_unlabelled     { s: Step | #s.next > 1 and some s.next & s.labelled and s.next not in s.labelled }
+realizes_redundant  { s: live, m: s.realizes & live | some k: (s.realizes & live) - m |
+                      m in k.^(realizes :> live) }
+back_unlabelled     { s: Step, b: s.back | b not in s.labelled }
 ```
 
-*In words:* a lane with no steps (T003), or whose live steps no edges join into one piece, through removed steps too (T004). More than twenty steps (T007). A live step below the first lane that realizes nothing and does not say why (T012). A target named twice (T014). A branch where only some arms say when they are taken (T019). A live step that realizes another both directly and through a third, all of them live (T021). A return with no condition (T024).
+*In words:* a lane with no steps (`lane-empty`), or whose live steps no edges join into one piece, through removed steps too (`lane-disconnected`). More than twenty steps (`many-steps`). A live step below the first lane that realizes nothing and does not say why (`step-without-why`). A target named twice (`reference-repeated`). A branch where only some arms say when they are taken (`next-unlabelled`). A live step that realizes another both directly and through a third, all of them live (`realizes-redundant`). A return with no condition (`back-unlabelled`).
 
 **Divergences of [trace.md](trace.md), 5.2.**
 
@@ -329,150 +332,146 @@ partly-reached    = { g: Goal | let p = { s: live | g in s.reachesGoal } |
 The first three are empty for a block where no step uses `requires`, `ensures`, `ends` or `changes`. The last one reads the flow and the goals only, so any block can have it.
 
 ```text
-T025   a condition written with a text twice           T027   { c: Cond | no c.text }
-T026   a changes that finds no term                    T028   { s: Step | some s.requires & s.ensures }
-T029   { s: Step | some s.ends & s.ensures }
+condition_text_repeated         a condition written with a text twice
+condition_without_text          { c: Cond | no c.text }
+changes_unknown_term            a changes that finds no term
+condition_required_and_ensured  { s: Step | some s.requires & s.ensures }
+condition_ended_and_ensured     { s: Step | some s.ends & s.ensures }
 ```
 
-*In words:* a condition defined twice (T025) or never (T027); a changed word that is no term (T026); a step that both needs and makes true one condition (T028), or ends and makes true one (T029).
+*In words:* a condition defined twice (`condition-text-repeated`) or never (`condition-without-text`); a changed word that is no term (`changes-unknown-term`); a step that both needs and makes true one condition (`condition-required-and-ensured`), or ends and makes true one (`condition-ended-and-ensured`).
 
 ### What differs from a plain reading of the documents
 
 The model names a few things the documents leave implicit:
 
-- `Node` is separate from `DomainName`, because trees span teams; without it D010 cannot be said.
+- `Node` is separate from `DomainName`, because trees span teams; without it `domain-needs-team` cannot be said.
 - `TopPlan.pins` may be empty: a sketch with no domain yet is a valid blueprint.
 - A story may have `for` blocks too. They are read against its epic's domain path.
-- `D002` uses `^up`, not `up`: `library.a.b` may pin `library` directly. A004 does use one `up`: a new child is exactly one segment below a node on the path.
-- `S018` is a condition over items rather than lexical, since renaming (K9) relies on it.
+- `subdomain-name-mismatch` uses `^up`, not `up`: `library.a.b` may pin `library` directly. `for-off-path` does use one `up`: a new child is exactly one segment below a node on the path.
+- `name-used-twice` is a condition over items rather than lexical, since renaming (K9) relies on it.
 
 ## 7. Every rule and its place
 
 **model** rules are defined above, in the section named. **lexical** rules are decided while reading lines, before there is a structure, or are limits on the length of a text or a list. **administrative** rules are about frontmatter, the body, the review log and adoption. **reader-dependent** rules depend on what this reader holds or has installed.
 
-| Code | Severity | Title | Place | Definition, or why it is outside |
+| Rule | Id | Severity | Place | Definition, or why it is outside |
 |---|---|---|---|---|
-| `F001` | blocking | Frontmatter never closed | administrative | Frontmatter. |
-| `F002` | error | Format not read | administrative | Frontmatter. |
-| `F003` | blocking | kalka_id is not a UUID | administrative | Frontmatter. |
-| `F004` | blocking | Team document has no owner | administrative | Frontmatter. |
-| `F005` | blocking | Owner is not an email address | administrative | Frontmatter. |
-| `F006` | note | Not published | administrative | Frontmatter. |
-| `F007` | warning | Domain name missing or malformed | administrative | Frontmatter. |
-| `F008` | warning | Domain version is not a number | administrative | Frontmatter. |
-| `F009` | error | Domain named parent | administrative | Frontmatter. |
-| `F010` | warning | kalka_parent malformed | administrative | Frontmatter. |
-| `F011` | warning | kalka_domain on a blueprint | administrative | Frontmatter. |
-| `F012` | warning | Issue link malformed | administrative | Frontmatter. |
-| `F013` | note | Issue scheme without a shipped plugin | administrative | Frontmatter. |
-| `F014` | warning | Archive time malformed | administrative | Frontmatter. |
-| `B001` | blocking | File cannot be read | administrative | The body or its review log. |
-| `B002` | blocking | Body ends inside an open block | administrative | The body or its review log. |
-| `B003` | warning | Second review log heading | administrative | The body or its review log. |
-| `B004` | warning | Unparsed text in the review log | administrative | The body or its review log. |
-| `B005` | warning | Edited entry | administrative | The body or its review log. |
-| `B006` | warning | Entry appears twice | administrative | The body or its review log. |
-| `B007` | blocking | Entry too large | administrative | The body or its review log. |
-| `B008` | blocking | Entry opens a fence it never closes | administrative | The body or its review log. |
-| `B009` | warning | Heading inside an entry | administrative | The body or its review log. |
-| `B010` | warning | Comment on a removed section | administrative | The body or its review log. |
-| `B011` | note | Comment on an earlier version | administrative | The body or its review log. |
-| `S001` | error | Tab in a block | lexical | Reading lines. |
-| `S002` | error | Keyword not in lower case | lexical | Reading lines. |
-| `S003` | error | Colon after a keyword | lexical | Reading lines. |
-| `S004` | error | Wrong indentation | lexical | Reading lines. |
-| `S005` | error | Header line incomplete | lexical | Reading lines. |
-| `S006` | error | Attribute with no item | lexical | Reading lines. |
-| `S007` | error | Empty value | lexical | Reading lines. |
-| `S008` | error | Keyword on the wrong level | lexical | Reading lines. |
-| `S009` | error | Reference with spaces | lexical | Reading lines. |
-| `S010` | error | Familiar format instead of the kalka language | lexical | Reading lines. |
-| `S011` | error | Comment in a block | lexical | Reading lines. |
-| `S012` | warning | Word after the block kind | lexical | Reading lines. |
-| `S013` | warning | Unknown keyword | lexical | Reading lines. |
-| `S014` | error | Keyword written twice | lexical | Reading lines. |
-| `S015` | error | Value not one of the allowed words | lexical | Reading lines. |
-| `S016` | error | Not an id | lexical | Reading lines. |
-| `S017` | error | Empty block | lexical | Reading lines. |
-| `S018` | error | Name used twice | model | Section 4: one id, one item. |
-| `T001` | error | Wrong number of lanes | model | Section 5, facts. |
-| `T002` | error | Bad lane name | model | Section 5, facts; the length of a name is lexical. |
-| `T003` | warning | Empty lane | model | Section 5, warnings. |
-| `T004` | warning | Lane in pieces | model | Section 5, warnings. |
-| `T005` | error | Step before any lane | model | Section 5, facts: every step has a lane. |
-| `T006` | error | No steps | model | Section 5, facts. |
-| `T007` | warning | Many steps | model | Section 5, warnings. |
-| `T008` | error | Too many steps | model | Section 5, facts. |
-| `T009` | error | Step id used twice | model | Section 5, facts. |
-| `T010` | warning | Ids differ only in case | lexical | Compares the letters of ids. |
-| `T011` | warning | Text too long | lexical | Length of a text. |
-| `T012` | warning | Step without why | model | Section 5, warnings. |
-| `T013` | error | Unknown step named | model | Section 5, facts. |
-| `T014` | warning | Id named twice | model | Section 5, warnings. |
-| `T015` | error | Edge across lanes | model | Section 5, facts. |
-| `T016` | error | Step follows itself | model | Section 5, facts. |
-| `T017` | error | Cycle in next | model | Section 5, facts. |
-| `T018` | error | back goes forward | model | Section 5, facts. |
-| `T019` | warning | Some branches unlabelled | model | Section 5, warnings. |
-| `T020` | error | realizes names nothing above | model | Section 5, facts. |
-| `T021` | warning | Redundant realizes | model | Section 5, warnings. |
-| `T022` | warning | ref is not scheme:payload | lexical | The form of a text. |
-| `T023` | warning | Trace without a heading | administrative | Where the block stands under headings, for comment anchors. |
-| `T024` | warning | Unlabelled back | model | Section 5, warnings. |
-| `T025` | warning | Condition declared twice | model | Section 6. |
-| `T026` | warning | changes names no term | model | Section 6. |
-| `T027` | note | Condition without text | model | Section 6. |
-| `T028` | warning | Condition required and ensured | model | Section 6. |
-| `T029` | warning | Condition ended and ensured | model | Section 6. |
-| `G001` | error | A word names two glossary entries | model | Section 4, facts. |
-| `G002` | error | Term too long | lexical | Length of a text. |
-| `G003` | warning | Too many terms | lexical | Length of a list. |
-| `G004` | warning | Definition too long | lexical | Length of a text. |
-| `G005` | warning | see names an unknown term | model | Section 4, computed. |
-| `G006` | warning | Alias used instead of the term | model | Section 4, computed. |
-| `G007` | note | Release would make held blueprints use an alias | administrative | About a release and the documents it reaches. |
-| `I001` | warning | Too many invariants | lexical | Length of a list. |
-| `I002` | warning | Statement too long | lexical | Length of a text. |
-| `I003` | error | Invariant reference does not resolve | model | Section 4, facts. |
-| `I004` | warning | No trace step guards the invariant | model | Section 4, computed. |
-| `I005` | note | Referenced invariant removed in a newer domain version | reader-dependent | Compares with a newer version, if one is held. |
-| `P001` | error | Parent plan node not found | reader-dependent | A document is not here. |
-| `P002` | unchecked | Plan graph not checked | reader-dependent | A document is not here. |
-| `P003` | error | Parent cycle | model | Section 3, facts. |
-| `P004` | error | Two parent plan nodes | model | Section 3, facts. |
-| `P005` | error | Story names domains | model | Section 3, facts. |
-| `P006` | error | parent# with no parent | model | Section 1: a written `parent#` finds its target. |
-| `P007` | error | realizes names something other than a goal | model | Section 4, facts. |
-| `P008` | error | realizes names no such goal | model | Section 4, facts. |
-| `P009` | error | Goals realize each other in a circle | model | Section 4, facts. |
-| `P010` | warning | Goal unclaimed | model | Section 4, computed. |
-| `P011` | error | Inherited item redefined | model | Section 4, facts. |
-| `D001` | unchecked | Domain path not here | reader-dependent | A document is not here. |
-| `D002` | error | Subdomain name not under its parent | model | Section 3, facts. |
-| `D003` | error | Domain parent cycle | model | Section 3, facts. |
-| `D004` | warning | Inconsistent ancestor versions | model | Section 3, computed. |
-| `D005` | note | Parent domain newer | model | Section 3, computed over what is held. |
-| `D006` | error | Subdomain redefines a term | model | Section 4, facts. |
-| `D007` | note | Term repeated as is | model | Section 4, computed. |
-| `D008` | note | Siblings share a term | model | Section 4, computed. |
-| `D009` | error | Word needs qualifying | model | Section 4, computed. |
-| `D010` | error | Domain name needs its team | model | Section 3, computed. |
-| `D011` | warning | Code reference in a domain document | model | Section 4, computed. |
-| `A001` | error | for misplaced | lexical | Where a declaration stands in its block. |
-| `A002` | error | retires outside a for block | lexical | Where a declaration stands in its block. |
-| `A003` | warning | Blueprint-only keyword in a domain document | lexical | Which keywords a kind of document has. |
-| `A004` | error | for names a node off the path | model | Section 4, facts. |
-| `A005` | error | retires names nothing | model | Section 4, facts. |
-| `A006` | note | What a for item does | model | Section 4, computed. |
-| `A007` | note | Proposal open | administrative | What the domain owner decided, from the review log. |
-| `A008` | note | Adopted, not released yet | administrative | What the domain owner decided, from the review log. |
-| `A009` | note | Adopted and released | administrative | What the domain owner decided, from the review log. |
-| `A010` | note | Declined | administrative | What the domain owner decided, from the review log. |
-| `R001` | unchecked | Domain version not here | reader-dependent | A document is not here. |
-| `R002` | note | Newer domain version | reader-dependent | Compares with a newer version, if one is held. |
-| `R003` | note | Domain moved | reader-dependent | A tombstone of the moved domain is held. |
-| `R004` | warning | Reference does not resolve | reader-dependent | What a plugin says. |
-| `R005` | warning | Referenced lines changed | reader-dependent | What a plugin says. |
+| `foreign-format` | `SYNTAX01` | error | lexical | Reading lines. |
+| `tab-in-block` | `SYNTAX02` | error | lexical | Reading lines. |
+| `wrong-indentation` | `SYNTAX03` | error | lexical | Reading lines. |
+| `comment-in-block` | `SYNTAX04` | error | lexical | Reading lines. |
+| `word-after-kind` | `SYNTAX05` | warning | lexical | Reading lines. |
+| `block-empty` | `SYNTAX06` | error | lexical | Reading lines. |
+| `unknown-keyword` | `SYNTAX07` | warning | lexical | Reading lines. |
+| `keyword-not-lowercase` | `SYNTAX08` | error | lexical | Reading lines. |
+| `colon-after-keyword` | `SYNTAX09` | error | lexical | Reading lines. |
+| `keyword-misplaced` | `SYNTAX10` | error | lexical | Reading lines. |
+| `keyword-repeated` | `SYNTAX11` | error | lexical | Reading lines. |
+| `header-incomplete` | `SYNTAX12` | error | lexical | Reading lines. |
+| `attribute-without-item` | `SYNTAX13` | error | lexical | Reading lines. |
+| `value-missing` | `SYNTAX14` | error | lexical | Reading lines. |
+| `value-not-allowed` | `SYNTAX15` | error | lexical | Reading lines. |
+| `name-invalid` | `SYNTAX16` | error | lexical | Reading lines. |
+| `reference-with-spaces` | `SYNTAX17` | error | lexical | Reading lines. |
+| `ref-invalid` | `SYNTAX18` | warning | lexical | The form of a text. |
+| `ref-in-domain` | `SYNTAX19` | warning | model | Section 4, computed. |
+| `trace-without-heading` | `SYNTAX20` | warning | administrative | Where the block stands under headings, for comment anchors. |
+| `step-before-lane` | `SYNTAX21` | error | model | Section 5, facts: every step has a lane. |
+| `no-steps` | `SYNTAX22` | error | model | Section 5, facts. |
+| `lane-empty` | `SYNTAX23` | warning | model | Section 5, warnings. |
+| `lane-name-invalid` | `SYNTAX24` | error | model | Section 5, facts; the length of a name is lexical. |
+| `for-misplaced` | `SYNTAX25` | error | lexical | Where a declaration stands in its block. |
+| `retires-without-for` | `SYNTAX26` | error | lexical | Where a declaration stands in its block. |
+| `for-in-domain` | `SYNTAX27` | warning | lexical | Which keywords a kind of document has. |
+| `too-many-lanes` | `SYNTAX28` | error | model | Section 5, facts. |
+| `many-steps` | `SYNTAX29` | warning | model | Section 5, warnings. |
+| `too-many-steps` | `SYNTAX30` | error | model | Section 5, facts. |
+| `too-many-items` | `SYNTAX31` | warning | lexical | Length of a list. |
+| `text-too-long` | `SYNTAX32` | warning | lexical | Length of a text. |
+| `term-too-long` | `SYNTAX33` | error | lexical | Length of a text. |
+| `name-used-twice` | `MODEL01` | error | model | Sections 4 and 5, facts: one id, one item, and no two steps of one id. |
+| `names-differ-in-case` | `MODEL02` | warning | lexical | Compares the letters of ids. |
+| `word-used-twice` | `MODEL03` | error | model | Section 4, facts. |
+| `unknown-step` | `MODEL04` | error | model | Section 5, facts. |
+| `unknown-goal` | `MODEL05` | error | model | Section 4, facts. |
+| `unknown-invariant` | `MODEL06` | error | model | Section 4, facts. |
+| `unknown-term` | `MODEL07` | warning | model | Section 4, computed. |
+| `changes-unknown-term` | `MODEL08` | warning | model | Section 6. |
+| `retires-unknown-item` | `MODEL09` | error | model | Section 4, facts. |
+| `parent-reference-without-parent` | `MODEL10` | error | model | Section 1: a written `parent#` finds its target. |
+| `domain-needs-team` | `MODEL11` | error | model | Section 3, computed. |
+| `reference-repeated` | `MODEL12` | warning | model | Section 5, warnings. |
+| `ref-unresolved` | `MODEL13` | warning | reader-dependent | What a plugin says. |
+| `ref-stale` | `MODEL14` | warning | reader-dependent | What a plugin says. |
+| `word-ambiguous` | `MODEL15` | error | model | Section 4, computed. |
+| `alias-used` | `MODEL16` | warning | model | Section 4, computed. |
+| `term-redefined` | `MODEL17` | error | model | Section 4, facts. |
+| `inherited-item-redefined` | `MODEL18` | error | model | Section 4, facts. |
+| `term-repeated` | `MODEL19` | note | model | Section 4, computed. |
+| `term-shared-by-siblings` | `MODEL20` | note | model | Section 4, computed. |
+| `edge-across-lanes` | `MODEL21` | error | model | Section 5, facts. |
+| `next-to-itself` | `MODEL22` | error | model | Section 5, facts. |
+| `next-cycle` | `MODEL23` | error | model | Section 5, facts. |
+| `back-goes-forward` | `MODEL24` | error | model | Section 5, facts. |
+| `lane-disconnected` | `MODEL25` | warning | model | Section 5, warnings. |
+| `next-unlabelled` | `MODEL26` | warning | model | Section 5, warnings. |
+| `back-unlabelled` | `MODEL27` | warning | model | Section 5, warnings. |
+| `condition-text-repeated` | `MODEL28` | warning | model | Section 6. |
+| `condition-without-text` | `MODEL29` | note | model | Section 6. |
+| `condition-required-and-ensured` | `MODEL30` | warning | model | Section 6. |
+| `condition-ended-and-ensured` | `MODEL31` | warning | model | Section 6. |
+| `realizes-not-above` | `MODEL32` | error | model | Section 5, facts. |
+| `realizes-not-a-goal` | `MODEL33` | error | model | Section 4, facts. |
+| `realizes-redundant` | `MODEL34` | warning | model | Section 5, warnings. |
+| `goal-cycle` | `MODEL35` | error | model | Section 4, facts. |
+| `goal-unclaimed` | `MODEL36` | warning | model | Section 4, computed. |
+| `invariant-unguarded` | `MODEL37` | warning | model | Section 4, computed. |
+| `step-without-why` | `MODEL38` | warning | model | Section 5, warnings. |
+| `for-off-path` | `MODEL39` | error | model | Section 4, facts. |
+| `for-item-effect` | `MODEL40` | note | model | Section 4, computed. |
+| `file-unreadable` | `DOC01` | blocking | administrative | The body or its review log. |
+| `frontmatter-not-closed` | `DOC02` | blocking | administrative | Frontmatter. |
+| `body-not-closed` | `DOC03` | blocking | administrative | The body or its review log. |
+| `format-unknown` | `DOC04` | error | administrative | Frontmatter. |
+| `kalka-id-invalid` | `DOC05` | blocking | administrative | Frontmatter. |
+| `owner-missing` | `DOC06` | blocking | administrative | Frontmatter. |
+| `owner-invalid` | `DOC07` | blocking | administrative | Frontmatter. |
+| `parent-invalid` | `DOC08` | warning | administrative | Frontmatter. |
+| `domain-name-invalid` | `DOC09` | warning | administrative | Frontmatter. |
+| `domain-name-reserved` | `DOC10` | error | administrative | Frontmatter. |
+| `domain-version-invalid` | `DOC11` | warning | administrative | Frontmatter. |
+| `domain-key-on-blueprint` | `DOC12` | warning | administrative | Frontmatter. |
+| `issue-invalid` | `DOC13` | warning | administrative | Frontmatter. |
+| `issue-plugin-unknown` | `DOC14` | note | administrative | Frontmatter. |
+| `archive-time-invalid` | `DOC15` | warning | administrative | Frontmatter. |
+| `not-published` | `DOC16` | note | administrative | Frontmatter. |
+| `parent-not-found` | `DOC17` | error | reader-dependent | A document is not here. |
+| `parent-cycle` | `DOC18` | error | model | Section 3, facts: of plans, and of domains. |
+| `two-parents` | `DOC19` | error | model | Section 3, facts. |
+| `story-names-domains` | `DOC20` | error | model | Section 3, facts. |
+| `subdomain-name-mismatch` | `DOC21` | error | model | Section 3, facts. |
+| `ancestor-versions-differ` | `DOC22` | warning | model | Section 3, computed. |
+| `plans-not-here` | `DOC23` | unchecked | reader-dependent | A document is not here. |
+| `domain-not-here` | `DOC24` | unchecked | reader-dependent | A document is not here. |
+| `parent-domain-newer` | `DOC25` | note | model | Section 3, computed over what is held. |
+| `domain-newer` | `DOC26` | note | reader-dependent | Compares with a newer version, if one is held. |
+| `domain-moved` | `DOC27` | note | reader-dependent | A tombstone of the moved domain is held. |
+| `invariant-gone-in-newer` | `DOC28` | note | reader-dependent | Compares with a newer version, if one is held. |
+| `alias-in-new-version` | `DOC29` | note | administrative | About a release and the documents it reaches. |
+| `proposal-open` | `DOC30` | note | administrative | What the domain owner decided, from the review log. |
+| `proposal-declined` | `DOC31` | note | administrative | What the domain owner decided, from the review log. |
+| `adopted-unreleased` | `DOC32` | note | administrative | What the domain owner decided, from the review log. |
+| `adopted-released` | `DOC33` | note | administrative | What the domain owner decided, from the review log. |
+| `second-review-log` | `DOC34` | warning | administrative | The body or its review log. |
+| `log-text-unparsed` | `DOC35` | warning | administrative | The body or its review log. |
+| `entry-edited` | `DOC36` | warning | administrative | The body or its review log. |
+| `entry-repeated` | `DOC37` | warning | administrative | The body or its review log. |
+| `entry-too-large` | `DOC38` | blocking | administrative | The body or its review log. |
+| `entry-not-closed` | `DOC39` | blocking | administrative | The body or its review log. |
+| `entry-heading-level` | `DOC40` | warning | administrative | The body or its review log. |
+| `comment-on-removed` | `DOC41` | warning | administrative | The body or its review log. |
+| `comment-on-earlier-version` | `DOC42` | note | administrative | The body or its review log. |
 
 ## 8. Properties
 
@@ -490,7 +489,7 @@ Checked by: Go, for goals that share goals (`TestSharedGoals`), and for a trace 
 
 ### Determinism
 
-**K3. The result depends on the content alone.** Validation and graph divergences, with their order, are a function of the block; for *unguarded-change* and T026, of the block and the documents of its knowledge path.
+**K3. The result depends on the content alone.** Validation and graph divergences, with their order, are a function of the block; for *unguarded-change* and `changes-unknown-term`, of the block and the documents of its knowledge path.
 *In words:* two people with the same files see the same list, in the same order.
 Checked by: Go, for the divergences and warnings of a trace (`TestContentAlone`).
 
@@ -498,13 +497,13 @@ Checked by: Go, for the divergences and warnings of a trace (`TestContentAlone`)
 
 **K4. The program reports exactly the model's sets.**
 *In words:* nothing extra, nothing missing.
-Checked by: Go, for sections 5 and 6 (`TestProgramIsModel`). `internal/blueprint/modelref` is a second implementation, written from this document as plain sets and relations. Its test compares every error, warning, note and divergence of 3000 random traces, and of as many with a change that may break a rule, with the program's, with the nodes and the order of the list. A trace with several errors may show only some, those that may follow from another being held back; the test asks that one is shown and none is made up. `go test -fuzz FuzzProgramIsModel ./internal/blueprint/modelref` looks further. T014 and T025 are outside, being about a line written twice. The rules of sections 3 and 4 are not compared.
+Checked by: Go, for sections 5 and 6 (`TestProgramIsModel`). `internal/blueprint/modelref` is a second implementation, written from this document as plain sets and relations. Its test compares every error, warning, note and divergence of 3000 random traces, and of as many with a change that may break a rule, with the program's, with the nodes and the order of the list. A trace with several errors may show only some, those that may follow from another being held back; the test asks that one is shown and none is made up. `go test -fuzz FuzzProgramIsModel ./internal/blueprint/modelref` looks further. `reference-repeated` and `condition-text-repeated` are outside, being about a line written twice. The rules of sections 3 and 4 are not compared.
 
 ### Consistency of the rules
 
 **K5. Every rule can fire, and can stay silent.** For each rule there is a structure that triggers it and one that does not.
 *In words:* no rule is dead, and none is always on.
-Checked by: Alloy, which also asks more of an error: that it can be the only one. Two never are. T016 is a case of T017, kept for its plainer message. D003 needs a link that D002 refuses, since names that only get longer never come back; its message shows the whole circle. Outside the check are what the relations cannot hold (P004, P005, P006, P007 and T013 by their form, T014 and T025 because a set holds a thing once, T026 because the word finds nothing) and the count of T008.
+Checked by: Alloy, which also asks more of an error: that it can be the only one. Two never are. `next-to-itself` is a case of `next-cycle`, kept for its plainer message. `parent-cycle` among domains needs a link that `subdomain-name-mismatch` refuses, since names that only get longer never come back; its message shows the whole circle. Outside the check are what the relations cannot hold (`two-parents`, `story-names-domains`, `parent-reference-without-parent`, `realizes-not-a-goal` and `unknown-step` by their form, `reference-repeated` and `condition-text-repeated` because a set holds a thing once, `changes-unknown-term` because the word finds nothing) and the count of `too-many-steps`.
 
 **K6. A trace with no warnings exists for each number of lanes from 1 to 5.**
 *In words:* the rules never force a warning on an author.
@@ -512,12 +511,12 @@ Checked by: Alloy, with two steps in every lane, and without a divergence either
 
 **K7. Doing what a warning says creates no finding of the kinds named here.**
 
-- (a) Dropping the direct link that T021 calls redundant adds no *skipped*, *unrealized* or *implementation-only* record.
-- (b) Adding the `why` that T012 asks for changes no divergence.
-- (c) Labelling the `next` edges for T019, or the `back` edges for T024, changes no divergence.
+- (a) Dropping the direct link that `realizes-redundant` calls redundant adds no *skipped*, *unrealized* or *implementation-only* record.
+- (b) Adding the `why` that `step-without-why` asks for changes no divergence.
+- (c) Labelling the `next` edges for `next-unlabelled`, or the `back` edges for `back-unlabelled`, changes no divergence.
 
 *In words:* following advice never makes things worse.
-Checked by: (b) and (c) argued, since no divergence reads `why` or a label; (a) argued, since T021 counts live steps only, so the way through the other step is one the divergences follow too; a Go test (`TestRedundantLinkBesideARemovedStep`) has the case of a removed step. Alloy, for all three; Go, on the program (`TestFollowingAWarning`). The property names three classes on purpose: dropping a redundant link can turn a *scattered* record into a *reordered* one, because the direct link was also evidence of order.
+Checked by: (b) and (c) argued, since no divergence reads `why` or a label; (a) argued, since `realizes-redundant` counts live steps only, so the way through the other step is one the divergences follow too; a Go test (`TestRedundantLinkBesideARemovedStep`) has the case of a removed step. Alloy, for all three; Go, on the program (`TestFollowingAWarning`). The property names three classes on purpose: dropping a redundant link can turn a *scattered* record into a *reordered* one, because the direct link was also evidence of order.
 
 ### Monotonicity
 
@@ -540,7 +539,7 @@ Checked by: argued; Alloy, each "only" as a check and each "both" by an example 
 
 **K9. Names carry no meaning.** Renaming ids one to one, so that no two become equal regardless of case, renames the output and changes nothing else. The order of `next`, `back` and `guards` lines under a step does not change which records exist.
 *In words:* call a step what you like.
-Checked by: Go (`TestNamesCarryNoMeaning`). The condition on case is needed for T010 and S018. The order of `realizes`, `requires` and `ensures` does show: a record lists those in the order written.
+Checked by: Go (`TestNamesCarryNoMeaning`). The condition on case is needed for `names-differ-in-case` and `name-used-twice`. The order of `realizes`, `requires` and `ensures` does show: a record lists those in the order written.
 
 **K10. Conservative extension.** Removing every `x-` line, every unknown keyword and every `requires`, `ensures`, `ends` and `changes` leaves the divergences of 5.2, and partly-reached, unchanged.
 *In words:* optional keywords never change what was reported before them.
@@ -563,17 +562,17 @@ Checked by: Go, by walking the route of every record of 3000 random traces (`Tes
 
 ### The hierarchy
 
-**K12. Every knowledge path is finite and has no cycle,** given D003 and P003, **and a story's domain path is its epic's.**
+**K12. Every knowledge path is finite and has no cycle,** given `parent-cycle` and `parent-cycle`, **and a story's domain path is its epic's.**
 *In words:* looking upwards always ends, and a whole plan tree speaks one language.
 Checked by: argued: `rootPlan` of a story and of its epic are the same plan. Alloy.
 
-**K13. A subdomain only extends its parent.** Without D006, `visibleTerms[d.pin] in visibleTerms[d]`, and no word of the parent has another definition in the child.
+**K13. A subdomain only extends its parent.** Without `term-redefined`, `visibleTerms[d.pin] in visibleTerms[d]`, and no word of the parent has another definition in the child.
 *In words:* a word learned above never means something else below.
-Checked by: argued: `d.pin.*pin in d.*pin`, and D006 excludes a second definition: what it lets through repeats the entry. Alloy.
+Checked by: argued: `d.pin.*pin in d.*pin`, and `term-redefined` excludes a second definition: what it lets through repeats the entry. Alloy.
 
 **K14. Adoption stays inside the plan's domains.** The node of a `for` block is on the domain path or one name segment below a node on it.
 *In words:* a plan cannot propose changes to a domain it does not rest on.
-Checked by: argued: this is A004. Alloy.
+Checked by: argued: this is `for-off-path`. Alloy.
 
 ### Expressiveness
 
@@ -599,8 +598,8 @@ The files are in `formal/alloy/`, with the names of this document; `make formal`
 
 | Property | Command | Scope | Result |
 |---|---|---|---|
-| K5 | `K5_*_alone` (22), `K5_D003`, `K5_T016` | 3 of each, 4 Step | each error rule fires with all others kept; not D003 and T016, as K5 says |
-| K5 | the other `K5_*` (33) | 3 of each, 4 Step; 5 Step for *scattered*, 21 for T007 | each warning, note and divergence fires in a valid structure |
+| K5 | `K5_*_alone` (22), `K5_parent_cycle_domain`, `K5_next_to_itself` | 3 of each, 4 Step | each error rule fires with all others kept; not `parent-cycle` of domains and `next-to-itself`, as K5 says |
+| K5 | the other `K5_*` (33) | 3 of each, 4 Step; 5 Step for *scattered*, 21 for `many-steps` | each warning, note and divergence fires in a valid structure |
 | K5 | `K5_silent` | 4 of each, 6 Step | a structure with something of every kind and no finding exists |
 | K6 | `K6_1` to `K6_5` | 1 Block, 1 to 5 Lane, 2 Step in each | found for each number |
 | K7 (a) | `K7a`, `K7a_reordered` | 6 Step, 4 Lane; 7 Step | holds; the reordered record the text speaks of exists |
@@ -615,7 +614,7 @@ The files are in `formal/alloy/`, with the names of this document; `make formal`
 
 Alloy 6.2.0, 2026-12-24, all 100 commands.
 
-No check found a counterexample. As a control, the check of K7(a) finds one when T021 counts removed steps too.
+No check found a counterexample. As a control, the check of K7(a) finds one when `realizes-redundant` counts removed steps too.
 
 ## 9. Discrepancies
 

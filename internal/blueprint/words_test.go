@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -20,7 +21,10 @@ func TestWordsOfTheLanguage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var file struct{ Keywords, Change, Classes []string }
+	var file struct {
+		Keywords, Change []string
+		Classes          map[string]string
+	}
 	if err := json.Unmarshal(raw, &file); err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +61,14 @@ func TestWordsOfTheLanguage(t *testing.T) {
 		}
 		return true
 	})
-	same(t, "classes of divergence", file.Classes, classes)
+	same(t, "classes of divergence", slices.Collect(maps.Keys(file.Classes)), classes)
+	listed := map[string]string{}
+	for _, c := range Classes {
+		listed[c.Name] = c.Meaning
+	}
+	if len(listed) != len(Classes) || !maps.Equal(listed, file.Classes) {
+		t.Errorf("Classes and testdata/language/words.json differ: %v, %v", listed, file.Classes)
+	}
 }
 
 func same(t *testing.T, what string, file, program []string) {

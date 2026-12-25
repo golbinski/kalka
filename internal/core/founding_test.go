@@ -129,7 +129,7 @@ func TestFounding(t *testing.T) {
 	// The plan that asked says so, with the reason.
 	dv, err := x.ewa.d.Document(context.Background(), x.ewa.d.rel(deskPath))
 	if err != nil || !slices.ContainsFunc(dv.Problems, func(p bp.Problem) bool {
-		return p.Rule == "A010" && strings.Contains(p.Message, "the desk closes at night")
+		return p.Rule == "proposal-declined" && strings.Contains(p.Message, "the desk closes at night")
 	}) {
 		t.Errorf("the plan does not show the reason: %+v %v", dv.Problems, err)
 	}

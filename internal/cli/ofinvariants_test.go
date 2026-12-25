@@ -13,12 +13,13 @@ import (
 )
 
 // The rules whose diagnostics kalka invariants shows.
+// Three more rules cover other things too: TestInvariantsShowsItsOwn.
 func TestInvariantsRules(t *testing.T) {
-	want := strings.Fields(`I001 I002 I003 I004 I005 R001 P011`)
+	want := strings.Fields(`unknown-invariant invariant-unguarded invariant-gone-in-newer inherited-item-redefined`)
 	var got []string
 	for _, r := range rules.All() {
-		if bp.NewProblem(r.ID, 1, "").Is(rules.Invariants) {
-			got = append(got, r.ID)
+		if bp.NewProblem(r.Name, 1, "").Is(rules.Invariants) {
+			got = append(got, r.Name)
 		}
 	}
 	slices.Sort(got)

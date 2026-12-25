@@ -169,7 +169,7 @@ function Gaps({ r }: { r: InvariantRow }) {
   return (
     <>
       {r.gaps.includes('unguarded') && (
-        <span className="flag" title="No trace step lists it under guards (I004)">
+        <span className="flag" title="No trace step lists it under guards (invariant-unguarded)">
           <Icon name="attention" /> No step guards it
         </span>
       )}
@@ -247,7 +247,7 @@ export function TermsPanel({ doc, open }: { doc: Doc; open: boolean }) {
   const own = new Set(doc.domain ? (doc.block_terms ?? []).map((t) => t.term) : [])
   const used = [...counts.entries()].filter(([i]) => !own.has(g.terms[i].term)).sort((a, b) => b[1] - a[1] || g.terms[a[0]].term.localeCompare(g.terms[b[0]].term))
   if (used.length === 0) return null
-  const aliases = doc.problems.filter((p) => p.rule === 'G006').length
+  const aliases = doc.problems.filter((p) => p.rule === 'alias-used').length
   const t = g.terms.find((x) => x.term === shown)
   return (
     <SideFold icon="term" tone="domain" name="Terms" count={used.length} title={`From ${g.ref ?? 'this blueprint'}`} open={open}>
@@ -436,7 +436,7 @@ export function GuardsList({ doc, guards }: { doc: Doc; guards: string[] }) {
 }
 
 /** ReleaseImpact shows the owner of a domain document what releasing it
- * would mean for the held blueprints referencing it (I005, G007). */
+ * would mean for the held blueprints referencing it (invariant-gone-in-newer, alias-in-new-version). */
 export function ReleaseImpact({ doc }: { doc: Doc }) {
   const [list, setList] = useState<Affected[] | null>(null)
   useEffect(() => {

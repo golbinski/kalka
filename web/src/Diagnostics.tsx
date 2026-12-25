@@ -15,7 +15,7 @@ export function useRules(): Map<string, Rule> {
   useEffect(() => {
     if (!rulesCache) {
       rulesCache = api.rules().then(
-        (l) => new Map(l.map((r) => [r.id, r])),
+        (l) => new Map(l.map((r) => [r.name, r])),
         () => {
           rulesCache = null
           return new Map()
@@ -35,7 +35,6 @@ function Item({ p, rules }: { p: Problem; rules: Map<string, Rule> }) {
   const [open, setOpen] = useState(false)
   const r = rules.get(p.rule)
   const at = where(p)
-  const title = p.title ?? r?.title
   return (
     <li className={'diag diag-' + p.severity}>
       <span className="diag-sev">{p.severity === 'unchecked' ? 'not checked' : p.severity}</span>{' '}
@@ -44,7 +43,6 @@ function Item({ p, rules }: { p: Problem; rules: Map<string, Rule> }) {
         {p.message}{' '}
         <button type="button" className="link small" aria-expanded={open} onClick={() => setOpen(!open)} title="What this rule means and why it exists">
           <span className="mono">{p.rule}</span>
-          {title && ` ${title}`}
         </button>
         {p.fix && (
           <span className="muted small">

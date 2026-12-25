@@ -102,7 +102,7 @@ func divs(tr Trace) []string {
 func tcodes(es []TraceError) []string {
 	var out []string
 	for _, e := range es {
-		out = append(out, e.Code)
+		out = append(out, e.Rule)
 	}
 	return out
 }
@@ -310,35 +310,35 @@ func TestTraceErrors(t *testing.T) {
 	}
 	many += "lane b\n"
 	cases := []struct{ name, info, src, code, node, want string }{
-		{"tab", "", two + "step X: t\n\tnext A\n", "S001", "", "tab"},
-		{"capital", "", two + "Step X: t\n", "S002", "", "lower case"},
-		{"colon after keyword", "", two + "step X: t\n  why: because\n", "S003", "", "no colon after the keyword why"},
-		{"third level", "", two + "step X: t\n      next A\n", "S004", "", "indented by 6"},
-		{"no text", "", two + "step X:\n", "S005", "X", "no text"},
-		{"no colon", "", two + "step X t\n", "S005", "", "step <name>: <text>"},
-		{"attribute first", "", "  next A\n" + two, "S006", "", "no item above it"},
-		{"empty value", "", two + "step X: t\n  next\n", "S007", "X", "no value"},
-		{"attribute in column 0", "", two + "step X: t\nwhy because\n", "S008", "", "indent it"},
-		{"list on a line", "", two + "step X: t\n  realizes A, B\n", "S009", "X", "one reference"},
-		{"yaml list", "", "lanes: [a, b]\nnodes:\n  - id: X\n", "S010", "", "is YAML"},
-		{"yaml item", "", two + "- id: X\n", "S010", "", "YAML list item"},
-		{"comment", "", two + "# a remark\nstep X: t\n", "S011", "", "no comments"},
-		{"why twice", "", two + node("X", "why a\nwhy b"), "S014", "X", "once per step"},
-		{"change", "", two + node("X", "change added"), "S015", "X", "new, modified or removed"},
-		{"bad id", "", two + node("1x", ""), "S016", "1x", "starts with a letter"},
-		{"six lanes", "", "lane a\nlane b\nlane c\nlane d\nlane e\nlane f\n" + node("X", ""), "T001", "", "6 lanes"},
-		{"lane twice", "", "lane a\nlane a\n" + node("X", ""), "T002", "", "opened twice"},
-		{"no steps", "", "lane a\nlane b\n", "T006", "", "no steps"},
-		{"too many", "", many, "T008", "", "at most 40"},
-		{"before a lane", "", node("X", "") + "lane a\nlane b\n", "T005", "X", "before any lane"},
-		{"duplicate id", "", two + node("X", "") + node("X", ""), "T009", "X", "used twice"},
-		{"next unknown", "", two + node("X", "next Y"), "T013", "X", "next names Y"},
-		{"next across lanes", "", two + node("X", "next A"), "T015", "X", "within one lane"},
-		{"next itself", "", two + node("X", "next X"), "T016", "X", "itself"},
-		{"cycle", "", two + node("X", "next Y") + node("Y", "next Z") + node("Z", "next X"), "T017", "Z", "cycle through X, Y, Z; write the edge that returns as back"},
-		{"back forward", "", two + node("X", "next Y\nback Y") + node("Y", ""), "T018", "X", "does not come before X"},
-		{"realizes down", "", "lane a\n" + node("A", "realizes X") + "lane b\n" + node("X", ""), "T020", "A", "not above"},
-		{"realizes same lane", "", two + node("X", "realizes Y") + node("Y", ""), "T020", "X", "not above"},
+		{"tab", "", two + "step X: t\n\tnext A\n", "tab-in-block", "", "tab"},
+		{"capital", "", two + "Step X: t\n", "keyword-not-lowercase", "", "lower case"},
+		{"colon after keyword", "", two + "step X: t\n  why: because\n", "colon-after-keyword", "", "no colon after the keyword why"},
+		{"third level", "", two + "step X: t\n      next A\n", "wrong-indentation", "", "indented by 6"},
+		{"no text", "", two + "step X:\n", "header-incomplete", "X", "no text"},
+		{"no colon", "", two + "step X t\n", "header-incomplete", "", "step <name>: <text>"},
+		{"attribute first", "", "  next A\n" + two, "attribute-without-item", "", "no item above it"},
+		{"empty value", "", two + "step X: t\n  next\n", "value-missing", "X", "no value"},
+		{"attribute in column 0", "", two + "step X: t\nwhy because\n", "keyword-misplaced", "", "indent it"},
+		{"list on a line", "", two + "step X: t\n  realizes A, B\n", "reference-with-spaces", "X", "one reference"},
+		{"yaml list", "", "lanes: [a, b]\nnodes:\n  - id: X\n", "foreign-format", "", "is YAML"},
+		{"yaml item", "", two + "- id: X\n", "foreign-format", "", "YAML list item"},
+		{"comment", "", two + "# a remark\nstep X: t\n", "comment-in-block", "", "no comments"},
+		{"why twice", "", two + node("X", "why a\nwhy b"), "keyword-repeated", "X", "once per step"},
+		{"change", "", two + node("X", "change added"), "value-not-allowed", "X", "new, modified or removed"},
+		{"bad id", "", two + node("1x", ""), "name-invalid", "1x", "starts with a letter"},
+		{"six lanes", "", "lane a\nlane b\nlane c\nlane d\nlane e\nlane f\n" + node("X", ""), "too-many-lanes", "", "6 lanes"},
+		{"lane twice", "", "lane a\nlane a\n" + node("X", ""), "lane-name-invalid", "", "opened twice"},
+		{"no steps", "", "lane a\nlane b\n", "no-steps", "", "no steps"},
+		{"too many", "", many, "too-many-steps", "", "at most 40"},
+		{"before a lane", "", node("X", "") + "lane a\nlane b\n", "step-before-lane", "X", "before any lane"},
+		{"duplicate id", "", two + node("X", "") + node("X", ""), "name-used-twice", "X", "used twice"},
+		{"next unknown", "", two + node("X", "next Y"), "unknown-step", "X", "next names Y"},
+		{"next across lanes", "", two + node("X", "next A"), "edge-across-lanes", "X", "within one lane"},
+		{"next itself", "", two + node("X", "next X"), "next-to-itself", "X", "itself"},
+		{"cycle", "", two + node("X", "next Y") + node("Y", "next Z") + node("Z", "next X"), "next-cycle", "Z", "cycle through X, Y, Z; write the edge that returns as back"},
+		{"back forward", "", two + node("X", "next Y\nback Y") + node("Y", ""), "back-goes-forward", "X", "does not come before X"},
+		{"realizes down", "", "lane a\n" + node("A", "realizes X") + "lane b\n" + node("X", ""), "realizes-not-above", "A", "not above"},
+		{"realizes same lane", "", two + node("X", "realizes Y") + node("Y", ""), "realizes-not-above", "X", "not above"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -352,7 +352,7 @@ func TestTraceErrors(t *testing.T) {
 				t.Fatalf("accepted: %+v", tr)
 			}
 			e := tr.Errors[0]
-			if e.Code != c.code || !strings.Contains(e.Message, c.want) || e.Node != c.node || e.Line < tr.Line {
+			if e.Rule != c.code || !strings.Contains(e.Message, c.want) || e.Node != c.node || e.Line < tr.Line {
 				t.Fatalf("errors %+v", tr.Errors)
 			}
 			// Reported with block and step under its own rule, as an error
@@ -373,12 +373,12 @@ func TestTraceErrors(t *testing.T) {
 	}
 	// A later stage does not run after an error: one error, not two.
 	tr = traceDoc(t, block(node("X", "next Q")+"lane a\nlane b\n")).Traces()[0]
-	if !reflect.DeepEqual(tcodes(tr.Errors), []string{"T005"}) {
+	if !reflect.DeepEqual(tcodes(tr.Errors), []string{"step-before-lane"}) {
 		t.Fatalf("errors %+v", tr.Errors)
 	}
 	// Errors of one stage are collected.
 	tr = traceDoc(t, block(two+node("X", "next Q")+node("Y", "next R"))).Traces()[0]
-	if !reflect.DeepEqual(tcodes(tr.Errors), []string{"T013", "T013"}) {
+	if !reflect.DeepEqual(tcodes(tr.Errors), []string{"unknown-step", "unknown-step"}) {
 		t.Fatalf("errors %+v", tr.Errors)
 	}
 	// Line numbers point into the file: the fence is line 9.
@@ -388,8 +388,8 @@ func TestTraceErrors(t *testing.T) {
 	}
 }
 
-// Beside a removed step the direct link is the one that stays, so T021
-// does not ask to drop it.
+// Beside a removed step the direct link is the one that stays, so
+// realizes-redundant does not ask to drop it.
 func TestRedundantLinkBesideARemovedStep(t *testing.T) {
 	for _, c := range []struct {
 		change string
@@ -403,8 +403,8 @@ func TestRedundantLinkBesideARemovedStep(t *testing.T) {
 		if n := tr.Node("S1"); n.Change != c.change {
 			t.Fatalf("S1 change %q, want %q", n.Change, c.change)
 		}
-		if got := slices.Contains(tcodes(tr.Warnings), "T021"); got != c.want {
-			t.Errorf("S1 %s: T021 %v, want %v", c.change, got, c.want)
+		if got := slices.Contains(tcodes(tr.Warnings), "realizes-redundant"); got != c.want {
+			t.Errorf("S1 %s: realizes-redundant %v, want %v", c.change, got, c.want)
 		}
 	}
 }
@@ -413,11 +413,11 @@ func TestRedundantLinkBesideARemovedStep(t *testing.T) {
 // it: one error says so, with no warning beside it.
 func TestNextAndBackToOneStep(t *testing.T) {
 	for _, c := range []struct{ first, second, want string }{
-		{"B1 business a | next: [B2] | back: [B2]", "B2 business b", "T018"},
-		{"B1 business a | next: [B2]", "B2 business b | next: [B1] | back: [B1]", "T017"},
+		{"B1 business a | next: [B2] | back: [B2]", "B2 business b", "back-goes-forward"},
+		{"B1 business a | next: [B2]", "B2 business b | next: [B1] | back: [B1]", "next-cycle"},
 	} {
 		tr := traceDoc(t, block(ty("business", c.first, c.second))).Traces()[0]
-		if got := strings.Join(tcodes(tr.Errors), " "); got != c.want || slices.Contains(tcodes(tr.Warnings), "T014") {
+		if got := strings.Join(tcodes(tr.Errors), " "); got != c.want || slices.Contains(tcodes(tr.Warnings), "reference-repeated") {
 			t.Errorf("%s: errors %s, warnings %v; want only %s", c.first, got, tcodes(tr.Warnings), c.want)
 		}
 	}
@@ -428,19 +428,19 @@ func TestTraceWarnings(t *testing.T) {
 		return ty("business, code", append([]string{"B1 business a"}, append([]string{"C1 code x | realizes: [B1]"}, extra...)...)...)
 	}
 	cases := []struct{ name, info, src, code, node string }{
-		{"version word", "trace v2", ok(), "S012", ""},
-		{"unknown keyword", "", ty("business, code", "B1 business a", "C1 code x | realises: [B1]"), "S013", ""},
-		{"duplicate", "", ty("business, code", "B1 business a", "C1 code x | realizes: [B1, B1]"), "T014", "C1"},
+		{"version word", "trace v2", ok(), "word-after-kind", ""},
+		{"unknown keyword", "", ty("business, code", "B1 business a", "C1 code x | realises: [B1]"), "unknown-keyword", ""},
+		{"duplicate", "", ty("business, code", "B1 business a", "C1 code x | realizes: [B1, B1]"), "reference-repeated", "C1"},
 		{"duplicate in back", "", ty("business, code", "B1 business a",
-			"C1 code x | realizes: [B1] | next: [C2]", "C2 code y | realizes: [B1] | back: [C1, C1]"), "T014", "C2"},
-		{"redundant link", "", ty("business, service, code", "B1 business a", "S1 service s | realizes: [B1]", "C1 code x | realizes: [S1, B1]"), "T021", "C1"},
-		{"empty lane", "", ty("business, service, code", "B1 business a", "C1 code x | realizes: [B1]"), "T003", ""},
-		{"disconnected lane", "", ty("business, code", "B1 business a | next: [B2]", "B2 business b", "C1 code x | realizes: [B1]", "C2 code y | realizes: [B2]"), "T004", "C2"},
-		{"no why", "", ok("C2 code retry"), "T012", "C2"},
-		{"ref form", "", ty("business, code", "B1 business a", `C1 code x | realizes: [B1] | ref: "src/a.go"`), "T022", "C1"},
+			"C1 code x | realizes: [B1] | next: [C2]", "C2 code y | realizes: [B1] | back: [C1, C1]"), "reference-repeated", "C2"},
+		{"redundant link", "", ty("business, service, code", "B1 business a", "S1 service s | realizes: [B1]", "C1 code x | realizes: [S1, B1]"), "realizes-redundant", "C1"},
+		{"empty lane", "", ty("business, service, code", "B1 business a", "C1 code x | realizes: [B1]"), "lane-empty", ""},
+		{"disconnected lane", "", ty("business, code", "B1 business a | next: [B2]", "B2 business b", "C1 code x | realizes: [B1]", "C2 code y | realizes: [B2]"), "lane-disconnected", "C2"},
+		{"no why", "", ok("C2 code retry"), "step-without-why", "C2"},
+		{"ref form", "", ty("business, code", "B1 business a", `C1 code x | realizes: [B1] | ref: "src/a.go"`), "ref-invalid", "C1"},
 		{"some labels", "", ty("business, code", `B1 business a | next: {B2: "small", B3: ""}`, "B2 business b", "B3 business c",
-			"C1 code x | realizes: [B1, B2, B3]"), "T019", "B1"},
-		{"long text", "", ty("business, code", "B1 business "+strings.Repeat("a", 101), "C1 code x | realizes: [B1]"), "T011", "B1"},
+			"C1 code x | realizes: [B1, B2, B3]"), "next-unlabelled", "B1"},
+		{"long text", "", ty("business, code", "B1 business "+strings.Repeat("a", 101), "C1 code x | realizes: [B1]"), "text-too-long", "B1"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -457,7 +457,7 @@ func TestTraceWarnings(t *testing.T) {
 				t.Fatalf("warnings %+v", tr.Warnings)
 			}
 			for _, w := range tr.Warnings {
-				if w.Code == c.code && w.Node != c.node {
+				if w.Rule == c.code && w.Node != c.node {
 					t.Fatalf("warning on %q, want %q: %+v", w.Node, c.node, w)
 				}
 			}
@@ -483,13 +483,13 @@ func TestTraceWarnings(t *testing.T) {
 		{"a piece with a removed step", ty("code", "C1 code x", "C3 code z | change: removed | next: [C2]", "C2 code y"), true},
 	} {
 		tr := traceDoc(t, block(c.src)).Traces()[0]
-		if got := slices.Contains(tcodes(tr.Warnings), "T004"); !tr.Valid() || got != c.want {
-			t.Errorf("%s: T004 %v, want %v: %+v %+v", c.name, got, c.want, tr.Errors, tr.Warnings)
+		if got := slices.Contains(tcodes(tr.Warnings), "lane-disconnected"); !tr.Valid() || got != c.want {
+			t.Errorf("%s: lane-disconnected %v, want %v: %+v %+v", c.name, got, c.want, tr.Errors, tr.Warnings)
 		}
 	}
 	// The suggestion names the keyword meant; x- keywords are the author's.
 	tr := traceDoc(t, block(ty("business, code", "B1 business a | x-owner: bob", "C1 code x | realises: [B1]"))).Traces()[0]
-	if len(tr.Warnings) != 2 || !strings.Contains(tr.Warnings[0].Message, "did you mean realizes?") || tr.Warnings[1].Code != "T012" {
+	if len(tr.Warnings) != 2 || !strings.Contains(tr.Warnings[0].Message, "did you mean realizes?") || tr.Warnings[1].Rule != "step-without-why" {
 		t.Fatalf("warnings %+v", tr.Warnings)
 	}
 	// An unknown keyword is ignored, so the misspelt realizes leaves C1
@@ -505,7 +505,7 @@ func TestTraceWarnings(t *testing.T) {
 		many = append(many, fmt.Sprintf("C%d code x | realizes: [B1]%s", i, next))
 	}
 	tr = traceDoc(t, block(ty("business, code", many...))).Traces()[0]
-	if !strings.Contains(strings.Join(tcodes(tr.Warnings), ","), "T007") {
+	if !strings.Contains(strings.Join(tcodes(tr.Warnings), ","), "many-steps") {
 		t.Fatalf("warnings %+v", tr.Warnings)
 	}
 }
@@ -537,12 +537,12 @@ func TestTracePlacementAndNodeAnchors(t *testing.T) {
 	if !d.HasAnchor("first#Y") || d.HasAnchor("first#Q") || d.HasAnchor("second#Y") {
 		t.Fatal("HasAnchor")
 	}
-	// Steps of two blocks share the document's names (S018).
+	// Steps of two blocks share the document's names (name-used-twice).
 	var ids []string
 	for _, p := range d.Problems() {
 		ids = append(ids, p.Rule)
 	}
-	if all := strings.Join(ids, " "); strings.Count(all, "S018") != 2 {
+	if all := strings.Join(ids, " "); strings.Count(all, "name-used-twice") != 2 {
 		t.Fatalf("problems %s", all)
 	}
 
@@ -554,7 +554,7 @@ func TestTracePlacementAndNodeAnchors(t *testing.T) {
 	}
 	found := false
 	for _, p := range d2.Problems() {
-		if p.Rule == "B010" && strings.Contains(p.Message, "nothing of that name") {
+		if p.Rule == "comment-on-removed" && strings.Contains(p.Message, "nothing of that name") {
 			found = true
 		}
 	}
@@ -562,9 +562,10 @@ func TestTracePlacementAndNodeAnchors(t *testing.T) {
 		t.Fatalf("no orphan warning: %+v", d2.Problems())
 	}
 
-	// A block with no heading above it cannot be commented on (T023).
+	// A block with no heading above it cannot be commented on
+	// (trace-without-heading).
 	d3, _ := Parse([]byte(ok))
-	if got := tcodes(d3.Traces()[0].Warnings); !reflect.DeepEqual(got, []string{"T023"}) {
+	if got := tcodes(d3.Traces()[0].Warnings); !reflect.DeepEqual(got, []string{"trace-without-heading"}) {
 		t.Fatalf("warnings %v", got)
 	}
 }
@@ -586,13 +587,14 @@ func TestOneLane(t *testing.T) {
 	if !tr.Valid() || len(tr.Divergences) != 0 || len(tr.Node("B2").Goals) != 1 {
 		t.Errorf("one lane %+v", tr)
 	}
-	if got := rulesOf(d, "TPS"); got != "" {
+	if got := rulesOf(d, "trace plan block"); got != "" {
 		t.Errorf("rules %q", got)
 	}
 }
 
-// Ids of the whole document that differ only in case are T010, once per
-// spelling; a reference in the wrong case says which name is there.
+// Ids of the whole document that differ only in case are
+// names-differ-in-case, once per spelling; a reference in the wrong case says
+// which name is there.
 func TestIdsDifferInCase(t *testing.T) {
 	desk := func(lines string) string { return "```trace\nlane desk\n" + lines + "```\n\n" }
 	goal := func(id string) string { return "```goals\ngoal " + id + ": x\n```\n\n" }
@@ -609,7 +611,7 @@ func TestIdsDifferInCase(t *testing.T) {
 	} {
 		var got []string
 		for _, p := range traceDoc(t, c.src).Problems() {
-			if p.Rule == "T010" {
+			if p.Rule == "names-differ-in-case" {
 				got = append(got, p.Message)
 			}
 		}
@@ -618,9 +620,9 @@ func TestIdsDifferInCase(t *testing.T) {
 		}
 	}
 	for _, c := range []struct{ rule, src, says string }{
-		{"P008", goal("G1") + desk("step B1: x\n  realizes g1\n"), "did you mean G1?"},
-		{"I003", inv("N1") + desk("step B1: x\n  guards n1\n"), "did you mean N1?"},
-		{"T013", desk("step B1: x\n  next b2\nstep B2: y\n"), "did you mean B2?"},
+		{"unknown-goal", goal("G1") + desk("step B1: x\n  realizes g1\n"), "did you mean G1?"},
+		{"unknown-invariant", inv("N1") + desk("step B1: x\n  guards n1\n"), "did you mean N1?"},
+		{"unknown-step", desk("step B1: x\n  next b2\nstep B2: y\n"), "did you mean B2?"},
 	} {
 		found := false
 		for _, p := range traceDoc(t, c.src).Problems() {
@@ -632,19 +634,19 @@ func TestIdsDifferInCase(t *testing.T) {
 	}
 }
 
-// A goal named below the first lane is T020 however it is written; a name
-// nothing has is T013.
+// A goal named below the first lane is realizes-not-above however it is
+// written; a name nothing has is unknown-step.
 func TestGoalFromLowerLane(t *testing.T) {
 	for _, c := range []struct{ up, ref, rule, says string }{
-		{"  realizes G1\n", "G1", "T020", "such as A1, which realizes G1"},
-		{"  realizes parent#G1\n", "parent#G1", "T020", "such as A1, which realizes parent#G1"},
-		{"", "G1", "T020", "Name the step above that this one implements"},
-		{"", "Z9", "T013", "neither a step of this block nor a goal"},
+		{"  realizes G1\n", "G1", "realizes-not-above", "such as A1, which realizes G1"},
+		{"  realizes parent#G1\n", "parent#G1", "realizes-not-above", "such as A1, which realizes parent#G1"},
+		{"", "G1", "realizes-not-above", "Name the step above that this one implements"},
+		{"", "Z9", "unknown-step", "neither a step of this block nor a goal"},
 	} {
 		d := traceDoc(t, "```trace\nlane desk\nstep A1: x\n"+c.up+"lane code\nstep C1: y\n  realizes "+c.ref+"\n```\n\n```goals\ngoal G1: x\n```\n")
 		found := false
 		for _, e := range d.Traces()[0].Errors {
-			found = found || e.Code == c.rule && e.Node == "C1" && strings.HasSuffix(e.Message, c.says)
+			found = found || e.Rule == c.rule && e.Node == "C1" && strings.HasSuffix(e.Message, c.says)
 		}
 		if !found || len(d.Traces()[0].Errors) != 1 {
 			t.Errorf("%s: %+v", c.ref, d.Traces()[0].Errors)

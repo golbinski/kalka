@@ -30,7 +30,7 @@ Words used throughout:
 
 ### 2.1 The fence
 
-A trace block is a Markdown fenced code block whose info string is `trace`, and nothing else: the fence follows the rules every typed block shares (language.md, section 2), and a word after `trace` is warning S012, whose fix removes it.
+A trace block is a Markdown fenced code block whose info string is `trace`, and nothing else: the fence follows the rules every typed block shares (language.md, section 2), and a word after `trace` is warning `word-after-kind` (SYNTAX05), whose fix removes it.
 
 ### 2.2 The content
 
@@ -91,7 +91,7 @@ The order of lanes, steps and repeated attributes is significant and must be kep
 
 **`ref`.** A reference target of the form `scheme:payload` with no white space, where `scheme` matches `[a-z][a-z0-9+.-]*`. It is the bare target, not a Markdown link. Plugins resolve it as described for references in the main specification; each reader resolves with their own plugins and credentials, and nothing resolved is stored in the file. A `ref` is allowed in any lane.
 
-**`why`.** The reason the step exists, or differs from the lanes above. It is shown with the node and in the divergence list. It is expected on every node that realizes nothing (T012).
+**`why`.** The reason the step exists, or differs from the lanes above. It is shown with the node and in the divergence list. It is expected on every node that realizes nothing (`step-without-why`, MODEL38).
 
 **`change`.** Says what the plan does to the step, relative to the code the blueprint was written against:
 
@@ -110,11 +110,11 @@ The order of lanes, steps and repeated attributes is significant and must be kep
 
 Edges cannot be marked. An edge is taken to exist after the plan when both its ends are live.
 
-**`guards`.** Names an invariant (main specification 6.15) the step keeps true: an id of an invariant of the same document, `parent#<id>` for one the document inherits from its parent plan node, or `<domain>#<id>` for an invariant of a domain node on the document's domain path. A reference that does not resolve is reported by the invariant rules (`I003`), not by the trace: it never makes the block invalid. `guards` takes no part in divergences; it decides which invariants count as guarded (`I004`).
+**`guards`.** Names an invariant (main specification 6.15) the step keeps true: an id of an invariant of the same document, `parent#<id>` for one the document inherits from its parent plan node, or `<domain>#<id>` for an invariant of a domain node on the document's domain path. A reference that does not resolve is reported by the invariant rules (`unknown-invariant`, MODEL06), not by the trace: it never makes the block invalid. `guards` takes no part in divergences; it decides which invariants count as guarded (`invariant-unguarded`, MODEL37).
 
-**`realizes` a goal.** A step of the first lane may name a goal with `realizes`: a goal of the same document by its id, or one of a plan node above as `parent#<id>`. It says the goal is reached at that step, and it claims the goal (main specification 6.18). A name that is no such goal is P008; from a step of a lower lane, a goal is T020, since a lower lane realizes the lane above it. A goal named this way takes no part in divergences; it closes the chain from a goal through the steps to the code.
+**`realizes` a goal.** A step of the first lane may name a goal with `realizes`: a goal of the same document by its id, or one of a plan node above as `parent#<id>`. It says the goal is reached at that step, and it claims the goal (main specification 6.18). A name that is no such goal is `unknown-goal` (MODEL05); from a step of a lower lane, a goal is `realizes-not-above` (MODEL32), since a lower lane realizes the lane above it. A goal named this way takes no part in divergences; it closes the chain from a goal through the steps to the code.
 
-**Conditions.** `requires`, `ensures` and `ends` name *conditions*: short facts, local to the block, that connect one step to the next. A condition's text says what holds. It is written once, after `: `, on any line that names the condition; every other line gives the name alone. If two lines give a text, the first in block order counts and the second is ignored (T025). A condition with no text anywhere is allowed (note T027). A condition may be named in any lane, and the same name in two lanes is the same fact, said at each lane's level: that is how a lane is checked against the one above it (section 5.5). kalka never reads the text; two conditions are the same only when they have the same name.
+**Conditions.** `requires`, `ensures` and `ends` name *conditions*: short facts, local to the block, that connect one step to the next. A condition's text says what holds. It is written once, after `: `, on any line that names the condition; every other line gives the name alone. If two lines give a text, the first in block order counts and the second is ignored (`condition-text-repeated`, MODEL28). A condition with no text anywhere is allowed (note `condition-without-text`, MODEL29). A condition may be named in any lane, and the same name in two lanes is the same fact, said at each lane's level: that is how a lane is checked against the one above it (section 5.5). kalka never reads the text; two conditions are the same only when they have the same name.
 
 Invariants are the properties that *always* hold: every step keeps them, and a step that changes what they talk about guards them. Goals are the properties that hold *eventually*: some step reaches them. Conditions are the local facts between steps that connect the two.
 
@@ -131,13 +131,13 @@ OUT[S] = (IN[S] - ends(S)) + ensures(S)                          S is live
 
 With loops, several sets can satisfy these lines, and the greatest are meant. Begin with IN[S] = assumed(lane) for a start and all conditions of the block for every other node, and compute again until nothing changes. The sets only shrink, so this ends. Beginning with empty sets is wrong: a condition that holds all the way round a loop would be missing.
 
-So a condition is in IN[S] exactly when on every route from a start to S it is made true, by a live step that ensures it or because the lane assumes it, and no live step after that ends it, however often the route goes round a loop. A step's own `ensures` never meets its own `requires` (T028). A step may require a condition and end it, as one that uses up what an earlier step prepared; one that ends and ensures the same condition leaves it true (T029). Only what a step says counts: kalka does not guess that a condition ends.
+So a condition is in IN[S] exactly when on every route from a start to S it is made true, by a live step that ensures it or because the lane assumes it, and no live step after that ends it, however often the route goes round a loop. A step's own `ensures` never meets its own `requires` (`condition-required-and-ensured`, MODEL30). A step may require a condition and end it, as one that uses up what an earlier step prepared; one that ends and ensures the same condition leaves it true (`condition-ended-and-ensured`, MODEL31). Only what a step says counts: kalka does not guess that a condition ends.
 
 **Assumptions.** assumed(L) is the set of conditions that some live step of lane L requires and no live step of L ensures: what the lane takes from outside. It holds where the lane starts, until a step ends it. An assumption is not a divergence. It is shown with the trace, per lane, under "Assumes", and in `kalka context`.
 
-**`changes`.** Names a term of the glossary on the document's knowledge path, by the term, a form or an alias (language.md, 7.4), qualified as `<domain>#<term>` where two domains define the word. A value that names no term is warning T026. `changes` says which things a step modifies; `change` says what the plan does to the step.
+**`changes`.** Names a term of the glossary on the document's knowledge path, by the term, a form or an alias (language.md, 7.4), qualified as `<domain>#<term>` where two domains define the word. A value that names no term is warning `changes-unknown-term` (MODEL08). `changes` says which things a step modifies; `change` says what the plan does to the step.
 
-**Identity.** A node id or a condition's name names the item for comments: a review-log entry is anchored to `§<slug>#<id>`, where `<slug>` is the slug of the nearest heading above the block. Step ids and conditions share the document's one set of names with goals, invariants, terms and the steps and conditions of other blocks (S018, language.md section 6). An id is a name: a comment stays with it, and section 9 says how to keep names stable.
+**Identity.** A node id or a condition's name names the item for comments: a review-log entry is anchored to `§<slug>#<id>`, where `<slug>` is the slug of the nearest heading above the block. Step ids and conditions share the document's one set of names with goals, invariants, terms and the steps and conditions of other blocks (`name-used-twice`, MODEL01, language.md section 6). An id is a name: a comment stays with it, and section 9 says how to keep names stable.
 
 ## 4. Validation
 
@@ -151,67 +151,67 @@ Validation runs in the stages below. A stage runs only if the stages before it f
 
 ### 4.1 Errors
 
-The lexical errors every typed block shares (S001 to S011 and S014 to S017: tabs, capitals, a colon after a keyword, indentation, an incomplete header line, an empty value, a keyword on the wrong level, a reference with spaces, drift into Gherkin or YAML, comments, a keyword written twice, a word that is not allowed, a bad id, an empty block) are defined in language.md, section 8. A block with one of them is not a trace. The errors particular to traces:
+The lexical errors every typed block shares (tabs, capitals, a colon after a keyword, indentation, an incomplete header line, an empty value, a keyword on the wrong level, a reference with spaces, drift into Gherkin or YAML, comments, a keyword written twice, a word that is not allowed, a bad id, an empty block) are defined in language.md, section 8. A block with one of them is not a trace. The errors particular to traces:
 
-| Id | Stage | Condition |
-|---|---|---|
-| T001 | 2 | More than 5 lanes. |
-| T002 | 2 | A lane name is longer than 40 characters, or a lane is opened twice. |
-| T006 | 2 | The block has no steps. |
-| T008 | 2 | More than 40 steps. |
-| T005 | 2 | A step comes before any `lane` line. |
-| T009 | 3 | Two steps have the same id. |
-| T013 | 4 | `next`, `back` or `realizes` names an id that is not a step of the block, nor, for `realizes`, a goal. |
-| T015 | 4 | `next` or `back` names a step in another lane. |
-| T016 | 4 | `next` names the step itself. |
-| T020 | 4 | `realizes` names a step that is not in a lane above, or a step below the first lane names a goal. |
-| T017 | 5 | The `next` edges form a cycle. The message names the steps on it. |
-| T018 | 5 | `back` names a step that is neither the step itself nor one that precedes it. |
+| Rule | Id | Stage | Condition |
+|---|---|---|---|
+| `too-many-lanes` | SYNTAX28 | 2 | More than 5 lanes. |
+| `lane-name-invalid` | SYNTAX24 | 2 | A lane name is longer than 40 characters, or a lane is opened twice. |
+| `no-steps` | SYNTAX22 | 2 | The block has no steps. |
+| `too-many-steps` | SYNTAX30 | 2 | More than 40 steps. |
+| `step-before-lane` | SYNTAX21 | 2 | A step comes before any `lane` line. |
+| `name-used-twice` | MODEL01 | 3 | Two steps have the same id. |
+| `unknown-step` | MODEL04 | 4 | `next`, `back` or `realizes` names an id that is not a step of the block, nor, for `realizes`, a goal. |
+| `edge-across-lanes` | MODEL21 | 4 | `next` or `back` names a step in another lane. |
+| `next-to-itself` | MODEL22 | 4 | `next` names the step itself. |
+| `realizes-not-above` | MODEL32 | 4 | `realizes` names a step that is not in a lane above, or a step below the first lane names a goal. |
+| `next-cycle` | MODEL23 | 5 | The `next` edges form a cycle. The message names the steps on it. |
+| `back-goes-forward` | MODEL24 | 5 | `back` names a step that is neither the step itself nor one that precedes it. |
 
 Stage 1 is the lexis of language.md.
 
 ### 4.2 Warnings
 
-The shared lexical warnings (S012 a word after the kind, S013 an unknown keyword, with the nearest known one suggested) are in language.md. The warnings particular to traces:
+The shared lexical warnings, `word-after-kind` (SYNTAX05) and `unknown-keyword` (SYNTAX07), are in language.md. The warnings particular to traces:
 
-| Id | Condition |
-|---|---|
-| T003 | A lane has no steps. |
-| T004 | The steps of a lane fall into two or more groups that no `next` or `back` edge joins. Usually a forgotten `next`. A removed step joins the steps around it; a group of removed steps only does not count. |
-| T007 | More than 20 steps. |
-| T010 | Two ids of the document differ only in letter case: of steps and conditions, in this block or another, goals or invariants. |
-| T011 | A step's or a condition's text longer than 100 characters, `why` longer than 300, or a label longer than 40. |
-| T012 | A live step outside the first lane realizes no live step and has no `why`. |
-| T014 | An id, condition or term is named twice by one keyword of a step. Duplicates count once. |
-| T019 | A step has several `next` edges and only some have a label. |
-| T021 | A step realizes M directly and also through another step it realizes. The direct link is redundant. Steps with `change removed` do not count. |
-| T022 | `ref` is not of the form `scheme:payload`. |
-| T024 | A `back` edge has no label: nothing says when the flow stops returning. |
-| T025 | A condition is given a text twice. The second is ignored. |
-| T028 | A step both requires and ensures one condition. Usually a typo; if the step keeps it true, `why` says so. |
-| T029 | A step both ends and ensures one condition. It counts as true after the step. |
+| Rule | Id | Condition |
+|---|---|---|
+| `lane-empty` | SYNTAX23 | A lane has no steps. |
+| `lane-disconnected` | MODEL25 | The steps of a lane fall into two or more groups that no `next` or `back` edge joins. Usually a forgotten `next`. A removed step joins the steps around it; a group of removed steps only does not count. |
+| `many-steps` | SYNTAX29 | More than 20 steps. |
+| `names-differ-in-case` | MODEL02 | Two ids of the document differ only in letter case: of steps and conditions, in this block or another, goals or invariants. |
+| `text-too-long` | SYNTAX32 | A step's or a condition's text longer than 100 characters, `why` longer than 300, or a label longer than 40. |
+| `step-without-why` | MODEL38 | A live step outside the first lane realizes no live step and has no `why`. |
+| `reference-repeated` | MODEL12 | An id, condition or term is named twice by one keyword of a step. Duplicates count once. |
+| `next-unlabelled` | MODEL26 | A step has several `next` edges and only some have a label. |
+| `realizes-redundant` | MODEL34 | A step realizes M directly and also through another step it realizes. The direct link is redundant. Steps with `change removed` do not count. |
+| `ref-invalid` | SYNTAX18 | `ref` is not of the form `scheme:payload`. |
+| `back-unlabelled` | MODEL27 | A `back` edge has no label: nothing says when the flow stops returning. |
+| `condition-text-repeated` | MODEL28 | A condition is given a text twice. The second is ignored. |
+| `condition-required-and-ensured` | MODEL30 | A step both requires and ensures one condition. Usually a typo; if the step keeps it true, `why` says so. |
+| `condition-ended-and-ensured` | MODEL31 | A step both ends and ensures one condition. It counts as true after the step. |
 
 Warnings that need the rest of the document, raised by the document validator, not the block validator:
 
-| Id | Condition |
-|---|---|
-| T023 | The block has no heading above it, so its steps cannot be commented on. |
-| T026 | A `changes` value names no term of the glossary on the knowledge path. Not run when a document on that path is not here. |
+| Rule | Id | Condition |
+|---|---|---|
+| `trace-without-heading` | SYNTAX20 | The block has no heading above it, so its steps cannot be commented on. |
+| `changes-unknown-term` | MODEL08 | A `changes` value names no term of the glossary on the knowledge path. Not run when a document on that path is not here. |
 
 Notes:
 
-| Id | Condition |
-|---|---|
-| T027 | A condition has no text anywhere in the block. |
+| Rule | Id | Condition |
+|---|---|---|
+| `condition-without-text` | MODEL29 | A condition has no text anywhere in the block. |
 
 ### 4.3 Messages
 
 A message names the node and the offending value and says what to write instead, because the usual reader of a message is the agent that wrote the block. Examples:
 
 ```text
-T017 line 31, step C4: next edges form a cycle through C1, C2, C3, C4; write the edge that returns as back
-T018 line 12, step C2: back names C5, which does not come before C2; a forward edge is a next
-S003 line 9, step B1: no colon after the keyword next: write "  next B2"
+`next-cycle` (MODEL23) line 31, step C4: next edges form a cycle through C1, C2, C3, C4; write the edge that returns as back
+`back-goes-forward` (MODEL24) line 12, step C2: back names C5, which does not come before C2; a forward edge is a next
+`colon-after-keyword` (SYNTAX09) line 9, step B1: no colon after the keyword next: write "  next B2"
 ```
 
 ## 5. Divergences
@@ -343,7 +343,7 @@ for partly-reached, over steps, never entering a live node that realizes g
 
 ### 5.5 Contract classes
 
-These say whether what a step promises is carried through the flow and down to the code. The first three arise only from `requires`, `ensures`, `ends` and `changes`; **partly-reached** reads the flow and the goals, so any trace can have it. Three of them depend only on the block. **unguarded-change** also reads the glossary and the invariants of the knowledge path, at the versions pinned: every reader who holds those documents computes the same list, and one who does not has no such record and a diagnostic saying what is missing (R001, D001, P001 or P002).
+These say whether what a step promises is carried through the flow and down to the code. The first three arise only from `requires`, `ensures`, `ends` and `changes`; **partly-reached** reads the flow and the goals, so any trace can have it. Three of them depend only on the block. **unguarded-change** also reads the glossary and the invariants of the knowledge path, at the versions pinned: every reader who holds those documents computes the same list, and one who does not has no such record and a diagnostic saying what is missing (`domain-not-here`, DOC24; `parent-not-found`, DOC17; or `plans-not-here`, DOC23).
 
 **unestablished.** A live step S requires a condition C that is not in IN[S]: on some route to S nothing establishes C, or a step ends it. One record per (S, C): `node` = S, `names` = [C], `nodes` = the steps from which some route reaches S without passing, before S, a live step that ensures C: the starts, unless the lane assumes C, and the live steps before S that end C, together in block order. S itself is one of them when it ends C and a loop leads from it back to it: the next time round, C is gone.
 
@@ -369,12 +369,12 @@ In words a route is written `H1 → H2 → H3 → back H2`, with the keyword bef
 ### 6.1 Unknown keywords
 
 - A keyword starting with `x-` belongs to the author or their tools. A reader ignores it without a warning. The language will never define a keyword starting with `x-`.
-- Any other unknown keyword is ignored with warning S013. It never makes a block invalid.
+- Any other unknown keyword is ignored with warning `unknown-keyword` (SYNTAX07). It never makes a block invalid.
 - kalka never rewrites a block, so unknown keywords stay in the file.
 
 ### 6.2 Reserved names
 
-These keywords are reserved for later versions and must not be given another meaning by tools. Today they are unknown keywords (S013).
+These keywords are reserved for later versions and must not be given another meaning by tools. Today they are unknown keywords (`unknown-keyword`, SYNTAX07).
 
 | Name | Level | Kept for |
 |---|---|---|
@@ -388,8 +388,8 @@ These keywords are reserved for later versions and must not be given another mea
 
 ### 6.3 Versions
 
-- A trace has no version of its own. The document's format (`kalka_format`, language.md) covers every typed block; a reader that does not know the format shows the blocks as code (F002) and does not guess.
-- The language grows by adding: a later kalka may add optional keywords, only where a reader that ignores the keyword still reads a correct, less detailed trace and computes the same graph divergences for it. Such a keyword shows as S013 on an older reader.
+- A trace has no version of its own. The document's format (`kalka_format`, language.md) covers every typed block; a reader that does not know the format shows the blocks as code (`format-unknown`, DOC04) and does not guess.
+- The language grows by adding: a later kalka may add optional keywords, only where a reader that ignores the keyword still reads a correct, less detailed trace and computes the same graph divergences for it. Such a keyword shows as `unknown-keyword` (SYNTAX07) on an older reader.
 - A later kalka may add warnings. It may not add errors that reject blocks valid under this document, nor change the definitions of section 5.2, without raising the format.
 - Tools that read divergence lists must accept class names they do not know.
 - Validity and divergences are computed on each reader's machine and stored nowhere, so two peers on different kalka versions may see different warnings for the same block. This is the same situation as unresolved and stale.
@@ -405,16 +405,16 @@ These keywords are reserved for later versions and must not be given another mea
 
 | Limit | Value | Past the limit |
 |---|---|---|
-| Lanes per block | 1 to 5 | T001 |
-| Steps per block | 1 to 40 | T006, T008 |
-| Steps per block, advised | 20 | T007 |
-| Id length | 32 characters | S016 |
-| Lane name length | 40 characters | T002 |
-| Step text length, advised | 100 characters | T011 |
-| `why` length, advised | 300 characters | T011 |
-| Label length, advised | 40 characters | T011 |
-| Condition name length | 32 characters | S016 |
-| Condition text length, advised | 100 characters | T011 |
+| Lanes per block | 1 to 5 | `too-many-lanes` |
+| Steps per block | 1 to 40 | `no-steps`, `too-many-steps` |
+| Steps per block, advised | 20 | `many-steps` |
+| Id length | 32 characters | `name-invalid` |
+| Lane name length | 40 characters | `lane-name-invalid` |
+| Step text length, advised | 100 characters | `text-too-long` |
+| `why` length, advised | 300 characters | `text-too-long` |
+| Label length, advised | 40 characters | `text-too-long` |
+| Condition name length | 32 characters | `name-invalid` |
+| Condition text length, advised | 100 characters | `text-too-long` |
 
 A block is self-contained: no construct names a step or a condition of another block. A process too large for one block is split under several headings, one block each (section 9).
 
@@ -824,7 +824,7 @@ Reviewers' comments are attached to step ids, and a comment stays with its name.
 - read the existing block first and keep the id of every step that is still the same step, even if its text changes or it moves;
 - give a new step a new id; do not renumber the others to make room;
 - do not give a deleted step's id to a different step, or the comments on the old step will read as if written about the new one;
-- use a different prefix per lane and per block (`B1…`, `C1…`): every name in the document is unique (S018).
+- use a different prefix per lane and per block (`B1…`, `C1…`): every name in the document is unique (`name-used-twice`, MODEL01).
 
 **Check**
 

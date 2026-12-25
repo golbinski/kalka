@@ -40,7 +40,7 @@ func TestChildrenWithNoID(t *testing.T) {
 	o := Options{Domains: f.Tree(), Docs: f}
 
 	for _, p := range Document(read("epic.md"), o).Problems {
-		if p.Rule == "P010" {
+		if p.Rule == "goal-unclaimed" {
 			t.Errorf("a goal a child realizes: %s", p.Message)
 		}
 	}

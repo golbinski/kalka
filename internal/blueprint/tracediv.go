@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // reachability[a][b] is true when a path of one or more next edges leads
@@ -325,8 +327,9 @@ func (g *graph) inverted(a, b string, l int) ([2]string, bool) {
 	return w, found
 }
 
-// graphWarnings are the warnings of a valid block that look at more than
-// one node (T003, T004, T007, T012, T021).
+// graphWarnings are the warnings of a valid block that look at more than one
+// node (lane-empty, lane-disconnected, many-steps, step-without-why,
+// realizes-redundant).
 func (p *traceParser) graphWarnings() {
 	t := p.t
 	g := newGraph(t)
@@ -342,7 +345,7 @@ func (p *traceParser) graphWarnings() {
 		for _, m := range n.Realizes {
 			for _, k := range n.Realizes {
 				if k != m && g.live(k) && g.closure(k, true)[m] {
-					p.warn("T021", n.ID, line[n.ID], "realizes %s directly and also through %s; drop the direct link to %s", m, k, m)
+					p.warn(rules.RealizesRedundant, n.ID, line[n.ID], "realizes %s directly and also through %s; drop the direct link to %s", m, k, m)
 					break
 				}
 			}
@@ -356,7 +359,7 @@ func (p *traceParser) graphWarnings() {
 			}
 		}
 		if len(ids) == 0 {
-			p.warn("T003", "", p.laneLine[li], "lane %s has no steps; give it steps or remove the lane line", l)
+			p.warn(rules.LaneEmpty, "", p.laneLine[li], "lane %s has no steps; give it steps or remove the lane line", l)
 			continue
 		}
 		// A removed step still joins the steps around it, but steps that all
@@ -369,15 +372,15 @@ func (p *traceParser) graphWarnings() {
 			for _, gr := range groups {
 				parts = append(parts, strings.Join(gr, ", "))
 			}
-			p.warn("T004", groups[1][0], line[groups[1][0]], "the steps of lane %s fall into %d groups that no next or back edge joins (%s); a next is probably missing", t.Lanes[li], len(groups), strings.Join(parts, " | "))
+			p.warn(rules.LaneDisconnected, groups[1][0], line[groups[1][0]], "the steps of lane %s fall into %d groups that no next or back edge joins (%s); a next is probably missing", t.Lanes[li], len(groups), strings.Join(parts, " | "))
 		}
 	}
 	if len(t.Nodes) > AdvisedTraceNodes {
-		p.warn("T007", "", t.Line, "%d nodes; aim for %d or fewer, and split a larger process into one block per phase", len(t.Nodes), AdvisedTraceNodes)
+		p.warn(rules.ManySteps, "", t.Line, "%d nodes; aim for %d or fewer, and split a larger process into one block per phase", len(t.Nodes), AdvisedTraceNodes)
 	}
 	for _, n := range t.Nodes {
 		if n.Live() && g.lane(n.ID) > 0 && !g.realizesLive(&n) && n.Why == "" {
-			p.warn("T012", n.ID, line[n.ID], "the step realizes nothing above it; add a why saying why it exists")
+			p.warn(rules.StepWithoutWhy, n.ID, line[n.ID], "the step realizes nothing above it; add a why saying why it exists")
 		}
 	}
 }

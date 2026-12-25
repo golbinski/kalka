@@ -8,7 +8,7 @@ base_sha: df86ce2a2d59c9d24b0124adde8bd11d60840d7c
 
 ## Context
 
-When a plan proposes a subdomain that does not exist yet, an owner of the target team answers the request: *Found it* or *Decline*. The CLI takes a reason, `kalka found <file> <request> --decline --reason <text>`, and the plan's checker shows it under A010. The app's *Decline* sends none, so the planner reads "declined" and has to ask why.
+When a plan proposes a subdomain that does not exist yet, an owner of the target team answers the request: *Found it* or *Decline*. The CLI takes a reason, `kalka found <file> <request> --decline --reason <text>`, and the plan's checker shows it under `proposal-declined` (DOC31). The app's *Decline* sends none, so the planner reads "declined" and has to ask why.
 
 ## Goals
 

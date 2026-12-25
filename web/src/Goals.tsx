@@ -2,7 +2,7 @@
 // drawn as goals, each with what realizes it: goals of this document or
 // of the documents below, and trace steps of the first lane. kalka says
 // only what is written; that nothing realizes a goal shows only where
-// something is meant to (P010), never on the acceptance level.
+// something is meant to (goal-unclaimed), never on the acceptance level.
 import type { ReactNode } from 'react'
 import { CodeWithNote, CommentButton, ItemRefLink, notesOn, useLinked } from './Aids'
 import type { Doc, GoalNode, GoalState } from './api'
@@ -28,9 +28,9 @@ export function StateBadge({ state }: { state?: GoalState }) {
 }
 
 /** unrealized: the goal is unclaimed where something is meant to
- * realize it, as P010 says. */
+ * realize it, as goal-unclaimed says. */
 export function unrealized(doc: Doc, n: GoalNode): boolean {
-  return n.kind === 'goal' && n.state === 'unclaimed' && doc.problems.some((p) => p.rule === 'P010' && p.node === n.id)
+  return n.kind === 'goal' && n.state === 'unclaimed' && doc.problems.some((p) => p.rule === 'goal-unclaimed' && p.node === n.id)
 }
 
 /** ownNodes are the document's own goals in the plan view's tree, at the

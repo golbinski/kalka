@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/rules/ruletest"
 )
 
 // brokenPlan has errors in its typed blocks, none of them blocking.
@@ -40,12 +41,16 @@ func TestContentNeverBlocks(t *testing.T) {
 	}
 	found := map[string]bool{}
 	for _, p := range v.Problems {
-		found[string(p.Severity)+" "+p.Rule[:1]] = true
+		for _, part := range []string{"block", "trace", "glossary"} {
+			if ruletest.In(part, p.Rule) {
+				found[string(p.Severity)+" "+part] = true
+			}
+		}
 		if p.Severity == bp.Blocking {
 			t.Fatalf("%s blocks: %s", p.Rule, p.Message)
 		}
 	}
-	for _, want := range []string{"error S", "error T", "error G"} {
+	for _, want := range []string{"error block", "error trace", "error glossary"} {
 		if !found[want] {
 			t.Errorf("the plan has no %s: %v", want, found)
 		}

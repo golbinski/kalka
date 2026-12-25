@@ -347,7 +347,7 @@ function ProblemList({ items }: { items: TraceProblem[] }) {
     <ul>
       {items.map((e, i) => (
         <li key={i}>
-          <span className="mono">{e.code}</span> line {e.line}
+          <span className="mono">{e.rule}</span> line {e.line}
           {e.node ? `, step ${e.node}` : ''}: {e.message}
         </li>
       ))}

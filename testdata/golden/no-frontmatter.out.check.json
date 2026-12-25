@@ -20,9 +20,9 @@
   "entries": null,
   "problems": [
     {
-      "rule": "F006",
+      "rule": "not-published",
+      "id": "DOC16",
       "severity": "note",
-      "title": "Not published",
       "message": "not published to a team: publishing gives it an id and an owner"
     }
   ]

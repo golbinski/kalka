@@ -11,6 +11,7 @@ import (
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/check"
+	"github.com/golbinski/kalka/internal/rules/ruletest"
 )
 
 // copyCorpus copies testdata/check/corpus into dir and returns the
@@ -77,7 +78,7 @@ func TestCheckParity(t *testing.T) {
 			t.Errorf("%s: invariants\n app   %+v\n check %+v", filepath.Base(p), v.Invariants, m)
 		}
 		for _, pr := range want {
-			if strings.HasPrefix(pr.Rule, "R") {
+			if ruletest.In("reference", pr.Rule) {
 				compared++
 			}
 		}
@@ -106,7 +107,7 @@ func TestCheckParity(t *testing.T) {
 			got = append(got, filepath.Base(a.Path)+":"+p.Rule)
 		}
 	}
-	if strings.Join(got, " ") != "typed.md:I005 typed.md:G007" {
+	if strings.Join(got, " ") != "typed.md:invariant-gone-in-newer typed.md:alias-in-new-version" {
 		t.Errorf("impact %v", got)
 	}
 }

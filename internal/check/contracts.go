@@ -1,9 +1,10 @@
 package check
 
-// The contract checks that need the knowledge path (docs/trace.md 5.5):
-// a step that changes a term and does not guard an invariant mentioning it
-// (unguarded-change), and a changes value that names no term (T026). The
-// other contract classes need only the block and come with the trace.
+// The contract checks that need the knowledge path (docs/trace.md 5.5): a
+// step that changes a term and does not guard an invariant mentioning it
+// (unguarded-change), and a changes value that names no term
+// (changes-unknown-term). The other contract classes need only the block and
+// come with the trace.
 
 import (
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"strings"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // Divergences are the graph divergences of each of doc's trace blocks, by
@@ -85,7 +87,7 @@ func contractsIn(doc *bp.Document, c DomainContext, g Glossary, docs Docs) contr
 			for _, v := range s.Changes {
 				hits := resolveTerm(c, g.Terms, v)
 				if len(hits) == 0 {
-					p := bp.NewProblem("T026", s.Line, fmt.Sprintf("trace %d, step %s: %s", t.Index+1, s.ID, noTerm(v, len(g.Terms) > 0)))
+					p := bp.NewProblem(rules.ChangesUnknownTerm, s.Line, fmt.Sprintf("trace %d, step %s: %s", t.Index+1, s.ID, noTerm(v, len(g.Terms) > 0)))
 					p.Node = s.ID
 					out.problems = append(out.problems, p)
 				}
@@ -119,7 +121,7 @@ func contractsIn(doc *bp.Document, c DomainContext, g Glossary, docs Docs) contr
 	return out
 }
 
-// noTerm is T026's message for a changes value that names no term.
+// noTerm is changes-unknown-term's message for a changes value that names no term.
 func noTerm(v string, hasTerms bool) string {
 	switch k := bp.PhraseKey(v); {
 	case k == bp.ChangeNew || k == bp.ChangeModified || k == bp.ChangeRemoved:

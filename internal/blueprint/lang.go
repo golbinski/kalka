@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // The kalka language (docs/language.md): one line-oriented syntax for
@@ -217,12 +219,20 @@ type langParser struct {
 	warns  []TraceError
 }
 
-func (p *langParser) fail(code, node string, line int, format string, a ...any) {
-	p.errors = append(p.errors, TraceError{Code: code, Node: node, Line: line, Message: fmt.Sprintf(format, a...)})
+func (p *langParser) fail(rule, node string, line int, format string, a ...any) {
+	p.errors = append(p.errors, newTraceError(rule, node, line, fmt.Sprintf(format, a...)))
 }
 
-func (p *langParser) warn(code, node string, line int, format string, a ...any) {
-	p.warns = append(p.warns, TraceError{Code: code, Node: node, Line: line, Message: fmt.Sprintf(format, a...)})
+// twice reports an item whose name another block's item has. As with a line
+// that is not read, a proposal with one is refused.
+func (p *langParser) twice(name string, line, first int) {
+	e := newTraceError(rules.NameUsedTwice, name, line, nameTwice(name, first))
+	e.Traits = rules.Lexical
+	p.errors = append(p.errors, e)
+}
+
+func (p *langParser) warn(rule, node string, line int, format string, a ...any) {
+	p.warns = append(p.warns, newTraceError(rule, node, line, fmt.Sprintf(format, a...)))
 }
 
 // fix records an error with a suggested replacement of the whole line.
@@ -230,7 +240,7 @@ func (p *langParser) warn(code, node string, line int, format string, a ...any) 
 // gets one fix: each repl is built on the line as the fixes before it left
 // it, so the last one carries them all, over the span of the line as
 // written, and the earlier ones lose theirs.
-func (p *langParser) fix(code string, line int, raw, repl string, format string, a ...any) {
+func (p *langParser) fix(rule string, line int, raw, repl string, format string, a ...any) {
 	f := &Fix{Text: repl, Line: line, Column: 1, EndLine: line, EndColumn: utf8.RuneCountInString(raw) + 1}
 	for i := len(p.errors) - 1; i >= 0 && p.errors[i].Line == line; i-- {
 		if prev := p.errors[i].Fix; prev != nil {
@@ -238,11 +248,13 @@ func (p *langParser) fix(code string, line int, raw, repl string, format string,
 			p.errors[i].Fix = nil
 		}
 	}
-	p.errors = append(p.errors, TraceError{Code: code, Line: line, Message: fmt.Sprintf(format, a...), Fix: f})
+	e := newTraceError(rule, "", line, fmt.Sprintf(format, a...))
+	e.Fix = f
+	p.errors = append(p.errors, e)
 }
 
 // fence checks the opening fence: it names the block and nothing else
-// (S012). A word after the kind is a warning with a fix that removes it;
+// (word-after-kind). A word after the kind is a warning with a fix that removes it;
 // the block is read all the same.
 func (p *langParser) fence(info, raw string) {
 	words := strings.Fields(info)
@@ -251,7 +263,7 @@ func (p *langParser) fence(info, raw string) {
 	}
 	name := p.lang.info
 	msg := fmt.Sprintf("a fence names only its block; write ```%s", name)
-	w := TraceError{Code: "S012", Line: p.base, Message: msg}
+	w := newTraceError(rules.WordAfterKind, "", p.base, msg)
 	if i := strings.Index(raw, info); i >= 0 {
 		k := i + strings.Index(info, words[0]) + len(words[0])
 		w.Fix = &Fix{Text: raw[:k], Line: p.base, Column: 1, EndLine: p.base, EndColumn: utf8.RuneCountInString(raw) + 1}
@@ -296,13 +308,13 @@ lines:
 		}
 		if strings.Contains(l, "\t") {
 			repl := strings.ReplaceAll(l, "\t", "  ")
-			p.fix("S001", line, l, repl, "a tab; indent with two spaces and separate words with spaces")
+			p.fix(rules.TabInBlock, line, l, repl, "a tab; indent with two spaces and separate words with spaces")
 			l = repl
 		}
 		indent := len(l) - len(strings.TrimLeft(l, " "))
 		body := l[indent:]
 		if strings.HasPrefix(body, "#") || strings.HasPrefix(body, "//") {
-			p.fail("S011", "", line, "a block has no comments; say it in the prose around the block")
+			p.fail(rules.CommentInBlock, "", line, "a block has no comments; say it in the prose around the block")
 			continue
 		}
 		if strings.HasPrefix(body, "- ") || body == "-" {
@@ -314,7 +326,7 @@ lines:
 		}
 		if indent == 4 {
 			if contItem < 0 {
-				p.fail("S004", "", line, "indented by 4 spaces, which continues the text of the line above; there is no text above to continue (a header starts in column 0, its attributes are indented by two)")
+				p.fail(rules.WrongIndentation, "", line, "indented by 4 spaces, which continues the text of the line above; there is no text above to continue (a header starts in column 0, its attributes are indented by two)")
 				continue
 			}
 			it := &out[contItem]
@@ -347,7 +359,7 @@ lines:
 			}
 			h := p.lang.header(kw)
 			if h == nil && kw != lower && p.lang.header(lower) != nil {
-				p.fix("S002", line, l, lower+l[len(kw):], "keywords are lower case; write %s", lower)
+				p.fix(rules.KeywordNotLowercase, line, l, lower+l[len(kw):], "keywords are lower case; write %s", lower)
 				h = p.lang.header(lower)
 				kw = lower
 			}
@@ -355,7 +367,7 @@ lines:
 				if p.lang.header(lower) == nil {
 					for _, hh := range p.lang.headers {
 						if hh.attr(lower) != nil {
-							p.fail("S008", "", line, "%s is an attribute; indent it by two spaces under the %s it belongs to", lower, hh.name)
+							p.fail(rules.KeywordMisplaced, "", line, "%s is an attribute; indent it by two spaces under the %s it belongs to", lower, hh.name)
 							cur, curHdr, skipping = nil, nil, true
 							continue lines
 						}
@@ -366,7 +378,7 @@ lines:
 				continue
 			}
 			if colon {
-				p.fix("S003", line, l, strings.Replace(l, word, kw, 1), "no colon after the keyword %s; write %s %s", kw, kw, strings.TrimSpace(rest))
+				p.fix(rules.ColonAfterKeyword, line, l, strings.Replace(l, word, kw, 1), "no colon after the keyword %s; write %s %s", kw, kw, strings.TrimSpace(rest))
 			}
 			it, ok := p.headerLine(h, line, strings.TrimSpace(rest))
 			skipping = !ok
@@ -394,17 +406,17 @@ lines:
 				continue
 			}
 			if cur == nil {
-				p.fail("S006", "", line, "an attribute with no item above it; attributes are indented under a header line such as %s", p.example())
+				p.fail(rules.AttributeWithoutItem, "", line, "an attribute with no item above it; attributes are indented under a header line such as %s", p.example())
 				continue
 			}
 			a := curHdr.attr(kw)
 			if a == nil && kw != lower && curHdr.attr(lower) != nil {
-				p.fix("S002", line, l, "  "+lower+l[2+len(kw):], "keywords are lower case; write %s", lower)
+				p.fix(rules.KeywordNotLowercase, line, l, "  "+lower+l[2+len(kw):], "keywords are lower case; write %s", lower)
 				a, kw = curHdr.attr(lower), lower
 			}
 			if a == nil {
 				if p.lang.header(lower) != nil {
-					p.fail("S008", "", line, "%s starts a line of its own; write it in column 0, not indented", lower)
+					p.fail(rules.KeywordMisplaced, "", line, "%s starts a line of its own; write it in column 0, not indented", lower)
 					continue
 				}
 				var known []string
@@ -415,7 +427,7 @@ lines:
 				continue
 			}
 			if colon {
-				p.fix("S003", line, l, strings.Replace(l, word, kw, 1), "no colon after the keyword %s; write %s %s", kw, kw, strings.TrimSpace(rest))
+				p.fix(rules.ColonAfterKeyword, line, l, strings.Replace(l, word, kw, 1), "no colon after the keyword %s; write %s %s", kw, kw, strings.TrimSpace(rest))
 			}
 			n := len(cur.Attrs)
 			p.attrLine(cur, a, line, strings.TrimSpace(rest))
@@ -423,7 +435,7 @@ lines:
 				contItem, contAttr = len(out)-1, n
 			}
 		default:
-			p.fail("S004", "", line, "indented by %d spaces; a header starts in column 0, its attributes are indented by exactly two, and four spaces continue the text above", indent)
+			p.fail(rules.WrongIndentation, "", line, "indented by %d spaces; a header starts in column 0, its attributes are indented by exactly two, and four spaces continue the text above", indent)
 		}
 	}
 	return out
@@ -443,7 +455,7 @@ func (p *langParser) example() string {
 }
 
 func (p *langParser) drift(line int, raw, format string, a ...any) {
-	p.errors = append(p.errors, TraceError{Code: "S010", Line: line, Message: fmt.Sprintf(format, a...)})
+	p.errors = append(p.errors, newTraceError(rules.ForeignFormat, "", line, fmt.Sprintf(format, a...)))
 	_ = raw
 }
 
@@ -459,10 +471,10 @@ func (p *langParser) gherkin(line int, raw, kw, rest string, cur *langItem) bool
 	return false
 }
 
-// unknown warns about a keyword that is not in the table (S013).
+// unknown warns about a keyword that is not in the table (unknown-keyword).
 func (p *langParser) unknown(line int, kw string, known []string) {
 	if !keywordishRe.MatchString(kw) {
-		p.warn("S013", "", line, "%q does not start with a keyword, so the line is ignored; a line starts with one of %s", kw, strings.Join(known, ", "))
+		p.warn(rules.UnknownKeyword, "", line, "%q does not start with a keyword, so the line is ignored; a line starts with one of %s", kw, strings.Join(known, ", "))
 		return
 	}
 	msg := fmt.Sprintf("unknown keyword %s is ignored", kw)
@@ -471,7 +483,7 @@ func (p *langParser) unknown(line int, kw string, known []string) {
 	} else {
 		msg += fmt.Sprintf("; the keywords here are %s, and one of your own starts with x-", strings.Join(known, ", "))
 	}
-	p.warn("S013", "", line, "%s", msg)
+	p.warn(rules.UnknownKeyword, "", line, "%s", msg)
 }
 
 // plainly ends the message of an item named as a reference, library#L1:
@@ -494,18 +506,18 @@ func (p *langParser) headerLine(h *header, line int, rest string) (langItem, boo
 	switch h.kind {
 	case hdrSection:
 		if rest == "" {
-			p.fail("S005", "", line, "%s needs a name: %s business", h.name, h.name)
+			p.fail(rules.HeaderIncomplete, "", line, "%s needs a name: %s business", h.name, h.name)
 			return it, false
 		}
 		it.Text = rest
 		return it, true
 	case hdrDecl:
 		if rest == "" {
-			p.fail("S007", "", line, "%s needs a value: %s <name>", h.name, h.name)
+			p.fail(rules.ValueMissing, "", line, "%s needs a value: %s <name>", h.name, h.name)
 			return it, false
 		}
 		if h.declTyp != kwTerm && strings.ContainsAny(rest, " ") {
-			p.fail("S009", "", line, "%s names one name with no spaces, such as %s %s; write one per line", h.name, h.name, strings.Fields(rest)[0])
+			p.fail(rules.ReferenceWithSpaces, "", line, "%s names one name with no spaces, such as %s %s; write one per line", h.name, h.name, strings.Fields(rest)[0])
 			return it, false
 		}
 		if h.name == "for" {
@@ -521,16 +533,16 @@ func (p *langParser) headerLine(h *header, line int, rest string) (langItem, boo
 	name, text = strings.TrimSpace(name), strings.TrimSpace(text)
 	switch {
 	case !ok || name == "":
-		p.fail("S005", "", line, "a %s line is %s <name>: <text>, such as %s", h.name, h.name, p.example())
+		p.fail(rules.HeaderIncomplete, "", line, "a %s line is %s <name>: <text>, such as %s", h.name, h.name, p.example())
 		return it, false
 	case strings.Contains(name, "#") && (h.name == "invariant" || h.name == "term"):
-		p.fail("S016", name, line, "%q is written as a reference; an item is named plainly%s", name, p.plainly(h.name, name))
+		p.fail(rules.NameInvalid, name, line, "%q is written as a reference; an item is named plainly%s", name, p.plainly(h.name, name))
 		return it, false
 	case !h.spaced && (utf8.RuneCountInString(name) > maxNodeID || !langIDRe.MatchString(name)):
-		p.fail("S016", name, line, "%q is not an id: an id starts with a letter, uses only letters, digits, - and _, and has at most %d characters", name, maxNodeID)
+		p.fail(rules.NameInvalid, name, line, "%q is not an id: an id starts with a letter, uses only letters, digits, - and _, and has at most %d characters", name, maxNodeID)
 		return it, false
 	case text == "":
-		p.fail("S005", name, line, "%s %s has no text after the colon; say it in one line", h.name, name)
+		p.fail(rules.HeaderIncomplete, name, line, "%s %s has no text after the colon; say it in one line", h.name, name)
 		return it, false
 	}
 	it.Name, it.Text = name, text
@@ -540,18 +552,18 @@ func (p *langParser) headerLine(h *header, line int, rest string) (langItem, boo
 // attrLine reads one attribute's value into it.
 func (p *langParser) attrLine(it *langItem, k *keyword, line int, rest string) {
 	if rest == "" {
-		p.fail("S007", it.Name, line, "%s has no value; write %s <value> or remove the line", k.name, k.name)
+		p.fail(rules.ValueMissing, it.Name, line, "%s has no value; write %s <value> or remove the line", k.name, k.name)
 		return
 	}
 	if !k.many && slices.ContainsFunc(it.Attrs, func(a langAttr) bool { return a.Keyword == k.name }) {
-		p.fail("S014", it.Name, line, "%s is written once per %s; keep one line", k.name, it.Keyword)
+		p.fail(rules.KeywordRepeated, it.Name, line, "%s is written once per %s; keep one line", k.name, it.Keyword)
 		return
 	}
 	a := langAttr{Keyword: k.name, Value: rest, Line: line}
 	switch k.typ {
 	case kwRef:
 		if strings.Contains(rest, " ") {
-			p.fail("S009", it.Name, line, "%s names one reference with no spaces; write one per line, %s %s", k.name, k.name, strings.Fields(rest)[0])
+			p.fail(rules.ReferenceWithSpaces, it.Name, line, "%s names one reference with no spaces; write one per line, %s %s", k.name, k.name, strings.Fields(rest)[0])
 			return
 		}
 	case kwLabel:
@@ -561,11 +573,11 @@ func (p *langParser) attrLine(it *langItem, k *keyword, line int, rest string) {
 			ref, hasLabel = strings.TrimSuffix(ref, ":"), true
 		}
 		if strings.Contains(ref, " ") || ref == "" {
-			p.fail("S009", it.Name, line, "%s names one id with no spaces, optionally followed by \": \" and a label: %s C3: queue empty", k.name, k.name)
+			p.fail(rules.ReferenceWithSpaces, it.Name, line, "%s names one id with no spaces, optionally followed by \": \" and a label: %s C3: queue empty", k.name, k.name)
 			return
 		}
 		if hasLabel && label == "" {
-			p.fail("S007", it.Name, line, "the label after %s %s is empty; write a label or drop the colon", k.name, ref)
+			p.fail(rules.ValueMissing, it.Name, line, "the label after %s %s is empty; write a label or drop the colon", k.name, ref)
 			return
 		}
 		a.Value, a.Label = ref, label
@@ -577,13 +589,13 @@ func (p *langParser) attrLine(it *langItem, k *keyword, line int, rest string) {
 		}
 		switch {
 		case strings.Contains(name, " ") || name == "":
-			p.fail("S009", it.Name, line, "%s names one condition with no spaces, followed by \": \" and what holds where it is first named: %s returned: the loan is closed", k.name, k.name)
+			p.fail(rules.ReferenceWithSpaces, it.Name, line, "%s names one condition with no spaces, followed by \": \" and what holds where it is first named: %s returned: the loan is closed", k.name, k.name)
 			return
 		case utf8.RuneCountInString(name) > maxNodeID || !langIDRe.MatchString(name):
-			p.fail("S016", it.Name, line, "%s names a condition by an id, not %q: an id starts with a letter, uses only letters, digits, - and _, and has at most %d characters", k.name, name, maxNodeID)
+			p.fail(rules.NameInvalid, it.Name, line, "%s names a condition by an id, not %q: an id starts with a letter, uses only letters, digits, - and _, and has at most %d characters", k.name, name, maxNodeID)
 			return
 		case hasText && text == "":
-			p.fail("S007", it.Name, line, "the text after %s %s is empty; say what holds or drop the colon", k.name, name)
+			p.fail(rules.ValueMissing, it.Name, line, "the text after %s %s is empty; say what holds or drop the colon", k.name, name)
 			return
 		}
 		a.Value, a.Label = name, text
@@ -593,7 +605,7 @@ func (p *langParser) attrLine(it *langItem, k *keyword, line int, rest string) {
 			if k.name == "change" {
 				hint = "; a glossary term the step changes goes under changes"
 			}
-			p.fail("S015", it.Name, line, "%s is %s, not %q%s", k.name, orList(k.values), rest, hint)
+			p.fail(rules.ValueNotAllowed, it.Name, line, "%s is %s, not %q%s", k.name, orList(k.values), rest, hint)
 			return
 		}
 	}

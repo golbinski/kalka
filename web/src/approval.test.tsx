@@ -46,7 +46,7 @@ const doc = (more: Partial<Doc> = {}, team: Partial<NonNullable<Doc['team']>> = 
     sections: [],
     headings: [],
     entries: [],
-    problems: [{ rule: 'P010', severity: 'warning', message: 'goal G1', node: 'G1' }],
+    problems: [{ rule: 'goal-unclaimed', id: 'MODEL36', severity: 'warning', message: 'goal G1', node: 'G1' }],
     invariants: [],
     glossary: { state: 'none', terms: [] },
     scope: 'parcels',

@@ -28,7 +28,7 @@ With `minisat` everything takes a few minutes on a laptop. The default, `sat4j`,
 - An error rule is a predicate, not a fact, so that a command can ask for a structure that breaks it. `valid` says that all are kept.
 - `for` and `open` are words of Alloy: `forNode`, `openEdges`. A class such as *implementation-only* is `implementation_only`.
 - The divergences take the links between live steps as an argument, so that a command can compare a trace with one link more or fewer.
-- `Step.lane` may be missing, so that T005 can be broken.
+- `Step.lane` may be missing, so that `step-before-lane` (SYNTAX21) can be broken.
 - `Use` is the document's `use[p]`, `BareRef` a domain named without its team, and `lower` the lanes below a step's own.
 
 ## When a check finds a counterexample

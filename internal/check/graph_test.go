@@ -83,7 +83,7 @@ func TestGraphLibrary(t *testing.T) {
 			t.Errorf("no %s edge %s → %s", e.kind, e.from, e.to)
 		}
 	}
-	// The epic card counts its open item and its warning (P010).
+	// The epic card counts its open item and its warning (goal-unclaimed).
 	for _, n := range g.Nodes {
 		if n.ID == epic && (n.Open != 1 || n.Warnings != 1) {
 			t.Errorf("epic card %+v", n)

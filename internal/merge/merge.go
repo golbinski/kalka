@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // Reason is why a merge was rejected (spec 9.5).
@@ -66,7 +67,7 @@ func malformed(d *bp.Document) string {
 	}
 	for _, p := range d.Problems() {
 		switch p.Rule {
-		case "F001", "F003", "F005", "B002", "B007":
+		case rules.FrontmatterNotClosed, rules.KalkaIDInvalid, rules.OwnerInvalid, rules.BodyNotClosed, rules.EntryTooLarge:
 			return p.Message
 		}
 	}

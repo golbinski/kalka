@@ -1,5 +1,19 @@
 {
   "keywords": ["goal", "invariant", "term", "lane", "step", "for", "retires", "realizes", "why", "form", "alias", "see", "next", "back", "ref", "guards", "requires", "ensures", "ends", "changes", "change"],
   "change": ["new", "modified", "removed"],
-  "classes": ["implementation-only", "unrealized", "merged", "expanded", "scattered", "reordered", "skipped", "unestablished", "dropped", "unguarded-change", "partly-reached", "unresolved", "stale"]
+  "classes": {
+    "implementation-only": "A step below the first lane that `realizes` no step.",
+    "unrealized": "A step above the last lane that no step `realizes`.",
+    "merged": "One step `realizes` several steps of one lane.",
+    "expanded": "One step is realized by several steps of one lane.",
+    "scattered": "Another step runs between the steps that realize this one.",
+    "reordered": "Two steps come in one order here, and the steps that realize them in the other.",
+    "skipped": "A step `realizes` this one past a lane between them.",
+    "unestablished": "A step `requires` a condition that is not true on every route to it.",
+    "dropped": "A step `ensures` a condition that no step below that `realizes` it `ensures`.",
+    "unguarded-change": "A step `changes` a term that an invariant mentions, and does not name it in `guards`.",
+    "partly-reached": "Some routes end without a step that `realizes` the goal. A question, not a fault.",
+    "unresolved": "The `ref` of the step is missing or could not be opened.",
+    "stale": "What the `ref` points at changed since the plan was written."
+  }
 }

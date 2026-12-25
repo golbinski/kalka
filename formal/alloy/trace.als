@@ -39,46 +39,46 @@ fun lower: Step -> Lane {
   { s: Step, l: Lane | l in (s.block.lanes).(s.lane).^(fun/next).(s.block.lanes) }
 }
 
-pred T001 { all b: Block | #b.lanes >= 1 and #b.lanes <= 5 }
-pred T002 { all b: Block | no disj i, j: b.lanes.inds | b.lanes[i] = b.lanes[j] }
-pred T005 { all s: Step | one s.lane }
-pred T006 { all b: Block | some stepsOf[b] }
-pred T008 { all b: Block | #stepsOf[b] <= 40 }
-pred T009 { no disj s, t: Step | s.block = t.block and s.id = t.id }
-pred T015 { all s: Step | (s.next + s.back).lane in s.lane }
-pred T016 { no s: Step | s in s.next }
-pred T017 { no s: Step | s in s.^next }
-pred T018 { all s: Step | s.back in s + { b: Step | s in b.prec } }
-pred T020 {
+pred too_many_lanes { all b: Block | #b.lanes >= 1 and #b.lanes <= 5 }
+pred lane_name_invalid { all b: Block | no disj i, j: b.lanes.inds | b.lanes[i] = b.lanes[j] }
+pred step_before_lane { all s: Step | one s.lane }
+pred no_steps { all b: Block | some stepsOf[b] }
+pred too_many_steps { all b: Block | #stepsOf[b] <= 40 }
+pred name_used_twice_step { no disj s, t: Step | s.block = t.block and s.id = t.id }
+pred edge_across_lanes { all s: Step | (s.next + s.back).lane in s.lane }
+pred next_to_itself { no s: Step | s in s.next }
+pred next_cycle { no s: Step | s in s.^next }
+pred back_goes_forward { all s: Step | s.back in s + { b: Step | s in b.prec } }
+pred realizes_not_above {
   all s: Step {
     all m: s.realizes | s.lane in m.lower
     some s.reachesGoal implies s.lane = first[s]
   }
 }
--- P008 and I003 for what a step names.
-pred P008step { all s: Step | s.reachesGoal.holder in s.block.holder + planAbove[s.block.holder] }
-pred I003 { all s: Step | s.guards in visibleInvariants[s.block.holder] }
+-- unknown_goal and unknown_invariant for what a step names.
+pred unknown_goal_step { all s: Step | s.reachesGoal.holder in s.block.holder + planAbove[s.block.holder] }
+pred unknown_invariant { all s: Step | s.guards in visibleInvariants[s.block.holder] }
 
-fun T003: Block -> Lane { { b: Block, l: b.lanes.elems | no lane.l & block.b } }
+fun lane_empty: Block -> Lane { { b: Block, l: b.lanes.elems | no lane.l & block.b } }
 fun flow: Step -> Step { (Step <: next) + back }
-fun T004: Block -> Lane {
+fun lane_disconnected: Block -> Lane {
   { b: Block, l: Lane | some x, y: live & lane.l & block.b | y not in x.*(flow + ~flow) }
 }
-fun T007: set Block { { b: Block | #stepsOf[b] > 20 } }
-fun T012: set Step { { s: live | s.lane != first[s] and no s.realizes & live and no s.why } }
-fun T019: set Step { { s: Step | not lone s.next and some s.next & s.labelled and s.next not in s.labelled } }
-fun T021[r: Step -> Step]: Step -> Step { { s, m: Step | m in s.r and some k: s.r - m | m in k.^r } }
-fun T024: Step -> Step { back - labelled }
+fun many_steps: set Block { { b: Block | #stepsOf[b] > 20 } }
+fun step_without_why: set Step { { s: live | s.lane != first[s] and no s.realizes & live and no s.why } }
+fun next_unlabelled: set Step { { s: Step | not lone s.next and some s.next & s.labelled and s.next not in s.labelled } }
+fun realizes_redundant[r: Step -> Step]: Step -> Step { { s, m: Step | m in s.r and some k: s.r - m | m in k.^r } }
+fun back_unlabelled: Step -> Step { back - labelled }
 
 pred traced[h: Holder] { some h.~(Block <: holder) }
-fun P010: set Goal {
+fun goal_unclaimed: set Goal {
   { g: Goal | no (Goal <: realizes).g and no live & reachesGoal.g
       and (traced[g.holder] or some b: epic.(g.holder) | traced[b] or some b) }
 }
-fun I004: set Invariant {
+fun invariant_unguarded: set Invariant {
   { i: Invariant | traced[i.holder] and no live & guards.i & block.(Block <: holder).(i.holder) }
 }
-fun D011: set Step { { s: Step | s.block.holder in DomainVersion and some s.ref } }
+fun ref_in_domain: set Step { { s: Step | s.block.holder in DomainVersion and some s.ref } }
 
 -- 5.2. The links between live steps.
 fun R: Step -> Step { live <: (Step <: realizes) :> live }

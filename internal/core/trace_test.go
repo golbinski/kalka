@@ -78,7 +78,7 @@ func TestNodeCommentRoundTrip(t *testing.T) {
 	}
 	found := false
 	for _, p := range v.Problems {
-		found = found || p.Rule == "B010"
+		found = found || p.Rule == "comment-on-removed"
 	}
 	if !found {
 		t.Fatalf("problems %+v", v.Problems)

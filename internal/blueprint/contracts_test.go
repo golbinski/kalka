@@ -216,15 +216,15 @@ step B2: The queue head is told
 	if !slices.Equal(n.Requires, []string{"returned", "queued"}) || !slices.Equal(n.Ensures, []string{"returned", "told"}) || !slices.Equal(n.Changes, []string{"queue head"}) {
 		t.Fatalf("step %+v", n)
 	}
-	if got := strings.Join(tcodes(tr.Warnings), " "); got != "T025 T011 T014 T028 T014 T024" {
+	if got := strings.Join(tcodes(tr.Warnings), " "); got != "condition-text-repeated text-too-long reference-repeated condition-required-and-ensured reference-repeated back-unlabelled" {
 		t.Fatalf("warnings %s: %+v", got, tr.Warnings)
 	}
-	if got := strings.Join(tcodes(tr.Notes), " "); got != "T027" {
+	if got := strings.Join(tcodes(tr.Notes), " "); got != "condition-without-text" {
 		t.Fatalf("notes %s", got)
 	}
 	// Notes are diagnostics of severity note: they fail no check.
 	for _, p := range d.Problems() {
-		if p.Rule == "T027" && p.Severity != Note {
+		if p.Rule == "condition-without-text" && p.Severity != Note {
 			t.Errorf("%s is %s", p.Rule, p.Severity)
 		}
 	}
@@ -232,16 +232,16 @@ step B2: The queue head is told
 
 func TestContractLexis(t *testing.T) {
 	for _, c := range []struct{ line, code string }{
-		{"requires", "S007"},
-		{"requires returned:", "S007"},
-		{"requires the loan is closed", "S009"},
-		{"ensures 1st: the loan is closed", "S016"},
-		{"ensures: returned", "S003"},
-		{"changes", "S007"},
-		{"change loan", "S015"},
+		{"requires", "value-missing"},
+		{"requires returned:", "value-missing"},
+		{"requires the loan is closed", "reference-with-spaces"},
+		{"ensures 1st: the loan is closed", "name-invalid"},
+		{"ensures: returned", "colon-after-keyword"},
+		{"changes", "value-missing"},
+		{"change loan", "value-not-allowed"},
 	} {
 		tr := traceDoc(t, block("lane business\nstep B1: A member returns a copy\n  "+c.line+"\n")).Traces()[0]
-		if tr.Valid() || tr.Errors[0].Code != c.code {
+		if tr.Valid() || tr.Errors[0].Rule != c.code {
 			t.Errorf("%q: %+v, want %s", c.line, tr.Errors, c.code)
 		}
 		if tr.Conditions != nil || tr.Assumes != nil {
@@ -261,7 +261,7 @@ func TestConditionNames(t *testing.T) {
 	}
 	var clash []string
 	for _, p := range d.Problems() {
-		if p.Rule == "S018" {
+		if p.Rule == "name-used-twice" {
 			clash = append(clash, p.Node)
 		}
 	}

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/rules/ruletest"
 	"github.com/golbinski/kalka/internal/syncproto"
 )
 
@@ -139,12 +140,12 @@ func TestAdoption(t *testing.T) {
 	}
 	lines := map[string]string{}
 	for _, p := range v.Problems {
-		if p.Rule[0] == 'A' {
+		if ruletest.In("for", p.Rule) {
 			lines[p.Node] = p.Rule + " " + p.Message
 		}
 	}
-	if !strings.HasPrefix(lines["N1"], "A009 N1: adopted as loans#N1 in v2") || !strings.HasPrefix(lines["L3"], "A010") ||
-		!strings.Contains(lines["L3"], "the desk still uses it") || !strings.HasPrefix(lines["renewal"], "A009") {
+	if !strings.HasPrefix(lines["N1"], "adopted-released N1: adopted as loans#N1 in v2") || !strings.HasPrefix(lines["L3"], "proposal-declined") ||
+		!strings.Contains(lines["L3"], "the desk still uses it") || !strings.HasPrefix(lines["renewal"], "adopted-released") {
 		t.Fatalf("lines %q", lines)
 	}
 	// Approved again with N1 changed: a change of N1, based on that version.

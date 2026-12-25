@@ -9,6 +9,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/yuin/goldmark/ast"
+
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // TraceInfo is the first word of a trace block's fence (spec 6.10).
@@ -76,7 +78,7 @@ type Trace struct {
 	Nodes    []TraceNode  `json:"nodes,omitempty"`
 	Errors   []TraceError `json:"errors,omitempty"`
 	Warnings []TraceError `json:"warnings,omitempty"`
-	// Notes are facts worth a look that are not mistakes (T027).
+	// Notes are facts worth a look that are not mistakes (condition-without-text).
 	Notes []TraceError `json:"notes,omitempty"`
 	// Conditions are the names the steps' requires, ensures and ends use, in the
 	// order the block first names them; Assumes, per lane, those the lane
@@ -124,15 +126,22 @@ type TraceEdge struct {
 	Label string `json:"label,omitempty"`
 }
 
-// TraceError is a validation error or warning: an identifier (T001…), a
-// file line, the node it concerns if any, and what to write instead.
+// TraceError is a validation error or warning: the rule, a file line, the
+// node it concerns if any, and what to write instead.
 type TraceError struct {
-	Code    string `json:"code"`
+	Rule    string `json:"rule"`
+	ID      string `json:"id"`
 	Node    string `json:"node,omitempty"`
 	Line    int    `json:"line"`
 	Message string `json:"message"`
 	// Fix is a suggested replacement, for the lexical rules.
 	Fix *Fix `json:"fix,omitempty"`
+	// Traits are the diagnostic's own (Problem.Traits).
+	Traits rules.Trait `json:"-"`
+}
+
+func newTraceError(rule, node string, line int, msg string) TraceError {
+	return TraceError{Rule: rule, ID: rules.Must(rule).ID, Node: node, Line: line, Message: msg}
 }
 
 // Divergence is a place where two lanes stop lining up. Node is the node
@@ -270,7 +279,7 @@ func (d *Document) buildTraces(fences []fence) {
 		if h := d.sectionHeading(f.line); h != nil {
 			t.Section, t.Title = h.Slug, h.Text
 		} else if t.Valid() {
-			t.Warnings = append(t.Warnings, TraceError{Code: "T023", Line: f.line, Message: "the block has no heading above it, so its steps cannot be commented on; put it under a heading"})
+			t.Warnings = append(t.Warnings, newTraceError(rules.TraceWithoutHeading, "", f.line, "the block has no heading above it, so its steps cannot be commented on; put it under a heading"))
 		}
 		if t.Valid() {
 			t.Divergences = append(divergences(&t), contractDivergences(&t)...)
@@ -286,7 +295,8 @@ func (d *Document) buildTraces(fences []fence) {
 	}
 }
 
-// claimant ends T020's message with the step that realizes goal, if any.
+// claimant ends realizes-not-above's message with the step that realizes
+// goal, if any.
 func claimant(steps []TraceNode, goal string) string {
 	for _, s := range steps {
 		if slices.Contains(s.Goals, goal) {
@@ -303,7 +313,8 @@ func (e TraceError) problem(where, what string) Problem {
 	if e.Node != "" {
 		msg = where + ", " + what + e.Node + ": " + e.Message
 	}
-	p := NewProblem(e.Code, e.Line, msg)
+	p := NewProblem(e.Rule, e.Line, msg)
+	p.Traits = e.Traits
 	p.Node = e.Node
 	p.Fix = e.Fix
 	if e.Fix != nil {
@@ -349,15 +360,15 @@ func parseTrace(src string, fenceLine int, info, raw string, goals map[string]bo
 		case "lane":
 			switch {
 			case utf8.RuneCountInString(it.Text) > maxLaneName:
-				p.fail("T002", "", it.Line, "lane name %q is longer than %d characters", it.Text, maxLaneName)
+				p.fail(rules.LaneNameInvalid, "", it.Line, "lane name %q is longer than %d characters", it.Text, maxLaneName)
 			case slices.Contains(lanes, it.Text):
-				p.fail("T002", "", it.Line, "lane %s is opened twice; put all its steps under one lane line", it.Text)
+				p.fail(rules.LaneNameInvalid, "", it.Line, "lane %s is opened twice; put all its steps under one lane line", it.Text)
 			}
 			lanes = append(lanes, it.Text)
 			p.laneLine = append(p.laneLine, it.Line)
 		case "step":
 			if it.Section == "" {
-				p.fail("T005", it.Name, it.Line, "the step comes before any lane; start the block with lane business (the most abstract level)")
+				p.fail(rules.StepBeforeLane, it.Name, it.Line, "the step comes before any lane; start the block with lane business (the most abstract level)")
 				continue
 			}
 			n := TraceNode{ID: it.Name, Lane: it.Section, Text: it.Text, Line: it.Line,
@@ -371,7 +382,7 @@ func parseTrace(src string, fenceLine int, info, raw string, goals map[string]bo
 			n.Realizes = p.ids(it, "realizes")
 			for _, g := range p.ids(it, "guards") {
 				if _, ok := ParseInvRef(g); !ok {
-					p.fail("S009", n.ID, it.Line, "guards names an invariant by id (I1), as parent#<id> or as <domain>#<id> (library#L1), not %q", g)
+					p.fail(rules.ReferenceWithSpaces, n.ID, it.Line, "guards names an invariant by id (I1), as parent#<id> or as <domain>#<id> (library#L1), not %q", g)
 					continue
 				}
 				n.Guards = append(n.Guards, g)
@@ -382,13 +393,13 @@ func parseTrace(src string, fenceLine int, info, raw string, goals map[string]bo
 		}
 	}
 	if len(raws) == 0 && len(t.Errors) == 0 {
-		p.fail("T006", "", fenceLine, "the block has no steps; write lane business, then step B1: <what happens> under it")
+		p.fail(rules.NoSteps, "", fenceLine, "the block has no steps; write lane business, then step B1: <what happens> under it")
 	}
 	if len(raws) > MaxTraceNodes {
-		p.fail("T008", "", fenceLine, "%d steps; a block has at most %d, so split it under several headings", len(raws), MaxTraceNodes)
+		p.fail(rules.TooManySteps, "", fenceLine, "%d steps; a block has at most %d, so split it under several headings", len(raws), MaxTraceNodes)
 	}
 	if len(lanes) > 0 && (len(lanes) < MinTraceLanes || len(lanes) > MaxTraceLanes) {
-		p.fail("T001", "", p.laneLine[0], "%d lanes; a trace has %d to %d, most abstract first", len(lanes), MinTraceLanes, MaxTraceLanes)
+		p.fail(rules.TooManyLanes, "", p.laneLine[0], "%d lanes; a trace has %d to %d, most abstract first", len(lanes), MinTraceLanes, MaxTraceLanes)
 	}
 	if len(t.Errors) > 0 {
 		return t
@@ -403,7 +414,7 @@ func parseTrace(src string, fenceLine int, info, raw string, goals map[string]bo
 	for i := range raws {
 		n := &raws[i]
 		if byID[n.ID] != nil {
-			p.fail("T009", n.ID, n.Line, "the id is used twice (first at line %d); give this step a new id", byID[n.ID].Line)
+			p.fail(rules.NameUsedTwice, n.ID, n.Line, "the id is used twice (first at line %d); give this step a new id", byID[n.ID].Line)
 			continue
 		}
 		byID[n.ID] = n
@@ -419,20 +430,20 @@ func parseTrace(src string, fenceLine int, info, raw string, goals map[string]bo
 			m := byID[e.To]
 			switch {
 			case m == nil:
-				p.fail("T013", n.ID, n.Line, "next names %s, which is not a step of this block%s", e.To, CaseHint(e.To, "", maps.Keys(byID)))
+				p.fail(rules.UnknownStep, n.ID, n.Line, "next names %s, which is not a step of this block%s", e.To, CaseHint(e.To, "", maps.Keys(byID)))
 			case m.Lane != n.Lane:
-				p.fail("T015", n.ID, n.Line, "next names %s in lane %s; next stays within one lane, use realizes across lanes", e.To, m.Lane)
+				p.fail(rules.EdgeAcrossLanes, n.ID, n.Line, "next names %s in lane %s; next stays within one lane, use realizes across lanes", e.To, m.Lane)
 			case m.ID == n.ID:
-				p.fail("T016", n.ID, n.Line, "next names the step itself; a step that repeats goes under back")
+				p.fail(rules.NextToItself, n.ID, n.Line, "next names the step itself; a step that repeats goes under back")
 			}
 		}
 		for _, e := range n.Back {
 			m := byID[e.To]
 			switch {
 			case m == nil:
-				p.fail("T013", n.ID, n.Line, "back names %s, which is not a step of this block%s", e.To, CaseHint(e.To, "", maps.Keys(byID)))
+				p.fail(rules.UnknownStep, n.ID, n.Line, "back names %s, which is not a step of this block%s", e.To, CaseHint(e.To, "", maps.Keys(byID)))
 			case m.Lane != n.Lane:
-				p.fail("T015", n.ID, n.Line, "back names %s in lane %s; back stays within one lane", e.To, m.Lane)
+				p.fail(rules.EdgeAcrossLanes, n.ID, n.Line, "back names %s in lane %s; back stays within one lane", e.To, m.Lane)
 			}
 		}
 		var steps []string
@@ -448,11 +459,11 @@ func parseTrace(src string, fenceLine int, info, raw string, goals map[string]bo
 			steps = append(steps, r)
 			switch {
 			case m == nil && (goals[r] || strings.HasPrefix(r, ParentRef+"#")):
-				p.fail("T020", n.ID, n.Line, "realizes %s, a goal; only a step of the first lane realizes a goal. Name the step above that this one implements%s", r, claimant(raws, r))
+				p.fail(rules.RealizesNotAbove, n.ID, n.Line, "realizes %s, a goal; only a step of the first lane realizes a goal. Name the step above that this one implements%s", r, claimant(raws, r))
 			case m == nil:
-				p.fail("T013", n.ID, n.Line, "realizes %s, which is neither a step of this block nor a goal%s", r, CaseHint(r, "", maps.Keys(byID)))
+				p.fail(rules.UnknownStep, n.ID, n.Line, "realizes %s, which is neither a step of this block nor a goal%s", r, CaseHint(r, "", maps.Keys(byID)))
 			case laneOf[m.Lane] >= laneOf[n.Lane]:
-				p.fail("T020", n.ID, n.Line, "realizes %s in lane %s, which is not above %s; realizes names steps of more abstract lanes", r, m.Lane, n.Lane)
+				p.fail(rules.RealizesNotAbove, n.ID, n.Line, "realizes %s in lane %s, which is not above %s; realizes names steps of more abstract lanes", r, m.Lane, n.Lane)
 			}
 		}
 		n.Realizes = steps
@@ -465,7 +476,7 @@ func parseTrace(src string, fenceLine int, info, raw string, goals map[string]bo
 	// Stage 4: order. next has no cycles; back returns to an earlier step.
 	for _, c := range nextCycles(&t) {
 		n := byID[c[len(c)-1]]
-		p.fail("T017", n.ID, n.Line, "next edges form a cycle through %s; write the edge that returns as back", strings.Join(c, ", "))
+		p.fail(rules.NextCycle, n.ID, n.Line, "next edges form a cycle through %s; write the edge that returns as back", strings.Join(c, ", "))
 	}
 	if len(t.Errors) == 0 {
 		reach := reachability(&t)
@@ -473,7 +484,7 @@ func parseTrace(src string, fenceLine int, info, raw string, goals map[string]bo
 			n := &raws[i]
 			for _, e := range n.Back {
 				if e.To != n.ID && !reach[e.To][n.ID] {
-					p.fail("T018", n.ID, n.Line, "back names %s, which does not come before %s; a forward edge is a next", e.To, n.ID)
+					p.fail(rules.BackGoesForward, n.ID, n.Line, "back names %s, which does not come before %s; a forward edge is a next", e.To, n.ID)
 				}
 			}
 		}
@@ -496,33 +507,34 @@ type traceParser struct {
 	conds    []Condition
 }
 
-func (p *traceParser) fail(code, node string, line int, format string, a ...any) {
-	p.t.Errors = append(p.t.Errors, TraceError{Code: code, Node: node, Line: line, Message: fmt.Sprintf(format, a...)})
+func (p *traceParser) fail(rule, node string, line int, format string, a ...any) {
+	p.t.Errors = append(p.t.Errors, newTraceError(rule, node, line, fmt.Sprintf(format, a...)))
 }
 
-func (p *traceParser) warn(code, node string, line int, format string, a ...any) {
-	p.t.Warnings = append(p.t.Warnings, TraceError{Code: code, Node: node, Line: line, Message: fmt.Sprintf(format, a...)})
+func (p *traceParser) warn(rule, node string, line int, format string, a ...any) {
+	p.t.Warnings = append(p.t.Warnings, newTraceError(rule, node, line, fmt.Sprintf(format, a...)))
 }
 
-func (p *traceParser) note(code, node string, line int, format string, a ...any) {
-	p.t.Notes = append(p.t.Notes, TraceError{Code: code, Node: node, Line: line, Message: fmt.Sprintf(format, a...)})
+func (p *traceParser) note(rule, node string, line int, format string, a ...any) {
+	p.t.Notes = append(p.t.Notes, newTraceError(rule, node, line, fmt.Sprintf(format, a...)))
 }
 
-// edge adds a next or back edge; one named twice counts once (T014).
+// edge adds a next or back edge; one named twice counts once (reference-repeated).
 func (p *traceParser) edge(es []TraceEdge, kw, node string, a langAttr) []TraceEdge {
 	if slices.ContainsFunc(es, func(o TraceEdge) bool { return o.To == a.Value }) {
-		p.warn("T014", node, a.Line, "%s names %s twice", kw, a.Value)
+		p.warn(rules.ReferenceRepeated, node, a.Line, "%s names %s twice", kw, a.Value)
 		return es
 	}
 	return append(es, TraceEdge{To: a.Value, Label: a.Label})
 }
 
-// ids are the values of a repeated reference keyword, each once (T014).
+// ids are the values of a repeated reference keyword, each once
+// (reference-repeated).
 func (p *traceParser) ids(it langItem, kw string) []string {
 	var out []string
 	for _, a := range it.all(kw) {
 		if slices.Contains(out, a.Value) {
-			p.warn("T014", it.Name, a.Line, "%s names %s twice", kw, a.Value)
+			p.warn(rules.ReferenceRepeated, it.Name, a.Line, "%s names %s twice", kw, a.Value)
 			continue
 		}
 		out = append(out, a.Value)
@@ -530,25 +542,25 @@ func (p *traceParser) ids(it langItem, kw string) []string {
 	return out
 }
 
-// stepWarnings are the warnings that need only one step (T011, T019,
-// T022, T024).
+// stepWarnings are the warnings that need only one step (text-too-long,
+// next-unlabelled, ref-invalid, back-unlabelled).
 func (p *traceParser) stepWarnings(n *TraceNode, it langItem) {
 	if utf8.RuneCountInString(n.Text) > advisedText {
-		p.warn("T011", n.ID, n.Line, "the text has %d characters; keep it under %d and put the rest in why or the prose", utf8.RuneCountInString(n.Text), advisedText)
+		p.warn(rules.TextTooLong, n.ID, n.Line, "the text has %d characters; keep it under %d and put the rest in why or the prose", utf8.RuneCountInString(n.Text), advisedText)
 	}
 	if utf8.RuneCountInString(n.Why) > advisedWhy {
-		p.warn("T011", n.ID, n.Line, "why has %d characters; keep it under %d and put the rest in the prose", utf8.RuneCountInString(n.Why), advisedWhy)
+		p.warn(rules.TextTooLong, n.ID, n.Line, "why has %d characters; keep it under %d and put the rest in the prose", utf8.RuneCountInString(n.Why), advisedWhy)
 	}
 	for _, e := range append(slices.Clone(n.Next), n.Back...) {
 		if utf8.RuneCountInString(e.Label) > advisedLabel {
-			p.warn("T011", n.ID, n.Line, "the label of the edge to %s has %d characters; keep it under %d", e.To, utf8.RuneCountInString(e.Label), advisedLabel)
+			p.warn(rules.TextTooLong, n.ID, n.Line, "the label of the edge to %s has %d characters; keep it under %d", e.To, utf8.RuneCountInString(e.Label), advisedLabel)
 		}
 	}
 	if n.Ref != "" && !refFormRe.MatchString(n.Ref) {
-		p.warn("T022", n.ID, n.Line, "ref %q is not of the form scheme:payload without spaces, such as gh:src/file.go#L10-L20", n.Ref)
+		p.warn(rules.RefInvalid, n.ID, n.Line, "ref %q is not of the form scheme:payload without spaces, such as gh:src/file.go#L10-L20", n.Ref)
 	}
 	if labelled := countLabels(n.Next); len(n.Next) > 1 && labelled > 0 && labelled < len(n.Next) {
-		p.warn("T019", n.ID, n.Line, "only some of the next edges have a label; say when each one is taken")
+		p.warn(rules.NextUnlabelled, n.ID, n.Line, "only some of the next edges have a label; say when each one is taken")
 	}
 	for _, e := range n.Back {
 		if e.Label == "" {
@@ -556,7 +568,7 @@ func (p *traceParser) stepWarnings(n *TraceNode, it langItem) {
 			if l, ok := it.lines("back")[e.To]; ok {
 				line = l
 			}
-			p.warn("T024", n.ID, line, "back %s has no label; say when the flow stops returning, e.g. back %s: up to 3 times", e.To, e.To)
+			p.warn(rules.BackUnlabelled, n.ID, line, "back %s has no label; say when the flow stops returning, e.g. back %s: up to 3 times", e.To, e.To)
 		}
 	}
 }

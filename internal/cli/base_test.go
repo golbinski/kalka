@@ -75,7 +75,7 @@ func TestCheckBase(t *testing.T) {
 	writeFile(t, loans, strings.Replace(projLoans, "One copy lent to one member", "One copy lent for three weeks", 1))
 	writeFile(t, filepath.Join(dir, "library-domain.md"), strings.Replace(projRoot, "lent to one member", "lent to one member at a time", 1))
 	out, code := check1(t, "--domain", dir, "--base", "HEAD", filepath.Join(dir, "renew.md"))
-	if code != 0 || strings.Count(out, "R002") != 2 ||
+	if code != 0 || strings.Count(out, "domain-newer") != 2 ||
 		!strings.Contains(out, "since HEAD, library.loans changes term loan, which said: One copy lent to one member; it now says: One copy lent for three weeks") ||
 		!strings.Contains(out, "since HEAD, library changes invariant L1") {
 		t.Fatalf("%d %s", code, out)
@@ -84,7 +84,7 @@ func TestCheckBase(t *testing.T) {
 		t.Fatalf("without --base: %s", out)
 	}
 	commit()
-	if out, _ := check1(t, "--domain", dir, "--base", "HEAD~1", dir); strings.Count(out, "R002") != 2 {
+	if out, _ := check1(t, "--domain", dir, "--base", "HEAD~1", dir); strings.Count(out, "domain-newer") != 2 {
 		t.Fatalf("against the commit before: %s", out)
 	}
 	// An option is no commit, and neither is a word.
@@ -105,10 +105,10 @@ func TestCheckBase(t *testing.T) {
 func TestPinWithoutVersion(t *testing.T) {
 	for name, c := range map[string]struct{ domain, plan, want string }{
 		"fits":                 {projRoot, "kalka_parent: library", ""},
-		"the domain has one":   {strings.Replace(projRoot, "library\n", "library\nkalka_version: 2\n", 1), "kalka_parent: library", "R001"},
-		"the domain has team":  {strings.Replace(projRoot, "library\n", "library\nkalka_team: lending\n", 1), "kalka_parent: library", "R001"},
+		"the domain has one":   {strings.Replace(projRoot, "library\n", "library\nkalka_version: 2\n", 1), "kalka_parent: library", "domain-not-here"},
+		"the domain has team":  {strings.Replace(projRoot, "library\n", "library\nkalka_team: lending\n", 1), "kalka_parent: library", "domain-not-here"},
 		"a version it has not": {projRoot, "kalka_parent: lending/library@v1", "name it without one, kalka_parent: library"},
-		"in a team":            {projRoot, "kalka_team: lending\nkalka_parent: library", "F010"},
+		"in a team":            {projRoot, "kalka_team: lending\nkalka_parent: library", "parent-invalid"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()

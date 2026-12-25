@@ -75,8 +75,8 @@ func TestApprovalInGraphAndContext(t *testing.T) {
 	if md := c.Markdown(); !strings.Contains(md, "### Holds (parent)\n\nApproved v1, released v1 at 2026-11-25T09:00:00Z.") || !strings.Contains(md, "## Focus: Hold record\n\nDraft, unreleased.") {
 		t.Fatalf("context markdown:\n%s", md)
 	}
-	// Approval changes no diagnostic: the unclaimed G2 is P010 still.
-	if got, _ := (planCase{dir, f}).check(t, "epic.md", "P"); got != "P010" {
+	// Approval changes no diagnostic: the unclaimed G2 is goal-unclaimed still.
+	if got, _ := (planCase{dir, f}).check(t, "epic.md", "plan"); got != "goal-unclaimed" {
 		t.Fatalf("epic diagnostics %q", got)
 	}
 }

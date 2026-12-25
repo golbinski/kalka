@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // defined is where a word of the knowledge path is defined, and how.
@@ -19,7 +20,7 @@ type defined struct {
 }
 
 // repeats reports a term that says nothing more than of does: the same
-// word and definition, and no form, alias or see that of lacks (D007).
+// word and definition, and no form, alias or see that of lacks (term-repeated).
 func repeats(t, of bp.Term) bool {
 	return bp.PhraseKey(t.Term) == bp.PhraseKey(of.Term) && bp.PhraseKey(t.Definition) == bp.PhraseKey(of.Definition) && adds(t, of) == ""
 }
@@ -39,8 +40,8 @@ func adds(t, of bp.Term) string {
 	return ""
 }
 
-// adding is the word D006 opens with where t only adds to of: what it adds,
-// which would be lost.
+// adding is the word term-redefined opens with where t only adds to of: what
+// it adds, which would be lost.
 func adding(t, of bp.Term) string {
 	if x := adds(t, of); x != "" && bp.PhraseKey(t.Term) == bp.PhraseKey(of.Term) && bp.PhraseKey(t.Definition) == bp.PhraseKey(of.Definition) {
 		return x
@@ -81,10 +82,11 @@ func pathWords(c DomainContext) map[string]defined {
 	return out
 }
 
-// forProblems are D006 for the plan's own words, A004 and A005, and the
-// A006 label of each for item, run when every node on the paths is here.
-// held, when set, tells a new child of a path node, which the plan founds,
-// from a node that exists but is off the path.
+// forProblems are term-redefined for the plan's own words, for-off-path and
+// retires-unknown-item, and the for-item-effect label of each for item, run
+// when every node on the paths is here. held, when set, tells a new child of
+// a path node, which the plan founds, from a node that exists but is off the
+// path.
 func forProblems(doc *bp.Document, c DomainContext, held Domains) []bp.Problem {
 	if doc.IsDomain() {
 		return nil
@@ -106,15 +108,15 @@ func forProblems(doc *bp.Document, c DomainContext, held Domains) []bp.Problem {
 			case !ok:
 				continue
 			case repeats(t, w.term):
-				add("D007", t.Line, t.Term, "glossary, %s: %s defines it the same way; the entry here adds nothing and can go", t.Term, w.where)
+				add(rules.TermRepeated, t.Line, t.Term, "glossary, %s: %s defines it the same way; the entry here adds nothing and can go", t.Term, w.where)
 			case adding(t, w.term) != "" && strings.Contains(w.where, "#"):
-				add("D006", t.Line, t.Term, "glossary, %s: %s defines it the same way, and %s here has no effect; write the entry in a block for %s, which changes the domain's", t.Term, w.where, adding(t, w.term), strings.SplitN(w.where, "#", 2)[0])
+				add(rules.TermRedefined, t.Line, t.Term, "glossary, %s: %s defines it the same way, and %s here has no effect; write the entry in a block for %s, which changes the domain's", t.Term, w.where, adding(t, w.term), strings.SplitN(w.where, "#", 2)[0])
 			case adding(t, w.term) != "":
-				add("D006", t.Line, t.Term, "glossary, %s: %s defines it the same way, and %s here has no effect; add it to the entry there", t.Term, w.where, adding(t, w.term))
+				add(rules.TermRedefined, t.Line, t.Term, "glossary, %s: %s defines it the same way, and %s here has no effect; add it to the entry there", t.Term, w.where, adding(t, w.term))
 			case strings.Contains(w.where, "#"):
-				add("D006", t.Line, t.Term, "glossary, %s: %q is already defined on the domain path, as %s; the plan's own words only add: use that word, use another, or change it in a block for %s", t.Term, ph, w.where, strings.SplitN(w.where, "#", 2)[0])
+				add(rules.TermRedefined, t.Line, t.Term, "glossary, %s: %q is already defined on the domain path, as %s; the plan's own words only add: use that word, use another, or change it in a block for %s", t.Term, ph, w.where, strings.SplitN(w.where, "#", 2)[0])
 			default:
-				add("D006", t.Line, t.Term, "glossary, %s: %q is already defined by %s; a story only adds words to its epic's: use that word, or another", t.Term, ph, w.where)
+				add(rules.TermRedefined, t.Line, t.Term, "glossary, %s: %q is already defined by %s; a story only adds words to its epic's: use that word, or another", t.Term, ph, w.where)
 			}
 			break
 		}
@@ -127,7 +129,7 @@ func forProblems(doc *bp.Document, c DomainContext, held Domains) []bp.Problem {
 		team, name, _ := bp.ParseNode(f.Ref)
 		n, amb := c.Lookup(team, name)
 		if amb != nil {
-			add("D010", f.Line, f.Ref, "%s", ambiguous("for "+f.Ref, amb, ""))
+			add(rules.DomainNeedsTeam, f.Line, f.Ref, "%s", ambiguous("for "+f.Ref, amb, ""))
 			continue
 		}
 		if n != nil {
@@ -143,7 +145,7 @@ func forProblems(doc *bp.Document, c DomainContext, held Domains) []bp.Problem {
 			}
 			if own == "" && held != nil && held.Version("", name, 0) != nil {
 				offPath[f.Ref] = true
-				add("A004", f.Line, f.Ref, "for %s: %s exists here but is not on the domain path %s, so this would found it again; add it to the top-level blueprint's kalka_parent", f.Ref, name, pathList(c))
+				add(rules.ForOffPath, f.Line, f.Ref, "for %s: %s exists here but is not on the domain path %s, so this would found it again; add it to the top-level blueprint's kalka_parent", f.Ref, name, pathList(c))
 				continue
 			}
 			latest := func(t string) int64 {
@@ -154,20 +156,20 @@ func forProblems(doc *bp.Document, c DomainContext, held Domains) []bp.Problem {
 			}
 			if v := latest(own); v > 0 {
 				offPath[f.Ref] = true
-				add("A004", f.Line, f.Ref, "for %s: %s/%s exists (v%d) but is not on the domain path %s, so this would found it again; add its pin to the top-level blueprint's kalka_parent", f.Ref, own, name, v, pathList(c))
+				add(rules.ForOffPath, f.Line, f.Ref, "for %s: %s/%s exists (v%d) but is not on the domain path %s, so this would found it again; add its pin to the top-level blueprint's kalka_parent", f.Ref, own, name, v, pathList(c))
 			} else if v := latest(up.Team()); team == "" && v > 0 {
 				offPath[f.Ref] = true
-				add("A004", f.Line, f.Ref, "for %s: %s/%s exists (v%d) but is not on the domain path %s; add its pin to the top-level blueprint's kalka_parent, or write for %s/%s to found another one in %s", f.Ref, up.Team(), name, v, pathList(c), own, name, own)
+				add(rules.ForOffPath, f.Line, f.Ref, "for %s: %s/%s exists (v%d) but is not on the domain path %s; add its pin to the top-level blueprint's kalka_parent, or write for %s/%s to found another one in %s", f.Ref, up.Team(), name, v, pathList(c), own, name, own)
 			}
 			continue // else a new child of a node on the path: founding it
 		}
-		add("A004", f.Line, f.Ref, "for %s: no node of that name is on the domain path %s, nor is it a new child of one; add its domain to the top-level blueprint's kalka_parent", f.Ref, pathList(c))
+		add(rules.ForOffPath, f.Line, f.Ref, "for %s: no node of that name is on the domain path %s, nor is it a new child of one; add its domain to the top-level blueprint's kalka_parent", f.Ref, pathList(c))
 	}
-	// Each for item, labelled with what it does to the node (A006), and
-	// retires naming nothing (A005).
+	// Each for item, labelled with what it does to the node (for-item-effect), and
+	// retires naming nothing (retires-unknown-item).
 	for _, f := range doc.ForNodes() {
 		if offPath[f.Ref] {
-			continue // A004 said it; there is no version to label against
+			continue // for-off-path said it; there is no version to label against
 		}
 		node, _ := c.LookupNode(f.Ref)
 		_, name, _ := bp.ParseNode(f.Ref)
@@ -176,9 +178,9 @@ func forProblems(doc *bp.Document, c DomainContext, held Domains) []bp.Problem {
 				continue
 			}
 			if o := nodeInvariant(node, v.ID); o != nil {
-				add("A006", v.Line, v.ID, "invariant %s changes %s#%s, which says: %s", v.ID, name, v.ID, o.Statement)
+				add(rules.ForItemEffect, v.Line, v.ID, "invariant %s changes %s#%s, which says: %s", v.ID, name, v.ID, o.Statement)
 			} else {
-				add("A006", v.Line, v.ID, "invariant %s is new in %s", v.ID, name)
+				add(rules.ForItemEffect, v.Line, v.ID, "invariant %s is new in %s", v.ID, name)
 			}
 		}
 		for _, t := range doc.Glossary() {
@@ -186,9 +188,9 @@ func forProblems(doc *bp.Document, c DomainContext, held Domains) []bp.Problem {
 				continue
 			}
 			if o := nodeTerm(node, t.Term); o != nil {
-				add("A006", t.Line, t.Term, "term %s changes %s#%s, which says: %s", t.Term, name, o.Term, o.Definition)
+				add(rules.ForItemEffect, t.Line, t.Term, "term %s changes %s#%s, which says: %s", t.Term, name, o.Term, o.Definition)
 			} else {
-				add("A006", t.Line, t.Term, "term %s is new in %s", t.Term, name)
+				add(rules.ForItemEffect, t.Line, t.Term, "term %s is new in %s", t.Term, name)
 			}
 		}
 		for _, x := range doc.Retires() {
@@ -197,16 +199,16 @@ func forProblems(doc *bp.Document, c DomainContext, held Domains) []bp.Problem {
 			}
 			switch {
 			case node == nil:
-				add("A005", x.Line, x.Ref, "retires %s: %s is not on the domain path %s, so it has nothing to remove", x.Ref, f.Ref, pathList(c))
+				add(rules.RetiresUnknownItem, x.Line, x.Ref, "retires %s: %s is not on the domain path %s, so it has nothing to remove", x.Ref, f.Ref, pathList(c))
 			case x.Block == bp.InvariantsInfo && node.Invariant(x.Ref) == nil:
-				add("A005", x.Line, x.Ref, "retires %s: %s has no invariant %s at the version on the path", x.Ref, name, x.Ref)
+				add(rules.RetiresUnknownItem, x.Line, x.Ref, "retires %s: %s has no invariant %s at the version on the path", x.Ref, name, x.Ref)
 			case x.Block == bp.InvariantsInfo:
-				add("A006", x.Line, x.Ref, "retires %s#%s, which says: %s", name, x.Ref, node.Invariant(x.Ref).Statement)
+				add(rules.ForItemEffect, x.Line, x.Ref, "retires %s#%s, which says: %s", name, x.Ref, node.Invariant(x.Ref).Statement)
 			case nodeTerm(node, x.Ref) == nil:
-				add("A005", x.Line, x.Ref, "retires %s: %s has no term %s at the version on the path", x.Ref, name, x.Ref)
+				add(rules.RetiresUnknownItem, x.Line, x.Ref, "retires %s: %s has no term %s at the version on the path", x.Ref, name, x.Ref)
 			default:
 				t := nodeTerm(node, x.Ref)
-				add("A006", x.Line, x.Ref, "retires %s#%s, which says: %s", name, t.Term, t.Definition)
+				add(rules.ForItemEffect, x.Line, x.Ref, "retires %s#%s, which says: %s", name, t.Term, t.Definition)
 			}
 		}
 	}
@@ -242,7 +244,7 @@ func ItemKind(v bp.Invariant, c DomainContext) string {
 }
 
 // domainCodeRefs: a domain document says what holds, in the domain's
-// words; it points at no code (D011). Code references belong to
+// words; it points at no code (ref-in-domain). Code references belong to
 // blueprints, which pin the commit they were written against.
 func domainCodeRefs(doc *bp.Document) []bp.Problem {
 	if !doc.IsDomain() {
@@ -252,7 +254,7 @@ func domainCodeRefs(doc *bp.Document) []bp.Problem {
 	for _, t := range doc.Traces() {
 		for _, n := range t.Nodes {
 			if n.Ref != "" {
-				p := bp.NewProblem("D011", n.Line, fmt.Sprintf("trace %d, step %s: ref %s points at code; a domain document says what holds, not where, so leave the ref to the blueprints that change it", t.Index+1, n.ID, n.Ref))
+				p := bp.NewProblem(rules.RefInDomain, n.Line, fmt.Sprintf("trace %d, step %s: ref %s points at code; a domain document says what holds, not where, so leave the ref to the blueprints that change it", t.Index+1, n.ID, n.Ref))
 				p.Node = n.ID
 				out = append(out, p)
 			}
@@ -269,7 +271,7 @@ func pathList(c DomainContext) string {
 	return strings.Join(s, "; ")
 }
 
-// Moves is what R003 needs beyond Domains: where a domain whose live
+// Moves is what domain-moved needs beyond Domains: where a domain whose live
 // document is gone moved, as its tombstone says (spec 20.7).
 type Moves interface {
 	// Moved is the team a domain of team moved to and the version its
@@ -277,7 +279,7 @@ type Moves interface {
 	Moved(team, domain string) (to string, next int64, ok bool)
 }
 
-// movedProblems: a pin to a domain that moved is R003, with the new pin
+// movedProblems: a pin to a domain that moved is domain-moved, with the new pin
 // as its fix. The old versions keep resolving where they are kept.
 func movedProblems(doc *bp.Document, ds Domains) []bp.Problem {
 	mv, ok := ds.(Moves)
@@ -299,7 +301,7 @@ func movedProblems(doc *bp.Document, ds Domains) []bp.Problem {
 			continue
 		}
 		repin := bp.DomainRef{Team: to, Domain: r.Domain, Version: next}
-		p := bp.NewProblem("R003", doc.Frontmatter().KeyLine(bp.KeyParent), fmt.Sprintf("%s moved to %s; repin to %s", r.Domain, to, repin))
+		p := bp.NewProblem(rules.DomainMoved, doc.Frontmatter().KeyLine(bp.KeyParent), fmt.Sprintf("%s moved to %s; repin to %s", r.Domain, to, repin))
 		p.Fix = doc.ParentFix(r.String(), repin.String())
 		out = append(out, p)
 	}
@@ -313,10 +315,10 @@ type Logs interface {
 }
 
 // adoptionProblems say, per item of the blueprint's for blocks, what the
-// domain did with it (spec 6.21): adopted and released (A009), adopted
-// (A008), declined (A010), or proposed and open (A007). They read the
-// domain's review log as the file says; an item never proposed, or whose
-// domain is not held, has no line.
+// domain did with it (spec 6.21): adopted and released (adopted-released),
+// adopted (adopted-unreleased), declined (proposal-declined), or proposed and
+// open (proposal-open). They read the domain's review log as the file says;
+// an item never proposed, or whose domain is not held, has no line.
 func adoptionProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Problem {
 	logs, ok := ds.(Logs)
 	id := strings.ToLower(doc.KalkaID())
@@ -373,17 +375,17 @@ func adoptionProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Proble
 			}
 			switch {
 			case s.Decision == nil:
-				add("A007", "%s: proposed to %s on %s; the owner has not decided yet", it.Name, name, s.At[:10])
+				add(rules.ProposalOpen, "%s: proposed to %s on %s; the owner has not decided yet", it.Name, name, s.At[:10])
 			case !s.Decision.Item(item).Adopted:
 				if r := s.Decision.Item(item).Reason; r != "" {
-					add("A010", "%s: declined by %s: %s", it.Name, s.DecidedBy, r)
+					add(rules.ProposalDeclined, "%s: declined by %s: %s", it.Name, s.DecidedBy, r)
 				} else {
-					add("A010", "%s: declined by %s", it.Name, s.DecidedBy)
+					add(rules.ProposalDeclined, "%s: declined by %s", it.Name, s.DecidedBy)
 				}
 			case s.Stamped == 0:
-				add("A008", "%s: adopted as %s, not released yet", it.Name, adoptedAs(name, s.Decision.Item(item).As))
+				add(rules.AdoptedUnreleased, "%s: adopted as %s, not released yet", it.Name, adoptedAs(name, s.Decision.Item(item).As))
 			default:
-				add("A009", "%s: adopted as %s in v%d; reference it instead", it.Name, adoptedAs(name, s.Decision.Item(item).As), s.Stamped)
+				add(rules.AdoptedReleased, "%s: adopted as %s in v%d; reference it instead", it.Name, adoptedAs(name, s.Decision.Item(item).As), s.Stamped)
 			}
 		}
 	}

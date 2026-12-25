@@ -40,8 +40,8 @@ const (
 // Markers on nodes and edges.
 const (
 	MarkUnguarded    = "unguarded"    // an invariant no step guards
-	MarkParentNewer  = "parent-newer" // D005, on a domain-tree edge
-	MarkInconsistent = "inconsistent" // D004: two versions of one ancestor
+	MarkParentNewer  = "parent-newer" // parent-domain-newer, on a domain-tree edge
+	MarkInconsistent = "inconsistent" // ancestor-versions-differ: two versions of one ancestor
 	MarkCycle        = "cycle"        // kalka_parent leads back
 	MarkBlockErrors  = "block-errors" // a typed block that was not read
 	MarkAmbiguous    = "ambiguous"    // two documents claim one domain version
@@ -365,7 +365,7 @@ func (b *graphBuilder) cardsOf(file string) {
 			b.edge(e)
 		}
 	}
-	// Inconsistent ancestor versions (D004): both paths marked.
+	// Inconsistent ancestor versions (ancestor-versions-differ): both paths marked.
 	for i := 0; i < len(l.Domains.Paths); i++ {
 		for j := i + 1; j < len(l.Domains.Paths); j++ {
 			for _, x := range l.Domains.Paths[i].Nodes {

@@ -12,13 +12,13 @@ describe('the words of the language', () => {
   it('has every keyword and class of the program, and no other', () => {
     expect(Object.keys(KEYWORDS).sort()).toEqual([...words.keywords].sort())
     expect(Object.keys(CHANGE).sort()).toEqual([...words.change].sort())
-    expect(Object.keys(CLASSES).sort()).toEqual([...words.classes].sort())
+    expect(CLASSES).toEqual(words.classes)
   })
 
   it('says a finding as kalka check does', () => {
     for (const c of findings) expect(findingText(c.divergence as Divergence)).toBe(c.text)
     // Every class of the files has a case; the other two depend on the reader.
-    expect([...new Set(findings.map((c) => c.divergence.class)), 'unresolved', 'stale'].sort()).toEqual([...words.classes].sort())
+    expect([...new Set(findings.map((c) => c.divergence.class)), 'unresolved', 'stale'].sort()).toEqual(Object.keys(words.classes).sort())
   })
 
   it('teaches a trace as the README does', () => {

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/golbinski/kalka/internal/name"
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // Frontmatter keys of domain documents (spec 6.2, 6.12).
@@ -174,20 +175,20 @@ func (d *Document) domainProblems() []Problem {
 	v := d.get(KeyDomain)
 	switch {
 	case v == ParentRef:
-		out = append(out, NewProblem("F009", d.fm.KeyLine(KeyDomain), "parent is a reserved name (parent#<id> names the parent plan node); choose another domain name"))
+		out = append(out, NewProblem(rules.DomainNameReserved, d.fm.KeyLine(KeyDomain), "parent is a reserved name (parent#<id> names the parent plan node); choose another domain name"))
 	case !domainNameRe.MatchString(v):
-		out = append(out, NewProblem("F007", d.fm.KeyLine(KeyDomain), fmt.Sprintf("a domain document needs `kalka_domain:` with a name of lower-case letters, digits and dashes, a subdomain's segments joined by dots, such as library.reservations (have %q)", v)))
+		out = append(out, NewProblem(rules.DomainNameInvalid, d.fm.KeyLine(KeyDomain), fmt.Sprintf("a domain document needs `kalka_domain:` with a name of lower-case letters, digits and dashes, a subdomain's segments joined by dots, such as library.reservations (have %q)", v)))
 	}
 	if raw := d.get(KeyParent); raw != "" {
 		if pr, ok := d.domainPin(raw); !ok {
-			out = append(out, NewProblem("F010", d.fm.KeyLine(KeyParent), fmt.Sprintf("a domain node names its parent as <team>/<domain>@v<N>, such as team-lending/library@v2, or outside a team as <domain> (have %q)", raw)))
+			out = append(out, NewProblem(rules.ParentInvalid, d.fm.KeyLine(KeyParent), fmt.Sprintf("a domain node names its parent as <team>/<domain>@v<N>, such as team-lending/library@v2, or outside a team as <domain> (have %q)", raw)))
 		} else if own := pr.Domain == v && (d.Team() == "" || pr.Team == d.Team()); !own && domainNameRe.MatchString(v) && !strings.HasPrefix(v, pr.Domain+".") {
-			// A node that names itself is no misnamed subdomain: D003.
-			out = append(out, NewProblem("D002", d.fm.KeyLine(KeyDomain), fmt.Sprintf("a subdomain's name starts with its parent's: %s is not under %s; name it %s.<segment>", v, pr.Domain, pr.Domain)))
+			// A node that names itself is no misnamed subdomain: parent-cycle.
+			out = append(out, NewProblem(rules.SubdomainNameMismatch, d.fm.KeyLine(KeyDomain), fmt.Sprintf("a subdomain's name starts with its parent's: %s is not under %s; name it %s.<segment>", v, pr.Domain, pr.Domain)))
 		}
 	}
 	if v := d.get(KeyVersion); v != "" && d.DomainVersion() == 0 {
-		out = append(out, NewProblem("F008", d.fm.KeyLine(KeyVersion), fmt.Sprintf("`kalka_version:` must be a positive number (have %q)", v)))
+		out = append(out, NewProblem(rules.DomainVersionInvalid, d.fm.KeyLine(KeyVersion), fmt.Sprintf("`kalka_version:` must be a positive number (have %q)", v)))
 	}
 	return out
 }

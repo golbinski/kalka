@@ -5,6 +5,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/golbinski/kalka/internal/rules/ruletest"
 )
 
 type glossaryCorpus struct {
@@ -44,11 +46,11 @@ func TestGlossaryCorpus(t *testing.T) {
 
 const loansDomain = "---\nkalka_kind: domain\nkalka_domain: loans\nkalka_team: lending\nkalka_version: 2\n---\n# Loans\n\n"
 
-// rulesOf lists the document's rules of the groups named by letters.
-func rulesOf(d *Document, letters string) string {
+// rulesOf lists the document's rules about the parts (ruletest).
+func rulesOf(d *Document, parts string) string {
 	var ids []string
 	for _, p := range d.Problems() {
-		if strings.ContainsRune(letters, rune(p.Rule[0])) {
+		if ruletest.In(parts, p.Rule) {
 			ids = append(ids, p.Rule)
 		}
 	}
@@ -64,33 +66,33 @@ func TestGlossaryBlocks(t *testing.T) {
 	}{
 		{"two blocks are one glossary", g("term loan: One item lent\n") + "\n## Members\n\n" + g("term member: Someone with a card\n  see loan\n"), 2, ""},
 		{"a term with spaces", g("term queue head: The member first in the queue, as it stands: now\n  form queue heads\n"), 1, ""},
-		{"term twice across blocks", g("term loan: a\n") + "\n" + g("term Loan: b\n"), 1, "G001"},
-		{"alias names another entry", g("term loan: a\nterm lending: b\n  alias loan\n"), 1, "G001"},
+		{"term twice across blocks", g("term loan: a\n") + "\n" + g("term Loan: b\n"), 1, "word-used-twice"},
+		{"alias names another entry", g("term loan: a\nterm lending: b\n  alias loan\n"), 1, "word-used-twice"},
 		{"missing definition", g("term loan:\n"), 0, ""},
 		{"a broken line among good ones", g("term loan: a\nterm copy\nterm shelf: b\n"), 2, ""},
-		{"too long among good ones", g("term loan: a\nterm " + strings.Repeat("a", 61) + ": x\n"), 1, "G002"},
-		{"unknown keyword and see", g("term loan: a\n  defintion b\n  see fine\n"), 1, "G005"},
-		{"too long", g("term " + strings.Repeat("a", 61) + ": x\n"), 0, "G002"},
+		{"too long among good ones", g("term loan: a\nterm " + strings.Repeat("a", 61) + ": x\n"), 1, "term-too-long"},
+		{"unknown keyword and see", g("term loan: a\n  defintion b\n  see fine\n"), 1, "unknown-term"},
+		{"too long", g("term " + strings.Repeat("a", 61) + ": x\n"), 0, "term-too-long"},
 	} {
 		d, err := Parse([]byte(loansDomain + c.body))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := rulesOf(d, "GA"); got != c.rules || len(d.Glossary()) != c.terms {
+		if got := rulesOf(d, "glossary for"); got != c.rules || len(d.Glossary()) != c.terms {
 			t.Errorf("%s: rules %q terms %d, want %q %d", c.name, got, len(d.Glossary()), c.rules, c.terms)
 		}
 	}
 	// The shared lexical rules report the rest.
 	for _, c := range []struct{ name, body, rules string }{
-		{"missing definition", g("term loan:\n"), "S005"},
-		{"version word", "```glossary v2\nterm loan: a\n```\n", "S012"},
-		{"yaml", g("- term: \"loan\"\n  definition: \"a\"\n"), "S010"},
-		{"unknown keyword", g("term loan: a\n  defintion b\n"), "S013"},
-		{"context is no keyword", g("term loan: a\n  context x\n"), "S013"},
-		{"empty", g(""), "S017"},
+		{"missing definition", g("term loan:\n"), "header-incomplete"},
+		{"version word", "```glossary v2\nterm loan: a\n```\n", "word-after-kind"},
+		{"yaml", g("- term: \"loan\"\n  definition: \"a\"\n"), "foreign-format"},
+		{"unknown keyword", g("term loan: a\n  defintion b\n"), "unknown-keyword"},
+		{"context is no keyword", g("term loan: a\n  context x\n"), "unknown-keyword"},
+		{"empty", g(""), "block-empty"},
 	} {
 		d, _ := Parse([]byte(loansDomain + c.body))
-		if got := rulesOf(d, "SA"); got != c.rules {
+		if got := rulesOf(d, "block for"); got != c.rules {
 			t.Errorf("%s: rules %q, want %q", c.name, got, c.rules)
 		}
 	}
@@ -103,15 +105,15 @@ func TestGlossaryBlocks(t *testing.T) {
 	// context is no keyword any more.
 	block := "# Plan\n\n" + g("term loan: a\n")
 	d, _ = Parse([]byte(block))
-	if got := rulesOf(d, "GA"); got != "" || len(d.Glossary()) != 1 {
+	if got := rulesOf(d, "glossary for"); got != "" || len(d.Glossary()) != 1 {
 		t.Errorf("glossary in a blueprint with no domain: %q, %d terms", got, len(d.Glossary()))
 	}
 	d, _ = Parse([]byte("---\nkalka_parent: lending/loans@v2\n---\n" + block))
-	if got := rulesOf(d, "GA"); got != "" || len(d.Glossary()) != 1 {
+	if got := rulesOf(d, "glossary for"); got != "" || len(d.Glossary()) != 1 {
 		t.Errorf("glossary in a blueprint that names a domain: %q", got)
 	}
 	d, _ = Parse([]byte(loansDomain + g("term loan: a\n  context desk\n")))
-	if got := rulesOf(d, "SA"); got != "S013" {
+	if got := rulesOf(d, "block for"); got != "unknown-keyword" {
 		t.Errorf("context: %q", got)
 	}
 }

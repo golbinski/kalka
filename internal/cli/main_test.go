@@ -79,7 +79,7 @@ func TestCommentRejectsUnknownAnchor(t *testing.T) {
 
 func TestCheckExitCodes(t *testing.T) {
 	path := setup(t, "---\nkalka_id: not-a-uuid\n---\n# T\n")
-	if code, out, _ := call("", "check", path); code != 1 || !strings.Contains(out, "F003") {
+	if code, out, _ := call("", "check", path); code != 1 || !strings.Contains(out, "kalka-id-invalid") {
 		t.Fatalf("check: %d %s", code, out)
 	}
 	if code, _, _ := call("", "check"); code != 3 {

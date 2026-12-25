@@ -61,7 +61,7 @@ func TestCheckExitCodesByFile(t *testing.T) {
 		{[]string{f("warnings.md")}, checkWarnings},
 		{[]string{f("warnings.md"), "--strict"}, checkErrors},
 		{[]string{f("clean.md"), f("warnings.md")}, checkWarnings},
-		{[]string{filepath.Join(t.TempDir(), "missing.md")}, checkErrors}, // B001
+		{[]string{filepath.Join(t.TempDir(), "missing.md")}, checkErrors}, // file-unreadable
 		{[]string{}, checkUsage},
 		{[]string{f("clean.md"), "--rules", "v2"}, checkUsage},
 		{[]string{f("clean.md"), "--bogus"}, checkUsage},
@@ -79,7 +79,7 @@ func TestCheckExitCodesByFile(t *testing.T) {
 // could not check.
 func TestCheckWithoutDomain(t *testing.T) {
 	_, out, _ := runCLI("check", "--verbose", filepath.Join(corpus, "typed.md"))
-	if !strings.Contains(out, "[R001 ") || !strings.Contains(out, "no document of domain lending/loans") {
+	if !strings.Contains(out, "[domain-not-here ") || !strings.Contains(out, "no document of domain lending/loans") {
 		t.Fatalf("%s", out)
 	}
 }
@@ -88,13 +88,13 @@ func TestCheckWithoutDomain(t *testing.T) {
 func TestCheckExplainEveryRule(t *testing.T) {
 	for _, r := range rules.All() {
 		code, out, errs := runCLI("check", "--explain", r.ID)
-		if code != checkClean || !strings.HasPrefix(out, r.ID+" ("+string(r.Severity)+"): "+r.Title) || !strings.Contains(out, "Wrong:") {
-			t.Errorf("%s: %d %q %q", r.ID, code, out, errs)
+		if code != checkClean || !strings.HasPrefix(out, r.Name+" ("+r.ID+"), "+string(r.Severity)) || !strings.Contains(out, "Wrong:") {
+			t.Errorf("%s: %d %q %q", r.Name, code, out, errs)
 		}
 	}
-	code, out, _ := runCLI("check", "--explain", "t013", "--json")
+	code, out, _ := runCLI("check", "--explain", "model04", "--json")
 	var r rules.Rule
-	if err := json.Unmarshal([]byte(out), &r); code != checkClean || err != nil || r.ID != "T013" || r.Why == "" {
+	if err := json.Unmarshal([]byte(out), &r); code != checkClean || err != nil || r.Name != "unknown-step" || r.Why == "" {
 		t.Fatalf("json: %d %v %s", code, err, out)
 	}
 }
@@ -130,9 +130,9 @@ func TestInvariantsCommand(t *testing.T) {
 	if got := strings.Join(rows, " "); got != "N1/ N2/unguarded N3/ loans#I2/ loans#I3/" || res.Domain != "lending/loans@v1" {
 		t.Errorf("rows %s, domain %q", got, res.Domain)
 	}
-	// Without the domain version the references cannot resolve: R001.
+	// Without the domain version the references cannot resolve: domain-not-here.
 	code, out, _ = runCLI("invariants", filepath.Join(lending, "online-renewals.md"))
-	if code != checkWarnings || !strings.Contains(out, "[R001 ") || !strings.Contains(out, "not found") {
+	if code != checkWarnings || !strings.Contains(out, "[domain-not-here ") || !strings.Contains(out, "not found") {
 		t.Errorf("without domain: %d\n%s", code, out)
 	}
 	if code, _, _ := runCLI("invariants"); code != checkUsage {
@@ -185,9 +185,9 @@ func TestCheckIssueRules(t *testing.T) {
 		rule string
 	}{
 		{"kalka_issue: jira:DEV-123", checkClean, ""},
-		{"kalka_issue: DEV-123", checkWarnings, "F012"},
-		{"kalka_issue: tracker:DEV-123", checkClean, "F013"},
-		{"kalka_archived: yes", checkWarnings, "F014"},
+		{"kalka_issue: DEV-123", checkWarnings, "issue-invalid"},
+		{"kalka_issue: tracker:DEV-123", checkClean, "issue-plugin-unknown"},
+		{"kalka_archived: yes", checkWarnings, "archive-time-invalid"},
 	}
 	for i, c := range cases {
 		p := write(fmt.Sprintf("b%d.md", i), c.fm)

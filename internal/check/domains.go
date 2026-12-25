@@ -34,7 +34,7 @@ type Folder struct {
 	files    map[*bp.Document]string
 	snapDirs map[string]string
 	// live are the team/domain keys of live documents; moved, the moves
-	// the tombstones of domains with no live document say (R003).
+	// the tombstones of domains with no live document say (domain-moved).
 	live  map[string]bool
 	moved map[string]move
 	// logs are the live documents of the domains, for their review logs.
@@ -98,7 +98,7 @@ type move struct {
 
 // tombstones reads the stubs of domains that moved away (spec 20.6): they
 // keep the release chain, so pins to the source keep resolving to its
-// kept versions, and R003 names the new team.
+// kept versions, and domain-moved names the new team.
 func (f *Folder) tombstones(dir string) {
 	es, err := os.ReadDir(dir)
 	if err != nil {

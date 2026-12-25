@@ -53,8 +53,8 @@ describe('docState', () => {
     expect(texts(s)).toEqual(['You own it', 'Only on this computer'])
     expect(s.primary).toBe('publish')
     // A structural error blocks; any other error only asks first.
-    expect(docState(doc(undefined, { problems: [{ rule: 'F003', severity: 'blocking', message: 'x' }] })).primary).toBe('')
-    expect(docState(doc(undefined, { problems: [{ rule: 'T013', severity: 'error', message: 'x' }] })).primary).toBe('publish')
+    expect(docState(doc(undefined, { problems: [{ rule: 'kalka-id-invalid', id: 'DOC05', severity: 'blocking', message: 'x' }] })).primary).toBe('')
+    expect(docState(doc(undefined, { problems: [{ rule: 'unknown-step', id: 'MODEL04', severity: 'error', message: 'x' }] })).primary).toBe('publish')
   })
   it('offers Publish for a note never sent, which has no kalka_id yet', () => {
     // The daemon gives such a note the local role; Personal is yours alone.

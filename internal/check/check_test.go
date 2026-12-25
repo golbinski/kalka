@@ -11,6 +11,7 @@ import (
 	"time"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/rules/ruletest"
 	"github.com/golbinski/kalka/internal/store"
 )
 
@@ -111,7 +112,7 @@ func TestDomainRules(t *testing.T) {
 		}
 		var ids []string
 		for _, p := range Document(d, Options{Domains: ds}).Problems {
-			if p.Rule[0] == 'R' || p.Rule == "F010" {
+			if ruletest.In("reference", p.Rule) || p.Rule == "parent-invalid" {
 				ids = append(ids, p.Rule)
 			}
 		}
@@ -123,9 +124,9 @@ func TestDomainRules(t *testing.T) {
 		want string
 	}{
 		{"kalka_parent: lending/loans@v2", f, ""},
-		{"kalka_parent: lending/loans@v1", f, "R001 R002"},
-		{"kalka_parent: lending/loans@v2", nil, "R001"},
-		{"kalka_parent: lending/loans", f, "F010"},
+		{"kalka_parent: lending/loans@v1", f, "domain-not-here domain-newer"},
+		{"kalka_parent: lending/loans@v2", nil, "domain-not-here"},
+		{"kalka_parent: lending/loans", f, "parent-invalid"},
 		{"kalka_title: no domain", f, ""},
 	} {
 		if got := rules(c.fm, c.ds); got != c.want {
@@ -168,10 +169,10 @@ func plan(t *testing.T, version, body string) *bp.Document {
 	return d
 }
 
-func ruleList(ps []bp.Problem, prefixes string) string {
+func ruleList(ps []bp.Problem, parts string) string {
 	var ids []string
 	for _, p := range ps {
-		if strings.ContainsRune(prefixes, rune(p.Rule[0])) {
+		if ruletest.In(parts, p.Rule) {
 			ids = append(ids, p.Rule)
 		}
 	}
@@ -184,22 +185,22 @@ func TestDomainInvariantsAndTerms(t *testing.T) {
 	f := lendingFolder(t)
 	body := "A member renews a Borrowing.\n\n" + guardsTrace
 	r := Document(plan(t, "v1", body), Options{Domains: f})
-	if got := ruleList(r.Problems, "GIR"); got != "R002 R002 G006 G006 I005" {
+	if got := ruleList(r.Problems, "glossary invariant reference"); got != "domain-newer domain-newer alias-used alias-used invariant-gone-in-newer" {
 		t.Errorf("v1: %q", got)
 	}
-	// R002 says, item by item, what the newer version does to it.
+	// domain-newer says, item by item, what the newer version does to it.
 	var r003 []string
 	for _, p := range r.Problems {
-		if p.Rule == "R002" {
+		if p.Rule == "domain-newer" {
 			r003 = append(r003, p.Message)
 		}
 	}
 	if len(r003) != 2 || !strings.Contains(r003[0]+r003[1], "which said: ") {
-		t.Errorf("R002 %q", r003)
+		t.Errorf("domain-newer %q", r003)
 	}
 	var fix *bp.Fix
 	for _, p := range r.Problems {
-		if p.Rule == "G006" && p.Fix != nil {
+		if p.Rule == "alias-used" && p.Fix != nil {
 			fix = p.Fix
 		}
 	}
@@ -212,17 +213,17 @@ func TestDomainInvariantsAndTerms(t *testing.T) {
 
 	// v2 has no I3: an error against v2 itself.
 	r = Document(plan(t, "v2", body), Options{Domains: f})
-	if got := ruleList(r.Problems, "GIR"); got != "G006 G006 I003" {
+	if got := ruleList(r.Problems, "glossary invariant reference"); got != "alias-used unknown-invariant alias-used" {
 		t.Errorf("v2: %q", got)
 	}
-	// Not kept here: one R001, nothing else checked.
+	// Not kept here: one domain-not-here, nothing else checked.
 	r = Document(plan(t, "v7", body), Options{Domains: f})
-	if got := ruleList(r.Problems, "GIR"); got != "R001" || r.Glossary.State != GlossaryNotKept {
+	if got := ruleList(r.Problems, "glossary invariant reference"); got != "domain-not-here" || r.Glossary.State != GlossaryNotKept {
 		t.Errorf("v7: %q %s", got, r.Glossary.State)
 	}
 	// No domain reference at all: the guards cannot resolve.
 	d, _ := bp.Parse([]byte("# Renewals\n\n" + guardsTrace))
-	if got := ruleList(Document(d, Options{Domains: f}).Problems, "GIR"); got != "I003 I003" {
+	if got := ruleList(Document(d, Options{Domains: f}).Problems, "glossary invariant reference"); got != "unknown-invariant unknown-invariant" {
 		t.Errorf("no reference: %q", got)
 	}
 }
@@ -244,7 +245,7 @@ func TestOwnGlossary(t *testing.T) {
 		if p.Rule == "G008" {
 			t.Errorf("G008 in a blueprint with no domain: %s", p.Message)
 		}
-		if p.Rule == "G006" {
+		if p.Rule == "alias-used" {
 			alias = &r.Problems[i]
 		}
 	}
@@ -254,12 +255,12 @@ func TestOwnGlossary(t *testing.T) {
 	// Naming a domain, its own words are linked below the domain's.
 	d, _ = bp.Parse([]byte("---\nkalka_parent: lending/loans@v1\n---\n" + src))
 	r = Document(d, Options{Domains: lendingFolder(t)})
-	if len(r.Glossary.Terms) != 3 || r.Glossary.Terms[2].Term != "returns cart" || ruleList(r.Problems, "GD") != "G006" {
-		t.Errorf("with a domain: %+v %q", r.Glossary, ruleList(r.Problems, "GD"))
+	if len(r.Glossary.Terms) != 3 || r.Glossary.Terms[2].Term != "returns cart" || ruleList(r.Problems, "glossary domain") != "alias-used" {
+		t.Errorf("with a domain: %+v %q", r.Glossary, ruleList(r.Problems, "glossary domain"))
 	}
-	// A word of the path redefined outside a for block is D006.
+	// A word of the path redefined outside a for block is term-redefined.
 	d, _ = bp.Parse([]byte("---\nkalka_parent: lending/loans@v1\n---\n# Loans\n\n```glossary\nterm loan: A book out\n```\n"))
-	if got := ruleList(Document(d, Options{Domains: lendingFolder(t)}).Problems, "D"); got != "D006" {
+	if got := ruleList(Document(d, Options{Domains: lendingFolder(t)}).Problems, "domain"); got != "term-redefined" {
 		t.Errorf("redefined: %q", got)
 	}
 }
@@ -284,7 +285,7 @@ func TestMatrixAndImpact(t *testing.T) {
 	dom := f.Version("lending", "loans", 2)
 	next, _ := bp.Parse([]byte(strings.Replace(strings.Replace(string(dom.Bytes()), "  alias borrowing\n", "  alias borrowing\n  alias returns\n", 1), "invariant I1: A loan is renewed at most twice\n", "invariant I2: x\n", 1)))
 	imp := Impact(next, map[string]*bp.Document{"renewals.md": p}, f)
-	if len(imp) != 1 || ruleList(imp[0].Problems, "GI") != "I005 I005 G007" {
+	if len(imp) != 1 || ruleList(imp[0].Problems, "glossary invariant") != "invariant-gone-in-newer invariant-gone-in-newer alias-in-new-version" {
 		t.Fatalf("impact %+v", imp)
 	}
 	rows = Matrix(dom, DomainContext{}, nil)
@@ -297,7 +298,7 @@ func TestMatrixAndImpact(t *testing.T) {
 func itoa(n int) string { return string(rune(0x30 + n)) }
 
 // A domain that moved away keeps resolving at its kept versions from its
-// tombstone; pins to it, a blueprint's and a subdomain's, are R003 with
+// tombstone; pins to it, a blueprint's and a subdomain's, are domain-moved with
 // the new pin as the fix (spec 20.7).
 func TestMovedDomain(t *testing.T) {
 	root := t.TempDir()
@@ -322,15 +323,15 @@ func TestMovedDomain(t *testing.T) {
 		var r004 *bp.Problem
 		ps := Document(d, Options{Domains: f.Tree(), Docs: f}).Problems
 		for i, p := range ps {
-			if p.Rule == "R001" || p.Rule == "D001" {
+			if p.Rule == "domain-not-here" {
 				t.Errorf("%s: %s %s", name, p.Rule, p.Message)
 			}
-			if p.Rule == "R003" {
+			if p.Rule == "domain-moved" {
 				r004 = &ps[i]
 			}
 		}
 		if r004 == nil || r004.Fix == nil || r004.Fix.Text != "platform/loans@v2" {
-			t.Errorf("%s: R003 %+v", name, r004)
+			t.Errorf("%s: domain-moved %+v", name, r004)
 		}
 	}
 }

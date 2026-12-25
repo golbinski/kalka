@@ -35,10 +35,10 @@ const trace: Trace = {
     { name: 'notified', node: 'B2', line: 6 },
   ],
   assumes: [{ lane: 'business', conditions: ['queued'] }],
-  warnings: [{ code: 'T026', line: 3, message: 'no such term' }],
+  warnings: [{ rule: 'changes-unknown-term', id: 'MODEL08', line: 3, message: 'no such term' }],
   notes: [
-    { code: 'T027', line: 6, message: 'condition notified has no text' },
-    { code: 'T027', line: 7, message: 'condition told has no text' },
+    { rule: 'condition-without-text', id: 'MODEL29', line: 6, message: 'condition notified has no text' },
+    { rule: 'condition-without-text', id: 'MODEL29', line: 7, message: 'condition told has no text' },
   ],
   divergences: [
     { class: 'unestablished', node: 'C2', nodes: ['C1'], names: ['returned'], route: [{ step: 'C1' }, { step: 'C2', by: 'next' }] },
@@ -245,8 +245,8 @@ describe('the trace view with contracts', () => {
     expect(host.querySelector('.tassumes')!.textContent).toBe('Assumesqueued: the title has an open reservation')
     expect(host.querySelector('.tsummary-assumes')!.textContent).toContain('Assumes · business')
     expect(host.querySelector('.twarnings')!.textContent).toContain('1 warning on this trace')
-    expect(host.querySelector('.tnotes')!.textContent).toContain('T027')
-    expect(host.querySelector('.twarnings')!.textContent).not.toContain('T027')
+    expect(host.querySelector('.tnotes')!.textContent).toContain('condition-without-text')
+    expect(host.querySelector('.twarnings')!.textContent).not.toContain('condition-without-text')
     expect(host.querySelector('.panel-title')!.textContent).toBe('3 places need attention · 1 question')
   })
 

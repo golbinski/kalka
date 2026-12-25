@@ -366,8 +366,8 @@ function facts(doc: Doc, of: Fact[]): Fact[] {
 }
 
 // ParentLine says which version of its parent a domain node names, and that a
-// newer one is out ("newer parent", D005): its owner moves the pin when
-// they choose (spec 6.12).
+// newer one is out ("newer parent", parent-domain-newer): its owner moves the
+// pin when they choose (spec 6.12).
 function ParentLine({ dm }: { dm: DomainInfo }) {
   const pinned = Number(/@v(\d+)$/.exec(dm.parent ?? '')?.[1] ?? 0)
   const newer = pinned > 0 && (dm.parent_latest ?? 0) > pinned
@@ -378,7 +378,7 @@ function ParentLine({ dm }: { dm: DomainInfo }) {
       {newer && (
         <>
           {' '}
-          <span className="tbadge outline" title="A newer version of the parent domain is out (D005)">
+          <span className="tbadge outline" title="A newer version of the parent domain is out (parent-domain-newer)">
             newer parent
           </span>{' '}
           v{dm.parent_latest} is available; this node moves to it when its owner changes kalka_parent.

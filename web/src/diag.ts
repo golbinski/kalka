@@ -13,7 +13,7 @@ export const isProblem = (p: Problem): boolean => p.severity === 'blocking' || p
 
 /** What the checks list shows: everything but the note that a document is
  * local, which the header already says. */
-export const listed = (doc: Pick<Doc, 'problems'>): Problem[] => doc.problems.filter((p) => p.rule !== 'F006')
+export const listed = (doc: Pick<Doc, 'problems'>): Problem[] => doc.problems.filter((p) => p.rule !== 'not-published')
 
 const order: Record<Severity, number> = { blocking: 0, error: 1, warning: 2, unchecked: 3, note: 4 }
 

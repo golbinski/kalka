@@ -30,17 +30,17 @@ fun knowledge[h: Holder]: set Holder {
   h in DomainVersion implies domainPath[h] else newest[domainPath[h]] + planAbove[h] + h
 }
 
-pred D003 { no d: DomainVersion | d.node in d.^pin.node }
-pred P003 { no p: Plan | p in p.^epic }
-pred D002 { all d: DomainVersion | some d.pin implies d.pin.node.name in d.node.name.^up }
+pred parent_cycle_domain { no d: DomainVersion | d.node in d.^pin.node }
+pred parent_cycle_plan { no p: Plan | p in p.^epic }
+pred subdomain_name_mismatch { all d: DomainVersion | some d.pin implies d.pin.node.name in d.node.name.^up }
 
-fun D004: set DomainVersion {
+fun ancestor_versions_differ: set DomainVersion {
   { a: DomainVersion | some p: Plan, b: domainPath[p] |
       a in domainPath[p] and a.node = b.node and a.n != b.n }
 }
-fun D005: set DomainVersion {
+fun parent_domain_newer: set DomainVersion {
   { d: DomainVersion | some e: Reader.held | e.node = d.pin.node and e.n > d.pin.n }
 }
-fun D010: set BareRef {
+fun domain_needs_team: set BareRef {
   { r: BareRef | not lone { m: domainPath[r.holder].node | m.name = r.name } }
 }

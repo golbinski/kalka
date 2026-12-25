@@ -40,9 +40,9 @@
   "problems": [
     {
       "line": 15,
-      "rule": "B005",
+      "rule": "entry-edited",
+      "id": "DOC36",
       "severity": "warning",
-      "title": "Edited entry",
       "message": "entry 0123456789abcdef0123456789abcdef was edited: its id no longer matches its content (want 7d5f28812cd7517a27f88c99a72c1e63); peers do not take it; if the team holds the original, the next sync restores it"
     }
   ]

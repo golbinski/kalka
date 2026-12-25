@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/golbinski/kalka/internal/name"
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // Frontmatter keys of the document graph (spec 6.18).
@@ -244,19 +245,19 @@ func (d *Document) graphProblems() []Problem {
 		case pin:
 			pins++
 		case strings.Contains(s, "/"):
-			out = append(out, NewProblem("F010", line, fmt.Sprintf("%q is not a domain pin <team>/<domain>@v<N>; write for example team-lending/library.reservations@v1; it is ignored", s)))
+			out = append(out, NewProblem(rules.ParentInvalid, line, fmt.Sprintf("%q is not a domain pin <team>/<domain>@v<N>; write for example team-lending/library.reservations@v1; it is ignored", s)))
 		default:
-			out = append(out, NewProblem("F010", line, fmt.Sprintf("kalka_parent names a parent plan node by its kalka_id, or domains as pins <team>/<domain>@v<N> (have %q); it is ignored", s)))
+			out = append(out, NewProblem(rules.ParentInvalid, line, fmt.Sprintf("kalka_parent names a parent plan node by its kalka_id, or domains as pins <team>/<domain>@v<N> (have %q); it is ignored", s)))
 		}
 	}
 	switch {
 	case ids > 1:
-		out = append(out, NewProblem("P004", line, "kalka_parent names more than one plan node; the plan is a tree, so a story has one parent"))
+		out = append(out, NewProblem(rules.TwoParents, line, "kalka_parent names more than one plan node; the plan is a tree, so a story has one parent"))
 	case ids == 1 && pins > 0:
-		out = append(out, NewProblem("P005", line, "a story takes its epic's domains and names none of its own; name the domain in the epic's kalka_parent, or drop the pins here"))
+		out = append(out, NewProblem(rules.StoryNamesDomains, line, "a story takes its epic's domains and names none of its own; name the domain in the epic's kalka_parent, or drop the pins here"))
 	}
 	if v := d.get(KeyDomain); v != "" {
-		p := NewProblem("F011", d.fm.KeyLine(KeyDomain), "kalka_domain is a domain document's own name; a blueprint names the domains it rests on in kalka_parent, so it is ignored")
+		p := NewProblem(rules.DomainKeyOnBlueprint, d.fm.KeyLine(KeyDomain), "kalka_domain is a domain document's own name; a blueprint names the domains it rests on in kalka_parent, so it is ignored")
 		if d.get(KeyParent) == "" {
 			i := d.fm.find(KeyDomain)
 			raw := strings.TrimRight(content(d.fm.Lines[i]), " \t")

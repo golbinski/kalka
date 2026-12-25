@@ -6,6 +6,31 @@ import (
 	"strings"
 )
 
+// Class is a class of divergence: its name, and what it says in a sentence
+// (docs/trace.md, 5). testdata/language/words.json holds the program and the
+// app to the same words.
+type Class struct {
+	Name    string `json:"name"`
+	Meaning string `json:"meaning"`
+}
+
+// Classes are the classes of divergence, in the order of docs/trace.md.
+var Classes = []Class{
+	{DivImplementationOnly, "A step below the first lane that `realizes` no step."},
+	{DivUnrealized, "A step above the last lane that no step `realizes`."},
+	{DivMerged, "One step `realizes` several steps of one lane."},
+	{DivExpanded, "One step is realized by several steps of one lane."},
+	{DivScattered, "Another step runs between the steps that realize this one."},
+	{DivReordered, "Two steps come in one order here, and the steps that realize them in the other."},
+	{DivSkipped, "A step `realizes` this one past a lane between them."},
+	{DivUnestablished, "A step `requires` a condition that is not true on every route to it."},
+	{DivDropped, "A step `ensures` a condition that no step below that `realizes` it `ensures`."},
+	{DivUnguardedChange, "A step `changes` a term that an invariant mentions, and does not name it in `guards`."},
+	{DivPartlyReached, "Some routes end without a step that `realizes` the goal. A question, not a fault."},
+	{DivUnresolved, "The `ref` of the step is missing or could not be opened."},
+	{DivStale, "What the `ref` points at changed since the plan was written."},
+}
+
 // Text is the divergence in one line, as the app says it: its class, what it
 // is about, and a sentence in the keywords of the block (specification.md
 // 11.1). testdata/language/findings.json holds both to the same words.

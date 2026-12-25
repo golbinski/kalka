@@ -53,19 +53,21 @@ const (
 // applies and what to write instead. Lines and columns are 1-based (columns
 // in characters), 0 when unknown.
 type Problem struct {
-	Line      int      `json:"line,omitempty"`
-	Column    int      `json:"column,omitempty"`
-	EndLine   int      `json:"end_line,omitempty"`
-	EndColumn int      `json:"end_column,omitempty"`
-	Rule      string   `json:"rule"`
-	Severity  Severity `json:"severity"`
-	// Title is the rule's title, so a reader needs no registry to know
-	// what the id means.
-	Title   string `json:"title"`
-	Message string `json:"message"`
+	Line      int `json:"line,omitempty"`
+	Column    int `json:"column,omitempty"`
+	EndLine   int `json:"end_line,omitempty"`
+	EndColumn int `json:"end_column,omitempty"`
+	// Rule is the rule's name, and ID its id.
+	Rule     string   `json:"rule"`
+	ID       string   `json:"id"`
+	Severity Severity `json:"severity"`
+	Message  string   `json:"message"`
 	// Node is the trace node or invariant the diagnostic concerns.
 	Node string `json:"node,omitempty"`
 	Fix  *Fix   `json:"fix,omitempty"`
+	// Traits are what this diagnostic is beside what all of its rule's are:
+	// one rule may report invariants and other items.
+	Traits rules.Trait `json:"-"`
 }
 
 // Fix is a suggested replacement; kalka never applies it.
@@ -77,15 +79,14 @@ type Fix struct {
 	EndColumn int    `json:"end_column"`
 }
 
-// NewProblem is a diagnostic of a registered rule, with its severity and
-// title.
+// NewProblem is a diagnostic of a registered rule, by its name.
 func NewProblem(rule string, line int, msg string) Problem {
 	r := rules.Must(rule)
-	return Problem{Rule: rule, Severity: r.Severity, Title: r.Title, Line: line, Message: msg}
+	return Problem{Rule: rule, ID: r.ID, Severity: r.Severity, Line: line, Message: msg}
 }
 
 // Is reports whether the diagnostic has the trait.
-func (p Problem) Is(t rules.Trait) bool { return rules.Must(p.Rule).Traits&t != 0 }
+func (p Problem) Is(t rules.Trait) bool { return (rules.Must(p.Rule).Traits|p.Traits)&t != 0 }
 
 // Heading is a heading of the body.
 type Heading struct {
@@ -157,7 +158,7 @@ func Parse(data []byte) (*Document, error) {
 
 	fmLines, rest, ok := splitFrontmatter(lines)
 	if !ok {
-		d.problem("F001", 1, "frontmatter opened with --- is never closed; it is read as body")
+		d.problem(rules.FrontmatterNotClosed, 1, "frontmatter opened with --- is never closed; it is read as body")
 	}
 	if fmLines != nil {
 		d.fm = &Frontmatter{Lines: fmLines}
@@ -186,7 +187,7 @@ func Parse(data []byte) (*Document, error) {
 		if logStart < 0 {
 			logStart = i
 		} else {
-			d.problem("B003", base+i+1, "a second \"## Review log\" heading is ordinary body text; only the first is the review log")
+			d.problem(rules.SecondReviewLog, base+i+1, "a second \"## Review log\" heading is ordinary body text; only the first is the review log")
 		}
 		fence = fenceState{}
 	}
@@ -256,7 +257,7 @@ func Parse(data []byte) (*Document, error) {
 		d.runs = append(d.runs, collectRuns(troot, &textSource{lf: tlf, starts: tstarts, base: base + logEnd}, func(int) bool { return true })...)
 	}
 	if v := d.get(KeyFormat); v != "" && v != FormatVersion {
-		d.problem("F002", d.fm.KeyLine(KeyFormat), fmt.Sprintf("`kalka_format: %s`: this kalka reads format %s only, so the typed blocks are shown as code; it needs a newer kalka", v, FormatVersion))
+		d.problem(rules.FormatUnknown, d.fm.KeyLine(KeyFormat), fmt.Sprintf("`kalka_format: %s`: this kalka reads format %s only, so the typed blocks are shown as code; it needs a newer kalka", v, FormatVersion))
 		fences = nil
 	}
 	d.buildTraces(fences)
@@ -266,7 +267,7 @@ func Parse(data []byte) (*Document, error) {
 	d.nameProblems()
 
 	if !d.hasLog && !logAppendable(d.pre) {
-		d.problem("B002", 0, "the body ends inside an unclosed code fence or HTML block, so a review log cannot be added after it")
+		d.problem(rules.BodyNotClosed, 0, "the body ends inside an unclosed code fence or HTML block, so a review log cannot be added after it")
 	}
 	d.checkFrontmatter()
 	d.problems = append(d.problems, d.domainProblems()...)
@@ -351,7 +352,7 @@ func (d *Document) parseLog(lines []string, first int) {
 		chunk := lines[a:b]
 		e, err := ParseHeader(chunk[0])
 		if err != nil {
-			d.problem("B004", first+a+1, "not an entry header, kept as unparsed content: "+err.Error())
+			d.problem(rules.LogTextUnparsed, first+a+1, "not an entry header, kept as unparsed content: "+err.Error())
 			if n := len(d.items); n > 0 {
 				d.items[n-1].Trailing = append(d.items[n-1].Trailing, chunk...)
 			} else {
@@ -384,7 +385,7 @@ func leavesFenceOpen(lines []string) (bool, fenceState) {
 func (d *Document) noteUnparsed(lines []string, first int) {
 	for i, l := range lines {
 		if !isBlank(l) {
-			d.problem("B004", first+i, "content before the first entry is kept as unparsed content")
+			d.problem(rules.LogTextUnparsed, first+i, "content before the first entry is kept as unparsed content")
 			return
 		}
 	}
@@ -407,19 +408,19 @@ func (d *Document) checkFrontmatter() {
 	_, inTeam := d.fm.Get(KeyTeam)
 	switch {
 	case !hasID:
-		d.problem("F006", 0, "not published to a team: publishing gives it an id and an owner")
+		d.problem(rules.NotPublished, 0, "not published to a team: publishing gives it an id and an owner")
 	case hasID && !uuidV4Re.MatchString(strings.ToLower(id)):
-		d.problem("F003", d.fm.KeyLine(name.FrontmatterID), fmt.Sprintf("%s %q is not a UUID v4", name.FrontmatterID, id))
+		d.problem(rules.KalkaIDInvalid, d.fm.KeyLine(name.FrontmatterID), fmt.Sprintf("%s %q is not a UUID v4", name.FrontmatterID, id))
 	}
 	// Only a team document, with an id and a team, has an owner. A kalka_id
 	// alone names a document for kalka_parent, as in a project folder (spec
 	// 14.1); a kalka_team alone names the team of a domain copied into a
 	// repository.
 	if hasID && inTeam && !hasOwner {
-		d.problem("F004", d.fm.KeyLine(KeyTeam), "a team document has no owner: kalka writes "+name.FrontmatterOwner+" when it publishes one")
+		d.problem(rules.OwnerMissing, d.fm.KeyLine(KeyTeam), "a team document has no owner: kalka writes "+name.FrontmatterOwner+" when it publishes one")
 	}
 	if hasOwner && !emailRe.MatchString(owner) {
-		d.problem("F005", d.fm.KeyLine(name.FrontmatterOwner), fmt.Sprintf("owner %q is not an email address", owner))
+		d.problem(rules.OwnerInvalid, d.fm.KeyLine(name.FrontmatterOwner), fmt.Sprintf("owner %q is not an email address", owner))
 	}
 }
 
@@ -431,31 +432,31 @@ func (d *Document) checkEntries() {
 		if !e.Valid() {
 			// A warning, not an error: one edited entry must not take the
 			// whole document out of the replica (spec 6.6).
-			d.problem("B005", it.Line, fmt.Sprintf("entry %s was edited: its id no longer matches its content (want %s); peers do not take it; if the team holds the original, the next sync restores it", e.ID, e.ComputeID()))
+			d.problem(rules.EntryEdited, it.Line, fmt.Sprintf("entry %s was edited: its id no longer matches its content (want %s); peers do not take it; if the team holds the original, the next sync restores it", e.ID, e.ComputeID()))
 			continue
 		}
 		if seen[e.ID] {
-			d.problem("B006", it.Line, "entry "+e.ID+" appears more than once")
+			d.problem(rules.EntryRepeated, it.Line, "entry "+e.ID+" appears more than once")
 		}
 		seen[e.ID] = true
 		if len(e.Body) > MaxEntryBody {
-			d.problem("B007", it.Line, fmt.Sprintf("entry body is larger than %d bytes", MaxEntryBody))
+			d.problem(rules.EntryTooLarge, it.Line, fmt.Sprintf("entry body is larger than %d bytes", MaxEntryBody))
 		}
 		if open, _ := leavesFenceOpen(strings.Split(e.Body, "\n")); open {
-			d.problem("B008", it.Line, "entry body opens a code fence and never closes it")
+			d.problem(rules.EntryNotClosed, it.Line, "entry body opens a code fence and never closes it")
 		}
 		if hasShallowHeading(e.Body) {
-			d.problem("B009", it.Line, "headings inside an entry must be level 4 or deeper")
+			d.problem(rules.EntryHeadingLevel, it.Line, "headings inside an entry must be level 4 or deeper")
 		}
 		if e.Anchor != "" && !d.HasAnchor(e.Anchor) {
 			what := "no heading"
 			if e.Node() != "" && d.HasSection(e.Section()) {
 				what = "nothing of that name under the heading"
 			}
-			d.problem("B010", it.Line, "anchor §"+e.Anchor+" matches "+what)
+			d.problem(rules.CommentOnRemoved, it.Line, "anchor §"+e.Anchor+" matches "+what)
 		}
 		if e.Rev != rev {
-			d.problem("B011", it.Line, "entry was written against rev "+e.Rev+", the body is now "+rev)
+			d.problem(rules.CommentOnEarlierVersion, it.Line, "entry was written against rev "+e.Rev+", the body is now "+rev)
 		}
 	}
 }
@@ -734,7 +735,7 @@ func toEOL(lines []string, eol string) []string {
 // Reparse returns the document parsed again from its rendered bytes.
 func (d *Document) Reparse() (*Document, error) { return Parse(d.Bytes()) }
 
-// nameTwice is the message of a name used a second time (S018).
+// nameTwice is the message of a name used a second time (name-used-twice).
 func nameTwice(name string, first int) string {
 	return fmt.Sprintf("%s is already a name in this document (line %d); goals, invariants, trace steps, conditions and terms share one set of names, so a reference names one thing: give this one another name", name, first)
 }
@@ -774,11 +775,12 @@ func (d *Document) InvariantIDs() iter.Seq[string] {
 }
 
 // nameProblems reports a name used by two kinds of item, or by steps or
-// conditions of two trace blocks (S018): goals, invariants, steps,
-// conditions and terms share one set of names in a document. Twice within
-// one kind is reported where the block is read (and within one trace block
-// by T009). A term clashes with an id regardless of case, as terms match.
-// Two ids that differ only in case are two names, and a warning (T010).
+// conditions of two trace blocks (name-used-twice): goals, invariants, steps,
+// conditions and terms share one set of names in a document. Twice within one
+// kind is reported where the block is read (and within one trace block by
+// name-used-twice). A term clashes with an id regardless of case, as terms
+// match. Two ids that differ only in case are two names, and a warning
+// (names-differ-in-case).
 func (d *Document) nameProblems() {
 	type use struct {
 		name, kind  string
@@ -818,8 +820,9 @@ func (d *Document) nameProblems() {
 			}
 		}
 		if dup && (first.kind != u.kind || first.block != u.block) {
-			pr := NewProblem("S018", u.line, nameTwice(u.name, first.line))
+			pr := NewProblem(rules.NameUsedTwice, u.line, nameTwice(u.name, first.line))
 			pr.Node = u.name
+			pr.Traits = rules.Lexical
 			d.problems = append(d.problems, pr)
 			continue
 		}
@@ -835,7 +838,7 @@ func (d *Document) nameProblems() {
 				folded[k] = u
 				continue
 			}
-			pr := NewProblem("T010", u.line, fmt.Sprintf("%s %s: differs only in letter case from %s %s (line %d); rename one", u.kind, u.name, o.kind, o.name, o.line))
+			pr := NewProblem(rules.NamesDifferInCase, u.line, fmt.Sprintf("%s %s: differs only in letter case from %s %s (line %d); rename one", u.kind, u.name, o.kind, o.name, o.line))
 			pr.Node = u.name
 			d.problems = append(d.problems, pr)
 		}

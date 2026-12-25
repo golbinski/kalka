@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // Row is one line of the invariants matrix (spec 11.1, 12.4): one of the
@@ -143,11 +144,11 @@ type Affected struct {
 	Problems []bp.Problem `json:"problems"`
 }
 
-// Impact is what releasing dom's current text would mean for held
-// blueprints of the same domain (spec 6.12, 11.1): I005 for an invariant
-// they reference that the text no longer has, G007 for an alias the text
-// introduces that they use. ds gives each blueprint's referenced version,
-// to tell new aliases from old ones.
+// Impact is what releasing dom's current text would mean for held blueprints
+// of the same domain (spec 6.12, 11.1): invariant-gone-in-newer for an
+// invariant they reference that the text no longer has, alias-in-new-version
+// for an alias the text introduces that they use. ds gives each blueprint's
+// referenced version, to tell new aliases from old ones.
 func Impact(dom *bp.Document, blueprints map[string]*bp.Document, ds Domains) []Affected {
 	name := dom.DomainName()
 	out := []Affected{}
@@ -170,7 +171,7 @@ func Impact(dom *bp.Document, blueprints map[string]*bp.Document, ds Domains) []
 		var ps []bp.Problem
 		for _, a := range doc.DomainRefs() {
 			if a.Ref.Domain == name && !otherTeam(a.Ref, dom) && dom.Invariant(a.Ref.ID) == nil {
-				ps = append(ps, bp.NewProblem("I005", 0, fmt.Sprintf("references %s, which v%d no longer has", a.Text, next)))
+				ps = append(ps, bp.NewProblem(rules.InvariantGoneInNewer, 0, fmt.Sprintf("references %s, which v%d no longer has", a.Text, next)))
 			}
 		}
 		var old map[string]bool // phrases that are aliases in the version it references
@@ -191,7 +192,7 @@ func Impact(dom *bp.Document, blueprints map[string]*bp.Document, ds Domains) []
 				continue
 			}
 			seen[k] = true
-			ps = append(ps, bp.NewProblem("G007", 0, fmt.Sprintf("uses %q, which v%d makes an alias of %q", u.Surface, next, m.Terms()[u.Term].Term)))
+			ps = append(ps, bp.NewProblem(rules.AliasInNewVersion, 0, fmt.Sprintf("uses %q, which v%d makes an alias of %q", u.Surface, next, m.Terms()[u.Term].Term)))
 		}
 		if len(ps) > 0 {
 			out = append(out, Affected{Path: path, Title: doc.Title(), Problems: ps})

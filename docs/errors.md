@@ -4,7 +4,7 @@ kalka reports three different things, and each has its own name:
 
 | What | Example | Says | Stops anything? |
 |---|---|---|---|
-| **Diagnostic** | `warning [P010 Goal unclaimed] goal G3: nothing realizes it yet` | What a *document* says that is wrong, doubtful, or worth knowing. | Only a `blocking` one: publishing, releasing, transferring or reassigning that file, and splitting a seed off it. |
+| **Diagnostic** | `warning [goal-unclaimed MODEL36] goal G3: nothing realizes it yet` | What a *document* says that is wrong, doubtful, or worth knowing. | Only a `blocking` one: publishing, releasing, transferring or reassigning that file, and splitting a seed off it. |
 | **Error kind** | `{"error": "only the owner may release this", "kind": "not-owner"}` | Why a *command* was refused. | The command, always. |
 | **Exit code** | `3` | How a command ended, for scripts. | — |
 
@@ -12,30 +12,31 @@ They never mix: a document full of errors still syncs, and a refused command say
 
 ## Diagnostics
 
-Every diagnostic has a rule id with the rule's title, a severity, a message saying what to write instead, and where it is. kalka check prints it as:
+Every diagnostic has the name of its rule with its id, a severity, a message saying what to write instead, and where it is. kalka check prints it as:
 
 ```
-plan.md:18: warning [P010 Goal unclaimed] goal G3: nothing realizes it yet; …
+plan.md:18: warning [goal-unclaimed MODEL36] goal G3: nothing realizes it yet; …
 ```
 
 The app shows the same, under *Checks* on the document.
 
-**The id** is a letter and three digits. The letter is the part of the document the rule is about:
+**The name** says what is wrong. **The id** is a category and a number, short and exact to look up. The category says where to look for the fix:
 
-| Letter | About |
-|---|---|
-| `F` | Frontmatter: identity, owner, domain keys, the issue. |
-| `B` | The body and the review log: fences, entries, anchors. |
-| `S` | The kalka language, shared by every typed block. |
-| `T` | Trace blocks. |
-| `G` | Glossary blocks and term use. |
-| `I` | Invariants blocks and references. |
-| `P` | Goals and the plan graph. |
-| `D` | The domain tree. |
-| `A` | `for` blocks and adoption: what a blueprint does to its domains, and what became of it. |
-| `R` | References to other documents: domain versions and, with `--with-plugins`, code. |
+| Category | The question | Described in |
+|---|---|---|
+| `SYNTAX` | Is the block **written** the way the language wants? | [language.md](language.md) |
+| `MODEL` | Does what the plan **says** hold together: its names and words, the flow, the links? | [language.md](language.md), [trace.md](trace.md), [core-model.md](core-model.md) |
+| `DOC` | Is the **document** in order: its frontmatter, parents, versions, proposals and review log? | [documents.md](documents.md) |
 
-The number orders a group's rules by topic. It says nothing about severity. `kalka check --explain <id>` prints what a rule means, why it exists, and a wrong and a right example; [rules.md](rules.md) lists them all.
+A rule is placed by the first of these that fits:
+
+1. It is about what kalka administers, which is the file itself, a `kalka_` key, a version, a proposal or the review log: `DOC`.
+2. It can be decided by reading the lines of one block, without asking what they mean: `SYNTAX`.
+3. Everything else: `MODEL`.
+
+So every `blocking` rule is in `DOC`: only the document's own state can make it unsafe to sign.
+
+`kalka check --explain` takes a name or an id and prints what the rule means, why it exists, and a wrong and a right example; [rules.md](rules.md) lists them all.
 
 **The severity** says what to do, whatever the rule:
 

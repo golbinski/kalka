@@ -3,6 +3,8 @@ package blueprint
 import (
 	"fmt"
 	"slices"
+
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // GoalsInfo is the first word of a goals block's fence (spec 6.18).
@@ -91,7 +93,7 @@ func (d *Document) GoalClaims() []GoalClaim {
 }
 
 // goalNames are the goals the fences define: the trace blocks are read
-// before them, and a step of a lower lane may not name one (T020).
+// before them, and a step of a lower lane may not name one (realizes-not-above).
 func goalNames(fences []fence) map[string]bool {
 	out := map[string]bool{}
 	for _, f := range fences {
@@ -124,17 +126,17 @@ func (d *Document) buildGoals(fences []fence) {
 		p.fence(f.info, f.raw)
 		items := p.parse(f.source)
 		if len(items) == 0 && len(p.errors) == 0 {
-			p.fail("S017", "", f.line, "the block is empty; write goal G1: <the outcome>")
+			p.fail(rules.BlockEmpty, "", f.line, "the block is empty; write goal G1: <the outcome>")
 		}
 		for _, it := range items {
 			g := Goal{ID: it.Name, Text: it.Text, Line: it.Line, Section: section, Realizes: it.values("realizes"), realizesAt: it.lines("realizes")}
 			for _, r := range g.Realizes {
 				if ref, ok := ParseInvRef(r); !ok || (ref.Domain != "" && !ref.IsParent()) {
-					p.fail("P007", g.ID, g.RealizesLine(r), "realizes names a goal of this document (G1) or of a plan node above (parent#G1), not %q", r)
+					p.fail(rules.RealizesNotAGoal, g.ID, g.RealizesLine(r), "realizes names a goal of this document (G1) or of a plan node above (parent#G1), not %q", r)
 				}
 			}
 			if first, dup := byID[g.ID]; dup {
-				p.fail("S018", g.ID, g.Line, "%s", nameTwice(g.ID, first))
+				p.twice(g.ID, g.Line, first)
 				continue
 			}
 			byID[g.ID] = g.Line
@@ -156,7 +158,7 @@ func (d *Document) buildGoals(fences []fence) {
 		if hint == "" {
 			hint = "; a goal of a plan node above is parent#" + c.Ref
 		}
-		p := NewProblem("P008", c.Line, fmt.Sprintf("%s %s: realizes %s, which is not a goal of this document%s", what, c.ID, c.Ref, hint))
+		p := NewProblem(rules.UnknownGoal, c.Line, fmt.Sprintf("%s %s: realizes %s, which is not a goal of this document%s", what, c.ID, c.Ref, hint))
 		p.Node = c.ID
 		d.problems = append(d.problems, p)
 	}
@@ -165,7 +167,7 @@ func (d *Document) buildGoals(fences []fence) {
 	above := d.goalsAbove()
 	for _, g := range d.goals {
 		if path := goalCircle(above, g.ID); path != nil && g.ID == slices.MinFunc(path, d.goalOrder) {
-			p := NewProblem("P009", g.Line, fmt.Sprintf("goal %s realizes itself through %v; a goal serves goals above it, so one of these realizes is the wrong way round", g.ID, path[1:]))
+			p := NewProblem(rules.GoalCycle, g.Line, fmt.Sprintf("goal %s realizes itself through %v; a goal serves goals above it, so one of these realizes is the wrong way round", g.ID, path[1:]))
 			p.Node = g.ID
 			d.problems = append(d.problems, p)
 		}

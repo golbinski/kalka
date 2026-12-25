@@ -209,7 +209,7 @@ func TestAddEntryCreatesLog(t *testing.T) {
 	if len(d2.Items()) != 1 || !d2.Items()[0].Entry.Valid() || d2.Rev() != d.Rev() {
 		t.Fatal("added entry does not parse back")
 	}
-	if codes(d2)["B011"] != 0 {
+	if codes(d2)["comment-on-earlier-version"] != 0 {
 		t.Error("new entry is outdated")
 	}
 }
@@ -237,19 +237,19 @@ func TestSetFrontmatterKeepsOtherLines(t *testing.T) {
 func TestProblems(t *testing.T) {
 	src := fixIDs(t, sample) + "\n### comment · bob@corp.com · 2026-11-11T17:40:03Z · §gone · rev:3fa9c1d2 · id:00000000000000000000000000000000\nTampered.\n\n### not an entry\nloose text\n"
 	c := codes(mustParse(t, src))
-	for _, want := range []string{"B005", "B004", "B011"} {
+	for _, want := range []string{"entry-edited", "log-text-unparsed", "comment-on-earlier-version"} {
 		if c[want] == 0 {
 			t.Errorf("missing problem %s in %v", want, c)
 		}
 	}
-	if c := codes(mustParse(t, "---\nkalka_id: nope\nkalka_team: lending\n---\n")); c["F003"] == 0 || c["F004"] == 0 {
+	if c := codes(mustParse(t, "---\nkalka_id: nope\nkalka_team: lending\n---\n")); c["kalka-id-invalid"] == 0 || c["owner-missing"] == 0 {
 		t.Errorf("frontmatter problems not found: %v", c)
 	}
 	// A kalka_id alone, as a project folder's plan node has, needs no owner.
-	if c := codes(mustParse(t, "---\nkalka_id: 09372c02-7e40-4ee1-bf21-e3f062af904f\n---\n")); c["F004"]+c["F006"] != 0 {
+	if c := codes(mustParse(t, "---\nkalka_id: 09372c02-7e40-4ee1-bf21-e3f062af904f\n---\n")); c["owner-missing"]+c["not-published"] != 0 {
 		t.Errorf("an id without a team is no team document: %v", c)
 	}
-	if c := codes(mustParse(t, "---\nkalka_owner: a@b\nno end\n")); c["F001"] == 0 {
+	if c := codes(mustParse(t, "---\nkalka_owner: a@b\nno end\n")); c["frontmatter-not-closed"] == 0 {
 		t.Errorf("unterminated frontmatter not reported: %v", c)
 	}
 	if _, err := Parse([]byte{0xff, 0xfe}); err != ErrNotUTF8 {
@@ -287,7 +287,7 @@ func FuzzParse(f *testing.F) {
 		}
 		// Adding an entry must never change the plan or lose an entry.
 		for _, p := range d.Problems() {
-			if p.Rule == "B008" || p.Rule == "F001" || p.Rule == "B002" {
+			if p.Rule == "entry-not-closed" || p.Rule == "frontmatter-not-closed" || p.Rule == "body-not-closed" {
 				return
 			}
 		}

@@ -1,6 +1,7 @@
 package blueprint
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -34,7 +35,7 @@ func TestIssueRules(t *testing.T) {
 		}
 		var out []string
 		for _, p := range d.Problems() {
-			if p.Rule >= "F012" && p.Rule <= "F014" {
+			if slices.Contains([]string{"issue-invalid", "issue-plugin-unknown", "archive-time-invalid"}, p.Rule) {
 				out = append(out, p.Rule+":"+string(p.Severity))
 			}
 		}
@@ -42,9 +43,9 @@ func TestIssueRules(t *testing.T) {
 	}
 	for fm, want := range map[string]string{
 		"kalka_issue: jira:DEV-123":            "",
-		"kalka_issue: DEV-123":                 "F012:warning",
-		"kalka_issue: tracker:DEV-123":         "F013:note",
-		"kalka_archived: yes":                  "F014:warning",
+		"kalka_issue: DEV-123":                 "issue-invalid:warning",
+		"kalka_issue: tracker:DEV-123":         "issue-plugin-unknown:note",
+		"kalka_archived: yes":                  "archive-time-invalid:warning",
 		"kalka_archived: 2026-11-20T10:00:00Z": "",
 	} {
 		if got := rules(fm); got != want {

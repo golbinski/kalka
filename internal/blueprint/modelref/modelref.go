@@ -10,7 +10,11 @@
 // two differ, the document decides.
 package modelref
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/golbinski/kalka/internal/rules"
+)
 
 // Trace is a trace block as its author writes it.
 type Trace struct {
@@ -54,8 +58,9 @@ type Record struct {
 // or none for the first.
 type RouteStep struct{ Step, By string }
 
-// Finding is a rule that a trace breaks and what it is about: a step, or
-// for T003 and T004 a lane, for T027 a condition, and for T007 nothing.
+// Finding is a rule that a trace breaks and what it is about: a step, or for
+// lane-empty and lane-disconnected a lane, for condition-without-text a
+// condition, and for many-steps nothing.
 type Finding struct{ Rule, On string }
 
 type (
@@ -213,38 +218,38 @@ func (m *model) up(s, l int) set {
 func Errors(t Trace) []string {
 	m := build(t)
 	broken := map[string]bool{
-		"T001": len(t.Lanes) < 1 || len(t.Lanes) > 5,
-		"T006": len(t.Steps) == 0,
-		"T008": len(t.Steps) > 40,
-		"T013": m.missing,
+		rules.TooManyLanes: len(t.Lanes) < 1 || len(t.Lanes) > 5,
+		rules.NoSteps:      len(t.Steps) == 0,
+		rules.TooManySteps: len(t.Steps) > 40,
+		rules.UnknownStep:  m.missing,
 	}
 	for i, l := range t.Lanes {
 		if slices.Index(t.Lanes, l) != i {
-			broken["T002"] = true
+			broken[rules.LaneNameInvalid] = true
 		}
 	}
 	for i, s := range t.Steps {
 		if m.find(s.ID) != i {
-			broken["T009"] = true
+			broken[rules.NameUsedTwice] = true
 		}
 		if m.next[i][i] {
-			broken["T016"] = true
+			broken[rules.NextToItself] = true
 		}
 		if m.prec[i][i] {
-			broken["T017"] = true
+			broken[rules.NextCycle] = true
 		}
 		if len(s.Goals) > 0 && m.lane(i) != 0 {
-			broken["T020"] = true
+			broken[rules.RealizesNotAbove] = true
 		}
 		for j := range t.Steps {
 			if (m.next[i][j] || m.back[i][j]) && m.lane(i) != m.lane(j) {
-				broken["T015"] = true
+				broken[rules.EdgeAcrossLanes] = true
 			}
 			if m.back[i][j] && i != j && !m.prec[j][i] {
-				broken["T018"] = true
+				broken[rules.BackGoesForward] = true
 			}
 			if m.realizes[i][j] && m.lane(j) >= m.lane(i) {
-				broken["T020"] = true
+				broken[rules.RealizesNotAbove] = true
 			}
 		}
 	}
@@ -268,7 +273,7 @@ func Findings(t Trace) []Finding {
 	for l, name := range t.Lanes {
 		in := m.set(func(i int) bool { return m.lane(i) == l })
 		if !in.some() {
-			add("T003", name)
+			add(rules.LaneEmpty, name)
 		}
 		pieces := false
 		for a := range in {
@@ -279,19 +284,19 @@ func Findings(t Trace) []Finding {
 			}
 		}
 		if pieces {
-			add("T004", name)
+			add(rules.LaneDisconnected, name)
 		}
 	}
 	if m.n > 20 {
-		add("T007", "")
+		add(rules.ManySteps, "")
 	}
 	named := map[string]bool{}
 	for i, s := range t.Steps {
 		if m.live[i] && m.lane(i) != 0 && !set(m.R[i]).some() && s.Why == "" {
-			add("T012", s.ID)
+			add(rules.StepWithoutWhy, s.ID)
 		}
 		if some, all := labelled(s.Next); set(m.next[i]).count() > 1 && some && !all {
-			add("T019", s.ID)
+			add(rules.NextUnlabelled, s.ID)
 		}
 		redundant := false
 		for a := range t.Steps {
@@ -302,22 +307,22 @@ func Findings(t Trace) []Finding {
 			}
 		}
 		if redundant {
-			add("T021", s.ID)
+			add(rules.RealizesRedundant, s.ID)
 		}
 		if _, all := labelled(s.Back); !all {
-			add("T024", s.ID)
+			add(rules.BackUnlabelled, s.ID)
 		}
 		for _, c := range slices.Concat(s.Requires, s.Ensures, s.Ends) {
 			if NoText(c) && !named[c] {
 				named[c] = true
-				add("T027", c)
+				add(rules.ConditionWithoutText, c)
 			}
 		}
 		if slices.ContainsFunc(s.Requires, func(c string) bool { return slices.Contains(s.Ensures, c) }) {
-			add("T028", s.ID)
+			add(rules.ConditionRequiredAndEnsured, s.ID)
 		}
 		if slices.ContainsFunc(s.Ends, func(c string) bool { return slices.Contains(s.Ensures, c) }) {
-			add("T029", s.ID)
+			add(rules.ConditionEndedAndEnsured, s.ID)
 		}
 	}
 	return out

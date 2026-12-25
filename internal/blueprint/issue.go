@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/golbinski/kalka/internal/name"
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // Frontmatter keys.
@@ -27,8 +28,8 @@ const (
 const KindExported = "exported"
 
 // IssueSchemes are the issue schemes of the plugins shipped with kalka.
-// Another scheme is information in kalka check (F013), never an error:
-// any plugin that declares the issue capabilities serves it.
+// Another scheme is information in kalka check (issue-plugin-unknown), never
+// an error: any plugin that declares the issue capabilities serves it.
 var IssueSchemes = []string{"jira"}
 
 // maxIssue caps a kalka_issue value.
@@ -102,14 +103,14 @@ func (d *Document) issueProblems() []Problem {
 	var out []Problem
 	if v := d.get(KeyIssue); v != "" {
 		if r, ok := ParseIssue(v); !ok {
-			out = append(out, NewProblem("F012", d.fm.KeyLine(KeyIssue), fmt.Sprintf("`kalka_issue:` must be `<scheme>:<issue>`, such as jira:DEV-123 (have %q)", v)))
+			out = append(out, NewProblem(rules.IssueInvalid, d.fm.KeyLine(KeyIssue), fmt.Sprintf("`kalka_issue:` must be `<scheme>:<issue>`, such as jira:DEV-123 (have %q)", v)))
 		} else if !knownIssueScheme(r.Scheme) {
-			out = append(out, NewProblem("F013", d.fm.KeyLine(KeyIssue), fmt.Sprintf("no plugin shipped with kalka handles %s: issues (it knows %s:); one you install may", r.Scheme, strings.Join(IssueSchemes, ":, "))))
+			out = append(out, NewProblem(rules.IssuePluginUnknown, d.fm.KeyLine(KeyIssue), fmt.Sprintf("no plugin shipped with kalka handles %s: issues (it knows %s:); one you install may", r.Scheme, strings.Join(IssueSchemes, ":, "))))
 		}
 	}
 	if v := d.get(KeyArchived); v != "" {
 		if _, ok := d.Archived(); !ok {
-			out = append(out, NewProblem("F014", d.fm.KeyLine(KeyArchived), fmt.Sprintf("`kalka_archived:` must be a UTC time such as 2026-11-20T10:00:00Z (have %q); kalka writes it when you archive", v)))
+			out = append(out, NewProblem(rules.ArchiveTimeInvalid, d.fm.KeyLine(KeyArchived), fmt.Sprintf("`kalka_archived:` must be a UTC time such as 2026-11-20T10:00:00Z (have %q); kalka writes it when you archive", v)))
 		}
 	}
 	return out

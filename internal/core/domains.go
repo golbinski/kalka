@@ -486,10 +486,10 @@ func (d *Node) usedBy(dom *bp.Document) []Crumb {
 	return out
 }
 
-// DomainImpact is what releasing the current text of the domain document
-// at path would mean for the held blueprints referencing it (spec 11.1):
-// invariants they rely on that it removes (I005), aliases it introduces
-// that they use (G007).
+// DomainImpact is what releasing the current text of the domain document at
+// path would mean for the held blueprints referencing it (spec 11.1):
+// invariants they rely on that it removes (invariant-gone-in-newer), aliases
+// it introduces that they use (alias-in-new-version).
 func (d *Node) DomainImpact(path string) ([]check.Affected, error) {
 	f, err := d.Store.Load(d.resolve(path))
 	if err != nil {
