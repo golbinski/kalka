@@ -164,6 +164,9 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 			for _, t := range cf.Traces {
 				for _, d := range t.Divergences {
 					fmt.Fprintf(stdout, "%s:%d: divergence: step %s: %s\n", f, t.lines[d.Node], d.Node, d.Text())
+					if d.Statement != "" {
+						fmt.Fprintf(stdout, "  %s: %s\n", d.Names[0], d.Statement)
+					}
 				}
 			}
 		}

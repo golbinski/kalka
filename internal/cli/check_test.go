@@ -216,7 +216,7 @@ func TestCheckUnguardedChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, out, errs := runCLI("check", path)
-	if code != checkClean || !strings.Contains(out, "plan.md:15: divergence: step C1: unguarded-change loan: add guards I1?\n") {
+	if code != checkClean || !strings.Contains(out, "plan.md:15: divergence: step C1: unguarded-change loan: add guards I1?\n  I1: ") {
 		t.Fatalf("%d %s%s", code, out, errs)
 	}
 	_, out, _ = runCLI("check", "--json", path)
@@ -224,7 +224,7 @@ func TestCheckUnguardedChange(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &res); err != nil {
 		t.Fatal(err)
 	}
-	if d := res.Files[0].Traces[0].Divergences; len(d) != 1 || d[0].Class != "unguarded-change" || strings.Join(d[0].Names, " ") != "I1 loan" {
+	if d := res.Files[0].Traces[0].Divergences; len(d) != 1 || d[0].Class != "unguarded-change" || strings.Join(d[0].Names, " ") != "I1 loan" || d[0].Statement == "" {
 		t.Fatalf("%+v", d)
 	}
 }

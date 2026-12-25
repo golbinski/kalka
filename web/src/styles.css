@@ -1149,6 +1149,13 @@ dialog.modal::backdrop {
 .tfindings {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+.divcard[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--div);
+}
+.divcard.neutral[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--text-2);
 }
 .tattrs {
   display: flex;

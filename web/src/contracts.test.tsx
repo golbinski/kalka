@@ -291,6 +291,26 @@ describe('the trace view with contracts', () => {
     expect(all('.hl')).toHaveLength(0)
   })
 
+  it('explains a finding beside its step, as the list does', async () => {
+    const listed = divcard('unguarded-change').querySelectorAll('.divcard-text')
+    const words = [...listed].map((x) => x.textContent)
+    await click(divcard('unguarded-change'))
+    const own = host.querySelector('.trace-panel .tfindings .divcard')!
+    expect([...own.querySelectorAll('.divcard-text')].map((x) => x.textContent)).toEqual(words)
+    expect(own.textContent).toContain('L3: A closed loan is never reopened')
+    expect(own.getAttribute('aria-pressed')).toBe('true')
+    await click(own)
+    expect(host.querySelector('.trace-panel .tfindings .divcard')!.getAttribute('aria-pressed')).toBe('false')
+    expect(all('.tnode.hl')).toHaveLength(0)
+    // On the card, the hover has the invariant's text; a click picks it.
+    const on = card('C1').querySelector<HTMLElement>('.tfinding')!
+    expect(on.title).toContain('L3: A closed loan is never reopened')
+    await click(on)
+    expect(ids('.tnode.hl')).toEqual(['C1'])
+    await click(on)
+    expect(all('.tnode.selected')).toHaveLength(0)
+  })
+
   it('lists every contract line of the step, and takes a comment on a condition', async () => {
     await click(card('B2').querySelector('button')!)
     const panel = host.querySelector('.trace-panel')!

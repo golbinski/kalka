@@ -21,14 +21,15 @@ import { attentionText, CHANGE, KEYWORDS, tally, QUESTION, type Keyword } from '
 
 // FindingText is a finding: its class, what it is about, and why, in the
 // words of the file. A question and what depends on this reader are quiet.
-// On a card it has two lines at most, and the hover has all of it.
-function FindingText({ d, t, card }: { d: Grouped; t: Trace; card?: boolean }) {
-  const f = card ? cardFinding(d, t) : finding(d, t)
-  const rows = card ? findingRows(f) : 0
+// It has two lines at most, and the hover has all of it and what the
+// invariants it names say. at is its place on the card.
+function FindingText({ d, t, doc, at }: { d: Grouped; t: Trace; doc: Doc; at: number }) {
+  const f = cardFinding(d, t)
+  const says = itemsOf(d, doc).map((x) => `${x.ref}${x.statement ? ': ' + x.statement : ''}`)
   return (
-    <span className={'tfinding' + (loud(d) ? '' : ' quiet')} title={rows ? `${findingText(d, t)}\n${classHelp(f.name) ?? ''}` : classHelp(f.name)}>
+    <span className={'tfinding' + (loud(d) ? '' : ' quiet')} data-finding={at} title={[findingText(d, t), ...says, classHelp(f.name)].filter(Boolean).join('\n')}>
       {loud(d) && <Icon name="attention" />}
-      <span className="cut" style={rows ? { WebkitLineClamp: rows } : undefined}>
+      <span className="cut" style={{ WebkitLineClamp: findingRows(f) }}>
         <b>{f.name}</b>
         {f.about && <span className="kw"> {f.about}</span>}: <Words text={f.says} />
       </span>
@@ -145,7 +146,7 @@ function NodeCard({
   selected: boolean
   lit?: Highlight
   dim: boolean
-  onSelect: (id: string) => void
+  onSelect: Pick
 }) {
   const n = p.node
   const ref = n.ref ? doc.refs[n.ref] : undefined
@@ -153,10 +154,15 @@ function NodeCard({
   const cls = ['tnode', card.findings.some(loud) ? 'div' : '', n.change ? 'chg-' + n.change : '', selected ? 'selected' : '', lit?.nodes.has(n.id) ? (lit.route?.question ? 'hl question' : 'hl') : '', dim ? 'dim' : '']
     .filter(Boolean)
     .join(' ')
-  // The whole card can be clicked; the button in it is what the keyboard
-  // reaches, beside the conditions, which are buttons of their own.
+  // The whole card can be clicked, a finding on it for that finding; the
+  // button in it is what the keyboard reaches, beside the conditions, which
+  // are buttons of their own. The step's panel has its findings as buttons.
+  const click = (e: React.MouseEvent) => {
+    const at = (e.target as Element).closest<HTMLElement>('[data-finding]')?.dataset.finding
+    onSelect(n.id, at === undefined ? undefined : card.findings[+at])
+  }
   return (
-    <div className={cls} data-node={n.id} style={{ left: p.x, top: p.y, width: CARD_W, height: p.h }} onClick={() => onSelect(n.id)}>
+    <div className={cls} data-node={n.id} style={{ left: p.x, top: p.y, width: CARD_W, height: p.h }} onClick={click}>
       {tags.length > 0 && (
         <span className={'ttags' + (tags.includes('ends') ? ' ends' : '')}>
           {tags.map((k) => (
@@ -184,7 +190,7 @@ function NodeCard({
           </span>
         )}
         {card.findings.map((d, i) => (
-          <FindingText key={i} d={d} t={t} card />
+          <FindingText key={i} d={d} t={t} doc={doc} at={i} />
         ))}
       </button>
       {card.lines.map((l) => (
@@ -193,6 +199,9 @@ function NodeCard({
     </div>
   )
 }
+
+/** Pick selects a step, with a finding on it when that was picked. */
+type Pick = (id: string, d?: Grouped) => void
 
 /** drawing is what every card says and where it stands. all shows every
  * contract line. */
@@ -245,7 +254,7 @@ export function TraceDiagram({
   selected?: string
   active?: string
   lit?: Highlight
-  onSelect: (id: string) => void
+  onSelect: Pick
 }) {
   const follow = !!useContext(FollowContext)?.name
   const on = useMemo(() => active && chain(t, active), [t, active])
@@ -523,7 +532,7 @@ export function divCard(t: Trace, d: Grouped, doc?: Doc): { head: string; title:
       const one = c.invariants.length === 1
       return {
         ...card(`${id} \`changes\` ${c.terms.join(', ')}. ${one ? 'An invariant mentions' : `${c.invariants.length} invariants mention`} it, and ${id} does not name ${one ? 'it' : 'them'} in \`guards\`.`),
-        items: c.invariants.map((ref) => ({ ref, statement: statementOf(doc, ref) })),
+        items: itemsOf(d, doc),
       }
     }
     case 'partly-reached':
@@ -546,6 +555,13 @@ function withText(t: Trace, name: string): string {
   return text ? `${name} (${text})` : name
 }
 
+/** itemsOf are the invariants a finding names, with what they say. */
+function itemsOf(d: Grouped, doc?: Doc): { ref: string; statement?: string }[] {
+  if (d.class !== 'unguarded-change') return []
+  const all = d.merged ?? [d]
+  return changed(d).invariants.map((ref) => ({ ref, statement: all.find((x) => x.names?.[0] === ref)?.statement ?? statementOf(doc, ref) }))
+}
+
 // statementOf is an invariant's statement: from the matrix, else from a
 // glossary term's rules.
 function statementOf(doc: Doc | undefined, ref: string): string | undefined {
@@ -558,15 +574,18 @@ function statementOf(doc: Doc | undefined, ref: string): string | undefined {
   return undefined
 }
 
-// DivCard is a finding of the list, or of the links.
-function DivCard({ t, d, doc, onClick }: { t: Trace; d: Grouped; doc: Doc; onClick: () => void }) {
+const sameFinding = (a?: Grouped, b?: Grouped) => !!a && !!b && a.class === b.class && a.node === b.node && a.lane === b.lane && a.names?.[0] === b.names?.[0] && a.nodes?.[0] === b.nodes?.[0]
+
+// DivCard is a finding of the list, of the links, or of the step it is on,
+// whose name the panel has already; pressed says that it is lit up.
+function DivCard({ t, d, doc, pressed, onClick }: { t: Trace; d: Grouped; doc: Doc; pressed?: boolean; onClick: () => void }) {
   const c = divCard(t, d, doc)
   return (
-    <button type="button" className={'divcard' + (loud(d) ? '' : ' neutral')} onClick={onClick}>
+    <button type="button" className={'divcard' + (loud(d) ? '' : ' neutral')} aria-pressed={pressed} onClick={onClick}>
       <span className="divcard-head" title={classHelp(d.class)}>
         {c.head}
       </span>
-      <span className="divcard-title">{c.title}</span>
+      {pressed === undefined && <span className="divcard-title">{c.title}</span>}
       <span className="divcard-text">
         <Words text={c.text} />
       </span>
@@ -707,7 +726,7 @@ function Attr({ k, label, children }: { k?: keyof typeof KEYWORDS; label?: strin
   )
 }
 
-function NodePanel({ t, doc, id, reload }: { t: Trace; doc: Doc; id: string; reload: () => void }) {
+function NodePanel({ t, doc, id, picked, onPick, reload }: { t: Trace; doc: Doc; id: string; picked?: Grouped; onPick: (d?: Grouped) => void; reload: () => void }) {
   const link = useLink()
   const n = node(t, id)
   const [replyTo, setReplyTo] = useState<Entry | null>(null)
@@ -802,7 +821,7 @@ function NodePanel({ t, doc, id, reload }: { t: Trace; doc: Doc; id: string; rel
       {divs.length > 0 && (
         <div className="tfindings">
           {divs.map((d, i) => (
-            <FindingText key={i} d={d} t={t} />
+            <DivCard key={i} t={t} d={d} doc={doc} pressed={sameFinding(d, picked)} onClick={() => onPick(sameFinding(d, picked) ? undefined : d)} />
           ))}
         </div>
       )}
@@ -1126,7 +1145,7 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
                 onMouseLeave={() => setHovered('')}
                 onFocus={onFocus}
               >
-                <TraceDiagram t={t} doc={doc} drawing={drawing!} selected={at} active={hovered || at} lit={lit} onSelect={(id) => !dragged.current && select(id === selected ? undefined : id)} />
+                <TraceDiagram t={t} doc={doc} drawing={drawing!} selected={at} active={hovered || at} lit={lit} onSelect={(id, d) => !dragged.current && (d && !sameFinding(d, picked) ? select(id, d) : select(id === selected ? undefined : id))} />
               </div>
               {open && (
                 <aside className="gfloat gpanel trace-side" aria-label={at ? 'Selected step' : 'Findings'} style={{ '--trace-panel-w': `${pw}px` } as React.CSSProperties} onClick={followItem} onKeyDown={followItem}>
@@ -1140,7 +1159,7 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
                         <Icon name="close" />
                       </button>
                     </div>
-                    {at ? <NodePanel t={t} doc={doc} id={at} reload={reload} /> : <Summary t={t} doc={doc} onSelect={select} />}
+                    {at ? <NodePanel t={t} doc={doc} id={at} picked={picked} onPick={(d) => select(at, d)} reload={reload} /> : <Summary t={t} doc={doc} onSelect={select} />}
                   </RefLayer>
                 </aside>
               )}
