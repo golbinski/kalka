@@ -274,6 +274,7 @@ func (d *Document) buildTraces(fences []fence) {
 		}
 		if t.Valid() {
 			t.Divergences = append(divergences(&t), contractDivergences(&t)...)
+			t.InFlowOrder(t.Divergences)
 		}
 		d.traces = append(d.traces, t)
 	}

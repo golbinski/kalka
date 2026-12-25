@@ -166,7 +166,7 @@ func TestContractDivergences(t *testing.T) {
 		{"the order", ty("business, code",
 			"B1 business a | ensures: [held, told] | next: [B2, B3]", "B2 business b | realizes: G1", "B3 business c",
 			"C1 code x | realizes: [B1] | ensures: held | next: [C3]", "C2 code y | realizes: [B2] | next: [C3]", "C3 code z | realizes: [B3] | requires: held"),
-			[]string{"unestablished:C3[C2]=held", "dropped:B1[C1]@code=told", "partly-reached:B2[B3]=G1"}},
+			[]string{"dropped:B1[C1]@code=told", "partly-reached:B2[B3]=G1", "unestablished:C3[C2]=held"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

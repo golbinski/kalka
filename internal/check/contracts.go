@@ -112,12 +112,8 @@ func contractsIn(doc *bp.Document, c DomainContext, g Glossary, docs Docs) contr
 			}
 		}
 		if len(add) > 0 {
-			// After the classes the block gives, but partly-reached.
-			at := slices.IndexFunc(t.Divergences, func(d bp.Divergence) bool { return d.Class == bp.DivPartlyReached })
-			if at < 0 {
-				at = len(t.Divergences)
-			}
-			out.divs[i] = slices.Concat(t.Divergences[:at], add, t.Divergences[at:])
+			out.divs[i] = slices.Concat(t.Divergences, add)
+			t.InFlowOrder(out.divs[i])
 		}
 	}
 	return out

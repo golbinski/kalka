@@ -342,7 +342,18 @@ func NoText(cond string) bool { return cond[0] == 'x' }
 // docs/trace.md, 5.2 and 5.5.
 func Divergences(t Trace) []Record {
 	m := build(t)
-	return append(m.graph(), m.contracts()...)
+	// Both lists are by class and then by step: taken step by step, the
+	// classes of each stay in order.
+	all := append(m.graph(), m.contracts()...)
+	var out []Record
+	for _, s := range t.Steps {
+		for _, r := range all {
+			if r.Node == s.ID {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
 }
 
 func (m *model) graph() []Record {

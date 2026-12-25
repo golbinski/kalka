@@ -201,7 +201,7 @@ func TestDivergenceClasses(t *testing.T) {
 			"B1 business Accept parcels | next: [B2]", "B2 business Deliver",
 			"S1 service Parcel intake API | realizes: [B1] | next: [S2]", `S2 service Address validation | why: "the courier needs it"`,
 			"C1 code handler | realizes: [S1] | next: [C2]", "C2 code delivery job | realizes: [B2]"),
-			[]string{"implementation-only:S2", "unrealized:S2", "skipped:B2[C2]@service"}},
+			[]string{"skipped:B2[C2]@service", "implementation-only:S2", "unrealized:S2"}},
 		// The arms of a branch do not order each other.
 		{"branch", ty("business, code",
 			`B1 business Check size | next: {B2: "small", B3: "large"}`, "B2 business Import now", "B3 business Queue",
@@ -216,7 +216,7 @@ func TestDivergenceClasses(t *testing.T) {
 		{"implementation-only inside an expansion", ty("business, code",
 			"B1 business store",
 			"C1 code write | realizes: [B1] | next: [C2]", `C2 code wait | why: "rate limit" | next: [C3]`, "C3 code flush | realizes: [B1]"),
-			[]string{"implementation-only:C2", "expanded:B1[C1,C3]@code"}},
+			[]string{"expanded:B1[C1,C3]@code", "implementation-only:C2"}},
 		// A chain of four realized in reverse: three records, not six.
 		{"reversed chain", ty("business, code",
 			"B1 business a | next: [B2]", "B2 business b | next: [B3]", "B3 business c | next: [B4]", "B4 business d",
@@ -494,7 +494,7 @@ func TestTraceWarnings(t *testing.T) {
 	}
 	// An unknown keyword is ignored, so the misspelt realizes leaves C1
 	// implementation-only: the warning is what tells the author.
-	wantDivs(t, tr, "implementation-only:C1", "unrealized:B1")
+	wantDivs(t, tr, "unrealized:B1", "implementation-only:C1")
 
 	many := []string{"B1 business a"}
 	for i := 1; i <= AdvisedTraceNodes; i++ {

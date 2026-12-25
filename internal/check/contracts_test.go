@@ -224,11 +224,11 @@ func TestContractDivergenceOrder(t *testing.T) {
 	var got []string
 	for _, d := range Divergences(doc, h.options())[0] {
 		if d.Class == bp.DivUnestablished || d.Class == bp.DivDropped || d.Class == bp.DivUnguardedChange || d.Class == bp.DivPartlyReached {
-			got = append(got, d.Class)
+			got = append(got, d.Node+" "+d.Class)
 		}
 	}
 	got = slices.Compact(got)
-	equal(t, got, bp.DivUnestablished, bp.DivDropped, bp.DivUnguardedChange, bp.DivPartlyReached)
+	equal(t, got, "B1 dropped", "B2 partly-reached", "C2 unguarded-change", "C4 unestablished")
 
 	// Without the knowledge path the block's own list stands.
 	own := doc.Traces()[0].Divergences

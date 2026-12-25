@@ -172,6 +172,15 @@
    {
     "divergences": [
      {
+      "class": "expanded",
+      "node": "J2",
+      "nodes": [
+       "K2",
+       "K3"
+      ],
+      "lane": "code"
+     },
+     {
       "class": "implementation-only",
       "node": "K4"
      },
@@ -183,15 +192,6 @@
        "J4"
       ],
       "lane": "business"
-     },
-     {
-      "class": "expanded",
-      "node": "J2",
-      "nodes": [
-       "K2",
-       "K3"
-      ],
-      "lane": "code"
      },
      {
       "class": "unresolved",
@@ -305,15 +305,6 @@
    {
     "divergences": [
      {
-      "class": "merged",
-      "node": "D1",
-      "nodes": [
-       "S1",
-       "S2"
-      ],
-      "lane": "service"
-     },
-     {
       "class": "expanded",
       "node": "B1",
       "nodes": [
@@ -328,6 +319,15 @@
       "node": "B2",
       "nodes": [
        "D4"
+      ],
+      "lane": "service"
+     },
+     {
+      "class": "merged",
+      "node": "D1",
+      "nodes": [
+       "S1",
+       "S2"
       ],
       "lane": "service"
      }
@@ -401,14 +401,6 @@
    {
     "divergences": [
      {
-      "class": "implementation-only",
-      "node": "C2"
-     },
-     {
-      "class": "implementation-only",
-      "node": "C3"
-     },
-     {
       "class": "merged",
       "node": "C1",
       "nodes": [
@@ -416,6 +408,14 @@
        "B2"
       ],
       "lane": "business"
+     },
+     {
+      "class": "implementation-only",
+      "node": "C2"
+     },
+     {
+      "class": "implementation-only",
+      "node": "C3"
      },
      {
       "class": "unresolved",

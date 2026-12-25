@@ -264,7 +264,7 @@ Condition 2 means realizers that interleave (A1 ≺ B1 ≺ A2) are not reordered
 
 **skipped.** For a live node M in lane U and a lane K strictly between U and the last lane: let J be the live nodes N below K that name M in `realizes` and for which no live node S of lane K has S in R⁺(N) and M in R⁺(S). If J is not empty, one record per (M, K): `node` = M, `nodes` = J in block order, `lane` = K. In words: something below realizes M directly, and lane K has no step that stands between them.
 
-**Order of the list.** By class in the order above; then by the block position of `node`; then by the position of `lane` in `lanes`.
+**Order of the list.** Together with the classes of 5.5, as given there.
 
 ### 5.3 Reader-dependent classes
 
@@ -304,7 +304,7 @@ for m in live, K strictly between lane(m) and the last lane:
     if J not empty:                                              skipped(m, J, K)
 ```
 
-With at most 40 nodes every step is small; no optimisation is needed.
+With at most 40 nodes every step is small; no optimisation is needed. The records are found by class and listed by step: section 5.5 gives the order.
 
 The contract classes, after these:
 
@@ -331,6 +331,9 @@ for g named in realizes by a live node of the first lane:
     E = ends of routes from a start to an end that pass no live node realizing g
     if E not empty:                                              partly-reached(first such node, E, g, first route to E)
 
+sort all records, keeping the order of equals, by:
+    position of node, class, position of lane
+
 first route, over pairs (step, does c hold on arrival):
     begin at (s, c in assumed[lane(s)]) for every start s of the lane
     from (s, holds) go to (t, c in OUT of s) for every t in next(s) and back(s)
@@ -340,7 +343,7 @@ for partly-reached, over steps, never entering a live node that realizes g
 
 ### 5.5 Contract classes
 
-These say whether what a step promises is carried through the flow and down to the code. The first three arise only from `requires`, `ensures`, `ends` and `changes`; **partly-reached** reads the flow and the goals, so any trace can have it. They come after the classes of 5.2 and before those of 5.3. Three of them depend only on the block. **unguarded-change** also reads the glossary and the invariants of the knowledge path, at the versions pinned: every reader who holds those documents computes the same list, and one who does not has no such record and a diagnostic saying what is missing (R001, D001, P001 or P002).
+These say whether what a step promises is carried through the flow and down to the code. The first three arise only from `requires`, `ensures`, `ends` and `changes`; **partly-reached** reads the flow and the goals, so any trace can have it. Three of them depend only on the block. **unguarded-change** also reads the glossary and the invariants of the knowledge path, at the versions pinned: every reader who holds those documents computes the same list, and one who does not has no such record and a diagnostic saying what is missing (R001, D001, P001 or P002).
 
 **unestablished.** A live step S requires a condition C that is not in IN[S]: on some route to S nothing establishes C, or a step ends it. One record per (S, C): `node` = S, `names` = [C], `nodes` = the steps from which some route reaches S without passing, before S, a live step that ensures C: the starts, unless the lane assumes C, and the live steps before S that end C, together in block order. S itself is one of them when it ends C and a loop leads from it back to it: the next time round, C is gone.
 
@@ -359,7 +362,7 @@ Of the routes that do, the record has the one with the fewest `back` edges; of t
 
 In words a route is written `H1 → H2 → H3 → back H2`, with the keyword before a step that a `back` edge leads to: `unestablished held: not true on H1 → H2 → H3 → back H2`, `partly-reached G1: B1 → B3 ends without it`. Where the route is S alone: `unestablished held: not true at C1`.
 
-**Order of the list.** By class in the order above; then by the block position of `node`; then by the position of `lane`; then in the order the step names the conditions or goals.
+**Order of the list.** The classes of 5.2 and of this section are one list, in the order a reader follows the process: by the block position of `node`; then by class, those of 5.2 first, in the order the sections define them; then by the position of `lane` in `lanes`; then in the order the step names the conditions or goals, and for *unguarded-change* in the order of the invariants above. The classes of 5.3 come last, since they depend on the reader's plugins.
 
 ## 6. Extension and versioning
 
@@ -488,9 +491,9 @@ step C5: Create the return order
 
 Divergences:
 
-- `implementation-only:C2`
-- `expanded:S2[C3,C4]@code`
 - `skipped:P3[C5]@service`
+- `expanded:S2[C3,C4]@code`
+- `implementation-only:C2`
 
 ### 8.3 A branch with an error path
 
@@ -697,10 +700,10 @@ step C4: Show the desk who was told
 
 Divergences:
 
-- `implementation-only:C4`
-- `unestablished:C4[C1]` (*notified* holds only on the arm through `C2`)
 - `dropped:B1[C1]@code` (no code step says where the copy goes: *shelved*)
 - `partly-reached:B2[B3]` (`G1` is not reached when nobody waits; here, rightly)
+- `implementation-only:C4`
+- `unestablished:C4[C1]` (*notified* holds only on the arm through `C2`)
 
 The business lane assumes *queued*: no step of it establishes that the title has a reservation. With `changes loan` on `C1`, and an invariant "A copy is on at most one loan at a time" on the document's knowledge path, `C1` would also be an unguarded-change until it `guards` that invariant.
 

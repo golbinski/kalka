@@ -239,8 +239,7 @@ func starts(t *Trace) map[string]bool {
 }
 
 // contractDivergences are the contract classes that need only the block:
-// unestablished, dropped and partly-reached, in that order, each by the
-// block position of its node, then by lane (docs/trace.md 5.5).
+// unestablished, dropped and partly-reached (docs/trace.md 5.5).
 func contractDivergences(t *Trace) []Divergence {
 	g := newGraph(t)
 	preds, start := predecessors(t), starts(t)

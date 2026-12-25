@@ -1,8 +1,8 @@
 package blueprint
 
 import (
+	"cmp"
 	"slices"
-	"sort"
 	"strings"
 )
 
@@ -139,8 +139,7 @@ func (g *graph) closure(id string, liveOnly bool) map[string]bool {
 	return seen
 }
 
-// divergences computes the graph classes of spec 6.10 for a valid block,
-// ordered by class, then by the block position of the node, then by lane.
+// divergences computes the graph classes of spec 6.10 for a valid block.
 func divergences(t *Trace) []Divergence {
 	g := newGraph(t)
 	last := len(t.Lanes) - 1
@@ -271,18 +270,27 @@ func divergences(t *Trace) []Divergence {
 		}
 	}
 
-	rank := map[string]int{DivImplementationOnly: 0, DivUnrealized: 1, DivMerged: 2, DivExpanded: 3, DivScattered: 4, DivReordered: 5, DivSkipped: 6}
-	sort.SliceStable(out, func(i, j int) bool {
-		a, b := out[i], out[j]
-		if rank[a.Class] != rank[b.Class] {
-			return rank[a.Class] < rank[b.Class]
-		}
-		if g.pos[a.Node] != g.pos[b.Node] {
-			return g.pos[a.Node] < g.pos[b.Node]
-		}
-		return slices.Index(t.Lanes, a.Lane) < slices.Index(t.Lanes, b.Lane)
-	})
 	return out
+}
+
+// classOrder is the order of the classes of docs/trace.md 5.2 and 5.5.
+var classOrder = []string{DivImplementationOnly, DivUnrealized, DivMerged, DivExpanded, DivScattered, DivReordered, DivSkipped,
+	DivUnestablished, DivDropped, DivUnguardedChange, DivPartlyReached}
+
+// InFlowOrder sorts divergences as docs/trace.md 5.5 lists them: by the
+// block position of the step, then by class, then by lane. What is equal in
+// all of these stays in the order given.
+func (t *Trace) InFlowOrder(divs []Divergence) {
+	pos := map[string]int{}
+	for i, n := range t.Nodes {
+		pos[n.ID] = i
+	}
+	slices.SortStableFunc(divs, func(a, b Divergence) int {
+		return cmp.Or(
+			cmp.Compare(pos[a.Node], pos[b.Node]),
+			cmp.Compare(slices.Index(classOrder, a.Class), slices.Index(classOrder, b.Class)),
+			cmp.Compare(slices.Index(t.Lanes, a.Lane), slices.Index(t.Lanes, b.Lane)))
+	})
 }
 
 // between reports whether x lies between two nodes of r: r1 ≺ x ≺ r2.
