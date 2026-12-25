@@ -26,6 +26,10 @@ export function bySeverity(ps: Problem[]): Problem[] {
     .map((x) => x.p)
 }
 
+/** ruleText is the rule as kalka check writes it: its name, then its id.
+ * Without the id the name stands alone; an id never does. */
+export const ruleText = (p: { rule: string; id?: string }): string => (p.id ? `${p.rule} (${p.id})` : p.rule)
+
 /** where is "line 12" or "line 12, column 4", or "". */
 export function where(p: Problem): string {
   if (!p.line) return ''

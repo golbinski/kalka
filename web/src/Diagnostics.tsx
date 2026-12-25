@@ -1,11 +1,12 @@
-// The document's diagnostics (spec 6.17), with each rule's title and
-// meaning from the registry, and the confirmation Publish and Release ask
+// The document's diagnostics (spec 6.17), with each rule's meaning
+// from the registry, and the confirmation Publish and Release ask
 // for when the document has errors.
 import { useEffect, useState } from 'react'
 import { api, type Doc, type Problem, type Rule } from './api'
-import { bySeverity, confirmable, isProblem, listed, where } from './diag'
+import { bySeverity, confirmable, isProblem, listed, ruleText, where } from './diag'
 import { SideFold } from './Aids'
 import { plural } from './util'
+import { plain } from './words'
 
 let rulesCache: Promise<Map<string, Rule>> | null = null
 
@@ -37,12 +38,12 @@ function Item({ p, rules }: { p: Problem; rules: Map<string, Rule> }) {
   const at = where(p)
   return (
     <li className={'diag diag-' + p.severity}>
-      <span className="diag-sev">{p.severity === 'unchecked' ? 'not checked' : p.severity}</span>{' '}
+      <span className="diag-sev">{p.severity}</span>{' '}
       <span>
         {at && <span className="muted small">{at} · </span>}
         {p.message}{' '}
         <button type="button" className="link small" aria-expanded={open} onClick={() => setOpen(!open)} title="What this rule means and why it exists">
-          <span className="mono">{p.rule}</span>
+          <span className="mono">{ruleText(p)}</span>
         </button>
         {p.fix && (
           <span className="muted small">
@@ -52,7 +53,7 @@ function Item({ p, rules }: { p: Problem; rules: Map<string, Rule> }) {
         )}
         {open && r && (
           <span className="diag-why">
-            {r.meaning} <i>Why:</i> {r.why}
+            {plain(r.meaning)} <i>Why:</i> {plain(r.why)}
           </span>
         )}
       </span>
@@ -76,7 +77,7 @@ export function DiagnosticsPanel({ doc, open }: { doc: Doc; open: boolean }) {
     blocked && `${blocked} blocking`,
     errors && plural(errors, 'error'),
     count('warning') && plural(count('warning'), 'warning'),
-    count('unchecked') && `${count('unchecked')} not checked`,
+    count('unchecked') && `${count('unchecked')} unchecked`,
     count('note') && plural(count('note'), 'note'),
   ].filter(Boolean)
   return (
@@ -89,7 +90,7 @@ export function DiagnosticsPanel({ doc, open }: { doc: Doc; open: boolean }) {
         </ul>
       )}
       {rest.length > 0 && (
-        <ul className="plain diag-list diag-notes" aria-label="Not checked and notes">
+        <ul className="plain diag-list diag-notes" aria-label="Unchecked rules and notes">
           {rest.map((p, i) => (
             <Item key={i} p={p} rules={rules} />
           ))}

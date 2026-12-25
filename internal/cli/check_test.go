@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/golbinski/kalka/internal/doctor"
+	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/rules"
 )
 
@@ -79,7 +80,7 @@ func TestCheckExitCodesByFile(t *testing.T) {
 // could not check.
 func TestCheckWithoutDomain(t *testing.T) {
 	_, out, _ := runCLI("check", "--verbose", filepath.Join(corpus, "typed.md"))
-	if !strings.Contains(out, "[domain-not-here ") || !strings.Contains(out, "no document of domain lending/loans") {
+	if !strings.Contains(out, ": domain-not-here (") || !strings.Contains(out, "no document of domain lending/loans") {
 		t.Fatalf("%s", out)
 	}
 }
@@ -96,6 +97,39 @@ func TestCheckExplainEveryRule(t *testing.T) {
 	var r rules.Rule
 	if err := json.Unmarshal([]byte(out), &r); code != checkClean || err != nil || r.Name != "unknown-step" || r.Why == "" {
 		t.Fatalf("json: %d %v %s", code, err, out)
+	}
+}
+
+// --explain takes a name or an id in any letter case, and the classes of a
+// trace's divergences; for anything else it suggests what is near.
+func TestCheckExplainNames(t *testing.T) {
+	_, want, _ := runCLI("check", "--explain", "unknown-step")
+	if !strings.HasPrefix(want, "unknown-step (MODEL04), error\n") {
+		t.Fatalf("%q", want)
+	}
+	for _, s := range []string{"MODEL04", "model04", "Unknown-Step"} {
+		if code, out, _ := runCLI("check", "--explain", s); code != checkClean || out != want {
+			t.Errorf("%s: %d %q", s, code, out)
+		}
+	}
+	for _, c := range bp.Classes {
+		code, out, errs := runCLI("check", "--explain", c.Name)
+		if code != checkClean || !strings.HasPrefix(out, c.Name+", a divergence of a trace\n") || strings.Count(out, "\n") != 3 {
+			t.Errorf("%s: %d %q %q", c.Name, code, out, errs)
+		}
+	}
+	if _, out, _ := runCLI("check", "--explain", "dropped", "--json"); !strings.Contains(out, `"name": "dropped"`) && !strings.Contains(out, `"name":"dropped"`) {
+		t.Errorf("json: %s", out)
+	}
+	for s, hint := range map[string]string{
+		"unkown-step":    "did you mean unknown-step?",
+		"droped":         "did you mean dropped?",
+		"cycle":          "did you mean next-cycle or goal-cycle or parent-cycle?",
+		"entirely-other": "such as unknown-step or MODEL04",
+	} {
+		if code, _, errs := runCLI("check", "--explain", s); code != checkUsage || !strings.Contains(errs, hint) {
+			t.Errorf("%s: %d %q", s, code, errs)
+		}
 	}
 }
 
@@ -132,7 +166,7 @@ func TestInvariantsCommand(t *testing.T) {
 	}
 	// Without the domain version the references cannot resolve: domain-not-here.
 	code, out, _ = runCLI("invariants", filepath.Join(lending, "online-renewals.md"))
-	if code != checkWarnings || !strings.Contains(out, "[domain-not-here ") || !strings.Contains(out, "not found") {
+	if code != checkWarnings || !strings.Contains(out, ": domain-not-here (") || !strings.Contains(out, "not found") {
 		t.Errorf("without domain: %d\n%s", code, out)
 	}
 	if code, _, _ := runCLI("invariants"); code != checkUsage {

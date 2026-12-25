@@ -15,6 +15,7 @@ import { clampWidth, DEFAULT_PANEL, loadWidth, saveWidth, widePreset } from './p
 import { RefBox, RefLayer } from './refs'
 import { cardFinding, cardNeed, cardsOf, changed, commentSteps, finding, findingRows, findingText, hasContracts, lineRows, loud, NEUTRAL, routeStory, routeText, stepComments, titleRows, toldBy, type Card, type Line } from './traceCard'
 import { ASSUME_LINE, CARD_W, groupDivs, layout, type Edge, type Grouped, type Layout } from './traceLayout'
+import { ruleText } from './diag'
 import { termDef } from './markdown'
 import { plural, traceHref } from './util'
 import { attentionText, CHANGE, COMPARES, JUDGE, KEYWORDS, NO_FINDINGS, QUESTION, READING, tally, type Keyword } from './words'
@@ -347,7 +348,7 @@ function ProblemList({ items }: { items: TraceProblem[] }) {
     <ul>
       {items.map((e, i) => (
         <li key={i}>
-          <span className="mono">{e.rule}</span> line {e.line}
+          <span className="mono">{ruleText(e)}</span> line {e.line}
           {e.node ? `, step ${e.node}` : ''}: {e.message}
         </li>
       ))}

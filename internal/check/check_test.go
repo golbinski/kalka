@@ -242,9 +242,6 @@ func TestOwnGlossary(t *testing.T) {
 	}
 	var alias *bp.Problem
 	for i, p := range r.Problems {
-		if p.Rule == "G008" {
-			t.Errorf("G008 in a blueprint with no domain: %s", p.Message)
-		}
 		if p.Rule == "alias-used" {
 			alias = &r.Problems[i]
 		}

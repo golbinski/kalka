@@ -378,7 +378,7 @@ function ParentLine({ dm }: { dm: DomainInfo }) {
       {newer && (
         <>
           {' '}
-          <span className="tbadge outline" title="A newer version of the parent domain is out (parent-domain-newer)">
+          <span className="tbadge outline" title="A newer version of the parent domain is out: parent-domain-newer (DOC25)">
             newer parent
           </span>{' '}
           v{dm.parent_latest} is available; this node moves to it when its owner changes kalka_parent.

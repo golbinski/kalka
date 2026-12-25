@@ -584,6 +584,29 @@ func nearest(k string, known []string) string {
 	return best
 }
 
+// Similar are the names that s most likely means, the nearest first and at
+// most three: those a few letters away, then those that have s as a word.
+func Similar(s string, names []string) []string {
+	s = strings.ToLower(s)
+	far := func(n string) int {
+		if d := editDistance(s, n); d <= max(2, len(s)/4) {
+			return d
+		}
+		if slices.Contains(strings.Split(n, "-"), s) {
+			return len(s) + len(n)
+		}
+		return -1
+	}
+	var out []string
+	for _, n := range names {
+		if far(n) >= 0 {
+			out = append(out, n)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b string) int { return far(a) - far(b) })
+	return out[:min(3, len(out))]
+}
+
 func editDistance(a, b string) int {
 	prev := make([]int, len(b)+1)
 	for j := range prev {

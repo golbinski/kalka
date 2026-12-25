@@ -209,9 +209,9 @@ Notes:
 A message names the node and the offending value and says what to write instead, because the usual reader of a message is the agent that wrote the block. Examples:
 
 ```text
-`next-cycle` (MODEL23) line 31, step C4: next edges form a cycle through C1, C2, C3, C4; write the edge that returns as back
-`back-goes-forward` (MODEL24) line 12, step C2: back names C5, which does not come before C2; a forward edge is a next
-`colon-after-keyword` (SYNTAX09) line 9, step B1: no colon after the keyword next: write "  next B2"
+plan.md:31: error: next-cycle (MODEL23): trace 1 (Plan), step C4: next edges form a cycle through C1, C2, C3, C4; write the edge that returns as back
+plan.md:12: error: back-goes-forward (MODEL24): trace 1 (Plan), step C2: back names C5, which does not come before C2; a forward edge is a next
+plan.md:9: error: colon-after-keyword (SYNTAX09): trace 1 (Plan), step B1: no colon after the keyword next: write "  next B2"
 ```
 
 ## 5. Divergences

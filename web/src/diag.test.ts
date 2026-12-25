@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blocking, bySeverity, confirmable, isProblem, listed, where } from './diag'
+import { blocking, bySeverity, confirmable, isProblem, listed, ruleText, where } from './diag'
 import type { Problem } from './api'
 
 const p = (rule: string, severity: Problem['severity'], extra: Partial<Problem> = {}): Problem => ({ rule, id: 'MODEL01', severity, message: rule, ...extra })
@@ -31,5 +31,7 @@ describe('diagnostics', () => {
   it('says where', () => {
     expect(where(p('alias-used', 'warning', { line: 3, column: 7 }))).toBe('line 3, column 7')
     expect(where(p('not-published', 'note'))).toBe('')
+    expect(ruleText({ rule: 'unknown-step', id: 'MODEL04' })).toBe('unknown-step (MODEL04)')
+    expect(ruleText({ rule: 'unknown-step' })).toBe('unknown-step')
   })
 })

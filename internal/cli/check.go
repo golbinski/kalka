@@ -75,10 +75,44 @@ func (c counts) exit(strict bool) int {
 	return checkClean
 }
 
+// explainRule prints what a rule means, by its name or id, or a class of a
+// trace's divergences, which has a name alone.
+func explainRule(name string, asJSON bool, stdout, stderr io.Writer) int {
+	if r, ok := rules.Lookup(name); ok {
+		if asJSON {
+			writeJSON(stdout, r)
+		} else {
+			fmt.Fprint(stdout, rules.Explain(r))
+		}
+		return checkClean
+	}
+	var names []string
+	for _, c := range bp.Classes {
+		if strings.EqualFold(c.Name, name) {
+			if asJSON {
+				writeJSON(stdout, c)
+			} else {
+				fmt.Fprintf(stdout, "%s, a divergence of a trace\n\n%s\n", c.Name, c.Meaning)
+			}
+			return checkClean
+		}
+		names = append(names, c.Name)
+	}
+	for _, r := range rules.All() {
+		names = append(names, r.Name)
+	}
+	hint := "it takes a name or an id, such as " + rules.UnknownStep + " or " + rules.Must(rules.UnknownStep).ID
+	if like := bp.Similar(name, names); len(like) > 0 {
+		hint = "did you mean " + strings.Join(like, " or ") + "?"
+	}
+	fmt.Fprintf(stderr, "check: --explain knows no %s; %s\n", name, hint)
+	return checkUsage
+}
+
 // printProblem writes one diagnostic as a line: where, the severity, the
 // rule's name and id, and the message.
 func printProblem(w io.Writer, file string, p bp.Problem) {
-	fmt.Fprintf(w, "%s: %s [%s %s] %s\n", location(file, p), p.Severity, p.Rule, p.ID, p.Message)
+	fmt.Fprintf(w, "%s: %s: %s: %s\n", location(file, p), p.Severity, p.RuleText(), p.Message)
 }
 
 // traceInfo is a trace block for agents: where it is, whether it is
@@ -110,17 +144,7 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 		return checkUsage
 	}
 	if *explain != "" {
-		r, ok := rules.Lookup(*explain)
-		if !ok {
-			fmt.Fprintf(stderr, "check: no rule %s; kalka check --explain takes a name or an id, such as unknown-step\n", *explain)
-			return checkUsage
-		}
-		if *asJSON {
-			writeJSON(stdout, r)
-		} else {
-			fmt.Fprint(stdout, rules.Explain(r))
-		}
-		return checkClean
+		return explainRule(*explain, *asJSON, stdout, stderr)
 	}
 	if len(paths) == 0 {
 		fmt.Fprintln(stderr, "check: name at least one file or folder")

@@ -85,6 +85,9 @@ func NewProblem(rule string, line int, msg string) Problem {
 	return Problem{Rule: rule, ID: r.ID, Severity: r.Severity, Line: line, Message: msg}
 }
 
+// RuleText is the rule as every list writes it: its name, then its id.
+func (p Problem) RuleText() string { return p.Rule + " (" + p.ID + ")" }
+
 // Is reports whether the diagnostic has the trait.
 func (p Problem) Is(t rules.Trait) bool { return (rules.Must(p.Rule).Traits|p.Traits)&t != 0 }
 

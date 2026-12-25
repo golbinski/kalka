@@ -4,7 +4,7 @@ kalka reports three different things, and each has its own name:
 
 | What | Example | Says | Stops anything? |
 |---|---|---|---|
-| **Diagnostic** | `warning [goal-unclaimed MODEL36] goal G3: nothing realizes it yet` | What a *document* says that is wrong, doubtful, or worth knowing. | Only a `blocking` one: publishing, releasing, transferring or reassigning that file, and splitting a seed off it. |
+| **Diagnostic** | `warning: goal-unclaimed (MODEL36): goal G3: nothing realizes it yet` | What a *document* says that is wrong, doubtful, or worth knowing. | Only a `blocking` one: publishing, releasing, transferring or reassigning that file, and splitting a seed off it. |
 | **Error kind** | `{"error": "only the owner may release this", "kind": "not-owner"}` | Why a *command* was refused. | The command, always. |
 | **Exit code** | `3` | How a command ended, for scripts. | — |
 
@@ -15,7 +15,7 @@ They never mix: a document full of errors still syncs, and a refused command say
 Every diagnostic has the name of its rule with its id, a severity, a message saying what to write instead, and where it is. kalka check prints it as:
 
 ```
-plan.md:18: warning [goal-unclaimed MODEL36] goal G3: nothing realizes it yet; …
+plan.md:18: warning: goal-unclaimed (MODEL36): goal G3: nothing realizes it yet; …
 ```
 
 The app shows the same, under *Checks* on the document.
@@ -36,7 +36,7 @@ A rule is placed by the first of these that fits:
 
 So every `blocking` rule is in `DOC`: only the document's own state can make it unsafe to sign.
 
-`kalka check --explain` takes a name or an id and prints what the rule means, why it exists, and a wrong and a right example; [rules.md](rules.md) lists them all.
+`kalka check --explain` takes a name or an id and prints what the rule means, why it exists, and a wrong and a right example; it also takes a class of divergence, such as `dropped`. [rules.md](rules.md) lists them all.
 
 **The severity** says what to do, whatever the rule:
 

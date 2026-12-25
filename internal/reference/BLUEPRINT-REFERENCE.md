@@ -302,14 +302,14 @@ Run `kalka check --json <file>` before you hand a blueprint over, and again afte
 kalka check --json plan.md
 ```
 
-Each diagnostic has a rule id and its title, a severity, a line and a message saying what to write instead; some carry a `fix` with the replacement text. The severity says what to do:
+Each diagnostic has the name of its rule and its id, a severity, a line and a message saying what to write instead; some carry a `fix` with the replacement text. The severity says what to do:
 
 - `blocking` and `error`: fix it.
 - `warning`: fix it, or make sure the plan says why it stays.
 - `unchecked`: a rule could not run; point `--domain` at what the message names.
 - `note`: nothing; it tells you something about the document, such as what became of an item you proposed.
 
-`kalka check --explain <id>` says what a rule means and why it exists. kalka never rewrites the file for you.
+`kalka check --explain <name or id>` says what a rule or a class of divergence means and why it exists. kalka never rewrites the file for you.
 
 The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or errors, 2 for warnings only. kalka check reads the domain versions and plan nodes it needs from the files it is given and from the local kalka folder; when they are elsewhere, point `--domain` at a document or a folder. A domain version that is not there is reported once (`domain-not-here`, DOC24), and the rules that need it are not run.
 

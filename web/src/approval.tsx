@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { act } from './actions'
 import { api, type Approval, type ApproveResult, type Doc, type ProposeLine } from './api'
 import { ErrorConfirm } from './Diagnostics'
-import { confirmable } from './diag'
+import { confirmable, ruleText } from './diag'
 import { ownNodes, unrealized } from './Goals'
 import { Modal } from './Modal'
 import { plural } from './util'
@@ -49,7 +49,7 @@ export function openItems(doc: Doc, errors = true): string[] {
   for (const r of doc.invariants ?? []) {
     if (r.gaps.includes('unguarded')) out.push(`invariant ${r.ref}: no trace step guards it`)
   }
-  if (errors) for (const p of doc.problems) if (p.severity === 'error' || p.severity === 'blocking') out.push(`${p.rule}: ${p.message}`)
+  if (errors) for (const p of doc.problems) if (p.severity === 'error' || p.severity === 'blocking') out.push(`${ruleText(p)}: ${p.message}`)
   return out
 }
 

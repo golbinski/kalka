@@ -149,7 +149,7 @@ func (d *Daemon) Handler() http.Handler {
 		d.Bus().Publish(core.BusEvent{Type: "ui-show", Data: ev})
 		writeJSON(w, http.StatusOK, map[string]bool{"shown": true})
 	})
-	// The rule registry (spec 6.17): the app shows a rule's title and
+	// The rule registry (spec 6.17): the app shows a rule's name and
 	// meaning beside its diagnostics.
 	mux.HandleFunc("GET /api/rules", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, rules.All())

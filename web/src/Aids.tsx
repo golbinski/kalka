@@ -4,6 +4,7 @@
 // blueprints.
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { api, type Affected, type Doc, type Entry, type InvariantRow, type Term } from './api'
+import { ruleText } from './diag'
 import { isFrom, Matcher, phraseKey } from './glossary'
 import { goalNodes } from './goalTree'
 import { Icon, type IconName } from './icons'
@@ -169,7 +170,7 @@ function Gaps({ r }: { r: InvariantRow }) {
   return (
     <>
       {r.gaps.includes('unguarded') && (
-        <span className="flag" title="No trace step lists it under guards (invariant-unguarded)">
+        <span className="flag" title="No trace step lists it under guards: invariant-unguarded (MODEL37)">
           <Icon name="attention" /> No step guards it
         </span>
       )}
@@ -462,7 +463,7 @@ export function ReleaseImpact({ doc }: { doc: Doc }) {
             <ul className="plain">
               {a.problems.map((p, i) => (
                 <li key={i} className="small">
-                  {p.message} <span className="muted mono">{p.rule}</span>
+                  {p.message} <span className="muted mono">{ruleText(p)}</span>
                 </li>
               ))}
             </ul>

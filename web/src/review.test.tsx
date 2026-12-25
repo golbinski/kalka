@@ -100,9 +100,17 @@ it('asks for a note before releasing, and shows the errors first', async () => {
   await act(async () => root.render(<DocHeader doc={doc({ problems: [{ rule: 'unknown-step', id: 'MODEL04', severity: 'error', message: 'a step is named twice' }] })} reload={() => {}} />))
   await act(async () => button('Release v2…').click())
   expect(release).not.toHaveBeenCalled()
-  expect(host.textContent).toContain('a step is named twice')
+  expect(host.textContent).toContain('a step is named twice unknown-step (MODEL04)')
   await act(async () => button('Release v2 anyway').click())
   expect(release).toHaveBeenCalledWith('r.md', '', [])
+})
+
+it('counts what could not run as unchecked, by the name of the severity', async () => {
+  await show(doc({ problems: [{ rule: 'domain-not-here', id: 'DOC24', severity: 'unchecked', message: 'loans is not here' }] }))
+  const checks = [...host.querySelectorAll('details, section')].find((s) => s.textContent!.startsWith('Checks'))!
+  expect(checks.textContent).toContain('1 unchecked')
+  expect(checks.textContent).toContain('domain-not-here (DOC24)')
+  expect(checks.textContent).not.toContain('not checked')
 })
 
 it('says of every domain the plan names when a newer version is here', async () => {
