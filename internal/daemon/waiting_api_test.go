@@ -72,6 +72,7 @@ func TestWaitingAPI(t *testing.T) {
 	}
 
 	// ?team= on the lists: the depot's Personal file is not the team's.
+	waitFor(t, "the Personal file in the index", func() bool { return len(depot.d.Store.List()) == 2 })
 	d := NewClient(depot.d.APIAddr(), depot.d.Token())
 	var team, personal, all []store.Info
 	for q, out := range map[string]*[]store.Info{"?team=parcels": &team, "?team=personal": &personal, "": &all} {
