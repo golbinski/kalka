@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/check"
 	"github.com/golbinski/kalka/internal/reference"
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // kalka what-if on the sample of the drop box (docs/what-if.md).
@@ -99,7 +101,10 @@ func TestGuideWhatIfExample(t *testing.T) {
 				} `json:"traces"`
 			} `json:"files"`
 		}
-		if err := json.Unmarshal([]byte(out), &r); err != nil || code != exitOK || len(r.Files) != 1 || len(r.Files[0].Diagnostics) != 0 || len(r.Files[0].Traces) != 1 || len(r.Files[0].Traces[0].Divergences) != 0 {
+		err := json.Unmarshal([]byte(out), &r)
+		// Of a file outside a team there is always the note that it is not published.
+		problem := func(p bp.Problem) bool { return p.Rule != rules.NotPublished }
+		if err != nil || code != exitOK || len(r.Files) != 1 || slices.ContainsFunc(r.Files[0].Diagnostics, problem) || len(r.Files[0].Traces) != 1 || len(r.Files[0].Traces[0].Divergences) != 0 {
 			t.Errorf("example %d: exit %d %v\n%s", i+1, code, err, out)
 		}
 		doc, err := bp.Parse([]byte(body))

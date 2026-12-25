@@ -68,7 +68,7 @@ func TestGraphCommand(t *testing.T) {
 	if code != exitOK {
 		t.Fatalf("exit %d: %s", code, errs)
 	}
-	for _, want := range []string{"Domains:\n  library@v2\n  library.reservations@v1", "DEV-123 Return creates a hold and notifies the queue head (focus)", "3 open in the documents held here", "goal G3: nothing realizes it yet", "step C5: implementation-only"} {
+	for _, want := range []string{"Domains:\n  library@v2\n  library.reservations@v1", "DEV-123 Return creates a hold and notifies the queue head (focus)", "3 open in the documents held here", "goal G3: goal-unclaimed: nothing realizes it yet", "step C5: implementation-only"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("lacks %q:\n%s", want, out)
 		}
