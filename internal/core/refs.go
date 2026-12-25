@@ -192,6 +192,9 @@ func (c *refCache) lookup(doc *bp.Document, refs []string, done func()) map[stri
 // reader's plugins added: Unresolved and Stale (spec 6.10).
 type TraceView struct {
 	bp.Trace
+	// Divergences are the graph's and the reader's, [] when there are none:
+	// the page reads the list of every trace.
+	Divergences []bp.Divergence `json:"divergences"`
 	// Graph counts the divergences computed from the graph alone; the rest
 	// of Divergences are Unresolved and Stale.
 	Graph int `json:"graph"`

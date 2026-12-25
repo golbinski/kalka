@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -206,6 +207,10 @@ func TestTraceViewOneLane(t *testing.T) {
 	}
 	if d := v.Traces[0].Divergences; len(d) != 0 {
 		t.Fatalf("divergences %+v", d)
+	}
+	// The page reads the list, so it is there when it is empty.
+	if b, err := json.Marshal(v.Traces[0]); err != nil || !strings.Contains(string(b), `"divergences":[]`) {
+		t.Fatalf("%s %v", b, err)
 	}
 }
 
