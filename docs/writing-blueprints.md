@@ -202,7 +202,7 @@ step C2: Send the hold email
 - The step's text is one short line saying what happens. Keep it under 100 characters.
 - Describe the code as it is, including the steps nobody asked for: guards, retries, caches, batching, clean-up. Do not leave a code step out to make the lanes match, and do not add `realizes` to a step that implements nothing above it. The differences are what the reviewer needs.
 - A step that realizes nothing gets a `why`.
-- Every step in the bottom lane gets a `ref` to the lines it describes, unless it is `change new`. A reference no plugin could resolve is listed as *unresolved*. The frontmatter says where a `gh:` reference points, `repo: example/library` and `base_sha: 3f9c2a1`, the commit the plan was written against; without them it does not resolve.
+- Every step in the bottom lane gets a `ref` to the lines it describes, unless it is `change new`. A reference no plugin could resolve is listed as *unresolved*. The frontmatter says where a `gh:` reference points, `repo: example/library` and `base_sha: 3f9c2a1`, the commit the plan was written against. Without `repo` it does not resolve; without `base_sha` it shows the default branch, with a warning.
 - A trace shows order, not time. Where a step runs in the background, link the steps with `next` as usual and say in the prose that nobody waits for it.
 - `next` names what follows in the same lane, one per line. For a branch, add a label after `: ` saying when each edge is taken:
 

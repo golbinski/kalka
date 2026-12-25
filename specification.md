@@ -237,7 +237,7 @@ Moved the weight check into the intake handler because …
 | `kalka_id` | UUID v4 | Identity of the document | On publish, seed creation, or transfer (20.7) |
 | `kalka_owner` | email, compared in its canonical form (ASCII lower case) | The one owner (7.1) | On publish if absent; on handoff; when a new owner releases after a reassignment or an accepted transfer |
 | `kalka_team` | team name (19.2) | The team the document belongs to (20.1) | On publish; on a transfer |
-| `kalka_parent` | on a blueprint: the parent plan node's `kalka_id`; on a domain document: `<team>/<domain>@v<N>`; in a project folder a domain is named without team and version (14.1) | The parent in the plan tree (6.18), or the parent domain node's pinned version (6.12) | `kalka meta --parent`, *Properties…*, *Track…*, *Publish to team…* (6.20) |
+| `kalka_parent` | on a blueprint: the parent plan node's `kalka_id`, or the domains it rests on, `<team>/<domain>@v<N>`, one or a list; on a domain document: `<team>/<domain>@v<N>`; in a project folder a domain is named without team and version (14.1) | The parent in the plan tree (6.18), or the parent domain node's pinned version (6.12) | `kalka meta --parent`, *Properties…*, *Track…*, *Publish to team…* (6.20) |
 | `kalka_created` | RFC 3339 UTC | When a seed was created | On seed creation |
 | `kalka_moved_to` | `<team name>/<kalka_id>` | Where a moved document went; only on its tombstone stub (20.6) | On the move's tombstone |
 | `kalka_kind` | `blueprint`, `seed` or `domain` | The document's kind. Absent, or a value kalka doesn't know, means `blueprint`. A seed becomes a blueprint by promotion, the only kind change (6.11) | On seed creation; on promotion; in Personal by *Track…* or *Publish to team…* (6.20) |
@@ -527,7 +527,7 @@ The block is allowed in domain documents and in blueprints, anywhere in the body
 | `invariant <id>: <statement>` | item | One invariant, 1 to 100 per document. The id `[A-Za-z][A-Za-z0-9_-]*`, at most 32 characters, unique in the document (`I1`, `I2`… is the advised form); the statement one sentence saying what holds, at most 300 characters advised. |
 | `why` | attribute | Why it must hold. |
 | `for <node>` | declaration, first line, blueprints only | The block says what the plan does to that domain node (below). |
-| `retires <domain>#<id>` | declaration, in a `for` block | The plan removes that invariant of the node. |
+| `retires <id>` | declaration, in a `for` block | The plan removes that invariant of the node. |
 
 **What a plan does to its domains.** A blueprint's own invariants hold for its work; they sit below its domain path. A block whose first line is `for <node>` (`for-misplaced`, SYNTAX25 when misplaced) says what the plan does to a domain node: the node is on the blueprint's domain path or a new child of one (`for-off-path`, MODEL39). In it items are named plainly: an invariant whose name the node has at the pinned version changes that item, any other is new to the node, and `retires <id>` removes one (`retires-unknown-item`, MODEL09 when the node has none). The checker labels each item with what it does (`for-item-effect`, MODEL40, information): new, changes it (with its current text), or retires it (with the text removed). `retires` outside a `for` block is `retires-without-for` (SYNTAX26); a domain document uses none of these (`for-in-domain`, SYNTAX27). The domain owner adopts them into the next version.
 

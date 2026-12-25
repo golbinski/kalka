@@ -43,9 +43,30 @@ are signed by nothing.
   snapshot is a hand edit: the document view offers *Undo* (`kalka meta
   --undo`) and a release is refused (`kalka-key-edited`). `kalka_version`,
   `kalka_owner` and `kalka_team` are written by the release itself.
+- **In a repository.** A domain document kept in a repository has no team,
+  owner or version: git has its history. It is named by its name alone,
+  `kalka_parent: library.loans`, by a blueprint and by a subdomain, and read as
+  it is in the same commit.
 - Not keys: whether a document is deleted (its tombstone release decides),
   approved (its `approved` entries decide), or adopted (the domain's
   `decision` entries decide).
+
+### References into code
+
+A reference such as `gh:src/loans/returns.py#L30-L77`, in a step's `ref` or in a
+link in the text, is resolved by a plugin, which reads keys of its own from the
+frontmatter. The `gh` plugin reads two:
+
+```yaml
+repo: example/library
+base_sha: 3f9c2a1
+```
+
+`repo` is the repository on GitHub; without it a `gh:` reference does not
+resolve. `base_sha` is the commit the plan was written against: the lines are
+shown as they were there, with a warning when the file has changed since.
+Without it they are read from the default branch, with a warning. `host` names a
+GitHub Enterprise server, and `repos` further repositories (specification 10.4).
 
 ## 2. Kinds and the one graph
 

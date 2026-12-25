@@ -81,7 +81,7 @@ The order of lanes, steps and repeated attributes is significant and must be kep
 
 **Steps.** A step is one node in one lane. Its text says what happens, not how well or why. Steps are listed under their lane, in flow order where there is one.
 
-**`next`.** `next` on node A naming node B says B follows A in the same lane. The `next` edges of a lane must not form a cycle, and a node may not name itself. A node with several `next` edges is a point where the flow divides; the labels say when each edge is taken. The language does not distinguish "one of these" from "all of these, in parallel": the label must say it (section 6.2 reserves keywords for a later distinction). A node with no incoming `next` edge is a start of its lane's flow and a node with no outgoing `next` is an end; a lane may have several of each.
+**`next`.** `next` on node A naming node B says B follows A in the same lane. The `next` edges of a lane must not form a cycle, and a node may not name itself. A node with several `next` edges is a point where the flow divides; the labels say when each edge is taken. The language does not distinguish "one of these" from "all of these, in parallel": the label must say it (section 6.2 reserves keywords for a later distinction). The edges show order, not time: whether anything waits for a step, or it runs in the background or at night, is said in the step's text or in the prose. A node with no incoming `next` edge is a start of its lane's flow and a node with no outgoing `next` is an end; a lane may have several of each.
 
 **Order.** In one lane, A *precedes* B (written A ≺ B) when a path of one or more `next` edges leads from A to B. Because `next` has no cycles, ≺ is a strict partial order. Two nodes of a lane that neither precede nor follow each other are *unordered* (for example the two arms of a branch).
 
@@ -89,7 +89,7 @@ The order of lanes, steps and repeated attributes is significant and must be kep
 
 **`realizes`.** `realizes` on node N naming node M says N implements M, or part of M. M must be in a lane above N's, at any distance. A node may realize several nodes, and several nodes may realize one. N *realizes M through others* when a chain of realization links leads from N to M over live nodes; R⁺(N) is the set of all nodes N reaches that way, direct links included.
 
-**`ref`.** A reference target of the form `scheme:payload` with no white space, where `scheme` matches `[a-z][a-z0-9+.-]*`. It is the bare target, not a Markdown link. Plugins resolve it as described for references in the main specification; each reader resolves with their own plugins and credentials, and nothing resolved is stored in the file. A `ref` is allowed in any lane.
+**`ref`.** A reference target of the form `scheme:payload` with no white space, where `scheme` matches `[a-z][a-z0-9+.-]*`. It is the bare target, not a Markdown link. Plugins resolve it as described for references in the main specification; each reader resolves with their own plugins and credentials, and nothing resolved is stored in the file. A `ref` is allowed in any lane. For `gh:` the frontmatter names the repository, `repo`, and the commit the plan was written against, `base_sha` ([documents.md](documents.md#references-into-code)).
 
 **`why`.** The reason the step exists, or differs from the lanes above. It is shown with the node and in the divergence list. It is expected on every node that realizes nothing (`step-without-why`, MODEL38).
 

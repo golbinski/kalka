@@ -45,8 +45,9 @@ Once a plan is approved, it stays: the reference agents implement against, and t
 kalka_id: 5b0e7c1d-…
 kalka_owner: ewa@example.org
 kalka_team: parcel-ops
-kalka_parent: 9e4a07b2-…
-kalka_parent: parcel-ops/delivery@v3
+kalka_parent:
+  - parcel-ops/delivery@v3
+  - parcel-ops/addresses@v1
 kalka_issue: jira:PARCEL-412
 ---
 # Redelivery after a failed attempt
@@ -57,7 +58,7 @@ kalka_issue: jira:PARCEL-412
 ### release · ewa · v2 · sig:…
 ~~~
 
-- **Frontmatter:** identity, owner and team; the parent plan, the domain version it rests on, and the issue it addresses.
+- **Frontmatter:** identity, owner and team; the domain versions it rests on, or the plan above it; and the issue it addresses.
 - **The plan:** free Markdown by the owner, plus typed blocks kalka understands: goals, trace, invariants, glossary.
 - **Review log:** signed entries that are only ever added: comments, deviations, replies, releases.
 
@@ -116,7 +117,7 @@ Plans stay small enough to review in one sitting, and good ideas found along the
 Each domain is a versioned document holding the ubiquitous language from DDD. Domains form a tree, and every plan pins the versions it rests on.
 
 - **Glossary · Terms:** terms in a plan show their definition on hover. A retired name is flagged: "consignment" is now "parcel".
-- **Invariants · Rules that hold:** for example, "I1: a parcel is delivered at most once". Flagged: one no plan step guards, or one with no test.
+- **Invariants · Rules that hold:** for example, "I1: a parcel is delivered at most once". Flagged: one that no step of the plan guards.
 - **Domain tree · Subdomains:** `delivery.redelivery` pins `delivery@v3`: it adds terms and never redefines them. A newer parent version shows as "newer parent".
 
 **Speaker notes:** The domain owner releases new versions like any plan, and members propose changes as comments. A subdomain extends its parent and may narrow an inherited term with an invariant that mentions it; a plan is linked against the whole path, at the versions it pins. When a newer version exists, the plans and subdomains pinned to an older one say so. Glossary and invariants are typed blocks, so kalka checks them deterministically.

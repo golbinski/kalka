@@ -77,7 +77,7 @@ text      = any characters, not empty ;
 | `alias` | text | A word people also use that the plan should not (`alias-used`, MODEL16). |
 | `see` | term | A related term of the same glossary or of a domain above. |
 | `next`, `back` | ref, optional label | A following step, or a step the flow returns to. |
-| `ref` | ref | `scheme:payload`, resolved by a plugin. |
+| `ref` | ref | `scheme:payload`, resolved by a plugin. For `gh:` the frontmatter says where it points: `repo` and `base_sha` ([documents.md](documents.md#references-into-code)). |
 | `guards` | ref | An invariant the step keeps true. |
 | `requires` | condition | A condition that must hold before the step runs: `<id>`, with `: <text>` where it is first named. |
 | `ensures` | condition | A condition that holds once the step is done, in the same form. |
@@ -245,4 +245,4 @@ A document reads its words and invariants from its *knowledge path*: every domai
 
 ## 10. Rules
 
-A line with a lexical error is reported and skipped, and the rest of its goals, invariants or glossary block is read; a trace block with one is not read and is shown as code. Each block's own rules (G, I, P, T), those of `for` blocks and adoption (A) and the rules across documents (D, R) are listed in [`rules.md`](rules.md); [`errors.md`](errors.md) says what each severity asks of you.
+A line with a lexical error is reported and skipped, and the rest of its goals, invariants or glossary block is read; a trace block with one is not read and is shown as code. The rules are listed in [`rules.md`](rules.md) by the question they answer: `SYNTAX`, how a block is written; `MODEL`, whether what it says holds together; `DOC`, the document round it; [`errors.md`](errors.md) says what each severity asks of you.

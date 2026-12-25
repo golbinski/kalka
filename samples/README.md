@@ -60,7 +60,7 @@ team…*, *Move to another team…*).
 |---|---|
 | `packaging/packaging-release-domain.md` | A second team's domain document: glossary with aliases ("release candidate", "build output", "setup program") and four invariants with the reasons they hold. |
 | `packaging/windows-installer.md` | An opted-in plan on `packaging/release@v1`, with the pass-through keys `ticket` and `labels`; a trace with `change new` whose steps `guards` two domain invariants; `gh:` links; a hint for no critical sections. |
-| `packaging/windows-app-icon.md` | A plan spanning two repositories: kalka by default, and Wails under `repos:` as `wails`, in the text and in a trace (`gh:wails:<path>`, pinned by its own `base_sha`; both repositories are public); the divergences implementation-only and merged; an invariants block that `affects` `release#I4`; a critical section. |
+| `packaging/windows-app-icon.md` | A plan spanning two repositories: kalka by default, and Wails under `repos:` as `wails`, in the text and in a trace (`gh:wails:<path>`, pinned by its own `base_sha`; both repositories are public); the divergences implementation-only and merged; an invariant of its own; a critical section. |
 
 ## lending
 
