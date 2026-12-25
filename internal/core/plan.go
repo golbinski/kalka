@@ -211,3 +211,13 @@ func (d *Node) AgentContext(path string, full bool) (check.AgentContext, error) 
 	}
 	return check.Context(d.rel(f.Path), f.Doc, check.Options{Domains: storeDomains{d}, Docs: d.docsAt(f.Path), Approval: d.approvalOf}, full), nil
 }
+
+// WhatIf is the list of what-if questions of the document at path
+// (docs/what-if.md).
+func (d *Node) WhatIf(path string) (check.WhatIfList, error) {
+	f, err := d.Store.Load(d.resolve(path))
+	if err != nil {
+		return check.WhatIfList{}, err
+	}
+	return check.WhatIf(f.Doc, check.Options{Domains: storeDomains{d}, Docs: d.docsAt(f.Path)}, "")
+}

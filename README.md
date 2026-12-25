@@ -110,6 +110,7 @@ language as helps. Terms and invariants that several plans share live in
   requests.
 - **With an agent.** `kalka context <file>` prints the goals above a plan,
   the invariants that bind it, the terms it uses and what is missing.
+  `kalka what-if <file>` lists questions that find what a plan forgot.
   `kalka reference export` writes a guide that teaches an agent to write
   blueprints.
 - **As a team, with no server that stores anything.** Teammates comment
@@ -255,6 +256,7 @@ The specification holds the principles, the architecture, the app, the CLI and t
 | [docs/core-model.md](docs/core-model.md) | The language and the document graph as one formal model, for people who change the rules |
 | [docs/release-model.md](docs/release-model.md) | Which released versions count, who is next, and approval, as a formal model |
 | [docs/session-model.md](docs/session-model.md) | Connections and sessions between members as a model, with what is checked and how |
+| [docs/what-if.md](docs/what-if.md) | The questions to ask of each step of a trace, and what kalka says beside them |
 | [docs/errors.md](docs/errors.md) | Diagnostics, their severities, command error kinds and exit codes |
 | [docs/teamlog.md](docs/teamlog.md) | The team log's encoding and replay rules |
 | [docs/peerjs.md](docs/peerjs.md) | How the PeerJS servers behave where kalka depends on it |

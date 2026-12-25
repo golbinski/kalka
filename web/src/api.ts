@@ -1226,6 +1226,7 @@ export const api = {
       'GET',
       '/api/graph?' + ('path' in where ? 'path=' + encodeURIComponent(where.path) : 'team=' + encodeURIComponent(where.team) + '&id=' + encodeURIComponent(where.id)),
     ),
+  whatIf: (path: string) => call<{ markdown: string }>('GET', '/api/what-if?path=' + encodeURIComponent(path)),
   agentContext: (path: string, full = false) =>
     call<AgentContextResult>('GET', '/api/context?path=' + encodeURIComponent(path) + (full ? '&full=1' : '')),
   issues: (team = '') => call<IssuesView>('GET', '/api/issues' + scope(team)).then((v) => ({ caps: v.caps, issues: v.issues ?? {} })),

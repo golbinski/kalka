@@ -110,6 +110,7 @@ func (d *Daemon) Handler() http.Handler {
 	mux.HandleFunc("POST /api/backlink", d.apiBacklink)
 	mux.HandleFunc("POST /api/promote", d.apiPromote)
 	mux.HandleFunc("GET /api/context", d.apiContext)
+	mux.HandleFunc("GET /api/what-if", d.apiWhatIf)
 	mux.HandleFunc("GET /api/graph", d.apiGraph)
 	d.mountTeams(mux)
 	mux.HandleFunc("POST /api/shutdown", func(w http.ResponseWriter, _ *http.Request) {
@@ -349,6 +350,16 @@ func (d *Daemon) apiContext(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"context": c, "markdown": c.Markdown()})
+}
+
+// apiWhatIf is what kalka what-if prints of a document (docs/what-if.md).
+func (d *Daemon) apiWhatIf(w http.ResponseWriter, r *http.Request) {
+	l, err := d.WhatIf(r.URL.Query().Get("path"))
+	if err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"list": l, "markdown": l.Markdown()})
 }
 
 // apiGraph is the graph canvas around a document (spec 6.18, 11.1), the

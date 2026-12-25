@@ -110,6 +110,7 @@ func usage(w io.Writer) {
   %[1]s meta <file> --undo [--json]   restore kalka_ keys edited by hand
   %[1]s track <file> [--as blueprint|domain] [--name <domain>] [--parent <id|pin>]…   give a Personal note its kind
   %[1]s context <file> [--full | --term <name>] [--domain <path>] [--json]   what the document's work needs, for an agent
+  %[1]s what-if <file> [--step <id>] [--domain <path>] [--json]   questions to ask of each step of a trace, and what the plan says about it
   %[1]s graph <file> [--domain <path>] [--json]     the graph canvas's lens: documents, items, open items
   %[1]s seeds [--team <t>|personal] [--json]   list the pre-backlog
   %[1]s teams [--json]        the teams you hold, your role and what waits in each
@@ -144,8 +145,8 @@ option (--rendezvous alone writes config.yaml when kalka is not running), pause,
 --no-start or %[2]s=1 makes them fail with kind "not-running" instead. Views (status,
 teams, team members|log|invites, waiting, seeds, transfers, domains, settings, plugins,
 plugin settings) never start it: with none running they read the local files (or run
-the plugins) and their JSON says "daemon": false. check, context, invariants, comment,
-seed, seed backlink, reference, plugin set and plugin clear never need it.
+the plugins) and their JSON says "daemon": false. check, context, what-if, invariants,
+comment, seed, seed backlink, reference, plugin set and plugin clear never need it.
 `, name.Binary, NoStartEnv)
 }
 

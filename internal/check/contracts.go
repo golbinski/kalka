@@ -31,6 +31,20 @@ func Divergences(doc *bp.Document, o Options) [][]bp.Divergence {
 type contracts struct {
 	divs     [][]bp.Divergence
 	problems []bp.Problem
+	// looked is set when a step has changes and the whole knowledge path is
+	// here, so that the invariants that mention a term could be looked for;
+	// atRisk are then those of unguarded-change, by trace index, in the
+	// order of the steps.
+	looked bool
+	atRisk [][]atRisk
+}
+
+// atRisk is an invariant that mentions what a step changes and that the
+// step does not guard: one unguarded-change, with the changes values that
+// name the terms.
+type atRisk struct {
+	node, ref, statement string
+	values               []string
 }
 
 // pathInvariant is an invariant a step's guards can name.
@@ -60,7 +74,7 @@ func usesChanges(doc *bp.Document) bool {
 // invariant could be missing.
 func contractsIn(doc *bp.Document, c DomainContext, g Glossary, docs Docs) contracts {
 	traces := doc.Traces()
-	out := contracts{divs: make([][]bp.Divergence, len(traces))}
+	out := contracts{divs: make([][]bp.Divergence, len(traces)), atRisk: make([][]atRisk, len(traces))}
 	for i := range traces {
 		out.divs[i] = traces[i].Divergences
 	}
@@ -71,6 +85,7 @@ func contractsIn(doc *bp.Document, c DomainContext, g Glossary, docs Docs) contr
 	if missing != "" || cycle {
 		return out
 	}
+	out.looked = true
 	invs := pathInvariants(doc, c, path)
 	m := bp.NewMatcher(g.Terms)
 	for i := range invs {
@@ -84,7 +99,8 @@ func contractsIn(doc *bp.Document, c DomainContext, g Glossary, docs Docs) contr
 		var add []bp.Divergence
 		for _, s := range t.Nodes {
 			var changed []int
-			for _, v := range s.Changes {
+			named := make([][]int, len(s.Changes)) // the terms each value names
+			for at, v := range s.Changes {
 				hits := resolveTerm(c, g.Terms, v)
 				if len(hits) == 0 {
 					p := bp.NewProblem(rules.ChangesUnknownTerm, s.Line, fmt.Sprintf("trace %d, step %s: %s", t.Index+1, s.ID, noTerm(v, len(g.Terms) > 0)))
@@ -92,6 +108,7 @@ func contractsIn(doc *bp.Document, c DomainContext, g Glossary, docs Docs) contr
 					out.problems = append(out.problems, p)
 				}
 				changed = append(changed, hits...)
+				named[at] = hits
 			}
 			if !s.Live() || len(changed) == 0 {
 				continue
@@ -109,6 +126,13 @@ func contractsIn(doc *bp.Document, c DomainContext, g Glossary, docs Docs) contr
 				if len(names) == 0 {
 					continue
 				}
+				risk := atRisk{node: s.ID, ref: v.ref, statement: v.statement}
+				for at, hits := range named {
+					if slices.ContainsFunc(hits, func(j int) bool { return v.mentions[j] }) {
+						risk.values = append(risk.values, s.Changes[at])
+					}
+				}
+				out.atRisk[i] = append(out.atRisk[i], risk)
 				add = append(add, bp.Divergence{Class: bp.DivUnguardedChange, Node: s.ID,
 					Detail: fmt.Sprintf("%s (%s)", v.ref, strings.Join(names, ", ")), Names: append([]string{v.ref}, names...), Statement: v.statement})
 			}

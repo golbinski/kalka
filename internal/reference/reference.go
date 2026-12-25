@@ -9,7 +9,7 @@ import (
 
 // Version names this text of the reference, as `kalka reference
 // version` and `kalka version` print it.
-const Version = "kalka-blueprint@v3"
+const Version = "kalka-blueprint@v4"
 
 // FileName is the name the reference is exported under.
 const FileName = "BLUEPRINT-REFERENCE.md"

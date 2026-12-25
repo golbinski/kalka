@@ -3,7 +3,7 @@
 // owner, deleting for the team and taking a blueprint over open a line
 // below it, to say more or to confirm.
 import { PARENT } from './words'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ReleaseImpact } from './Aids'
 import { ErrorConfirm } from './Diagnostics'
 import { confirmable } from './diag'
@@ -64,10 +64,12 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
   const handoff = !!t?.can_act
   const errors = doc.problems.some((p) => p.severity === 'blocking')
   const [agent, setAgent] = useState(false)
+  const [whatIf, setWhatIf] = useState(false)
   const more: MenuItem[] = []
   // Approve vN: the owner's release of the approved version (spec 6.18).
   const approver = approveRole(doc)
   if (!dm?.viewing) more.push({ label: 'Context for an agent', sub: 'what its work needs from the plan and domain above it', onSelect: () => setAgent(true) })
+  if (!dm?.viewing && doc.traces?.length) more.push({ label: 'What if', sub: 'questions to ask of each step of the trace', onSelect: () => setWhatIf(true) })
   if (live && (t!.can_act || t!.team_owner) && st.primary !== 'choose') {
     more.push({
       label: 'Change owner…',
@@ -326,6 +328,7 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
       {warn && <div className="warn-box">{warn}</div>}
 
       {agent && <AgentContextDialog doc={doc} onClose={() => setAgent(false)} />}
+      {whatIf && <WhatIfDialog doc={doc} onClose={() => setWhatIf(false)} />}
       {approving && (
         <ApproveDialog
           doc={doc}
@@ -391,21 +394,10 @@ function ParentLine({ dm }: { dm: DomainInfo }) {
 // AgentContextDialog shows what kalka context prints for the document: the
 // plan path and the domain path, ready to copy for an agent (spec 6.18).
 export function AgentContextDialog({ doc, onClose }: { doc: Doc; onClose: () => void }) {
-  const [text, setText] = useState<string | null>(null)
-  const [err, setErr] = useState('')
-  const [copied, setCopied] = useState(false)
   const [full, setFull] = useState(false)
-  useEffect(() => {
-    setText(null)
-    setErr('')
-    setCopied(false)
-    api
-      .agentContext(doc.rel, full)
-      .then((r) => setText(r.markdown))
-      .catch((e) => setErr((e as Error).message))
-  }, [doc.rel, full])
+  const load = useCallback(() => api.agentContext(doc.rel, full), [doc.rel, full])
   return (
-    <Modal title="Context for an agent" wide onClose={onClose}>
+    <PrintedDialog title="Context for an agent" load={load} onClose={onClose}>
       <p className="muted small">
         {full
           ? 'Every goal, invariant and term on the plan path and the domain path, at the pinned versions.'
@@ -415,6 +407,43 @@ export function AgentContextDialog({ doc, onClose }: { doc: Doc; onClose: () => 
       <label className="check">
         <input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} /> Full
       </label>
+    </PrintedDialog>
+  )
+}
+
+// WhatIfDialog shows what kalka what-if prints for the document (spec 6.22).
+export function WhatIfDialog({ doc, onClose }: { doc: Doc; onClose: () => void }) {
+  const load = useCallback(() => api.whatIf(doc.rel), [doc.rel])
+  return (
+    <PrintedDialog title="What if" load={load} onClose={onClose}>
+      <p className="muted small">
+        The same as <code>kalka what-if {doc.rel}</code>.
+      </p>
+    </PrintedDialog>
+  )
+}
+
+// PrintedDialog is a window with the text a command prints, to read and copy.
+function PrintedDialog({ title, load, onClose, children }: { title: string; load: () => Promise<{ markdown: string }>; onClose: () => void; children: React.ReactNode }) {
+  const [text, setText] = useState<string | null>(null)
+  const [err, setErr] = useState('')
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    let live = true
+    setText(null)
+    setErr('')
+    setCopied(false)
+    load().then(
+      (r) => live && setText(r.markdown),
+      (e: Error) => live && setErr(e.message),
+    )
+    return () => {
+      live = false
+    }
+  }, [load])
+  return (
+    <Modal title={title} wide onClose={onClose}>
+      {children}
       {err && <p className="error-text">{err}</p>}
       {text === null && !err && <p className="muted">Loading…</p>}
       {text !== null && (

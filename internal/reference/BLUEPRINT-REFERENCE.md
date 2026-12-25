@@ -12,7 +12,7 @@ This reference describes what a blueprint useful to agents usually contains. It 
 ## Rules for agents working on a blueprint
 
 - **The body belongs to the owner.** The frontmatter `kalka_owner:` names them. If you are not acting for the owner, do not edit the body: add a comment instead (`kalka comment`).
-- **Never edit the review log by hand.** Entries are signed and hashed; an edited entry becomes invalid. Add entries with `kalka comment <file> --anchor <slug> -m "<text>"`.
+- **Never edit the review log by hand.** Entries are signed and hashed; an edited entry becomes invalid. Add entries with `kalka comment <file> --anchor <slug> -m "<text>"`; for a goal, an invariant or a step the anchor is `<slug>#<name>`.
 - **Leave unknown frontmatter alone.** Keys you do not understand belong to someone's pipeline.
 - **Stay inside the scope.** Work that does not fit becomes a seed, not a larger change (see "When to split off a seed").
 - **Do not "clean up" critical sections.** They look wrong on purpose. Read their reasoning first and ask a human.
@@ -293,6 +293,127 @@ A *seed* is a small document (`kalka_kind: seed`) holding an idea split off from
 - a reviewer's comment raises something worth doing, but not now.
 
 In kalka, "Create seed" on a deviation entry, or `kalka seed <file> --from <entry id> --title "<title>"`, writes the seed with its problem and why it was split off, and records a `budded` entry in the document it came from: that entry is the link between the two. The seed waits in the team's pre-backlog until its owner promotes it.
+
+## Ask what if
+
+`kalka check` compares what the plan says. It cannot notice what the plan forgot: a notice that bounces, a step that runs twice, a job that stops halfway. To find that, ask four questions of every step:
+
+| Name | The question |
+|---|---|
+| `missing` | What if it does not happen when it should? |
+| `unwanted` | What if it happens when it should not, or a second time? |
+| `mistimed` | What if it happens too early, too late or in another order? |
+| `halfway` | What if it stops halfway? |
+
+*Why agents benefit:* a plan tells what should happen, and an agent builds what the plan tells. A failure nobody asked about is found after the code is written. Fixed questions find more of them than looking for problems in general, and an agent does not tire of asking.
+
+**When.** After the trace is written and `kalka check` is clean, and again when you review someone else's plan. Leave it out for a small change without a trace.
+
+**How.** Run `kalka what-if <file>`. It lists the steps to ask about, with what the plan already says about each. Go through every step and every question, and decide between:
+
+- *Nothing happens, or the plan covers it.* Write nothing.
+- *It matters.* Put the answer where it belongs, using the table below.
+- *You cannot tell.* Ask, with a comment on the step.
+
+| The answer is | Write |
+|---|---|
+| this must never happen | an `invariant` with its `why`, and `guards` on the step that prevents it |
+| the plan must handle it | a step, reached by a `next` or `back` with a label saying when |
+| this outcome is part of being done | a goal |
+| we notice it and repair it | a line under *Operations* |
+| we accept it | a line in the text, saying why |
+| it is worth doing, but not now | a seed |
+
+**Rules**
+
+- Do not copy the questions, or a list of all your answers, into the plan. Only what changes the plan goes in. A plan that comes out unchanged is a good result.
+- Do not invent rare disasters to have something to report. Name what would happen to whom.
+- If you do not own the plan, do not edit it: comment on the step.
+- A fresh agent that did not write the plan sees more than the one that did. Agents still share blind spots, so "no answers" does not prove the plan complete.
+
+**A comment on a step** is anchored with the heading's slug and the step's name:
+
+```sh
+kalka comment plan.md --anchor 'plan#C2' \
+  -m "What if missing: the email bounces, and nobody calls the member?"
+```
+
+**Example.** This plan has no findings:
+
+````markdown
+```goals
+goal G1: The first member in the queue knows that a copy is kept for them
+```
+
+```trace
+lane business
+
+step B1: A member returns a copy
+  ensures returned: the loan is closed
+  next B2
+step B2: The first member in the queue gets a notice
+  requires returned
+  realizes G1
+
+lane code
+
+step C1: Close the loan
+  realizes B1
+  ensures returned
+  next C2
+  change new
+step C2: Email the first member in the queue
+  realizes B2
+  requires returned
+  change new
+```
+````
+
+Two questions about `C2` matter. *missing*: the email bounces and the member never hears. *unwanted*: the job runs again and the member gets a second email. The other answers change nothing. The plan becomes:
+
+````markdown
+```goals
+goal G1: The first member in the queue knows that a copy is kept for them
+goal AC1: When a notice cannot be delivered, the desk calls the member the next morning
+  realizes G1
+```
+
+```invariants
+invariant N1: A member gets one notice for each copy kept for them
+  why a second one sends them to the desk for nothing
+```
+
+```trace
+lane business
+
+step B1: A member returns a copy
+  ensures returned: the loan is closed
+  next B2
+step B2: The first member in the queue gets a notice
+  requires returned
+  realizes G1
+  next B3: the notice is not delivered
+step B3: The desk calls the member
+  realizes AC1
+
+lane code
+
+step C1: Close the loan
+  realizes B1
+  ensures returned
+  next C2
+  change new
+step C2: Email the first member in the queue, once for each copy
+  realizes B2
+  requires returned
+  guards N1
+  next C3: the email bounces
+  change new
+step C3: Put the member on the desk's call list
+  realizes B3
+  change new
+```
+````
 
 ## Check before handing over
 

@@ -33,7 +33,7 @@ func TestShape(t *testing.T) {
 	if want := "Scope,Critical sections,Operations,Deviation log"; strings.Join(heads, ",") != want {
 		t.Fatalf("sections %v", heads)
 	}
-	if n := strings.Count(string(Bytes()), "*Why agents benefit:*"); n != 8 {
+	if n := strings.Count(string(Bytes()), "*Why agents benefit:*"); n != 9 {
 		t.Fatalf("%d rationales", n)
 	}
 }

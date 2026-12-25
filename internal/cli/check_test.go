@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/golbinski/kalka/internal/doctor"
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/doctor"
 	"github.com/golbinski/kalka/internal/rules"
 )
 

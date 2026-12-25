@@ -40,6 +40,7 @@
     { "command": "adopt", "class": "workflow", "action": "domain.adopt" },
     { "command": "found", "class": "workflow", "action": "domain.found" },
     { "command": "context", "class": "view", "place": "Document view, More, Context for an agent" },
+    { "command": "what-if", "class": "view", "place": "Document view, More, What if" },
     { "command": "graph", "class": "view", "place": "The Graph tab of the document bar" },
     { "command": "seeds", "class": "view", "place": "Seeds" },
     { "command": "domains", "class": "view", "place": "Domains" },
