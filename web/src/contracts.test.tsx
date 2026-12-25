@@ -258,6 +258,8 @@ describe('the trace view with contracts', () => {
     // Only the condition is chosen, not the step it stands on.
     expect(all('.tnode.selected')).toHaveLength(0)
     expect(ids('.tnode.hl')).toEqual(['B1', 'B2', 'C1'])
+    expect(all('.tnode.hl:not(.follow)')).toHaveLength(0)
+    expect(['B1', 'B2', 'C1'].map((id) => card(id).querySelector('.ttags')!.textContent)).toEqual(['ensures', 'requires', 'ensures'])
     expect(ids('.tnode.dim')).toEqual(['C2'])
     expect(host.querySelector('.glegend')!.textContent).toContain('returned: ensures B1, C1 · requires B2')
     await click(name())
@@ -341,6 +343,16 @@ describe('the trace view with contracts', () => {
     expect(host.querySelectorAll('g.twire.is-realizes.on')).toHaveLength(1)
     await click(card('B1').querySelector('button')!)
     expect(all('.tnode.dim')).toHaveLength(0)
+  })
+
+  it('counts the links by their keyword, and speaks of plugins only when there is a ref', async () => {
+    expect(host.querySelector('.trace-head .small')!.textContent).toContain('4 steps · 2 realizes links')
+    expect(host.querySelector('.trace-panel')!.textContent).not.toContain('No plugin on this machine')
+    const t = { ...trace, nodes: trace.nodes!.map((x) => (x.id === 'C2' ? { ...x, realizes: undefined, ref: 'gh:a.go' } : x)) }
+    await act(async () => root.render(<TracePage key="ref" doc={{ ...doc, traces: [t] }} index={0} reload={() => {}} />))
+    expect(host.querySelector('.trace-head .small')!.textContent).toContain('· 1 realizes link ·')
+    if (!host.querySelector('.trace-panel')) await click(host.querySelector('.gopen')!)
+    expect(host.querySelector('.trace-panel')!.textContent).toContain('No plugin on this machine resolved a ref')
   })
 
   it('teaches the notation only when asked, from the keyboard too', async () => {

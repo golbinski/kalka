@@ -1185,6 +1185,14 @@ dialog.modal::backdrop {
   outline: 3px dashed var(--div);
   outline-offset: 5px;
 }
+.tnode.hl.follow {
+  outline-color: var(--link);
+}
+.tline.hl.follow {
+  border-left-color: var(--link);
+  background: var(--accent-soft);
+  color: var(--link);
+}
 .tnode.hl.question {
   outline-color: var(--text-2);
 }
@@ -1203,6 +1211,10 @@ dialog.modal::backdrop {
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   color: var(--text-2);
+}
+.ttags.follow {
+  border-color: var(--link);
+  color: var(--link);
 }
 .ttags.ends {
   background: var(--div);
@@ -1377,6 +1389,19 @@ dialog.modal::backdrop {
 .legend-line {
   width: 26px;
   border-top: 2px solid var(--edge);
+}
+.legend-arrow {
+  width: 26px;
+  height: 10px;
+  overflow: visible;
+}
+.legend-arrow path {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 2;
+}
+.legend-arrow polygon {
+  fill: var(--edge);
 }
 .legend-line.is-back {
   border-top-style: dotted;

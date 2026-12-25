@@ -33,7 +33,7 @@ import { Icon, type IconName } from './icons'
 import { findingText, loud as isLoud } from './traceCard'
 import { groupDivs } from './traceLayout'
 import { atHref, docHref, graphHref, localTime, plural, traceHref } from './util'
-import { attentionText, COMPARES, NO_FINDINGS, tally, USED_BY } from './words'
+import { attentionText, COMPARES, NO_FINDINGS, tally } from './words'
 
 const STORE = 'kalka.graph.'
 
@@ -725,7 +725,7 @@ export function GraphPage({ doc }: { doc: Doc }) {
           {wires.map(
             ({ w, link }) =>
               w.at && (
-                <span key={[w.from, w.to, w.kind, w.at].join(' ')} className={'gwire-label ' + wireClass(w, link)} title={w.label === 'used by' ? USED_BY : undefined} style={{ left: w.at[0], top: w.at[1] }}>
+                <span key={[w.from, w.to, w.kind, w.at].join(' ')} className={'gwire-label ' + wireClass(w, link)} style={{ left: w.at[0], top: w.at[1] }}>
                   {w.label}
                 </span>
               ),
@@ -766,6 +766,17 @@ export function GraphPage({ doc }: { doc: Doc }) {
             {word}
           </span>
         ))}
+        {drawn.structure.length > 0 && (
+          <span className="keep">
+            <svg className="legend-arrow" aria-hidden="true">
+              <path d="M0 5H19" />
+              <polygon points="18,1 26,5 18,9" />
+            </svg>
+            <span>
+              arrow: <span className="kw">kalka_parent</span>, from the parent to the document that names it
+            </span>
+          </span>
+        )}
         <span className="grow" />
         <span>{g.alone ? 'This document is not part of a graph: it has no parent, no domain, no goals and no children.' : 'Select an item to see what it is connected to.'}</span>
       </div>

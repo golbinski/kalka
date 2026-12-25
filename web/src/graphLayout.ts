@@ -363,7 +363,7 @@ export function structureWires(g: Graph, boxes: Map<string, Box>, selected = '')
     const r = route(cards, p, q, used, e.from)
     if (!r) continue
     used.push(...segments(r.points, e.from))
-    const label = e.marker === 'cycle' ? 'loop' : e.marker === 'parent-newer' ? 'newer parent' : e.kind === 'pin' ? 'used by' : undefined
+    const label = e.marker === 'cycle' ? 'loop' : e.marker === 'parent-newer' ? 'newer parent' : undefined
     out.push({ from: e.from, to: e.to, kind: e.kind, marker: e.marker, dashed: e.dashed, points: r.points, label })
   }
   return out

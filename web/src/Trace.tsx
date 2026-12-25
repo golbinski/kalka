@@ -61,6 +61,8 @@ export interface Highlight {
   nodes: Set<string>
   conditions: Set<string>
   tags: Map<string, Tag[]>
+  /** A condition is followed: nothing here needs attention. */
+  follow?: boolean
   route?: { edges: Set<string>; question: boolean }
 }
 
@@ -84,7 +86,9 @@ export function highlightOf(t: Trace, d: Grouped): Highlight {
 
 /** followed lights up the steps that name a condition. */
 export function followed(t: Trace, name: string): Highlight {
-  return { nodes: new Set(toldBy(t, name).flatMap((x) => x.steps)), conditions: new Set([name]), tags: new Map() }
+  const tags = new Map<string, Tag[]>()
+  for (const { keyword, steps } of toldBy(t, name)) for (const id of steps) tags.set(id, [...(tags.get(id) ?? []), keyword])
+  return { nodes: new Set(tags.keys()), conditions: new Set([name]), tags, follow: true }
 }
 
 // TermChip is a term a step changes, with its definition on hover and, in
@@ -106,10 +110,10 @@ function TermChip({ value, focusable, className, children }: { value: string; fo
 }
 
 // ContractLine is a line of the block on a card: a quotation of the file.
-function ContractLine({ l, doc, lit }: { l: Line; doc: Doc; lit?: Set<string> }) {
+function ContractLine({ l, doc, lit }: { l: Line; doc: Doc; lit?: Highlight }) {
   const cond = l.keyword !== 'changes' && l.keyword !== 'guards'
   return (
-    <span className={'tline' + (cond && lit?.has(l.value) ? ' hl' : '')}>
+    <span className={'tline' + (cond && lit?.conditions.has(l.value) ? (lit.follow ? ' hl follow' : ' hl') : '')}>
       <span className="cut" style={{ WebkitLineClamp: lineRows(l) }}>
         <Kw k={l.keyword} />{' '}
         {cond ? (
@@ -151,7 +155,7 @@ function NodeCard({
   const n = p.node
   const ref = n.ref ? doc.refs[n.ref] : undefined
   const tags = lit?.tags.get(n.id) ?? []
-  const cls = ['tnode', card.findings.some(loud) ? 'div' : '', n.change ? 'chg-' + n.change : '', selected ? 'selected' : '', lit?.nodes.has(n.id) ? (lit.route?.question ? 'hl question' : 'hl') : '', dim ? 'dim' : '']
+  const cls = ['tnode', card.findings.some(loud) ? 'div' : '', n.change ? 'chg-' + n.change : '', selected ? 'selected' : '', lit?.nodes.has(n.id) ? 'hl' + (lit.follow ? ' follow' : lit.route?.question ? ' question' : '') : '', dim ? 'dim' : '']
     .filter(Boolean)
     .join(' ')
   // The whole card can be clicked, a finding on it for that finding; the
@@ -164,7 +168,7 @@ function NodeCard({
   return (
     <div className={cls} data-node={n.id} style={{ left: p.x, top: p.y, width: CARD_W, height: p.h }} onClick={click}>
       {tags.length > 0 && (
-        <span className={'ttags' + (tags.includes('ends') ? ' ends' : '')}>
+        <span className={'ttags' + (lit?.follow ? ' follow' : tags.includes('ends') ? ' ends' : '')}>
           {tags.map((k) => (
             <Kw key={k} k={k} />
           ))}
@@ -194,7 +198,7 @@ function NodeCard({
         ))}
       </button>
       {card.lines.map((l) => (
-        <ContractLine key={l.keyword + ' ' + l.value} l={l} doc={doc} lit={lit?.conditions} />
+        <ContractLine key={l.keyword + ' ' + l.value} l={l} doc={doc} lit={lit} />
       ))}
     </div>
   )
@@ -381,12 +385,13 @@ const findingsOf = (t: Trace): Grouped[] => groupDivs(t.divergences.filter((d) =
 
 const ASSUMES = 'What the lane takes from outside: some step requires it, and none ensures it.'
 
+/** counts is what a trace has, in a line; keywords are marked. */
 function counts(t: Trace, doc: Doc): string {
   const nodes = t.nodes ?? []
   const links = nodes.reduce((a, n) => a + (n.realizes?.length ?? 0), 0)
   const stale = t.divergences.filter((d) => d.class === 'stale').length
   const c = nodeEntries(doc, t).length
-  return [plural(nodes.length, 'step'), `${links} realizes`, stale > 0 && `${stale} stale`, c > 0 && plural(c, 'comment')].filter(Boolean).join(' · ')
+  return [plural(nodes.length, 'step'), `${links} \`realizes\` ${links === 1 ? 'link' : 'links'}`, stale > 0 && `${stale} stale`, c > 0 && plural(c, 'comment')].filter(Boolean).join(' · ')
 }
 
 /** useFollow keeps the condition being followed. */
@@ -445,7 +450,9 @@ export function TraceInline({ t, doc }: { t: Trace; doc: Doc }) {
     <figure className="tinline" onKeyDown={(e) => e.key === 'Escape' && clear()}>
       <figcaption>
         <b>Trace</b>
-        <span className="muted">{counts(t, doc)}</span>
+        <span className="muted">
+          <Words text={counts(t, doc)} />
+        </span>
         {places > 0 && (
           <span className="flag">
             <Icon name="attention" /> {attentionText(places, 0)}
@@ -702,6 +709,7 @@ function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: stri
         </div>
       </dl>
       <div className="grow" />
+      {t.nodes?.some((n) => n.ref) && (
       <div className="muted small">
         {by.length > 0 ? (
           <>
@@ -713,6 +721,7 @@ function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: stri
           </>
         )}
       </div>
+      )}
     </>
   )
 }
@@ -1135,7 +1144,7 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
                 </span>
               )}
             </div>
-            <div className="muted small">{l ? counts(t, doc) : 'not a valid trace'}</div>
+            <div className="muted small">{l ? <Words text={counts(t, doc)} /> : 'not a valid trace'}</div>
           </div>
           <span className="grow" />
           {drawn && (
