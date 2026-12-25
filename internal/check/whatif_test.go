@@ -101,7 +101,7 @@ step C4: Tell the next member
 		"- `requires told`: the member knows. C4 ensures it.",
 		"- `ensures returned`: the loan is closed. C4 requires it.",
 		"- `requires returned`: the loan is closed. C2 ensures it.",
-		"- `ends returned`: the loan is closed. C4 requires it.", // round the loop, to itself
+		"- `ends returned`: the loan is closed. No later step requires it while it is ended.", // C2 ensures it again on the way round
 		"- `ensures told`: the member knows. C2 requires it.")
 }
 
@@ -261,6 +261,38 @@ func TestWhatIfWords(t *testing.T) {
 			if row := fmt.Sprintf("| `%s` | %s |", q.Name, q.Text); strings.Count(string(raw), row) != 1 {
 				t.Errorf("%s does not have the row %s once", file, row)
 			}
+		}
+	}
+}
+
+// Of a condition a step ends, only the steps that find it ended are named.
+func TestWhatIfEnds(t *testing.T) {
+	trace := func(c2, more string) string {
+		return "# Reminders\n\n## Plan\n\n```trace\nlane code\n\nstep C1: Send the reminder\n  ensures sent: a reminder is on its way\n  next C2\n" +
+			"step C2: Wait a day\n  requires sent\n  ends sent\n" + c2 + more + "```\n"
+	}
+	call := "step C3: Call the member\n  requires sent\n"
+	for name, c := range map[string]struct{ text, want string }{
+		"ensured again before it comes round":  {trace("  back C1: not read yet\n", ""), ""},
+		"a later step":                         {trace("  next C3\n", call), "C3"},
+		"both":                                 {trace("  next C3: read\n  back C1: not read yet\n", call), "C3"},
+		"a loop past the step that ensures it": {trace("  back C2: not read yet\n", ""), "C2"},
+		"ensured by a step that needs it":      {trace("  next C3\n", "step C3: Send another\n  requires sent\n  ensures sent\n  next C4\nstep C4: Close it\n  requires sent\n"), "C3"},
+		"ensured by a step the plan removes":   {trace("  next C3\n", "step C3: Send another\n  ensures sent\n  change removed\n  next C4\nstep C4: Close it\n  requires sent\n"), "C4"},
+	} {
+		d, err := bp.Parse([]byte(c.text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		l, err := WhatIf(d, Options{}, "C2")
+		if err != nil || len(l.Traces) != 1 || len(l.Traces[0].Steps) != 1 {
+			t.Fatalf("%s: %v %+v", name, err, l)
+		}
+		if got := strings.Join(l.Traces[0].Steps[0].Ends[0].RequiredBy, " "); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+		if none := "`ends sent`: a reminder is on its way. No later step requires it while it is ended."; strings.Contains(l.Markdown(), none) != (c.want == "") {
+			t.Errorf("%s:\n%s", name, l.Markdown())
 		}
 	}
 }

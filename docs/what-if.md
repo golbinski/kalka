@@ -34,7 +34,8 @@ Everything comes from the block and from the documents the plan rests on. *Later
 | The step has | What is said |
 |---|---|
 | `requires` | the text of the condition, and the earlier steps that `ensures` it. With none: that the lane assumes it ([trace.md](trace.md), section 3) or, when it does not, that no earlier step ensures it |
-| `ensures`, `ends` | the text of the condition, and the later steps that `requires` it, or that none does |
+| `ensures` | the text of the condition, and the later steps that `requires` it, or that none does |
+| `ends` | the same, but only the later steps that a route reaches before a step `ensures` the condition again |
 | `changes` | the term, and the invariants that mention it and are not in `guards`: those *unguarded-change* reports ([trace.md](trace.md), 5.5) |
 | `guards` | what the invariant says |
 | a goal it serves | each goal that the step, or a step reached by following `realizes` upwards, names, with its text and that step |

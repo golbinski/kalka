@@ -102,7 +102,8 @@ type WhatIfRequire struct {
 type WhatIfCondition struct {
 	Name string `json:"name"`
 	Text string `json:"text,omitempty"`
-	// RequiredBy are the later steps that require it.
+	// RequiredBy are the later steps that require it; of a condition the
+	// step ends, those reached before a step ensures it again.
 	RequiredBy []string `json:"required_by"`
 }
 
@@ -223,13 +224,14 @@ func (x *ctx) whatIfStep(t *bp.Trace, n *bp.TraceNode, risks []atRisk, invs []pa
 		})
 		s.Requires = append(s.Requires, r)
 	}
-	after := func(cs []string) (out []WhatIfCondition) {
+	after := func(cs []string, reached func(c string) []string) (out []WhatIfCondition) {
 		for _, c := range cs {
-			out = append(out, WhatIfCondition{Name: c, Text: text(c), RequiredBy: which(later, func(n *bp.TraceNode) []string { return n.Requires }, c)})
+			out = append(out, WhatIfCondition{Name: c, Text: text(c), RequiredBy: which(reached(c), func(n *bp.TraceNode) []string { return n.Requires }, c)})
 		}
 		return out
 	}
-	s.Ensures, s.Ends = after(n.Ensures), after(n.Ends)
+	s.Ensures = after(n.Ensures, func(string) []string { return later })
+	s.Ends = after(n.Ends, func(c string) []string { return t.Without(n.ID, c) })
 	for _, v := range n.Changes {
 		c := WhatIfChange{Term: v, Unguarded: []WhatIfInvariant{}}
 		for _, r := range risks {
@@ -417,17 +419,17 @@ func (s WhatIfStep) write(b *strings.Builder) {
 			fact("requires", r.Name, r.Text, "No earlier step ensures it.")
 		}
 	}
-	after := func(keyword string, cs []WhatIfCondition) {
+	after := func(keyword string, cs []WhatIfCondition, none string) {
 		for _, c := range cs {
-			more := "No later step requires it."
+			more := none
 			if len(c.RequiredBy) > 0 {
 				more = they(c.RequiredBy, "require")
 			}
 			fact(keyword, c.Name, c.Text, more)
 		}
 	}
-	after("ensures", s.Ensures)
-	after("ends", s.Ends)
+	after("ensures", s.Ensures, "No later step requires it.")
+	after("ends", s.Ends, "No later step requires it while it is ended.")
 	for _, c := range s.Changes {
 		var names []string
 		for _, v := range c.Unguarded {

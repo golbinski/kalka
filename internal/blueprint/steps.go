@@ -17,6 +17,22 @@ func (t *Trace) Later(id string) []string {
 	})
 }
 
+// Without are the live steps such a route leads to before a live step ensures
+// the condition again, that step included: those that find it ended by the
+// step.
+func (t *Trace) Without(id, condition string) []string {
+	return t.along(id, func(n *TraceNode) []string {
+		if n.Live() && slices.Contains(n.Ensures, condition) {
+			return nil
+		}
+		var out []string
+		for _, e := range slices.Concat(n.Next, n.Back) {
+			out = append(out, e.To)
+		}
+		return out
+	})
+}
+
 // Earlier are the live steps from which such a route leads to the step.
 func (t *Trace) Earlier(id string) []string {
 	preds := predecessors(t)
