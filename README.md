@@ -63,16 +63,17 @@ on the step, and `kalka check` prints it.
 
 ## Reading a trace takes a little practice
 
-A diagram is not easier than text for everyone. In an experiment with
-university students, a written description of a process helped every reader,
-and a diagram of it helped only those who had been trained in the notation
+You need no training to start, and it gets easier as you go. A diagram helps
+more once you know its notation: in an experiment with university students,
+those who had learned one got more out of a process diagram than those who
+had not
 ([Ottensooser et al., 2012](https://doi.org/10.1016/j.jss.2011.09.023)).
-They used another notation than kalka's, but expect the same here: the first
-trace is slower to read than prose.
+They used another notation than kalka's, but expect something similar here:
+your first trace may be slower to read than prose, and the next ones less so.
 
-It is worth learning because the lanes and links show what prose hides: a
-promise that no step keeps, or a step that no goal asked for. Five things
-are enough to start:
+It is worth it because the lanes and links show what prose hides: a promise
+that no step keeps, or a step that no goal asked for. Five things are enough
+to start:
 
 1. **Read the first `lane` from top to bottom.** It is the whole process in
    the words of the business.
