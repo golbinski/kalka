@@ -23,6 +23,7 @@ import (
 	"github.com/golbinski/kalka/internal/check"
 	"github.com/golbinski/kalka/internal/fsutil"
 	"github.com/golbinski/kalka/internal/merge"
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // ProposeLine says what happened to one for node of a blueprint: the
@@ -379,6 +380,12 @@ type ProposeResult struct {
 
 var blockOpenRe = regexp.MustCompile("^```(invariants|glossary)\\s*$")
 
+// refusesProposal reports whether a diagnostic of the text of a direct
+// proposal refuses it: the text cannot be read, or a for is misplaced.
+func refusesProposal(p bp.Problem) bool {
+	return p.Severity == bp.Error && (p.Is(rules.Lexical) || p.Rule == "A001")
+}
+
 // Propose files a direct proposal on the domain document at path (spec
 // 6.21): text holds invariants and glossary blocks in the for block
 // syntax; a block without for is for this domain. Any member of the
@@ -411,7 +418,7 @@ func (d *Node) Propose(path, text string) (ProposeResult, error) {
 		return res, err
 	}
 	for _, p := range src.Problems() {
-		if p.Severity == bp.Error && (p.Rule[0] == 'S' || p.Rule == "A001") { // the language, or a misplaced for
+		if refusesProposal(p) {
 			return res, &Error{Kind: KindFormat, Msg: fmt.Sprintf("line %d: %s", p.Line-2, p.Message)}
 		}
 	}

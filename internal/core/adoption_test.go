@@ -5,6 +5,7 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -165,6 +166,15 @@ func TestAdoption(t *testing.T) {
 	pr, err := courier.d.Propose(must(courier.teamFile(did)), "```invariants\ninvariant D1: A fine never exceeds the copy's price\n```\n")
 	if err != nil || pr.Items != 1 {
 		t.Fatalf("direct %+v %v", pr, err)
+	}
+	// A name used twice refuses the text where an item is proposed, and not
+	// where a trace beside the items has it: that is no part of the proposal.
+	twice := "```invariants\ninvariant D2: A fine is paid once\n%s```\n\n```trace\nlane business\nstep B1: A fine is paid\n%s```\n"
+	if _, err := courier.d.Propose(must(courier.teamFile(did)), fmt.Sprintf(twice, "invariant D2: A fine is waived once\n", "")); KindOf(err) != KindFormat || !strings.Contains(err.Error(), "D2") {
+		t.Errorf("an item twice: %v", err)
+	}
+	if r, err := courier.d.Propose(must(courier.teamFile(did)), fmt.Sprintf(twice, "", "step B1: A fine is waived\n")); err != nil || r.Items != 1 {
+		t.Errorf("a step twice: %+v %v", r, err)
 	}
 	if _, err := courier.d.Propose(must(courier.teamFile(did)), "Just a remark."); KindOf(err) != KindNothingProposed {
 		t.Fatalf("a remark: %v", err)

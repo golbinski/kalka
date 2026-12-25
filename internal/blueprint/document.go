@@ -84,6 +84,9 @@ func NewProblem(rule string, line int, msg string) Problem {
 	return Problem{Rule: rule, Severity: r.Severity, Title: r.Title, Line: line, Message: msg}
 }
 
+// Is reports whether the diagnostic has the trait.
+func (p Problem) Is(t rules.Trait) bool { return rules.Must(p.Rule).Traits&t != 0 }
+
 // Heading is a heading of the body.
 type Heading struct {
 	Level int    `json:"level"`

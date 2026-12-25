@@ -36,10 +36,25 @@ var Severities = []Severity{Blocking, Error, Warning, Unchecked, Note}
 // something to fix. Unchecked and notes are not.
 func (s Severity) Problem() bool { return s == Blocking || s == Error || s == Warning }
 
+// Trait is something a rule's diagnostics have in common that code decides
+// by. Nothing is read from an id or a name.
+type Trait uint8
+
+const (
+	// Lexical: a block is not written as the language wants, so the line, or
+	// all of the block, is not read.
+	Lexical Trait = 1 << iota
+	// Invariants: the diagnostic is about an invariant, or about what
+	// invariants are read from; kalka invariants shows it.
+	Invariants
+)
+
 // Rule is one registered rule.
 type Rule struct {
 	ID       string   `json:"id"`
 	Severity Severity `json:"severity"`
+	// Traits are what all of the rule's diagnostics are.
+	Traits Trait `json:"-"`
 	// Title names the rule in a few words; Meaning says when it fires and
 	// Why why it exists. Wrong and Right are short examples.
 	Title   string `json:"title"`

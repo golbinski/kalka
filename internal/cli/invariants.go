@@ -9,6 +9,7 @@ import (
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/check"
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // invariantsOutput is `kalka invariants --json` (spec 12.4).
@@ -55,7 +56,7 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 	}
 	var n counts
 	for _, p := range res.Problems {
-		if p.Rule[0] != 'I' && p.Rule != "R001" && p.Rule != "P011" {
+		if !p.Is(rules.Invariants) {
 			continue
 		}
 		out.Diagnostics = append(out.Diagnostics, p)

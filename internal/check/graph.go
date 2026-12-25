@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/rules"
 )
 
 // The graph canvas (spec 6.18, 11.1): the lens drawn instead of printed.
@@ -293,7 +294,7 @@ func (b *graphBuilder) card(d *bp.Document, id, band string) {
 		case bp.Warning:
 			n.Warnings++
 		}
-		if (strings.HasPrefix(p.Rule, "S") && p.Severity == bp.Error) && !hasMarker(n.Markers, MarkBlockErrors) {
+		if marksBlock(p) && !hasMarker(n.Markers, MarkBlockErrors) {
 			n.Markers = append(n.Markers, MarkBlockErrors)
 		}
 	}
@@ -304,6 +305,13 @@ func (b *graphBuilder) card(d *bp.Document, id, band string) {
 	}
 	b.add(n)
 	b.cards[d] = id
+}
+
+// marksBlock reports whether a diagnostic marks the document's card: a block
+// is not written as the language wants. A trace with an error of another
+// kind is marked for being invalid.
+func marksBlock(p bp.Problem) bool {
+	return p.Is(rules.Lexical) && p.Severity == bp.Error
 }
 
 func hasMarker(ms []string, m string) bool {
