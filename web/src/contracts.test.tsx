@@ -343,6 +343,22 @@ describe('the trace view with contracts', () => {
     expect(all('.tnode.dim')).toHaveLength(0)
   })
 
+  it('teaches the notation only when asked, from the keyboard too', async () => {
+    const link = all('.glegend button').find((b) => b.textContent === 'How to read a trace')!
+    expect(host.querySelector('.howto')).toBeNull()
+    await click(link)
+    const box = host.querySelector('.howto')!
+    expect(document.activeElement).toBe(box)
+    expect(box.querySelectorAll('li')).toHaveLength(5)
+    expect(link.getAttribute('aria-expanded')).toBe('true')
+    await act(async () => {
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(host.querySelector('.howto')).toBeNull()
+    expect(document.activeElement).toBe(link)
+    expect(host.querySelector('.trace-panel')).not.toBeNull()
+  })
+
   it('says no more than "No findings" when there are none', async () => {
     const none = { ...plain, warnings: undefined, notes: undefined }
     await act(async () => root.render(<TracePage key="none" doc={{ ...doc, traces: [none] }} index={0} reload={() => {}} />))

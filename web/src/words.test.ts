@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest'
 import findings from '../../testdata/language/findings.json'
 import words from '../../testdata/language/words.json'
 import type { Divergence } from './api'
+import readme from '../../README.md?raw'
 import { findingText } from './traceCard'
-import { attentionText, CHANGE, CLASSES, KEYWORDS, tally } from './words'
+import { attentionText, CHANGE, CLASSES, KEYWORDS, READING, tally } from './words'
 
 describe('the words of the language', () => {
   it('has every keyword and class of the program, and no other', () => {
@@ -18,6 +19,12 @@ describe('the words of the language', () => {
     for (const c of findings) expect(findingText(c.divergence as Divergence)).toBe(c.text)
     // Every class of the files has a case; the other two depend on the reader.
     expect([...new Set(findings.map((c) => c.divergence.class)), 'unresolved', 'stale'].sort()).toEqual([...words.classes].sort())
+  })
+
+  it('teaches a trace as the README does', () => {
+    const section = readme.split('\n## Reading a trace takes a little practice\n')[1].split('\n## ')[0]
+    const points = section.replace(/\n {3}/g, ' ').split('\n').filter((l) => /^\d\. /.test(l))
+    expect(points).toEqual(READING.map((p, i) => `${i + 1}. **${p.lead}** ${p.text}`))
   })
 
   it('counts questions apart', () => {

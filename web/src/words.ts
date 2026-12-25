@@ -73,6 +73,16 @@ export function attentionText(places: number, questions: number): string {
   return [places > 0 && several(places, 'place needs', 'places need') + ' attention', questions > 0 && several(questions, 'question', 'questions')].filter(Boolean).join(' · ')
 }
 
+/** Five things that are enough to start reading a trace, as the README has
+ * them, each with the keywords that the picture shows it by. */
+export const READING: { lead: string; text: string; shows: ('next' | 'back' | 'realizes' | 'requires' | 'ensures' | 'finding')[] }[] = [
+  { lead: 'Read the first `lane` from top to bottom.', text: 'It is the whole process in the words of the business.', shows: ['next'] },
+  { lead: 'Follow `realizes` across.', text: 'It shows which steps below put a step above into effect.', shows: ['realizes'] },
+  { lead: '`requires` and `ensures` are the promises between steps.', text: 'What one step requires, a step before it has to ensure.', shows: ['ensures', 'requires'] },
+  { lead: '`back` is a loop.', text: 'Ask what is still true the second time round.', shows: ['back'] },
+  { lead: 'Findings are questions for you.', text: 'kalka compares names. You judge whether the plan is right.', shows: ['finding'] },
+]
+
 /** What is said where there is nothing to report: never that the plan is
  * right. */
 export const NO_FINDINGS = 'No findings'

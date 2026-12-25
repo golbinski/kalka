@@ -17,7 +17,7 @@ import { cardFinding, cardNeed, cardsOf, changed, commentSteps, finding, finding
 import { ASSUME_LINE, CARD_W, groupDivs, layout, type Edge, type Grouped, type Layout } from './traceLayout'
 import { termDef } from './markdown'
 import { plural, traceHref } from './util'
-import { attentionText, CHANGE, COMPARES, JUDGE, KEYWORDS, NO_FINDINGS, QUESTION, tally, type Keyword } from './words'
+import { attentionText, CHANGE, COMPARES, JUDGE, KEYWORDS, NO_FINDINGS, QUESTION, READING, tally, type Keyword } from './words'
 
 // FindingText is a finding: its class, what it is about, and why, in the
 // words of the file. A question and what depends on this reader are quiet.
@@ -888,6 +888,62 @@ function NodePanel({ t, doc, id, picked, onPick, reload }: { t: Trace; doc: Doc;
   )
 }
 
+/** Sign is what stands for a keyword in the drawing: the line, the quoted
+ * line on a card, or the mark of a finding. */
+function Sign({ of }: { of: (typeof READING)[number]['shows'][number] }) {
+  if (of === 'finding')
+    return (
+      <span className="tfinding">
+        <Icon name="attention" /> <b>dropped</b>
+      </span>
+    )
+  if (of === 'requires' || of === 'ensures')
+    return (
+      <span className="tline">
+        <Kw k={of} />
+      </span>
+    )
+  return (
+    <>
+      <span className={'legend-line is-' + of} /> <Kw k={of} />
+    </>
+  )
+}
+
+/** HowTo teaches the notation to who asks for it, and never opens by itself. */
+function HowTo({ onClose }: { onClose: () => void }) {
+  const box = useRef<HTMLElement>(null)
+  useEffect(() => box.current?.focus({ preventScroll: true }), [])
+  return (
+    <section ref={box} id="howto" className="gfloat gpanel howto" tabIndex={-1} aria-labelledby="howto-title">
+      <button type="button" className="icon gclose" aria-label="Close" onClick={onClose}>
+        <Icon name="close" />
+      </button>
+      <h2 id="howto-title" className="gopen-title">
+        How to read a trace
+      </h2>
+      <p>A trace takes a little practice, like any notation.</p>
+      <ol>
+        {READING.map((p) => (
+          <li key={p.lead}>
+            <b>
+              <Words text={p.lead} />
+            </b>{' '}
+            <Words text={p.text} />
+            <span className="howto-signs">
+              {p.shows.map((s) => (
+                <span key={s}>
+                  <Sign of={s} />
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 // Splitter is the drag handle on the left edge of the side panel; arrows
 // resize it, a double click restores the default width.
 function Splitter({ width, onSize }: { width: number; onSize: (w: number) => void }) {
@@ -961,6 +1017,12 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
   const [selected, setSelected] = useState<string | undefined>(nodeId)
   const [hovered, setHovered] = useState('')
   const [listing, setListing] = useState(false)
+  const [howto, setHowto] = useState(false)
+  const howtoLink = useRef<HTMLButtonElement>(null)
+  const closeHowto = () => {
+    setHowto(false)
+    howtoLink.current?.focus()
+  }
   // The difference picked in the list, lit up in the diagram.
   const [picked, setPicked] = useState<Grouped>()
   const [follow, clear] = useFollow()
@@ -1051,7 +1113,8 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
         ref={page}
         onKeyDown={(e) => {
           if (e.key !== 'Escape' || writing()) return
-          if (follow.name) clear()
+          if (howto) closeHowto()
+          else if (follow.name) clear()
           else if (at) select(undefined)
           else setListing(false)
         }}
@@ -1162,6 +1225,7 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
                   </RefLayer>
                 </aside>
               )}
+              {howto && <HowTo onClose={closeHowto} />}
             </div>
             <div className="glegend">
               <span>
@@ -1178,6 +1242,9 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
               <span className="attention">
                 <Icon name="attention" /> needs attention
               </span>
+              <button type="button" ref={howtoLink} className="link keep" aria-expanded={howto} aria-controls="howto" onClick={() => (howto ? closeHowto() : setHowto(true))}>
+                How to read a trace
+              </button>
               <span className="grow" />
               {follow.name ? <Following t={t} name={follow.name} /> : <span>Select a step for its details and comments.</span>}
             </div>

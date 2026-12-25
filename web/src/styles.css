@@ -2102,9 +2102,44 @@ button.icon {
   color: var(--div-ink);
 }
 @media (max-width: 1000px) {
-  .glegend {
+  .glegend > :not(.keep),
+  .glegend:not(:has(.keep)) {
     display: none;
   }
+}
+.howto {
+  left: 12px;
+  bottom: 12px;
+  z-index: 3;
+  width: 440px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+}
+.howto:focus {
+  outline: none;
+}
+.howto p {
+  margin: 0;
+}
+.howto ol {
+  margin: 10px 0 0;
+  padding-left: 22px;
+}
+.howto li {
+  margin-bottom: 10px;
+}
+.howto-signs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.howto-signs > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 /* ---- Icons, and the colour of each kind of document ---- */
 .icon-svg {

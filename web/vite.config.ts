@@ -34,8 +34,9 @@ export default defineConfig({
   },
   server: {
     proxy: { '/api': 'http://127.0.0.1:7717' },
-    // parity.test.ts reads internal/cli/parity.json (spec 12.2).
-    fs: { allow: [here, resolve(here, '../internal/cli/parity.json')] },
+    // parity.test.ts reads internal/cli/parity.json (spec 12.2), and
+    // words.test.ts the README, as text.
+    fs: { allow: [here, resolve(here, '../internal/cli/parity.json'), resolve(here, '../README.md?raw')] },
   },
   test: {
     environment: 'jsdom',

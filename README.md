@@ -61,6 +61,32 @@ gives the same findings on every machine. A finding is for a person to
 judge, and it never stops you from publishing or approving. The app shows it
 on the step, and `kalka check` prints it.
 
+## Reading a trace takes a little practice
+
+A diagram is not easier than text for everyone. In an experiment with
+university students, a written description of a process helped every reader,
+and a diagram of it helped only those who had been trained in the notation
+([Ottensooser et al., 2012](https://doi.org/10.1016/j.jss.2011.09.023)).
+They used another notation than kalka's, but expect the same here: the first
+trace is slower to read than prose.
+
+It is worth learning because the lanes and links show what prose hides: a
+promise that no step keeps, or a step that no goal asked for. Five things
+are enough to start:
+
+1. **Read the first `lane` from top to bottom.** It is the whole process in
+   the words of the business.
+2. **Follow `realizes` across.** It shows which steps below put a step above
+   into effect.
+3. **`requires` and `ensures` are the promises between steps.** What one step
+   requires, a step before it has to ensure.
+4. **`back` is a loop.** Ask what is still true the second time round.
+5. **Findings are questions for you.** kalka compares names. You judge
+   whether the plan is right.
+
+You can always read the plan as plain Markdown. The blocks are written to be
+read that way too.
+
 ## What you can write
 
 | Block | Says | kalka then finds, for example |
