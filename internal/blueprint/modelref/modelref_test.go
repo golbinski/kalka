@@ -30,7 +30,11 @@ func read(t *testing.T, src string) (bp.Trace, []Record) {
 	divs := check.Divergences(d, check.Options{})
 	var out []Record
 	for _, v := range divs[len(ts)-1] {
-		out = append(out, Record{Class: v.Class, Node: v.Node, Nodes: v.Nodes, Lane: v.Lane, Names: v.Names})
+		var route []RouteStep
+		for _, s := range v.Route {
+			route = append(route, RouteStep(s))
+		}
+		out = append(out, Record{Class: v.Class, Node: v.Node, Nodes: v.Nodes, Lane: v.Lane, Names: v.Names, Route: route})
 	}
 	return ts[len(ts)-1], out
 }
@@ -267,6 +271,9 @@ func TestNamesCarryNoMeaning(t *testing.T) {
 			r := &before[i]
 			r.Node = names[r.Node]
 			r.Nodes, r.Names = rename(r.Nodes), rename(r.Names)
+			for j := range r.Route {
+				r.Route[j].Step = names[r.Route[j].Step]
+			}
 		}
 		if !reflect.DeepEqual(before, after) {
 			t.Fatalf("seed %d: renamed\n%v, want\n%v\n%s", seed, after, before, document(named))
@@ -350,6 +357,100 @@ func TestLoopsOnlyAdd(t *testing.T) {
 	if seeds >= 3000 && (added["unestablished"] < 20 || added["partly-reached"] < 5) {
 		t.Errorf("loops added only %v", added)
 	}
+}
+
+// K17: a record's route is what it claims to be. The route is walked here
+// step by step, with what holds on the way.
+func TestRoutesShowTheProblem(t *testing.T) {
+	t.Parallel()
+	routes, looped, alone := map[string]int{}, 0, 0
+	for seed := range int64(seeds) {
+		tr := inBlockOrder(generate(seeded(seed)))
+		_, records := read(t, document(tr))
+		step := func(id string) Step {
+			return tr.Steps[slices.IndexFunc(tr.Steps, func(s Step) bool { return s.ID == id })]
+		}
+		leads := func(es []Edge, id string) bool {
+			return slices.ContainsFunc(es, func(e Edge) bool { return e.To == id })
+		}
+		for _, r := range records {
+			fail := func(why string) {
+				t.Fatalf("seed %d: %v: %s\n%s", seed, r, why, document(tr))
+			}
+			asks := r.Class == "unestablished" || r.Class == "partly-reached"
+			if asks != (len(r.Route) > 0) {
+				fail("a route on these two classes, and on no other")
+			}
+			if !asks {
+				continue
+			}
+			routes[r.Class]++
+			if len(r.Route) == 1 {
+				alone++
+			}
+			first := r.Route[0]
+			if first.By != "" || slices.ContainsFunc(tr.Steps, func(s Step) bool { return leads(s.Next, first.Step) }) {
+				fail("it does not begin at a start")
+			}
+			lane := step(first.Step).Lane
+			// What the lane requires and never ensures holds at its start.
+			var requires, ensures bool
+			for _, s := range tr.Steps {
+				if s.Lane == lane && s.Change != "removed" {
+					requires = requires || slices.Contains(s.Requires, r.Names[0])
+					ensures = ensures || slices.Contains(s.Ensures, r.Names[0])
+				}
+			}
+			holds := requires && !ensures
+			back := false
+			for i, at := range r.Route[1:] {
+				from := step(r.Route[i].Step)
+				switch at.By {
+				case "next":
+					if !leads(from.Next, at.Step) {
+						fail("no next to " + at.Step)
+					}
+				case "back":
+					back = true
+					if !leads(from.Back, at.Step) {
+						fail("no back to " + at.Step)
+					}
+				default:
+					fail("no edge to " + at.Step)
+				}
+				if from.Change != "removed" {
+					if slices.Contains(from.Ends, r.Names[0]) {
+						holds = false
+					}
+					if slices.Contains(from.Ensures, r.Names[0]) {
+						holds = true
+					}
+				}
+			}
+			if back {
+				looped++
+			}
+			last := step(r.Route[len(r.Route)-1].Step)
+			if r.Class == "unestablished" {
+				if last.ID != r.Node || holds {
+					fail("it does not come to the step without the condition")
+				}
+				continue
+			}
+			if lane != tr.Lanes[0] || len(last.Next) > 0 {
+				fail("it does not stop at an end of the first lane")
+			}
+			for _, at := range r.Route {
+				if s := step(at.Step); s.Change != "removed" && slices.Contains(s.Goals, r.Names[0]) {
+					fail(at.Step + " realizes the goal")
+				}
+			}
+		}
+	}
+	if seeds >= 3000 && (routes["unestablished"] < 100 || routes["partly-reached"] < 50 || looped < 20 || alone < 20) {
+		t.Errorf("only %v, %d round a loop, %d of one step", routes, looped, alone)
+	}
+	t.Log(routes, looped, alone)
 }
 
 // K2: a trace at the limits, 40 steps in 5 lanes with every pair that may

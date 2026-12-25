@@ -225,6 +225,8 @@ Divergences are computed from a valid block. An author cannot declare or suppres
 | `nodes` | The other nodes involved, in the order the class defines. |
 | `lane` | For classes that compare two lanes, the other lane. |
 | `names` | For the contract classes (5.5), what the record is about: conditions, a goal, or an invariant and the terms changed. |
+| `statement` | For *unguarded-change*, what the invariant says. |
+| `route` | For *unestablished* and *partly-reached*, one route on which it happens (5.5): a list of `step`, each but the first with `by`, the keyword of the edge that leads to it, `next` or `back`. |
 | `detail` | The same in words, or a reader-dependent class's reason. |
 
 ### 5.1 Definitions used
@@ -318,7 +320,7 @@ for s in live, c in requires(s), c not in IN[s]:
     N = the starts, if c is not in assumed[lane(s)], and the live nodes before s that end c,
         with a route to s that passes no live node ensuring c before s;
         s is before itself only where a loop leads from s to s
-                                                                 unestablished(s, N, c)
+                                                                 unestablished(s, N, c, first route to (s, false))
 for m in live, L below lane(m), R = real(m, L) not empty:
     miss = ensures(m) - union of ensures(r) for r in R
     if miss not empty:                                           dropped(m, R, L, miss)
@@ -327,7 +329,13 @@ for s in live, i in the invariants s could name in guards, i not in guards(s):
     if T not empty:                                              unguarded-change(s, i, T)
 for g named in realizes by a live node of the first lane:
     E = ends of routes from a start to an end that pass no live node realizing g
-    if E not empty:                                              partly-reached(first such node, E, g)
+    if E not empty:                                              partly-reached(first such node, E, g, first route to E)
+
+first route, over pairs (step, does c hold on arrival):
+    begin at (s, c in assumed[lane(s)]) for every start s of the lane
+    from (s, holds) go to (t, c in OUT of s) for every t in next(s) and back(s)
+    take the least by: back edges, steps, block positions of the steps from the first on
+for partly-reached, over steps, never entering a live node that realizes g
 ```
 
 ### 5.5 Contract classes
@@ -341,6 +349,15 @@ These say whether what a step promises is carried through the flow and down to t
 **unguarded-change.** A live step S that `changes` a term which the statement of an invariant I mentions, by its name or a form, and that does not name I in `guards`. I is any invariant `guards` could name: the document's own, `parent#<id>`, and `<domain>#<id>` on its domain path. An item of a `for` block counts with the text the plan gives it, in place of the text the node has, and an invariant the plan or a plan node above `retires` does not count. One record per (S, I): `node` = S, `names` = [I, then the terms]. For one S, the document's own invariants come first, then those of the plan nodes above, nearest first, then those of the domain nodes, root first.
 
 **partly-reached.** A goal G that live steps of the first lane name in `realizes`, and a route of that lane, from a start to an end, that passes none of them. Routes through removed nodes count; a removed node reaches nothing. A route may go round a loop, and so come to an end by a way that no `next` edges alone make. One record per G: `node` = the first such step in block order, `nodes` = the ends of the routes that miss G, in block order, `names` = [G]. It is a question for the reviewer, not a fault: a branch such as "nobody is waiting" may rightly not reach G.
+
+**The route.** Each record of *unestablished* and *partly-reached* carries one route of the lane, an example of the problem and not a list of all routes. It begins at a start and follows `next` and `back` edges.
+
+- For *unestablished*, C does not hold when the route reaches S. At a start, C holds if the lane assumes it. After a live step, C holds if the step ensures it, or if it held before and the step does not end it. A removed step changes nothing. The route stops where it reaches S without C; it may pass S earlier, with C, and where S is a start it may be S alone.
+- For *partly-reached*, the route passes no live step that realizes G and stops at the first step with no `next`.
+
+Of the routes that do, the record has the one with the fewest `back` edges; of these, the one with the fewest steps; of these, at the first step where two differ, the one whose step comes first in the block. Every reader gets the same one.
+
+In words a route is written `H1 → H2 → H3 → back H2`, with the keyword before a step that a `back` edge leads to: `unestablished held: not true on H1 → H2 → H3 → back H2`, `partly-reached G1: B1 → B3 ends without it`. Where the route is S alone: `unestablished held: not true at C1`.
 
 **Order of the list.** By class in the order above; then by the block position of `node`; then by the position of `lane`; then in the order the step names the conditions or goals.
 

@@ -920,6 +920,15 @@ dialog.modal::backdrop {
 .twire.off {
   opacity: 0.25;
 }
+.twire.route {
+  --wire: var(--div);
+}
+.twire.route.question {
+  --wire: var(--text-2);
+}
+.twire.route path {
+  stroke-width: 4.5;
+}
 .twire polygon,
 .twire circle {
   fill: var(--wire);
@@ -1168,6 +1177,30 @@ dialog.modal::backdrop {
 .tnode.hl {
   outline: 3px dashed var(--div);
   outline-offset: 5px;
+}
+.tnode.hl.question {
+  outline-color: var(--text-2);
+}
+/* What a step does to a condition, over the edge of its card, so that no
+   card moves for it. */
+.ttags {
+  position: absolute;
+  top: -10px;
+  right: 14px;
+  display: flex;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 18px;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  color: var(--text-2);
+}
+.ttags.ends {
+  background: var(--div);
+  border-color: var(--div);
+  color: #fff;
 }
 .tassumes {
   position: absolute;

@@ -7,9 +7,11 @@
   { "divergence": { "class": "scattered", "node": "B1", "nodes": ["C1", "C3", "C4", "C2"], "lane": "code" }, "text": "scattered: C2 runs among C1, C3 and C4" },
   { "divergence": { "class": "reordered", "node": "B1", "nodes": ["B2", "C1", "C2"], "lane": "code" }, "text": "reordered: before B2 here, after it in code" },
   { "divergence": { "class": "skipped", "node": "B2", "nodes": ["D4"], "lane": "service" }, "text": "skipped: no step in service between" },
-  { "divergence": { "class": "unestablished", "node": "S4", "nodes": ["S1"], "detail": "told", "names": ["told"] }, "text": "unestablished told: not true on every route" },
+  { "divergence": { "class": "unestablished", "node": "S4", "nodes": ["S1"], "detail": "told", "names": ["told"], "route": [{ "step": "S1" }, { "step": "S3", "by": "next" }, { "step": "S4", "by": "next" }] }, "text": "unestablished told: not true on S1 → S3 → S4" },
+  { "divergence": { "class": "unestablished", "node": "H2", "nodes": ["H3"], "detail": "held", "names": ["held"], "route": [{ "step": "H1" }, { "step": "H2", "by": "next" }, { "step": "H3", "by": "next" }, { "step": "H2", "by": "back" }] }, "text": "unestablished held: not true on H1 → H2 → H3 → back H2" },
+  { "divergence": { "class": "unestablished", "node": "C1", "nodes": ["C1"], "detail": "held", "names": ["held"], "route": [{ "step": "C1" }] }, "text": "unestablished held: not true at C1" },
   { "divergence": { "class": "dropped", "node": "B2", "nodes": ["C2"], "lane": "code", "detail": "told", "names": ["told"] }, "text": "dropped told: no step in code ensures it" },
   { "divergence": { "class": "dropped", "node": "B2", "nodes": ["C2"], "lane": "code", "detail": "told, sorted", "names": ["told", "sorted"] }, "text": "dropped told, sorted: no step in code ensures them" },
   { "divergence": { "class": "unguarded-change", "node": "S2", "detail": "loans#I6 (notice)", "names": ["loans#I6", "loans#notice"] }, "text": "unguarded-change notice: add guards loans#I6?" },
-  { "divergence": { "class": "partly-reached", "node": "B2", "nodes": ["B3"], "detail": "G1", "names": ["G1"] }, "text": "partly-reached G1: some routes end without it" }
+  { "divergence": { "class": "partly-reached", "node": "B2", "nodes": ["B3"], "detail": "G1", "names": ["G1"], "route": [{ "step": "B1" }, { "step": "B3", "by": "next" }] }, "text": "partly-reached G1: B1 → B3 ends without it" }
 ]

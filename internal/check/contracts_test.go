@@ -271,12 +271,12 @@ func TestContextContracts(t *testing.T) {
 		"- returned: the loan is closed (ensured by B1, C2; required by B2)\n" +
 		"- queued: the title has a hold (required by B2)\n" +
 		"- Lane business assumes: queued\n" +
-		"- unguarded-change: C2 changes loan and does not guard loans#L3: A loan ends once\n\n" +
+		"- Step C2: unguarded-change loan: add guards loans#L3?\n  - loans#L3: A loan ends once\n\n" +
 		"## Invariants\n"
 	if !strings.Contains(md, want) {
 		t.Errorf("markdown:\n%s", md)
 	}
-	if !slices.Contains(c.Focus.Open, "step C2: unguarded-change loans#L3 (loan)") {
+	if !slices.Contains(c.Focus.Open, "step C2: unguarded-change loan: add guards loans#L3?") {
 		t.Errorf("open items %q", c.Focus.Open)
 	}
 

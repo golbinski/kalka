@@ -150,6 +150,11 @@ type Divergence struct {
 	// unestablished and dropped, the goal of partly-reached, and for
 	// unguarded-change the invariant, then the terms changed.
 	Names []string `json:"names,omitempty"`
+	// Statement is what the invariant of unguarded-change says.
+	Statement string `json:"statement,omitempty"`
+	// Route is, for unestablished and partly-reached, one route on which the
+	// problem happens (docs/trace.md 5.5).
+	Route []RouteStep `json:"route,omitempty"`
 }
 
 // Valid reports whether the block passed validation.

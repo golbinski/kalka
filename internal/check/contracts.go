@@ -24,19 +24,11 @@ func Divergences(doc *bp.Document, o Options) [][]bp.Divergence {
 	return contractsIn(doc, c, GlossaryOf(doc, c), o.Docs).divs
 }
 
-// contracts is what the knowledge path says about doc's traces; divs and
-// risks are by trace index.
+// contracts is what the knowledge path says about doc's traces; divs are by
+// trace index.
 type contracts struct {
 	divs     [][]bp.Divergence
-	risks    [][]atRisk
 	problems []bp.Problem
-}
-
-// atRisk is an invariant a step may break: the step changes terms the
-// statement mentions and does not guard it.
-type atRisk struct {
-	step, ref, statement string
-	terms                []string
 }
 
 // pathInvariant is an invariant a step's guards can name.
@@ -66,7 +58,7 @@ func usesChanges(doc *bp.Document) bool {
 // invariant could be missing.
 func contractsIn(doc *bp.Document, c DomainContext, g Glossary, docs Docs) contracts {
 	traces := doc.Traces()
-	out := contracts{divs: make([][]bp.Divergence, len(traces)), risks: make([][]atRisk, len(traces))}
+	out := contracts{divs: make([][]bp.Divergence, len(traces))}
 	for i := range traces {
 		out.divs[i] = traces[i].Divergences
 	}
@@ -115,9 +107,8 @@ func contractsIn(doc *bp.Document, c DomainContext, g Glossary, docs Docs) contr
 				if len(names) == 0 {
 					continue
 				}
-				out.risks[i] = append(out.risks[i], atRisk{s.ID, v.ref, v.statement, names})
 				add = append(add, bp.Divergence{Class: bp.DivUnguardedChange, Node: s.ID,
-					Detail: fmt.Sprintf("%s (%s)", v.ref, strings.Join(names, ", ")), Names: append([]string{v.ref}, names...)})
+					Detail: fmt.Sprintf("%s (%s)", v.ref, strings.Join(names, ", ")), Names: append([]string{v.ref}, names...), Statement: v.statement})
 			}
 		}
 		if len(add) > 0 {

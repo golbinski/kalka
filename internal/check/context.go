@@ -62,7 +62,8 @@ type ContextContract struct {
 	Conditions []ContextCondition `json:"conditions"`
 	// Assumes are, per lane, the conditions it takes from outside.
 	Assumes []bp.Assumption `json:"assumes"`
-	AtRisk  []ContextAtRisk `json:"at_risk"`
+	// Findings are the trace's divergences of the contract classes.
+	Findings []bp.Divergence `json:"findings"`
 }
 
 // ContextCondition is a condition with the live steps that name it.
@@ -72,15 +73,6 @@ type ContextCondition struct {
 	EnsuredBy  []string `json:"ensured_by"`
 	RequiredBy []string `json:"required_by"`
 	EndedBy    []string `json:"ended_by"`
-}
-
-// ContextAtRisk is an invariant a step does not guard although it changes
-// terms the statement mentions (unguarded-change).
-type ContextAtRisk struct {
-	Step      string   `json:"step"`
-	Invariant string   `json:"invariant"`
-	Terms     []string `json:"terms"`
-	Statement string   `json:"statement"`
 }
 
 // ContextDoc is a plan document named in the context, with how current it
@@ -600,7 +592,7 @@ func (x *ctx) unclaimed() {
 }
 
 // contracts lists, per trace that uses them, the conditions, what each
-// lane assumes and the invariants at risk.
+// lane assumes and the findings about them.
 func (x *ctx) contracts() {
 	traces := x.doc.Traces()
 	x.c.traces = len(traces)
@@ -613,7 +605,7 @@ func (x *ctx) contracts() {
 		if !t.Valid() || !t.UsesContracts() {
 			continue
 		}
-		tc := ContextContract{Trace: t.Index + 1, Title: t.Title, Conditions: []ContextCondition{}, Assumes: append([]bp.Assumption{}, t.Assumes...), AtRisk: []ContextAtRisk{}}
+		tc := ContextContract{Trace: t.Index + 1, Title: t.Title, Conditions: []ContextCondition{}, Assumes: append([]bp.Assumption{}, t.Assumes...), Findings: []bp.Divergence{}}
 		for _, c := range t.Conditions {
 			cc := ContextCondition{Name: c.Name, Text: c.Text, EnsuredBy: []string{}, RequiredBy: []string{}, EndedBy: []string{}}
 			for _, n := range t.Nodes {
@@ -631,8 +623,10 @@ func (x *ctx) contracts() {
 				tc.Conditions = append(tc.Conditions, cc)
 			}
 		}
-		for _, r := range k.risks[i] {
-			tc.AtRisk = append(tc.AtRisk, ContextAtRisk{Step: r.step, Invariant: r.ref, Terms: r.terms, Statement: r.statement})
+		for _, d := range k.divs[i] {
+			if d.OfContracts() {
+				tc.Findings = append(tc.Findings, d)
+			}
 		}
 		x.c.Contracts = append(x.c.Contracts, tc)
 	}
@@ -1115,8 +1109,11 @@ func (c AgentContext) writeContracts(b *strings.Builder) {
 		for _, a := range t.Assumes {
 			fmt.Fprintf(b, "- Lane %s assumes: %s\n", a.Lane, strings.Join(a.Conditions, ", "))
 		}
-		for _, r := range t.AtRisk {
-			fmt.Fprintf(b, "- %s: %s changes %s and does not guard %s: %s\n", bp.DivUnguardedChange, r.Step, strings.Join(r.Terms, ", "), r.Invariant, r.Statement)
+		for _, d := range t.Findings {
+			fmt.Fprintf(b, "- Step %s: %s\n", d.Node, d.Text())
+			if d.Statement != "" {
+				fmt.Fprintf(b, "  - %s: %s\n", d.Names[0], d.Statement)
+			}
 		}
 		b.WriteString("\n")
 	}

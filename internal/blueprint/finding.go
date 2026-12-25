@@ -20,6 +20,11 @@ func (d Divergence) Text() string {
 	return d.Class + about + says
 }
 
+// OfContracts reports whether the class is one of docs/trace.md 5.5.
+func (d Divergence) OfContracts() bool {
+	return slices.Contains([]string{DivUnestablished, DivDropped, DivUnguardedChange, DivPartlyReached}, d.Class)
+}
+
 func (d Divergence) words() (says, about string) {
 	names := strings.Join(d.Names, ", ")
 	switch d.Class {
@@ -46,7 +51,7 @@ func (d Divergence) words() (says, about string) {
 	case DivSkipped:
 		return "no step in " + d.Lane + " between", ""
 	case DivUnestablished:
-		return "not true on every route", names
+		return "not true " + on(d.Route) + " " + RouteText(d.Route), names
 	case DivDropped:
 		them := "it"
 		if len(d.Names) > 1 {
@@ -65,9 +70,17 @@ func (d Divergence) words() (says, about string) {
 			return "add guards " + d.Names[0] + "?", strings.Join(terms, ", ")
 		}
 	case DivPartlyReached:
-		return "some routes end without it", names
+		return RouteText(d.Route) + " ends without it", names
 	}
 	return d.Detail, ""
+}
+
+// on is the word before a route: a route of one step is a place.
+func on(route []RouteStep) string {
+	if len(route) == 1 {
+		return "at"
+	}
+	return "on"
 }
 
 func andList(xs []string) string {

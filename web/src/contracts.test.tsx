@@ -5,9 +5,9 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Divergence, Doc, Entry, Trace, TraceNode } from './api'
-import { divCard, nodeEntries, TracePage } from './Trace'
-import { cardNeed, cardsOf, contractLines, finding, findingText } from './traceCard'
+import type { Divergence, Doc, Entry, RouteStep, Trace, TraceNode } from './api'
+import { divCard, highlightOf, nodeEntries, TracePage } from './Trace'
+import { cardFinding, cardNeed, cardsOf, contractLines, finding, findingText } from './traceCard'
 import { CARD_H, groupDivs, HEAD_H, layout, ROW } from './traceLayout'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -41,11 +41,11 @@ const trace: Trace = {
     { code: 'T027', line: 7, message: 'condition told has no text' },
   ],
   divergences: [
-    { class: 'unestablished', node: 'C2', nodes: ['C1'], names: ['returned'] },
+    { class: 'unestablished', node: 'C2', nodes: ['C1'], names: ['returned'], route: [{ step: 'C1' }, { step: 'C2', by: 'next' }] },
     { class: 'dropped', node: 'B2', nodes: ['C2'], lane: 'code', names: ['notified'] },
     unguarded('C1', 'L3'),
     unguarded('C1', 'library#L4'),
-    { class: 'partly-reached', node: 'B2', nodes: ['C4'], names: ['G1'] },
+    { class: 'partly-reached', node: 'B2', nodes: ['C4'], names: ['G1'], route: [{ step: 'B1' }, { step: 'C4', by: 'next' }] },
   ],
 }
 
@@ -148,9 +148,9 @@ describe('findings in the keywords of the file', () => {
 
   it('leads with the class', () => {
     const say = (x: Partial<Divergence>) => findingText({ node: 'B1', ...x } as Divergence, trace)
-    expect(findingText(d[0], trace)).toBe('unestablished returned: not true on every route')
+    expect(findingText(d[0], trace)).toBe('unestablished returned: not true on C1 → C2')
     expect(findingText(d[1], trace)).toBe('dropped notified: no step in code ensures it')
-    expect(findingText(d[3], trace)).toBe('partly-reached G1: some routes end without it')
+    expect(findingText(d[3], trace)).toBe('partly-reached G1: B1 → C4 ends without it')
     expect(say({ class: 'implementation-only' })).toBe('implementation-only: realizes no step above')
     expect(say({ class: 'unrealized' })).toBe('unrealized: no step below realizes it')
     expect(say({ class: 'merged', nodes: ['J3', 'J4'] })).toBe('merged: realizes J3 and J4')
@@ -165,15 +165,38 @@ describe('findings in the keywords of the file', () => {
 
   it('explains each at length', () => {
     expect(divCard(trace, d[0]).head).toBe('unestablished returned · C2')
-    expect(divCard(trace, d[0]).text).toBe('C2 `requires` returned (the loan is closed). A step in code `ensures` it, but not on every route from C1 step C1.')
-    // A step that ends the condition is said to, whatever else misses it.
-    const ended: Trace = { ...trace, nodes: trace.nodes!.map((x) => (x.id === 'C1' ? { ...x, ensures: [], ends: ['returned'] } : x)) }
-    expect(divCard(ended, d[0]).text).toBe('C2 `requires` returned (the loan is closed). C1 step C1 `ends` it on a route to C2.')
-    // A step a loop brings back without what it ended itself.
-    const loop: Trace = { ...trace, nodes: trace.nodes!.map((x) => (x.id === 'C2' ? { ...x, ends: ['returned'] } : x)) }
-    expect(divCard(loop, { ...d[0], nodes: ['C2'] }).text).toBe('C2 `requires` returned (the loan is closed). C2 `ends` it itself, and the flow comes back to C2 without it.')
+    const said = (nodes: TraceNode[], route: RouteStep[]) => divCard({ ...trace, nodes, assumes: [] }, { ...d[0], node: route[route.length - 1].step, route }).text
+    const next = (step: string): RouteStep => ({ step, by: 'next' })
+    const [s1, s2, s3, s4] = [n('S1', 'code'), n('S2', 'code', { ensures: ['returned'] }), n('S3', 'code'), n('S4', 'code', { requires: ['returned'] })]
+    expect(said([s1, s2, s3, s4], [{ step: 'S1' }, next('S3'), next('S4')])).toBe('S4 `requires` returned (the loan is closed). S1 → S3 → S4 gets there without it. S2 `ensures` it, and is not on this route.')
+    expect(said([s4, s2, { ...s3, ensures: ['returned'] }], [{ step: 'S4' }])).toBe('S4 `requires` returned (the loan is closed). S4 starts code without it. S2 and S3 `ensures` it, and are not on this route.')
+    // A step on the route that ends it is the reason, whatever comes after.
+    const loop: RouteStep[] = [{ step: 'S2' }, next('S4'), next('S3'), { step: 'S4', by: 'back' }]
+    expect(said([s2, s4, { ...s3, ends: ['returned'] }], loop)).toBe('S4 `requires` returned (the loan is closed). On S2 → S4 → S3 → `back` S4, S3 `ends` it.')
+    // One that ends what was not true is no reason.
+    expect(said([{ ...s1, ends: ['returned'] }, s2, s4], [{ step: 'S1' }, next('S4')])).toContain('S1 → S4 gets there without it. S2')
     expect(divCard(trace, d[1]).text).toBe('B2 `ensures` notified. In code, B2 is realized by C2 step C2, and no step of these `ensures` it.')
-    expect(divCard(trace, d[3]).text).toBe('A question: a route that ends at C4 has no step that `realizes` G1. Is that intended?')
+    expect(divCard(trace, d[3]).text).toBe('A question: on B1 → C4, no step `realizes` G1. Is that intended?')
+  })
+})
+
+describe('a route', () => {
+  const long: Divergence = { class: 'unestablished', node: 'Step-9', names: ['returned'], route: Array.from({ length: 9 }, (_, i) => ({ step: 'Step-' + (i + 1), by: i > 7 ? 'back' : i > 0 ? 'next' : undefined })) }
+
+  it('is cut in the middle on a card, and nowhere else', () => {
+    expect(cardFinding(long, trace).says).toBe('not true on Step-1 → … → Step-8 → `back` Step-9')
+    expect(finding(long, trace).says).toContain('Step-4')
+    expect(cardFinding(trace.divergences[0], trace).says).toBe('not true on C1 → C2')
+  })
+
+  it('lights up its steps and edges, and names what the others do', () => {
+    const t: Trace = { ...trace, nodes: [n('S1', 'code'), n('S2', 'code', { ensures: ['held'] }), n('S3', 'code', { ends: ['held'] }), n('S4', 'code', { requires: ['held'] })] }
+    const at = (route: RouteStep[]) => highlightOf(t, { class: 'unestablished', node: 'S4', nodes: ['S1'], names: ['held'], route })
+    const missed = at([{ step: 'S1' }, { step: 'S4', by: 'next' }])
+    expect([[...missed.nodes], [...missed.route!.edges], [...missed.tags]]).toEqual([['S1', 'S4'], ['S1 next S4'], [['S4', ['requires']], ['S2', ['ensures']]]])
+    const ended = at([{ step: 'S2' }, { step: 'S3', by: 'next' }, { step: 'S4', by: 'back' }])
+    expect([[...ended.route!.edges], [...ended.tags]]).toEqual([['S2 next S3', 'S3 back S4'], [['S4', ['requires']], ['S3', ['ends']]]])
+    expect(highlightOf(t, { class: 'dropped', node: 'S4', nodes: ['S1'] }).route).toBeUndefined()
   })
 })
 
@@ -255,6 +278,10 @@ describe('the trace view with contracts', () => {
   it('lights up a picked difference until something else is picked', async () => {
     await click(divcard('unestablished'))
     expect(all('.tnode.hl').map((e) => e.querySelector('.tid')!.textContent).sort()).toEqual(['C1', 'C2'])
+    expect(all('g.twire.route')).toHaveLength(1)
+    expect(all('g.twire').every((e) => e.matches('.route, .off'))).toBe(true)
+    expect(ids('.tnode.dim')).toEqual(['B1', 'B2'])
+    expect(card('C2').querySelector('.ttags')!.textContent).toBe('requires')
     await click(card('B1').querySelector('button')!)
     expect(all('.hl')).toHaveLength(0)
     await click(card('B1').querySelector('button')!)

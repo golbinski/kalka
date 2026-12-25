@@ -13,16 +13,18 @@ import { Composer, EntryCard } from './Review'
 import { inProject, readOnly } from './readonly'
 import { clampWidth, DEFAULT_PANEL, loadWidth, saveWidth, widePreset } from './panelWidth'
 import { RefBox, RefLayer } from './refs'
-import { cardNeed, cardsOf, changed, commentSteps, finding, findingRows, findingText, hasContracts, lineRows, loud, NEUTRAL, stepComments, titleRows, toldBy, type Card, type Line } from './traceCard'
+import { cardFinding, cardNeed, cardsOf, changed, commentSteps, finding, findingRows, findingText, hasContracts, lineRows, loud, NEUTRAL, routeStory, routeText, stepComments, titleRows, toldBy, type Card, type Line } from './traceCard'
 import { ASSUME_LINE, CARD_W, groupDivs, layout, type Edge, type Grouped, type Layout } from './traceLayout'
 import { termDef } from './markdown'
 import { plural, traceHref } from './util'
-import { attentionText, CHANGE, KEYWORDS, tally } from './words'
+import { attentionText, CHANGE, KEYWORDS, tally, QUESTION, type Keyword } from './words'
 
 // FindingText is a finding: its class, what it is about, and why, in the
 // words of the file. A question and what depends on this reader are quiet.
-function FindingText({ d, t, rows }: { d: Grouped; t: Trace; rows?: number }) {
-  const f = finding(d, t)
+// On a card it has two lines at most, and the hover has all of it.
+function FindingText({ d, t, card }: { d: Grouped; t: Trace; card?: boolean }) {
+  const f = card ? cardFinding(d, t) : finding(d, t)
+  const rows = card ? findingRows(f) : 0
   return (
     <span className={'tfinding' + (loud(d) ? '' : ' quiet')} title={rows ? `${findingText(d, t)}\n${classHelp(f.name) ?? ''}` : classHelp(f.name)}>
       {loud(d) && <Icon name="attention" />}
@@ -49,20 +51,39 @@ export function nodeEntries(doc: Doc, t: Trace, id?: string): Entry[] {
   return doc.entries.filter((e) => e.section === t.section && e.node && at.has(e.node) && (!id || at.get(e.node) === id) && !e.reply_to)
 }
 
-/** What a picked difference lights up: its steps and its conditions. */
+type Tag = Extract<Keyword, 'ensures' | 'requires' | 'ends'>
+
+/** What a picked difference lights up: its steps and its conditions. For one
+ * about a route, the steps and edges on it; the rest is dimmed, but for the
+ * steps with a tag, which say what they do to the condition. */
 export interface Highlight {
   nodes: Set<string>
   conditions: Set<string>
+  tags: Map<string, Tag[]>
+  route?: { edges: Set<string>; question: boolean }
 }
 
-export function highlightOf(d: Grouped): Highlight {
+const edgeKey = (from: string, to: string, back: boolean) => [from, back ? 'back' : 'next', to].join(' ')
+
+export function highlightOf(t: Trace, d: Grouped): Highlight {
   const about = d.class === 'unestablished' || d.class === 'dropped' ? (d.names ?? []) : []
-  return { nodes: new Set([d.node, ...(d.nodes ?? [])]), conditions: new Set(about) }
+  const lit: Highlight = { nodes: new Set([d.node, ...(d.nodes ?? [])]), conditions: new Set(about), tags: new Map() }
+  if (!d.route) return lit
+  const tag = (id: string, k: Tag) => lit.tags.set(id, [...(lit.tags.get(id) ?? []), k])
+  if (d.class === 'unestablished') {
+    const { ended, elsewhere } = routeStory(t, d)
+    tag(d.node, 'requires')
+    if (ended) tag(ended, 'ends')
+    else for (const id of elsewhere) tag(id, 'ensures')
+  }
+  lit.nodes = new Set(d.route.map((s) => s.step))
+  lit.route = { edges: new Set(d.route.slice(1).map((s, i) => edgeKey(d.route![i].step, s.step, s.by === 'back'))), question: d.class === QUESTION }
+  return lit
 }
 
 /** followed lights up the steps that name a condition. */
 export function followed(t: Trace, name: string): Highlight {
-  return { nodes: new Set(toldBy(t, name).flatMap((x) => x.steps)), conditions: new Set([name]) }
+  return { nodes: new Set(toldBy(t, name).flatMap((x) => x.steps)), conditions: new Set([name]), tags: new Map() }
 }
 
 // TermChip is a term a step changes, with its definition on hover and, in
@@ -128,13 +149,21 @@ function NodeCard({
 }) {
   const n = p.node
   const ref = n.ref ? doc.refs[n.ref] : undefined
-  const cls = ['tnode', card.findings.some(loud) ? 'div' : '', n.change ? 'chg-' + n.change : '', selected ? 'selected' : '', lit?.nodes.has(n.id) ? 'hl' : '', dim ? 'dim' : '']
+  const tags = lit?.tags.get(n.id) ?? []
+  const cls = ['tnode', card.findings.some(loud) ? 'div' : '', n.change ? 'chg-' + n.change : '', selected ? 'selected' : '', lit?.nodes.has(n.id) ? (lit.route?.question ? 'hl question' : 'hl') : '', dim ? 'dim' : '']
     .filter(Boolean)
     .join(' ')
   // The whole card can be clicked; the button in it is what the keyboard
   // reaches, beside the conditions, which are buttons of their own.
   return (
     <div className={cls} data-node={n.id} style={{ left: p.x, top: p.y, width: CARD_W, height: p.h }} onClick={() => onSelect(n.id)}>
+      {tags.length > 0 && (
+        <span className={'ttags' + (tags.includes('ends') ? ' ends' : '')}>
+          {tags.map((k) => (
+            <Kw key={k} k={k} />
+          ))}
+        </span>
+      )}
       <button type="button" data-node={n.id} className="tnode-main" aria-pressed={selected}>
         <span className="tnode-title" style={{ WebkitLineClamp: titleRows(n) }}>
           <span className="tid">{n.id}</span> <b>{n.text}</b>
@@ -155,7 +184,7 @@ function NodeCard({
           </span>
         )}
         {card.findings.map((d, i) => (
-          <FindingText key={i} d={d} t={t} rows={findingRows(finding(d, t))} />
+          <FindingText key={i} d={d} t={t} card />
         ))}
       </button>
       {card.lines.map((l) => (
@@ -221,7 +250,9 @@ export function TraceDiagram({
   const follow = !!useContext(FollowContext)?.name
   const on = useMemo(() => active && chain(t, active), [t, active])
   const near = useMemo(() => selected && chain(t, selected), [t, selected])
+  const route = lit?.route
   const wire = (e: Edge) => {
+    if (route) return 'twire is-' + e.kind + (e.kind !== 'realizes' && route.edges.has(edgeKey(e.from, e.to, e.kind === 'back')) ? ' route' + (route.question ? ' question' : '') : ' off')
     const lights = on && (e.kind === 'realizes' ? on.has(e.from) && on.has(e.to) : e.from === active || e.to === active)
     return 'twire is-' + e.kind + (lights ? ' on' : on ? ' off' : '')
   }
@@ -265,7 +296,7 @@ export function TraceDiagram({
             selected={selected === p.node.id}
             onSelect={onSelect}
             lit={lit}
-            dim={!lit?.nodes.has(p.node.id) && (follow || (!!near && !near.has(p.node.id)))}
+            dim={!lit?.nodes.has(p.node.id) && (route ? !lit?.tags.has(p.node.id) : follow || (!!near && !near.has(p.node.id)))}
           />
         ))}
         {l.edges.map(
@@ -451,10 +482,7 @@ export function divCard(t: Trace, d: Grouped, doc?: Doc): { head: string; title:
   const lanes = t.lanes ?? []
   const li = lanes.indexOf(n?.lane ?? '')
   const why = n?.why ? ` \`why\` ${n.why}.` : ''
-  const list = (ids?: string[], word = 'and') => {
-    const xs = (ids ?? []).map((x) => nodeName(t, x))
-    return xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${word} ${xs[xs.length - 1]}`
-  }
+  const list = (ids?: string[]) => and((ids ?? []).map((x) => nodeName(t, x)))
   const id = d.node
   const about = finding(d, t).about
   const card = (text: string, title = n?.text ?? id) => ({ head: `${d.class}${about ? ' ' + about : ''} · ${id}`, title, text })
@@ -479,19 +507,14 @@ export function divCard(t: Trace, d: Grouped, doc?: Doc): { head: string; title:
     }
     case 'unestablished': {
       const c = (d.names ?? [])[0] ?? d.detail ?? ''
-      const ends = (d.nodes ?? []).filter((x) => node(t, x)?.ends?.includes(c) && node(t, x)?.change !== 'removed')
-      const starts = (d.nodes ?? []).filter((x) => !ends.includes(x))
-      const before = ends.filter((x) => x !== id)
-      return card(
-        [
-          `${id} \`requires\` ${withText(t, c)}.`,
-          starts.length > 0 && `A step in ${n?.lane} \`ensures\` it, but not on every route from ${list(starts, 'or')}.`,
-          before.length > 0 && `${list(before)} \`ends\` it on a route to ${id}.`,
-          ends.includes(id) && `${id} \`ends\` it itself, and the flow comes back to ${id} without it.`,
-        ]
-          .filter(Boolean)
-          .join(' '),
-      )
+      const route = d.route ?? []
+      const { ended, elsewhere } = routeStory(t, d)
+      const needs = `${id} \`requires\` ${withText(t, c)}.`
+      if (ended) return card(`${needs} On ${routeText(route)}, ${ended} \`ends\` it.`)
+      const gets = route.length === 1 ? `${id} starts ${n?.lane} without it.` : `${routeText(route)} gets there without it.`
+      const many = elsewhere.length > 1
+      const who = elsewhere.length === 0 ? `Only ${id} itself \`ensures\` it, once it is done.` : `${and(elsewhere)} \`ensures\` it, and ${many ? 'are' : 'is'} not on this route.`
+      return card(`${needs} ${gets} ${who}`)
     }
     case 'dropped':
       return card(`${id} \`ensures\` ${(d.names ?? []).map((c) => withText(t, c)).join(' and ')}. In ${d.lane}, ${id} is realized by ${list(d.nodes)}, and no step of these \`ensures\` ${(d.names ?? []).length > 1 ? 'them' : 'it'}.`)
@@ -504,13 +527,18 @@ export function divCard(t: Trace, d: Grouped, doc?: Doc): { head: string; title:
       }
     }
     case 'partly-reached':
-      return card(`A question: a route that ends at ${list(d.nodes, 'or')} has no step that \`realizes\` ${about}. Is that intended?`)
+{
+      const others = (d.nodes ?? []).filter((x) => x !== d.route?.[d.route.length - 1].step)
+      return card(`A question: on ${routeText(d.route ?? [])}, no step \`realizes\` ${about}.${others.length > 0 ? ` A route to ${and(others, 'or')} misses it too.` : ''} Is that intended?`)
+    }
     case 'stale':
       return card(`What the \`ref\` points at changed since this plan was written.${d.detail ? ' ' + d.detail : ''}`)
     default:
       return card(d.detail ?? '')
   }
 }
+
+const and = (xs: string[], word = 'and') => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${word} ${xs[xs.length - 1]}`)
 
 // withText is a condition with what it says, when the block says it.
 function withText(t: Trace, name: string): string {
@@ -916,7 +944,7 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
   // The difference picked in the list, lit up in the diagram.
   const [picked, setPicked] = useState<Grouped>()
   const [follow, clear] = useFollow()
-  const lit = useMemo(() => (t && follow.name ? followed(t, follow.name) : picked && highlightOf(picked)), [t, follow.name, picked])
+  const lit = useMemo(() => (t && follow.name ? followed(t, follow.name) : picked && highlightOf(t, picked)), [t, follow.name, picked])
   const select = useCallback(
     (id?: string, d?: Grouped) => {
       setSelected(id)

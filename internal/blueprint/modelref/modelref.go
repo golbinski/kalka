@@ -46,7 +46,13 @@ type Record struct {
 	Nodes       []string
 	Lane        string
 	Names       []string
+	// Route is where the problem of unestablished or partly-reached shows.
+	Route []RouteStep
 }
+
+// RouteStep is a step on a route and the edge that leads to it: next, back,
+// or none for the first.
+type RouteStep struct{ Step, By string }
 
 // Finding is a rule that a trace breaks and what it is about: a step, or
 // for T003 and T004 a lane, for T027 a condition, and for T007 nothing.
@@ -486,7 +492,8 @@ func (m *model) contracts() []Record {
 				return without[p] && (p == i || open[p][i]) || ended[p] && open[p][i]
 			})
 			if m.live[i] && from.some() {
-				out = append(out, Record{Class: "unestablished", Node: s.ID, Nodes: m.ids(from), Names: []string{c}})
+				out = append(out, Record{Class: "unestablished", Node: s.ID, Nodes: m.ids(from), Names: []string{c},
+					Route: m.best(m.lane(i), func(r []int) bool { return r[len(r)-1] == i && !m.holds(r, c) }, func(r []int) bool { return m.holds(r, c) })})
 			}
 		}
 	}
@@ -532,9 +539,94 @@ func (m *model) contracts() []Record {
 				}).some()
 			})
 			if ends.some() {
-				out = append(out, Record{Class: "partly-reached", Node: s.ID, Nodes: m.ids(ends), Names: []string{g}})
+				out = append(out, Record{Class: "partly-reached", Node: s.ID, Nodes: m.ids(ends), Names: []string{g},
+					Route: m.best(0, func(r []int) bool {
+						return end[r[len(r)-1]] && !slices.ContainsFunc(r, func(p int) bool { return !misses[p] })
+					}, func(r []int) bool { return !slices.ContainsFunc(r, func(p int) bool { return !misses[p] }) })})
 			}
 		}
+	}
+	return out
+}
+
+// holds says whether c holds when the route comes to its last step.
+func (m *model) holds(route []int, c string) bool {
+	is := m.assumed(m.lane(route[0]), c)
+	for _, p := range route[:len(route)-1] {
+		if s := m.t.Steps[p]; m.live[p] {
+			is = slices.Contains(s.Ensures, c) || is && !slices.Contains(s.Ends, c)
+		}
+	}
+	return is
+}
+
+// best is the first route of the lane, in the order of docs/trace.md 5.5,
+// that shows the problem. It keeps the best route to each step for either
+// answer of mark, and makes routes longer until none gets better.
+func (m *model) best(lane int, shows, mark func([]int) bool) []RouteStep {
+	type key struct {
+		step int
+		mark bool
+	}
+	best := map[key][]int{}
+	backs := func(r []int) int {
+		n := 0
+		for i := 1; i < len(r); i++ {
+			if m.back[r[i-1]][r[i]] {
+				n++
+			}
+		}
+		return n
+	}
+	better := func(a, b []int) bool {
+		if x, y := backs(a), backs(b); x != y {
+			return x < y
+		}
+		if len(a) != len(b) {
+			return len(a) < len(b)
+		}
+		return slices.Compare(a, b) < 0
+	}
+	try := func(r []int) bool {
+		k := key{r[len(r)-1], mark(r)}
+		if old, had := best[k]; had && !better(r, old) {
+			return false
+		}
+		best[k] = r
+		return true
+	}
+	for i := range m.t.Steps {
+		if m.lane(i) == lane && !m.set(func(p int) bool { return m.next[p][i] }).some() {
+			try([]int{i})
+		}
+	}
+	flow := m.next.or(m.back)
+	for more := true; more; {
+		more = false
+		for k, r := range best {
+			for to, is := range flow[k.step] {
+				if is && try(append(slices.Clone(r), to)) {
+					more = true
+				}
+			}
+		}
+	}
+	var first []int
+	for _, r := range best {
+		if shows(r) && (first == nil || better(r, first)) {
+			first = r
+		}
+	}
+	var out []RouteStep
+	for i, p := range first {
+		by := ""
+		if i > 0 {
+			by = "next"
+			if m.back[first[i-1]][p] {
+				by = "back"
+			}
+		}
+		out = append(out, RouteStep{m.t.Steps[p].ID, by})
 	}
 	return out
 }

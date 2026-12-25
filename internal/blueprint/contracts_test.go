@@ -273,6 +273,51 @@ func TestConditionNames(t *testing.T) {
 	}
 }
 
+// The route of a record is one example, the same on every machine: the
+// fewest back edges, then the fewest steps, then the first in the block.
+func TestRoutes(t *testing.T) {
+	cases := []struct{ name, src, want string }{
+		{"used up in a loop", ty("business",
+			"H1 business a | ensures: held | next: [H2]", "H2 business b | requires: held | next: [H3]", `H3 business c | ends: held | back: {H2: "another waits"}`),
+			"H1 → H2 → H3 → back H2"},
+		{"used up by the step itself", ty("business",
+			"H1 business a | ensures: held | next: [H2]", `H2 business b | requires: held | ends: held | back: {H2: "another waits"}`),
+			"H1 → H2 → back H2"},
+		{"a loop entered from the side", ty("code",
+			"C1 code a | next: [C2, C4]", "C2 code b | ensures: found | next: [C3]", "C3 code c | requires: found | next: [C4]", `C4 code d | back: {C3: "try again"}`),
+			"C1 → C4 → back C3"},
+		{"a goal missed through a loop", ty("business",
+			"B1 business a | next: [B2, B4]", "B2 business b | realizes: G1 | next: [B3]", "B3 business c | next: [B4, B5]",
+			`B4 business d | back: {B3: "found"} | next: [B6]`, "B5 business e", "B6 business f | realizes: G1"),
+			"B1 → B4 → back B3 → B5"},
+		{"a start", ty("code", "C1 code a | requires: held | next: [C2]", "C2 code b | ensures: held"), "C1"},
+		{"assumed and used up", ty("business",
+			"H1 business a | requires: open | next: [H2]", `H2 business b | ends: open | back: {H1: "again"}`),
+			"H1 → H2 → back H1"},
+		{"no loop where a longer way needs none", ty("code",
+			"C1 code a | ensures: held | next: [C2]", `C2 code b | requires: other | ends: held | back: {C1: "again"} | next: [C3]`, "C3 code c | next: [C4]", "C4 code d | requires: held", "C5 code e | next: [C6]", "C6 code f | ends: held | next: [C4]"),
+			"C5 → C6 → C4"},
+		{"the first in the block", ty("code",
+			"C1 code a | next: [C3, C2]", "C2 code b | next: [C4]", "C3 code c | next: [C4]", "C4 code d | requires: held | next: [C5]", "C5 code e | ensures: held"),
+			"C1 → C2 → C4"},
+		{"through a removed step", ty("code",
+			"C1 code a | next: [C2]", "C2 code b | ensures: held | change: removed | next: [C3]", "C3 code c | requires: held | next: [C4]", "C4 code d | ensures: held"),
+			"C1 → C2 → C3"},
+	}
+	for _, c := range cases {
+		_, tr := parsed(t, c.src)
+		var got []string
+		for _, d := range tr.Divergences {
+			if len(d.Route) > 0 {
+				got = append(got, RouteText(d.Route))
+			}
+		}
+		if strings.Join(got, "; ") != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 // established takes away until nothing changes; its definition is by
 // routes: a condition holds on entry to s when no route from a start of the
 // lane, along next and back, comes to s without it. The two agree on random

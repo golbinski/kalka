@@ -3,7 +3,7 @@
 // worked out here from the same parts, so that the layout has room for what
 // is drawn: each part is given the number of lines it may take, and is cut
 // after them.
-import type { Doc, Trace, TraceNode } from './api'
+import type { Doc, RouteStep, Trace, TraceNode } from './api'
 import { phraseKey } from './glossary'
 import { CARD_W, groupDivs, type Grouped } from './traceLayout'
 import { plain, QUESTION, type Keyword } from './words'
@@ -35,7 +35,39 @@ export function changed(d: Grouped): { invariants: string[]; terms: string[] } {
   }
 }
 
-export function finding(d: Grouped, t?: Trace): Finding {
+/** routeText is a route in one line. short leaves out its middle: the first
+ * step and the last two stay. */
+export function routeText(route: RouteStep[], short = false): string {
+  const xs = route.map((s) => (s.by === 'back' ? '`back` ' : '') + s.step)
+  return (short && xs.length > 4 ? [xs[0], '…', ...xs.slice(-2)] : xs).join(' → ')
+}
+
+/** RouteStory is what happens to a condition on the route of a finding: the
+ * step that ends it, if it was true before, and the steps of the lane that
+ * ensure it and are not on the route. */
+export function routeStory(t: Trace, d: Grouped): { ended?: string; elsewhere: string[] } {
+  const name = d.names?.[0] ?? ''
+  const route = d.route ?? []
+  const step = (id: string) => t.nodes?.find((n) => n.id === id)
+  const lane = step(d.node)?.lane
+  let holds = !!t.assumes?.find((a) => a.lane === lane)?.conditions.includes(name)
+  let ended: string | undefined
+  for (const s of route.slice(0, -1)) {
+    const n = step(s.step)
+    if (!n || n.change === 'removed') continue
+    if (n.ensures?.includes(name)) holds = true
+    else if (holds && n.ends?.includes(name)) {
+      holds = false
+      ended = n.id
+    }
+  }
+  const elsewhere = (t.nodes ?? []).filter((n) => n.lane === lane && n.change !== 'removed' && n.ensures?.includes(name) && !route.some((s) => s.step === n.id)).map((n) => n.id)
+  return { ended, elsewhere }
+}
+
+/** finding is a divergence in words; short cuts the middle of its route. */
+export function finding(d: Grouped, t?: Trace, short = false): Finding {
+  const route = routeText(d.route ?? [], short)
   const nodes = d.nodes ?? []
   const names = d.names ?? []
   const f = (says: string, about = ''): Finding => ({ name: d.class, about, says })
@@ -57,7 +89,7 @@ export function finding(d: Grouped, t?: Trace): Finding {
     case 'skipped':
       return f(`no step in ${d.lane} between`)
     case 'unestablished':
-      return f('not true on every route', names.join(', '))
+      return f(`not true ${d.route?.length === 1 ? 'at' : 'on'} ${route}`, names.join(', '))
     case 'dropped':
       return f(`no step in ${d.lane} \`ensures\` ${names.length > 1 ? 'them' : 'it'}`, names.join(', '))
     case 'unguarded-change': {
@@ -65,7 +97,7 @@ export function finding(d: Grouped, t?: Trace): Finding {
       return f(c.invariants.length === 1 ? `add \`guards ${c.invariants[0]}\`?` : `add \`guards\` for ${c.invariants.length} invariants?`, c.terms.join(', '))
     }
     case 'partly-reached':
-      return f('some routes end without it', names.join(', '))
+      return f(`${route} ends without it`, names.join(', '))
     case 'stale':
       return f('`ref` changed')
     case 'unresolved':
@@ -140,7 +172,15 @@ const wrap = (px: number) => (px > INNER ? 2 : 1)
 
 /** How many lines a part may take: one, or two when it is long. */
 export const titleRows = (n: TraceNode) => wrap((n.id.length + n.text.length + 1) * 8.4)
-export const findingRows = (f: Finding) => wrap((f.name.length + f.says.length + 2) * 6.6 + (f.about ? (f.about.length + 1) * 7.4 : 0) + 20)
+const findingWidth = (f: Finding) => (f.name.length + plain(f.says).length + 2) * 6.6 + (f.about ? (f.about.length + 1) * 7.4 : 0) + 20
+export const findingRows = (f: Finding) => wrap(findingWidth(f))
+
+/** cardFinding is a finding as a card says it: a route that does not fit in
+ * two lines is cut in the middle. */
+export function cardFinding(d: Grouped, t: Trace): Finding {
+  const f = finding(d, t)
+  return d.route && findingWidth(f) > 1.9 * INNER ? finding(d, t, true) : f
+}
 export const lineRows = (l: Line) => wrap((l.keyword.length + l.value.length + 1) * 7.4 + (l.text ? (l.text.length + 2) * 6.4 : 0) + 10)
 
 /** cardNeed is the height a card needs. */
@@ -151,7 +191,7 @@ export function cardNeed(t: Trace, n: TraceNode, c: Card): number {
     titleRows(n) * 20 +
     (n.ref ? 18 : 0) +
     (n.change || c.comments > 0 ? 22 : 0) +
-    c.findings.reduce((a, d) => a + small(findingRows(finding(d, t))), 0) +
+    c.findings.reduce((a, d) => a + small(findingRows(cardFinding(d, t))), 0) +
     c.lines.reduce((a, l) => a + small(lineRows(l)), 0)
   )
 }

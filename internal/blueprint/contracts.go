@@ -250,8 +250,8 @@ func contractDivergences(t *Trace) []Divergence {
 		takes[a.Lane] = a.Conditions
 	}
 	var out []Divergence
-	add := func(class, node string, nodes []string, lane string, names ...string) {
-		out = append(out, Divergence{Class: class, Node: node, Nodes: nodes, Lane: lane, Detail: strings.Join(names, ", "), Names: names})
+	add := func(class, node string, nodes []string, lane string, route []RouteStep, names ...string) {
+		out = append(out, Divergence{Class: class, Node: node, Nodes: nodes, Lane: lane, Detail: strings.Join(names, ", "), Names: names, Route: route})
 	}
 	for i := range t.Nodes {
 		s := &t.Nodes[i]
@@ -274,7 +274,7 @@ func contractDivergences(t *Trace) []Divergence {
 				n := t.Node(id)
 				return (id == s.ID || before[id]) && start[id] && !slices.Contains(takes[n.Lane], c) ||
 					before[id] && n.Live() && slices.Contains(n.Ends, c)
-			}), "", c)
+			}), "", g.routeWithout(s, c, start, slices.Contains(takes[s.Lane], c)), c)
 		}
 	}
 	for i := range t.Nodes {
@@ -294,7 +294,7 @@ func contractDivergences(t *Trace) []Divergence {
 				}
 			}
 			if len(missing) > 0 {
-				add(DivDropped, m.ID, r, t.Lanes[l], missing...)
+				add(DivDropped, m.ID, r, t.Lanes[l], nil, missing...)
 			}
 		}
 	}
@@ -323,7 +323,7 @@ func contractDivergences(t *Trace) []Divergence {
 				return n.Live() && slices.Contains(n.Goals, goal)
 			})
 			if ends := g.pick(func(id string) bool { return missed[id] && len(t.Node(id).Next) == 0 }); len(ends) > 0 {
-				add(DivPartlyReached, s.ID, ends, "", goal)
+				add(DivPartlyReached, s.ID, ends, "", g.routePast(goal, start), goal)
 			}
 		}
 	}

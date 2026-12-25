@@ -278,7 +278,7 @@ skipped             = { m: live, k: Lane | k strictly between m.lane and last an
 - **reordered:** the inverted pairs with no step between them that already explains the inversion.
 - **skipped:** a step below lane `k` realizes `m` directly, and lane `k` has no step that stands between the two.
 
-The model gives the *sets*. The witnesses a record carries (`nodes`) and the order of the list are a function of the block's order of steps, given in trace.md; they add nothing to when a record exists. Read against the definitions (5.2), the reference algorithm (5.4) and the program, these seven sets show no difference.
+The model gives the *sets*. The witnesses a record carries (`nodes`, `route`) and the order of the list are a function of the block's order of steps, given in trace.md; they add nothing to when a record exists. Read against the definitions (5.2), the reference algorithm (5.4) and the program, these seven sets show no difference.
 
 *Unresolved* and *stale* (5.3) depend on the reader's plugins and are outside the model.
 
@@ -556,6 +556,10 @@ A check of this kind shows that two descriptions agree, not that they describe t
 **K16. Loops only add findings.** Every *unestablished* and *partly-reached* record that the `next` edges alone give is there with the `back` edges too, with at least the same steps; a trace without `back` has the same records either way; and no other class reads `back`.
 *In words:* a loop can break a promise, never mend one.
 Checked by: argued: more edges make more routes, and both classes ask for one bad route. Go (`TestLoopsOnlyAdd`); Alloy, for the two classes.
+
+**K17. A record's route shows its problem.** Each record of *unestablished* and *partly-reached* has a `route`, and no other record has one. The route begins at a start of the lane, and every step follows the one before it by the edge that is named. For *unestablished*, walking along it with what each step ensures and ends arrives at `s` without `c`; for *partly-reached*, it stops at an end and passes no live step that reaches the goal.
+*In words:* the example kalka gives is a real one.
+Checked by: Go, by walking the route of every record of 3000 random traces (`TestRoutesShowTheProblem`). That it is the first of all such routes, by the order of trace.md, 5.5, is part of K4: `modelref` finds it in another way. Not in Alloy: that such a route exists is what the formulas of section 6 say.
 
 ### The hierarchy
 

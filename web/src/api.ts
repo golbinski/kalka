@@ -482,6 +482,12 @@ export type DivClass =
   | 'unguarded-change'
   | 'partly-reached'
 
+/** A step on a route, and the keyword of the edge that leads to it. */
+export interface RouteStep {
+  step: string
+  by?: 'next' | 'back'
+}
+
 export interface Divergence {
   class: DivClass
   node: string
@@ -490,6 +496,10 @@ export interface Divergence {
   detail?: string
   /** What a contract class is about: conditions, the goal, or the invariant then the terms changed. */
   names?: string[]
+  /** What the invariant of an unguarded change says. */
+  statement?: string
+  /** Where unestablished and partly-reached happen: one route, as an example. */
+  route?: RouteStep[]
 }
 
 /** A fact a trace block's steps name in requires, ensures and ends; node is the first step that names it. */
