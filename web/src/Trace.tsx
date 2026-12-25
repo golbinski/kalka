@@ -309,7 +309,7 @@ export function TraceDiagram({
             selected={selected === p.node.id}
             onSelect={onSelect}
             lit={lit}
-            dim={!lit?.nodes.has(p.node.id) && (route ? !lit?.tags.has(p.node.id) : follow || (!!near && !near.has(p.node.id)))}
+            dim={!lit?.nodes.has(p.node.id) && (route ? !lit?.tags.has(p.node.id) && p.node.id !== selected : follow || (!!near && !near.has(p.node.id)))}
           />
         ))}
         {l.edges.map(
@@ -391,7 +391,7 @@ function counts(t: Trace, doc: Doc): string {
   const links = nodes.reduce((a, n) => a + (n.realizes?.length ?? 0), 0)
   const stale = t.divergences.filter((d) => d.class === 'stale').length
   const c = nodeEntries(doc, t).length
-  return [plural(nodes.length, 'step'), `${links} \`realizes\` ${links === 1 ? 'link' : 'links'}`, stale > 0 && `${stale} stale`, c > 0 && plural(c, 'comment')].filter(Boolean).join(' · ')
+  return [plural(nodes.length, 'step'), (t.lanes ?? []).length > 1 && `${links} \`realizes\` ${links === 1 ? 'link' : 'links'}`, stale > 0 && `${stale} stale`, c > 0 && plural(c, 'comment')].filter(Boolean).join(' · ')
 }
 
 /** useFollow keeps the condition being followed. */

@@ -929,6 +929,9 @@ dialog.modal::backdrop {
 .twire.route path {
   stroke-width: 4.5;
 }
+.twire.route.is-back path {
+  stroke-dasharray: 7 4;
+}
 .twire polygon,
 .twire circle {
   fill: var(--wire);
@@ -2114,6 +2117,7 @@ button.icon {
   align-items: center;
   gap: 6px;
 }
+.glegend .keep span,
 .glegend [aria-live],
 .glegend [aria-live] span {
   display: inline;
@@ -2147,17 +2151,17 @@ button.icon {
   margin: 0;
 }
 .howto ol {
-  margin: 10px 0 0;
+  margin: 6px 0 0;
   padding-left: 22px;
 }
 .howto li {
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 .howto-signs {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 20px;
-  margin-top: 4px;
+  margin-top: 2px;
   font-size: 13px;
   color: var(--muted);
 }
