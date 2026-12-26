@@ -34,7 +34,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          v=0.10.0
+          v=0.11.0
           url=https://github.com/golbinski/kalka/releases/download/v$v
           curl -fsSLO "$url/kalka_${v}_linux_amd64.tar.gz"
           curl -fsSLO "$url/SHA256SUMS"

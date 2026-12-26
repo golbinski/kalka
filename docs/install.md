@@ -13,7 +13,7 @@ You need one program, `kalka`. Download it, unpack it and put it on your `PATH`.
 **Linux**, and **macOS** with `darwin` in place of `linux`. Choose `amd64` for an Intel or AMD processor, `arm64` for ARM and Apple Silicon:
 
 ```sh
-v=0.10.0
+v=0.11.0
 curl -fLO https://github.com/golbinski/kalka/releases/download/v$v/kalka_${v}_linux_amd64.tar.gz
 tar xzf kalka_${v}_linux_amd64.tar.gz
 mkdir -p ~/.local/bin
@@ -25,7 +25,7 @@ If `kalka` is not found afterwards, add `~/.local/bin` to your `PATH`.
 **Windows**, in PowerShell (`arm64` on ARM machines):
 
 ```powershell
-$v = "0.10.0"
+$v = "0.11.0"
 curl.exe -fLO "https://github.com/golbinski/kalka/releases/download/v$v/kalka_${v}_windows_amd64.zip"
 Expand-Archive "kalka_${v}_windows_amd64.zip" "$env:LOCALAPPDATA\Programs"
 & "$env:LOCALAPPDATA\Programs\kalka_${v}_windows_amd64\kalka.exe" path add
