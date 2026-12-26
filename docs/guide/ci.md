@@ -43,7 +43,9 @@ jobs:
           "./kalka_${v}_linux_amd64/kalka" check docs/plans || [ $? -eq 2 ]
 ```
 
-It downloads kalka, compares the file with the release's checksums, and checks the folder. What kalka found is in the log of the job.
+`v` is the [release](https://github.com/golbinski/kalka/releases) you check with. It stays the same until you change it, so a new release of kalka never fails your build.
+
+The job downloads kalka, compares the file with the release's checksums, and checks the folder. What kalka found is in the log of the job.
 
 **The end of the last line lets warnings pass:** `|| [ $? -eq 2 ]` turns exit code 2 into 0 and leaves 1 as it is.
 

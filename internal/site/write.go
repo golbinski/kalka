@@ -41,7 +41,7 @@ type MenuEntry struct {
 
 // Write makes the site's pages from the repository's documents. Links to
 // what is not on the site go to GitHub at ref, a tag or a branch. version
-// is the released version, "" for none: scripts that download kalka then
+// is the released version, "" for none: a script that pins kalka then
 // name it. help is what kalka --help prints.
 func Write(root fs.FS, ref, version, help string) (*Written, error) {
 	if err := Missing(root); err != nil {
@@ -75,7 +75,7 @@ func Write(root fs.FS, ref, version, help string) (*Written, error) {
 					text, edit = strings.ReplaceAll(string(raw), "\r\n", "\n"), Repo+"/edit/main/"+p.File
 				}
 				if version != "" {
-					text = download.ReplaceAllString(text, "${1}"+version+"${2}")
+					text = download.ReplaceAllString(text, "${1}"+version)
 				}
 				page, ex, err := convert(p, text, edit, ref, root, at, live[p.File])
 				if err != nil {
@@ -99,8 +99,8 @@ func Write(root fs.FS, ref, version, help string) (*Written, error) {
 	return w, nil
 }
 
-// download is the version a script on a page downloads.
-var download = regexp.MustCompile(`(?m)^( *\$?v ?= ?"?)\d+\.\d+\.\d+("?)$`)
+// download is the version a script on a page pins.
+var download = regexp.MustCompile(`(?m)^( *v=)\d+\.\d+\.\d+$`)
 
 func commandsPage(help string) string {
 	return "# Commands\n\nWhat `kalka --help` prints. How a command ends is in [Errors and exit codes](docs/errors.md#exit-codes).\n\n```text\n" + strings.TrimRight(help, "\n") + "\n```\n"

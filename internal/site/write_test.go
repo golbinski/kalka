@@ -29,8 +29,6 @@ func TestWrite(t *testing.T) {
 			t.Errorf("%s does not have %q", page, text)
 		}
 	}
-	has("start/install.md", "\nv=9.8.7\n")
-	has("start/install.md", "\n$v = \"9.8.7\"\n")
 	has("guide/ci.md", "v=9.8.7\n")
 	has("index.md", "](/kalka/start/first-plan/)")
 	has("index.md", "\neditUrl: "+Repo+"/edit/main/docs/start/what-kalka-finds.md\n")
