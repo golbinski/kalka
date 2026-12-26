@@ -278,7 +278,7 @@ describe('the graph page', () => {
     expect(document.activeElement).toBe(node(FOCUS + '/step:1:C5'))
   })
   it('says quietly what depends on the reader, and loudly what needs a person', async () => {
-    const nodes = g.nodes.map((n) => (n.id === FOCUS + '/step:1:C5' ? { ...n, divergences: [...n.divergences!, { class: 'unresolved' as const, node: 'C5' }] } : n))
+    const nodes = g.nodes.map((n) => (n.id === FOCUS + '/step:1:C5' ? { ...n, divergences: [...n.divergences!, { class: 'unresolved' as const, node: 'C5' }, { class: 'expanded' as const, node: 'C5', nodes: ['C6', 'C7'], lane: 'code' }] } : n))
     vi.spyOn(api, 'graph').mockResolvedValue({ graph: { ...g, nodes }, rel: doc.rel })
     await render(<GraphPage doc={doc} />)
     await click(button('steps under no goal'))

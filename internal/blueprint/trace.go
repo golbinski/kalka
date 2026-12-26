@@ -156,7 +156,7 @@ type Divergence struct {
 	// for the contract classes what Names holds.
 	Detail string `json:"detail,omitempty"`
 	// Names are what a contract class is about: the conditions of
-	// unestablished and dropped, the goal of partly-reached, and for
+	// unestablished and dropped, and for
 	// unguarded-change the invariant, then the terms changed.
 	Names []string `json:"names,omitempty"`
 	// Statement is what the invariant of unguarded-change says.

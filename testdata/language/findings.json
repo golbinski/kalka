@@ -13,5 +13,5 @@
   { "divergence": { "class": "dropped", "node": "B2", "nodes": ["C2"], "lane": "code", "detail": "told", "names": ["told"] }, "text": "dropped told: no step in code ensures it" },
   { "divergence": { "class": "dropped", "node": "B2", "nodes": ["C2"], "lane": "code", "detail": "told, sorted", "names": ["told", "sorted"] }, "text": "dropped told, sorted: no step in code ensures them" },
   { "divergence": { "class": "unguarded-change", "node": "S2", "detail": "loans#I6 (notice)", "names": ["loans#I6", "loans#notice"] }, "text": "unguarded-change notice: add guards loans#I6?" },
-  { "divergence": { "class": "partly-reached", "node": "B2", "nodes": ["B3"], "detail": "G1", "names": ["G1"], "route": [{ "step": "B1" }, { "step": "B3", "by": "next" }] }, "text": "partly-reached G1: B1 → B3 ends without it" }
+  { "divergence": { "class": "partly-reached", "node": "B3", "route": [{ "step": "B1" }, { "step": "B3", "by": "next" }] }, "text": "partly-reached: B1 → B3 ends without a goal" }
 ]

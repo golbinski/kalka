@@ -125,9 +125,9 @@ func (g *graph) routeWithout(s *TraceNode, c string, start map[string]bool, assu
 	}, func(p place) bool { return !p.hold && g.t.Nodes[p.at].ID == s.ID })
 }
 
-// routePast is a route of the first lane from a start to an end that passes
-// no live step that realizes goal.
-func (g *graph) routePast(goal string, start map[string]bool) []RouteStep {
+// routeTo is a route of the first lane from a start to end that passes no
+// step reaches says yes to.
+func (g *graph) routeTo(end string, start map[string]bool, reaches func(string) bool) []RouteStep {
 	var from []place
 	for i, n := range g.t.Nodes {
 		if g.lane(n.ID) == 0 && start[n.ID] {
@@ -135,7 +135,6 @@ func (g *graph) routePast(goal string, start map[string]bool) []RouteStep {
 		}
 	}
 	return g.firstRoute(from, func(p place) (bool, bool) {
-		n := &g.t.Nodes[p.at]
-		return false, !n.Live() || !slices.Contains(n.Goals, goal)
-	}, func(p place) bool { return len(g.t.Nodes[p.at].Next) == 0 })
+		return false, !reaches(g.t.Nodes[p.at].ID)
+	}, func(p place) bool { return g.t.Nodes[p.at].ID == end })
 }

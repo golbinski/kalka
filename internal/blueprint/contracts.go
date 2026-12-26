@@ -301,34 +301,24 @@ func contractDivergences(t *Trace) []Divergence {
 			}
 		}
 	}
-	// Partly reached: a route of the first lane, start to end, on which no
-	// live step realizes the goal.
+	// Partly reached: a route of the first lane, start to end, that passes no
+	// live step that realizes a goal. It asks only where some step does.
+	reaches := func(id string) bool {
+		n := t.Node(id)
+		return n.Live() && g.lane(id) == 0 && len(n.Goals) > 0
+	}
+	if !slices.ContainsFunc(t.Nodes, func(n TraceNode) bool { return reaches(n.ID) }) {
+		return out
+	}
 	flow := map[string][]string{}
 	for _, n := range t.Nodes {
 		for _, e := range slices.Concat(n.Next, n.Back) {
 			flow[n.ID] = append(flow[n.ID], e.To)
 		}
 	}
-	from := g.pick(func(id string) bool { return g.lane(id) == 0 && start[id] })
-	seen := map[string]bool{}
-	for i := range t.Nodes {
-		s := &t.Nodes[i]
-		if !s.Live() {
-			continue
-		}
-		for _, goal := range s.Goals {
-			if seen[goal] {
-				continue
-			}
-			seen[goal] = true
-			missed := walk(from, flow, func(id string) bool {
-				n := t.Node(id)
-				return n.Live() && slices.Contains(n.Goals, goal)
-			})
-			if ends := g.pick(func(id string) bool { return missed[id] && len(t.Node(id).Next) == 0 }); len(ends) > 0 {
-				add(DivPartlyReached, s.ID, ends, "", g.routePast(goal, start), goal)
-			}
-		}
+	missed := walk(g.pick(func(id string) bool { return g.lane(id) == 0 && start[id] }), flow, reaches)
+	for _, end := range g.pick(func(id string) bool { return missed[id] && len(t.Node(id).Next) == 0 }) {
+		add(DivPartlyReached, end, nil, "", g.routeTo(end, start, reaches))
 	}
 	return out
 }

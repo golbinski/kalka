@@ -48,12 +48,12 @@ fun dropped[r: Step -> Step]: Step -> Lane {
 fun unguarded_change: Step -> Invariant {
   { s: live, i: effective[s.block.holder] - s.guards | some i.mentions & s.changes }
 }
-fun partlyReachedBy[e: Step -> Step]: set Goal {
-  { g: Goal | let p = live & reachesGoal.g | some p and
-      some s: start - p | s.block in p.block and s.lane = first[s] and
-        some x: end - p | x in s.*((Step - p) <: e :> (Step - p)) }
+fun reaching: set Step { { s: live | s.lane = first[s] and some s.reachesGoal } }  -- a goal, any one
+fun partlyReachedBy[e: Step -> Step]: set Step {  -- the ends
+  { x: end - reaching | some s: start - reaching | s.lane = first[s] and some reaching & block.(s.block)
+      and x in s.*((Step - reaching) <: e :> (Step - reaching)) }
 }
-fun partly_reached: set Goal { partlyReachedBy[flow] }
+fun partly_reached: set Step { partlyReachedBy[flow] }
 fun condition_without_text: set Cond { { c: Cond | no c.text } }
 fun condition_required_and_ensured: set Step { { s: Step | some s.requires & s.ensures } }
 fun condition_ended_and_ensured: set Step { { s: Step | some s.ends & s.ensures } }

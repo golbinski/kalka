@@ -18,7 +18,7 @@ import { ASSUME_LINE, CARD_W, groupDivs, layout, type Edge, type Grouped, type L
 import { ruleText } from './diag'
 import { termDef } from './markdown'
 import { plural, scrollWithin, traceHref } from './util'
-import { attentionText, CHANGE, COMPARES, JUDGE, KEYWORDS, NO_FINDINGS, QUESTION, READING, tally, type Keyword } from './words'
+import { attentionText, CHANGE, COMPARES, JUDGE, KEYWORDS, NO_FINDINGS, QUESTION, QUIET, READING, tally, type Keyword } from './words'
 
 // FindingText is a finding: its class, what it is about, and why, in the
 // words of the file. A question and what depends on this reader are quiet.
@@ -398,8 +398,9 @@ export function TraceNotes({ t }: { t: Trace }) {
 }
 
 /** The findings of a trace, those of a step about one thing taken together;
- * what depends on this reader's plugins is left out. */
-const findingsOf = (t: Trace): Grouped[] => groupDivs(t.divergences.filter((d) => !NEUTRAL.has(d.class)))
+ * what depends on this reader's plugins and what is no finding are left
+ * out. */
+const findingsOf = (t: Trace): Grouped[] => groupDivs(t.divergences.filter((d) => !NEUTRAL.has(d.class) && d.class !== QUIET))
 
 const ASSUMES = 'What the lane takes from outside: some step requires it, and none ensures it.'
 
@@ -561,10 +562,7 @@ export function divCard(t: Trace, d: Grouped, doc?: Doc): { head: string; title:
       }
     }
     case 'partly-reached':
-{
-      const others = (d.nodes ?? []).filter((x) => x !== d.route?.[d.route.length - 1].step)
-      return card(`A question: on ${routeText(d.route ?? [])}, no step \`realizes\` ${about}.${others.length > 0 ? ` A route to ${and(others, 'or')} misses it too.` : ''} Is that intended?`)
-    }
+      return card(`A question: on ${routeText(d.route ?? [])}, no step \`realizes\` a goal. Is that intended?`)
     case 'stale':
       return card(`What the \`ref\` points at changed since this plan was written.${d.detail ? ' ' + d.detail : ''}`)
     default:
@@ -572,7 +570,7 @@ export function divCard(t: Trace, d: Grouped, doc?: Doc): { head: string; title:
   }
 }
 
-const and = (xs: string[], word = 'and') => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${word} ${xs[xs.length - 1]}`)
+const and = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
 // withText is a condition with what it says, when the block says it.
 function withText(t: Trace, name: string): string {
@@ -651,7 +649,7 @@ function Summary({ t, doc, onSelect }: { t: Trace; doc: Doc; onSelect: (id: stri
             ? 'kalka worked these out from what the steps say; the author did not write them. They are for you to judge, not errors. Click one for the step.'
             : one
               ? `There is one lane, ${first}, and nothing to compare it with. Add a lane below it to compare it with the code.`
-              : 'kalka compared the lanes and found no difference.'}
+              : 'kalka compared the lanes and found nothing to point out.'}
         </div>
         {shown.length === 0 && <div className="muted small">{JUDGE}</div>}
       </div>
@@ -777,7 +775,9 @@ function NodePanel({ t, doc, id, picked, onPick, reload }: { t: Trace; doc: Doc;
   }, [doc])
   if (!n) return null
   const lanes = t.lanes ?? []
-  const divs = groupDivs(t.divergences.filter((d) => d.node === id))
+  const own = t.divergences.filter((d) => d.node === id)
+  const divs = groupDivs(own.filter((d) => d.class !== QUIET))
+  const detail = own.filter((d) => d.class === QUIET)
   const realizedBy = (t.nodes ?? []).filter((m) => m.realizes?.includes(id))
   const notes = nodeEntries(doc, t, id)
   // A reply stays on what its comment is on.
@@ -857,6 +857,11 @@ function NodePanel({ t, doc, id, picked, onPick, reload }: { t: Trace; doc: Doc;
           ))}
         </div>
       )}
+      {detail.map((d) => (
+        <p key={d.lane} className="small muted">
+          <Words text={divCard(t, d).text} />
+        </p>
+      ))}
       <div className="tattrs">
         {n.change && (
           <Attr k="change">

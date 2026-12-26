@@ -133,7 +133,7 @@ func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "machine-readable output")
-	verbose := fs.Bool("verbose", false, "also print notes")
+	verbose := fs.Bool("verbose", false, "also print notes and the expanded steps")
 	explain := fs.String("explain", "", "print what a rule means, why it exists, and examples")
 	strict := fs.Bool("strict", false, "warnings fail as errors do")
 	withPlugins := fs.Bool("with-plugins", false, "resolve reference targets with the installed plugins")
@@ -191,7 +191,14 @@ func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		if !*asJSON {
 			for _, t := range cf.Traces {
 				for _, d := range t.Divergences {
-					fmt.Fprintf(stdout, "%s:%d: divergence: step %s: %s\n", f, t.lines[d.Node], d.Node, d.Text())
+					if d.Quiet() && !*verbose {
+						continue
+					}
+					word := "divergence"
+					if d.Question() {
+						word = "question"
+					}
+					fmt.Fprintf(stdout, "%s:%d: %s: step %s: %s\n", f, t.lines[d.Node], word, d.Node, d.Text())
 					if d.Statement != "" {
 						fmt.Fprintf(stdout, "  %s: %s\n", d.Names[0], d.Statement)
 					}

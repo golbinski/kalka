@@ -6,14 +6,14 @@
 import type { Doc, RouteStep, Trace, TraceNode } from './api'
 import { phraseKey } from './glossary'
 import { CARD_W, groupDivs, type Grouped } from './traceLayout'
-import { plain, QUESTION, type Keyword } from './words'
+import { plain, QUESTION, QUIET, type Keyword } from './words'
 
 /** The classes that depend on this reader's plugins. */
 export const NEUTRAL = new Set(['unresolved', 'stale'])
 
 /** loud is a finding that needs attention: neither a question nor about a
  * link that this reader could not open. */
-export const loud = (d: { class: string }) => !NEUTRAL.has(d.class) && d.class !== QUESTION
+export const loud = (d: { class: string }) => !NEUTRAL.has(d.class) && d.class !== QUESTION && d.class !== QUIET
 
 /** Finding is a divergence in words: its class, what it is about, and a
  * sentence that uses the keywords, marked as `code`. */
@@ -97,7 +97,7 @@ export function finding(d: Grouped, t?: Trace, short = false): Finding {
       return f(c.invariants.length === 1 ? `add \`guards ${c.invariants[0]}\`?` : `add \`guards\` for ${c.invariants.length} invariants?`, c.terms.join(', '))
     }
     case 'partly-reached':
-      return f(`${route} ends without it`, names.join(', '))
+      return f(`${route} ends without a goal`)
     case 'stale':
       return f('`ref` changed')
     case 'unresolved':
@@ -201,7 +201,7 @@ export function cardsOf(t: Trace, all: boolean, comments: (id: string) => number
   return new Map(
     (t.nodes ?? []).map((n) => [
       n.id,
-      { findings: groupDivs(t.divergences.filter((d) => d.node === n.id)), lines: contractLines(t, n, all, termOf), comments: comments(n.id) },
+      { findings: groupDivs(t.divergences.filter((d) => d.node === n.id && d.class !== QUIET)), lines: contractLines(t, n, all, termOf), comments: comments(n.id) },
     ]),
   )
 }

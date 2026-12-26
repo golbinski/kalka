@@ -13,14 +13,17 @@ import (
 func contractDivs(tr Trace) []string {
 	var out []string
 	for _, d := range tr.Divergences {
-		if len(d.Names) == 0 {
+		if len(d.Names) == 0 && d.Class != DivPartlyReached {
 			continue
 		}
 		s := d.Class + ":" + d.Node + "[" + strings.Join(d.Nodes, ",") + "]"
 		if d.Lane != "" {
 			s += "@" + d.Lane
 		}
-		out = append(out, s+"="+strings.Join(d.Names, ","))
+		if len(d.Names) > 0 {
+			s += "=" + strings.Join(d.Names, ",")
+		}
+		out = append(out, s)
 	}
 	return out
 }
@@ -141,32 +144,36 @@ func TestContractDivergences(t *testing.T) {
 		{"over a skipped lane", ty("business, service, code",
 			"B1 business a | ensures: held | next: [B2]", "B2 business b", "S1 service s | realizes: [B2]", "C1 code x | realizes: [B1]"),
 			[]string{"dropped:B1[C1]@code=held"}},
-		// A goal one arm reaches; routes through removed steps count.
-		{"partly reached", ty("business",
+		// A route asks only when it passes no goal at all.
+		{"a goal on each arm", ty("business",
+			"B1 business a | next: [B2, B3]", "B2 business b | realizes: G1", "B3 business c | realizes: G2"), nil},
+		{"an arm without a goal", ty("business",
 			"B1 business a | requires: queued | next: [B2, B3]", "B2 business b | realizes: G1", "B3 business c | next: [B4]", "B4 business d"),
-			[]string{"partly-reached:B2[B4]=G1"}},
+			[]string{"partly-reached:B4[]"}},
+		{"two arms without a goal", ty("business",
+			"B1 business a | next: [B2, B3, B4]", "B2 business b | realizes: G1", "B3 business c", "B4 business d"),
+			[]string{"partly-reached:B3[]", "partly-reached:B4[]"}},
 		{"reached before the branch", ty("business",
 			"B1 business a | requires: queued | realizes: G1 | next: [B2, B3]", "B2 business b", "B3 business c"), nil},
-		{"reached on each arm", ty("business",
-			"B1 business a | requires: queued | next: [B2, B3]", "B2 business b | realizes: G1", "B3 business c | realizes: G1"), nil},
+		{"no goal named", ty("business",
+			"B1 business a | next: [B2, B3]", "B2 business b", "B3 business c"), nil},
+		{"only a removed step names a goal", ty("business",
+			"B1 business a | next: [B2, B3]", "B2 business b | realizes: G1 | change: removed", "B3 business c"), nil},
+		// Routes through removed steps count, and a removed step reaches nothing.
 		{"through a removed step", ty("business",
-			"B1 business a | requires: queued | next: [B2, B3]", "B2 business b | realizes: G1 | next: [B4]", "B3 business c | realizes: G1 | change: removed | next: [B4]", "B4 business d"),
-			[]string{"partly-reached:B2[B4]=G1"}},
-		// It reads the flow and the goals, so it needs no contract keyword.
-		{"partly reached without contracts", ty("business",
-			"B1 business a | next: [B2, B3]", "B2 business b | realizes: G1", "B3 business c"),
-			[]string{"partly-reached:B2[B3]=G1"}},
-		{"partly reached through a loop", ty("business",
+			"B1 business a | next: [B2, B3]", "B2 business b | realizes: G1 | next: [B4]", "B3 business c | realizes: G1 | change: removed | next: [B4]", "B4 business d"),
+			[]string{"partly-reached:B4[]"}},
+		{"a loop to an arm without a goal", ty("business",
 			"B1 business a | next: [B2, B4]", "B2 business b | realizes: G1 | next: [B3]", "B3 business c | next: [B4, B5]",
 			`B4 business d | back: {B3: "found"} | next: [B6]`, "B5 business e", "B6 business f | realizes: G1"),
-			[]string{"partly-reached:B2[B5]=G1"}},
+			[]string{"partly-reached:B5[]"}},
 		{"a loop round the goal", ty("business",
 			"B1 business a | next: [B2]", `B2 business b | realizes: G1 | back: {B1: "again"} | next: [B3]`, "B3 business c"),
 			nil},
 		{"the order", ty("business, code",
 			"B1 business a | ensures: [held, told] | next: [B2, B3]", "B2 business b | realizes: G1", "B3 business c",
 			"C1 code x | realizes: [B1] | ensures: held | next: [C3]", "C2 code y | realizes: [B2] | next: [C3]", "C3 code z | realizes: [B3] | requires: held"),
-			[]string{"dropped:B1[C1]@code=told", "partly-reached:B2[B3]=G1", "unestablished:C3[C2]=held"}},
+			[]string{"dropped:B1[C1]@code=told", "partly-reached:B3[]", "unestablished:C3[C2]=held"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

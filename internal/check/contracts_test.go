@@ -228,7 +228,7 @@ func TestContractDivergenceOrder(t *testing.T) {
 		}
 	}
 	got = slices.Compact(got)
-	equal(t, got, "B1 dropped", "B2 partly-reached", "C2 unguarded-change", "C4 unestablished")
+	equal(t, got, "B1 dropped", "B3 partly-reached", "C2 unguarded-change", "C4 unestablished")
 
 	// Without the knowledge path the block's own list stands.
 	own := doc.Traces()[0].Divergences

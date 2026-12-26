@@ -32,6 +32,6 @@ describe('the words of the language', () => {
     expect(attentionText(1, 0)).toBe('1 place needs attention')
     expect(attentionText(0, 2)).toBe('2 questions')
     expect(attentionText(0, 0)).toBe('')
-    expect(tally(['dropped', 'partly-reached', 'merged'])).toEqual({ places: 2, questions: 1 })
+    expect(tally(['dropped', 'partly-reached', 'merged', 'expanded'])).toEqual({ places: 2, questions: 1 })
   })
 })

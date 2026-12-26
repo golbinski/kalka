@@ -33,7 +33,7 @@ import { Icon, type IconName } from './icons'
 import { findingText, loud as isLoud } from './traceCard'
 import { groupDivs } from './traceLayout'
 import { atHref, docHref, graphHref, localTime, plural, traceHref } from './util'
-import { attentionText, COMPARES, NO_FINDINGS, tally } from './words'
+import { attentionText, COMPARES, NO_FINDINGS, QUIET, tally } from './words'
 
 const STORE = 'kalka.graph.'
 
@@ -99,7 +99,7 @@ export function openIn(g: Graph): OpenItem[] {
 function flagsOf(g: Graph, n: GraphNode): { text: string; loud: boolean }[] {
   const open = new Set(g.open.filter((o) => o.node === n.id).map((o) => o.kind))
   const out = (n.markers ?? []).filter((m) => !m.startsWith('divergence:')).map((m) => ({ text: MARKER_WORDS[m] ?? m, loud: true }))
-  for (const d of groupDivs(n.divergences ?? [])) out.push({ text: findingText(d, stepTrace(g, n)), loud: open.has(d.class) && isLoud(d) })
+  for (const d of groupDivs((n.divergences ?? []).filter((d) => d.class !== QUIET))) out.push({ text: findingText(d, stepTrace(g, n)), loud: open.has(d.class) && isLoud(d) })
   if (open.has('unclaimed')) out.push({ text: 'goal-unclaimed: nothing realizes it yet', loud: true })
   return out
 }

@@ -62,4 +62,4 @@ step S4: List for the desk who was told overnight
   change new
 ```
 
-Read the list beside the trace as questions about this plan. *told* holds only where S2 ran, so S4 has to cope with a morning when nobody was. No service step says which copies to keep, though B1 promises it. S2 sends a notice and does not say it keeps the domain's limit on notices. G1 is not reached when nobody waits, which is right.
+Read the list beside the trace as questions about this plan. *told* holds only where S2 ran, so S4 has to cope with a morning when nobody was. No service step says which copies to keep, though B1 promises it. S2 sends a notice and does not say it keeps the domain's limit on notices. When nobody waits the flow ends without a goal, which is right.

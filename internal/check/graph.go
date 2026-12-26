@@ -722,6 +722,9 @@ func (b *graphBuilder) openItems(docs []*bp.Document) {
 				}
 			case GraphStep:
 				for _, dv := range graphDivs[n.ID] {
+					if dv.Quiet() {
+						continue
+					}
 					add = append(add, OpenItem{Kind: dv.Class, Text: "step " + n.Item + ": " + dv.Text()})
 				}
 			}

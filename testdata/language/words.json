@@ -12,7 +12,7 @@
     "unestablished": "A step `requires` a condition that is not true on every route to it.",
     "dropped": "A step `ensures` a condition that no step below that `realizes` it `ensures`.",
     "unguarded-change": "A step `changes` a term that an invariant mentions, and does not name it in `guards`.",
-    "partly-reached": "Some routes end without a step that `realizes` the goal. A question, not a fault.",
+    "partly-reached": "A route ends without passing a step that `realizes` a goal. A question, not a fault.",
     "unresolved": "The `ref` of the step is missing or could not be opened.",
     "stale": "What the `ref` points at changed since the plan was written."
   }

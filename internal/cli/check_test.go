@@ -262,3 +262,30 @@ func TestCheckUnguardedChange(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 }
+
+// A step carried out by several steps is listed only with --verbose, and a
+// route without a goal is a question.
+func TestCheckExpandedAndQuestion(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "plan.md")
+	body := "# Returns\n\n## Goals\n\n```goals\ngoal G1: The next member learns that a copy waits\n```\n\n" +
+		"## Plan\n\n```trace\nlane business\nstep B1: Return a copy\n  next B2: someone waits\n  next B3: nobody waits\n" +
+		"step B2: Tell the queue head\n  realizes G1\nstep B3: Shelve the copy\nlane code\nstep C1: Record the return\n  realizes B1\n  next C2\n" +
+		"step C2: Close the loan\n  realizes B1\n  next C3: queued\n  next C4: not queued\nstep C3: Send the mail\n  realizes B2\nstep C4: Mark the copy available\n  realizes B3\n```\n"
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	const question = "question: step B3: partly-reached: B1 → B3 ends without a goal\n"
+	const expanded = "divergence: step B1: expanded: realized by C1 and C2\n"
+	_, out, errs := runCLI("check", path)
+	if !strings.Contains(out, question) || strings.Contains(out, "expanded") {
+		t.Errorf("%s%s", out, errs)
+	}
+	_, out, errs = runCLI("check", "--verbose", path)
+	if !strings.Contains(out, question) || !strings.Contains(out, expanded) {
+		t.Errorf("--verbose: %s%s", out, errs)
+	}
+	_, out, _ = runCLI("check", "--json", path)
+	if !strings.Contains(out, `"expanded"`) {
+		t.Errorf("--json: %s", out)
+	}
+}

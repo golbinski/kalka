@@ -216,7 +216,7 @@ plan.md:9: error: colon-after-keyword (SYNTAX09): trace 1 (Plan), step B1: no co
 
 ## 5. Divergences
 
-Divergences are computed from a valid block. An author cannot declare or suppress one. Each divergence is a record:
+Divergences are computed from a valid block. An author cannot declare or suppress one. A reader lists every one as a finding but *expanded*: a lower lane has more detail, which is what it is for. `kalka check` prints an *expanded* record only with `--verbose`, the app says it only on the selected step, and the graph does not count it; `--json` has it like any other. Each divergence is a record:
 
 | Field | Meaning |
 |---|---|
@@ -224,14 +224,14 @@ Divergences are computed from a valid block. An author cannot declare or suppres
 | `node` | The node the divergence is reported on. |
 | `nodes` | The other nodes involved, in the order the class defines. |
 | `lane` | For classes that compare two lanes, the other lane. |
-| `names` | For the contract classes (5.5), what the record is about: conditions, a goal, or an invariant and the terms changed. |
+| `names` | For *unestablished*, *dropped* and *unguarded-change* (5.5), what the record is about: conditions, or an invariant and the terms changed. |
 | `statement` | For *unguarded-change*, what the invariant says. |
 | `route` | For *unestablished* and *partly-reached*, one route on which it happens (5.5): a list of `step`, each but the first with `by`, the keyword of the edge that leads to it, `next` or `back`. |
 | `detail` | The same in words, or a reader-dependent class's reason. |
 
 ### 5.1 Definitions used
 
-- Only live nodes are considered. A removed node appears in no divergence, in no set below, and satisfies no "there is a node" condition. It still carries order (section 3).
+- Only live nodes are considered. A removed node appears in no divergence (but for the end of a route, 5.5), in no set below, and satisfies no "there is a node" condition. It still carries order (section 3).
 - up(N, U): the live nodes of lane U that N names in `realizes`, in the order written, duplicates dropped.
 - real(M, L): the live nodes of lane L that name M in `realizes`, in block order.
 - R⁺(N): the live nodes reachable from N over realization links through live nodes.
@@ -327,9 +327,9 @@ for m in live, L below lane(m), R = real(m, L) not empty:
 for s in live, i in the invariants s could name in guards, i not in guards(s):
     T = terms in changes(s) that the statement of i mentions
     if T not empty:                                              unguarded-change(s, i, T)
-for g named in realizes by a live node of the first lane:
-    E = ends of routes from a start to an end that pass no live node realizing g
-    if E not empty:                                              partly-reached(first such node, E, g, first route to E)
+if a live node of the first lane names a goal in realizes:
+    for e in the ends of the first lane with a route from a start to e
+             that passes no live node naming a goal:             partly-reached(e, first such route to e)
 
 sort all records, keeping the order of equals, by:
     position of node, class, position of lane
@@ -338,7 +338,7 @@ first route, over pairs (step, does c hold on arrival):
     begin at (s, c in assumed[lane(s)]) for every start s of the lane
     from (s, holds) go to (t, c in OUT of s) for every t in next(s) and back(s)
     take the least by: back edges, steps, block positions of the steps from the first on
-for partly-reached, over steps, never entering a live node that realizes g
+for partly-reached, over steps, never entering a live node that names a goal
 ```
 
 ### 5.5 Contract classes
@@ -351,18 +351,18 @@ These say whether what a step promises is carried through the flow and down to t
 
 **unguarded-change.** A live step S that `changes` a term which the statement of an invariant I mentions, by its name or a form, and that does not name I in `guards`. I is any invariant `guards` could name: the document's own, `parent#<id>`, and `<domain>#<id>` on its domain path. An item of a `for` block counts with the text the plan gives it, in place of the text the node has, and an invariant the plan or a plan node above `retires` does not count. One record per (S, I): `node` = S, `names` = [I, then the terms]. For one S, the document's own invariants come first, then those of the plan nodes above, nearest first, then those of the domain nodes, root first.
 
-**partly-reached.** A goal G that live steps of the first lane name in `realizes`, and a route of that lane, from a start to an end, that passes none of them. Routes through removed nodes count; a removed node reaches nothing. A route may go round a loop, and so come to an end by a way that no `next` edges alone make. One record per G: `node` = the first such step in block order, `nodes` = the ends of the routes that miss G, in block order, `names` = [G]. It is a question for the reviewer, not a fault: a branch such as "nobody is waiting" may rightly not reach G.
+**partly-reached.** A route of the first lane, from a start to an end, that passes no live step that names a goal in `realizes`. Where no live step of the first lane names a goal, there is no record. Routes through removed nodes count; a removed node reaches nothing. A route may go round a loop, and so come to an end by a way that no `next` edges alone make. One record per end such a route comes to: `node` = that end, with no `nodes` and no `names`; an end is any step with no `next`, a removed one included, so this record alone may be on a removed node. It is a question for the reviewer, not a fault: a branch such as "nobody is waiting" may rightly end without a goal. Which goal a route reaches makes no difference, so goals that are the arms of a branch make no record; `kalka what-if` asks about each.
 
 **The route.** Each record of *unestablished* and *partly-reached* carries one route of the lane, an example of the problem and not a list of all routes. It begins at a start and follows `next` and `back` edges.
 
 - For *unestablished*, C does not hold when the route reaches S. At a start, C holds if the lane assumes it. After a live step, C holds if the step ensures it, or if it held before and the step does not end it. A removed step changes nothing. The route stops where it reaches S without C; it may pass S earlier, with C, and where S is a start it may be S alone.
-- For *partly-reached*, the route passes no live step that realizes G and stops at the first step with no `next`.
+- For *partly-reached*, the route passes no live step that names a goal and stops at `node`, a step with no `next`.
 
 Of the routes that do, the record has the one with the fewest `back` edges; of these, the one with the fewest steps; of these, at the first step where two differ, the one whose step comes first in the block. Every reader gets the same one.
 
-In words a route is written `H1 → H2 → H3 → back H2`, with the keyword before a step that a `back` edge leads to: `unestablished held: not true on H1 → H2 → H3 → back H2`, `partly-reached G1: B1 → B3 ends without it`. Where the route is S alone: `unestablished held: not true at C1`.
+In words a route is written `H1 → H2 → H3 → back H2`, with the keyword before a step that a `back` edge leads to: `unestablished held: not true on H1 → H2 → H3 → back H2`, `partly-reached: B1 → B3 ends without a goal`. Where the route is S alone: `unestablished held: not true at C1`.
 
-**Order of the list.** The classes of 5.2 and of this section are one list, in the order a reader follows the process: by the block position of `node`; then by class, those of 5.2 first, in the order the sections define them; then by the position of `lane` in `lanes`; then in the order the step names the conditions or goals, and for *unguarded-change* in the order of the invariants above. The classes of 5.3 come last, since they depend on the reader's plugins.
+**Order of the list.** The classes of 5.2 and of this section are one list, in the order a reader follows the process: by the block position of `node`; then by class, those of 5.2 first, in the order the sections define them; then by the position of `lane` in `lanes`; then in the order the step names the conditions, and for *unguarded-change* in the order of the invariants above. The classes of 5.3 come last, since they depend on the reader's plugins.
 
 ## 6. Extension and versioning
 
@@ -701,7 +701,7 @@ step C4: Show the desk who was told
 Divergences:
 
 - `dropped:B1[C1]@code` (no code step says where the copy goes: *shelved*)
-- `partly-reached:B2[B3]` (`G1` is not reached when nobody waits; here, rightly)
+- `partly-reached:B3` (when nobody waits, the route ends without a goal; here, rightly)
 - `implementation-only:C4`
 - `unestablished:C4[C1]` (*notified* holds only on the arm through `C2`)
 

@@ -317,9 +317,9 @@ dropped           = { m: live, l below m.lane | some real[m, l] and
 unguarded-change  = { s: live, i: effective[s.block.holder] - s.guards |
                       some i.mentions & s.changes }
 
-partly-reached    = { g: Goal | let p = { s: live | g in s.reachesGoal } |
-                      some p and some s: start - p | s.lane = first and
-                        some e: end - p | e in s.*((Step - p) <: (next + back) :> (Step - p)) }
+partly-reached    = let p = { s: live | s.lane = first and some s.reachesGoal } |
+                    { e: end - p | some p and some s: start - p | s.lane = first and
+                        e in s.*((Step - p) <: (next + back) :> (Step - p)) }
 ```
 
 *In words, in the same order:*
@@ -327,7 +327,7 @@ partly-reached    = { g: Goal | let p = { s: live | g in s.reachesGoal } |
 - **unestablished:** a step requires a condition that is not true on every route to it: nothing on the route makes it true, or a step on it ends it.
 - **dropped:** a step has realizers in a lane, and none of them ensures something the step ensures.
 - **unguarded-change:** a step changes a term that an invariant it can name mentions, and does not guard it.
-- **partly-reached:** some route of the first lane, from a start to an end and round loops too, passes no live step that reaches the goal.
+- **partly-reached:** an end of the first lane that some route from a start comes to, round loops too, without passing a live step that reaches any goal. A block whose first lane reaches no goal has none.
 
 The first three are empty for a block where no step uses `requires`, `ensures`, `ends` or `changes`. The last one reads the flow and the goals only, so any block can have it.
 
@@ -556,7 +556,7 @@ A check of this kind shows that two descriptions agree, not that they describe t
 *In words:* a loop can break a promise, never mend one.
 Checked by: argued: more edges make more routes, and both classes ask for one bad route. Go (`TestLoopsOnlyAdd`); Alloy, for the two classes.
 
-**K17. A record's route shows its problem.** Each record of *unestablished* and *partly-reached* has a `route`, and no other record has one. The route begins at a start of the lane, and every step follows the one before it by the edge that is named. For *unestablished*, walking along it with what each step ensures and ends arrives at `s` without `c`; for *partly-reached*, it stops at an end and passes no live step that reaches the goal.
+**K17. A record's route shows its problem.** Each record of *unestablished* and *partly-reached* has a `route`, and no other record has one. The route begins at a start of the lane, and every step follows the one before it by the edge that is named. For *unestablished*, walking along it with what each step ensures and ends arrives at `s` without `c`; for *partly-reached*, it stops at `s`, an end, and passes no live step that reaches a goal.
 *In words:* the example kalka gives is a real one.
 Checked by: Go, by walking the route of every record of 3000 random traces (`TestRoutesShowTheProblem`). That it is the first of all such routes, by the order of trace.md, 5.5, is part of K4: `modelref` finds it in another way. Not in Alloy: that such a route exists is what the formulas of section 6 say.
 

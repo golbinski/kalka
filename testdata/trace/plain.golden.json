@@ -269,14 +269,7 @@
      },
      {
       "class": "partly-reached",
-      "node": "B2",
-      "nodes": [
-       "B3"
-      ],
-      "detail": "G1",
-      "names": [
-       "G1"
-      ],
+      "node": "B3",
       "route": [
        {
         "step": "B1"

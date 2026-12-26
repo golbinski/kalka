@@ -339,8 +339,8 @@ func TestLoopsOnlyAdd(t *testing.T) {
 		}
 		for _, r := range without {
 			i := slices.IndexFunc(with, func(o Record) bool { return same(o, r) && (r.Class != "reordered" || slices.Equal(o.Nodes, r.Nodes)) })
-			// The first step that reaches a goal and the starts and ends of
-			// the lane are the same, so a record only gains steps.
+			// The starts and ends of the lane are the same, so a record only
+			// gains steps.
 			if i < 0 || slices.ContainsFunc(r.Nodes, func(n string) bool { return !slices.Contains(with[i].Nodes, n) }) {
 				t.Fatalf("seed %d: the loops lose %v\n%s", seed, r, document(tr))
 			}
@@ -354,7 +354,7 @@ func TestLoopsOnlyAdd(t *testing.T) {
 			}
 		}
 	}
-	if seeds >= 3000 && (added["unestablished"] < 20 || added["partly-reached"] < 5) {
+	if seeds >= 3000 && (added["unestablished"] < 20 || added["partly-reached"] < 2) {
 		t.Errorf("loops added only %v", added)
 	}
 }
@@ -394,11 +394,15 @@ func TestRoutesShowTheProblem(t *testing.T) {
 			}
 			lane := step(first.Step).Lane
 			// What the lane requires and never ensures holds at its start.
+			var cond string
+			if r.Class == "unestablished" {
+				cond = r.Names[0]
+			}
 			var requires, ensures bool
 			for _, s := range tr.Steps {
 				if s.Lane == lane && s.Change != "removed" {
-					requires = requires || slices.Contains(s.Requires, r.Names[0])
-					ensures = ensures || slices.Contains(s.Ensures, r.Names[0])
+					requires = requires || slices.Contains(s.Requires, cond)
+					ensures = ensures || slices.Contains(s.Ensures, cond)
 				}
 			}
 			holds := requires && !ensures
@@ -419,10 +423,10 @@ func TestRoutesShowTheProblem(t *testing.T) {
 					fail("no edge to " + at.Step)
 				}
 				if from.Change != "removed" {
-					if slices.Contains(from.Ends, r.Names[0]) {
+					if slices.Contains(from.Ends, cond) {
 						holds = false
 					}
-					if slices.Contains(from.Ensures, r.Names[0]) {
+					if slices.Contains(from.Ensures, cond) {
 						holds = true
 					}
 				}
@@ -437,12 +441,12 @@ func TestRoutesShowTheProblem(t *testing.T) {
 				}
 				continue
 			}
-			if lane != tr.Lanes[0] || len(last.Next) > 0 {
-				fail("it does not stop at an end of the first lane")
+			if lane != tr.Lanes[0] || last.ID != r.Node || len(last.Next) > 0 {
+				fail("it does not stop at its step, an end of the first lane")
 			}
 			for _, at := range r.Route {
-				if s := step(at.Step); s.Change != "removed" && slices.Contains(s.Goals, r.Names[0]) {
-					fail(at.Step + " realizes the goal")
+				if s := step(at.Step); s.Change != "removed" && len(s.Goals) > 0 {
+					fail(at.Step + " realizes a goal")
 				}
 			}
 		}

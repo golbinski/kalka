@@ -110,7 +110,7 @@ step X2: Record the failure and notify
 
 ## Reading the divergences
 
-kalka computes them from the graph; nothing above declares them.
+kalka computes them from the graph; nothing above declares them. It lists *expanded* only with `kalka check --verbose`: a lower lane has more detail, which is what it is for.
 
 - **Expanded**: J2 is realized by K2 and K3, since a join may wait for the owner.
 - **Implementation-only**: K4 realizes nothing a user sees; its `why` says what it protects.

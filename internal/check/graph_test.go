@@ -221,3 +221,27 @@ func TestGraphPlaceholdersAndCycles(t *testing.T) {
 		t.Errorf("lone %+v", g)
 	}
 }
+
+// A step carried out by several steps is not open: its record stays on the
+// step.
+func TestGraphDoesNotCountExpanded(t *testing.T) {
+	d, err := bp.Parse([]byte("# Returns\n\n```trace\nlane business\nstep B1: Return a copy\nlane code\n" +
+		"step C1: Record the return\n  realizes B1\n  next C2\nstep C2: Close the loan\n  realizes B1\n```\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := BuildGraph("returns.md", d, GraphOptions{})
+	if len(g.Open) != 0 {
+		t.Errorf("open %+v", g.Open)
+	}
+	found := false
+	for _, n := range g.Nodes {
+		if n.Card == "" && n.Open != 0 {
+			t.Errorf("counted %d", n.Open)
+		}
+		found = found || n.Item == "B1" && len(n.Divergences) == 1 && n.Divergences[0].Class == bp.DivExpanded
+	}
+	if !found {
+		t.Errorf("no record on B1: %+v", g.Nodes)
+	}
+}

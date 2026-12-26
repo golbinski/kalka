@@ -45,7 +45,7 @@ const trace: Trace = {
     { class: 'dropped', node: 'B2', nodes: ['C2'], lane: 'code', names: ['notified'] },
     unguarded('C1', 'L3'),
     unguarded('C1', 'library#L4'),
-    { class: 'partly-reached', node: 'B2', nodes: ['C4'], names: ['G1'], route: [{ step: 'B1' }, { step: 'C4', by: 'next' }] },
+    { class: 'partly-reached', node: 'B2', route: [{ step: 'B1' }, { step: 'C4', by: 'next' }] },
   ],
 }
 
@@ -150,7 +150,7 @@ describe('findings in the keywords of the file', () => {
     const say = (x: Partial<Divergence>) => findingText({ node: 'B1', ...x } as Divergence, trace)
     expect(findingText(d[0], trace)).toBe('unestablished returned: not true on C1 → C2')
     expect(findingText(d[1], trace)).toBe('dropped notified: no step in code ensures it')
-    expect(findingText(d[3], trace)).toBe('partly-reached G1: B1 → C4 ends without it')
+    expect(findingText(d[3], trace)).toBe('partly-reached: B1 → C4 ends without a goal')
     expect(say({ class: 'implementation-only' })).toBe('implementation-only: realizes no step above')
     expect(say({ class: 'unrealized' })).toBe('unrealized: no step below realizes it')
     expect(say({ class: 'merged', nodes: ['J3', 'J4'] })).toBe('merged: realizes J3 and J4')
@@ -176,7 +176,7 @@ describe('findings in the keywords of the file', () => {
     // One that ends what was not true is no reason.
     expect(said([{ ...s1, ends: ['returned'] }, s2, s4], [{ step: 'S1' }, next('S4')])).toContain('S1 → S4 gets there without it. S2')
     expect(divCard(trace, d[1]).text).toBe('B2 `ensures` notified. In code, B2 is realized by C2 step C2, and no step of these `ensures` it.')
-    expect(divCard(trace, d[3]).text).toBe('A question: on B1 → C4, no step `realizes` G1. Is that intended?')
+    expect(divCard(trace, d[3]).text).toBe('A question: on B1 → C4, no step `realizes` a goal. Is that intended?')
   })
 })
 
@@ -406,7 +406,23 @@ describe('the trace view with contracts', () => {
     expect(button.querySelectorAll('.icon-svg')).toHaveLength(1) // it opens the panel
     if (!host.querySelector('.trace-panel')) await click(button)
     expect(host.querySelector('.panel-title')!.textContent).toBe('No findings')
-    expect(host.querySelector('.trace-panel')!.textContent).toContain('found no difference.Whether the plan is right is for you to judge.')
+    expect(host.querySelector('.trace-panel')!.textContent).toContain('found nothing to point out.Whether the plan is right is for you to judge.')
+  })
+
+  it('says a lane with more detail only on the selected step, as plain text', async () => {
+    const before = host.querySelector('.gopen')!.textContent
+    const t: Trace = { ...trace, divergences: [...trace.divergences, { class: 'expanded', node: 'B1', nodes: ['C1', 'C2'], lane: 'code' }] }
+    await act(async () => root.render(<TracePage key="detail" doc={{ ...doc, traces: [t] }} index={0} reload={() => {}} />))
+    if (!host.querySelector('.trace-panel')) await click(host.querySelector('.gopen')!)
+    expect(host.querySelector('.gopen')!.textContent).toBe(before)
+    expect(host.querySelector('.trace-panel')!.textContent).not.toContain('B1 is realized by')
+    expect(card('B1').querySelector('.tfinding')).toBeNull()
+    expect(card('B1').textContent).not.toContain('expanded')
+    expect(card('B1').classList.contains('div')).toBe(false)
+    await click(card('B1').querySelector('button')!)
+    const panel = host.querySelector('.trace-panel')!
+    expect(panel.querySelector('p')!.textContent).toBe('B1 is realized by 2 steps in code: C1 step C1 and C2 step C2.')
+    expect(panel.querySelector('.tfindings')).toBeNull()
   })
 
   it('keeps a comment being written when the drawing is clicked', async () => {

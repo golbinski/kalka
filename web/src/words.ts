@@ -50,7 +50,7 @@ export const CLASSES = {
   unestablished: 'A step `requires` a condition that is not true on every route to it.',
   dropped: 'A step `ensures` a condition that no step below that `realizes` it `ensures`.',
   'unguarded-change': 'A step `changes` a term that an invariant mentions, and does not name it in `guards`.',
-  'partly-reached': 'Some routes end without a step that `realizes` the goal. A question, not a fault.',
+  'partly-reached': 'A route ends without passing a step that `realizes` a goal. A question, not a fault.',
   unresolved: 'The `ref` of the step is missing or could not be opened.',
   stale: 'What the `ref` points at changed since the plan was written.',
 } as const
@@ -58,6 +58,10 @@ export type DivergenceClass = keyof typeof CLASSES
 
 /** The class that asks and finds no fault. */
 export const QUESTION: DivergenceClass = 'partly-reached'
+
+/** The class that is no finding: a lane with more detail is what it is for.
+ * It is said where its step is selected, and nowhere else. */
+export const QUIET: DivergenceClass = 'expanded'
 
 /** What "used by" and "parent" stand for in the file. */
 export const USED_BY = 'kalka_parent, read from the other end: the document names this domain version there.'
@@ -91,6 +95,7 @@ export const COMPARES = 'kalka compares names and follows the arrows. ' + JUDGE
 
 /** tally counts findings, by their class. */
 export function tally(classes: string[]): { places: number; questions: number } {
-  const questions = classes.filter((c) => c === QUESTION).length
-  return { places: classes.length - questions, questions }
+  const found = classes.filter((c) => c !== QUIET)
+  const questions = found.filter((c) => c === QUESTION).length
+  return { places: found.length - questions, questions }
 }

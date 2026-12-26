@@ -48,7 +48,7 @@ So every `blocking` rule is in `DOC`: only the document's own state can make it 
 | `unchecked` | Point kalka at what is missing (`--domain`, the folder): a rule could not run. | no |
 | `note` | Nothing: a fact about the document, such as what became of an adopted item or that a newer domain version exists. | no |
 
-Problems count in "N places need attention" and in kalka check's exit code. Unchecked rules and notes are listed after them; kalka check prints notes only with `--verbose`. The divergences of a trace ([trace.md](trace.md), 5) are not diagnostics: kalka check always prints them, and they never change its exit code.
+Problems count in "N places need attention" and in kalka check's exit code. Unchecked rules and notes are listed after them; kalka check prints notes only with `--verbose`. The divergences of a trace ([trace.md](trace.md), 5) are not diagnostics and never change kalka check's exit code. It always prints them, but for *expanded*, which it prints only with `--verbose`.
 
 ## Error kinds
 

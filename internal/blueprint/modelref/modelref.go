@@ -540,26 +540,17 @@ func (m *model) contracts() []Record {
 			}
 		}
 	}
-	var seen []string
-	for i, s := range steps {
-		for _, g := range unique(s.Goals) {
-			if !m.live[i] || slices.Contains(seen, g) {
-				continue
-			}
-			seen = append(seen, g)
-			misses := not(m.set(func(p int) bool { return m.live[p] && slices.Contains(steps[p].Goals, g) }))
-			route := m.next.or(m.back).within(misses, misses).closure()
-			ends := m.set(func(e int) bool {
-				return end[e] && misses[e] && m.set(func(b int) bool {
-					return start[b] && misses[b] && m.lane(b) == 0 && (b == e || route[b][e])
-				}).some()
-			})
-			if ends.some() {
-				out = append(out, Record{Class: "partly-reached", Node: s.ID, Nodes: m.ids(ends), Names: []string{g},
-					Route: m.best(0, func(r []int) bool {
-						return end[r[len(r)-1]] && !slices.ContainsFunc(r, func(p int) bool { return !misses[p] })
-					}, func(r []int) bool { return !slices.ContainsFunc(r, func(p int) bool { return !misses[p] }) })})
-			}
+	reaching := m.set(func(p int) bool { return m.live[p] && m.lane(p) == 0 && len(steps[p].Goals) > 0 })
+	misses := not(reaching)
+	way := m.next.or(m.back).within(misses, misses).closure()
+	for e, s := range steps {
+		passed := m.set(func(b int) bool {
+			return start[b] && misses[b] && m.lane(b) == 0 && (b == e || way[b][e])
+		})
+		if reaching.some() && end[e] && misses[e] && passed.some() {
+			plain := func(r []int) bool { return !slices.ContainsFunc(r, func(p int) bool { return !misses[p] }) }
+			out = append(out, Record{Class: "partly-reached", Node: s.ID,
+				Route: m.best(0, func(r []int) bool { return r[len(r)-1] == e && plain(r) }, plain)})
 		}
 	}
 	return out

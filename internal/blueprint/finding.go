@@ -26,7 +26,7 @@ var Classes = []Class{
 	{DivUnestablished, "A step `requires` a condition that is not true on every route to it."},
 	{DivDropped, "A step `ensures` a condition that no step below that `realizes` it `ensures`."},
 	{DivUnguardedChange, "A step `changes` a term that an invariant mentions, and does not name it in `guards`."},
-	{DivPartlyReached, "Some routes end without a step that `realizes` the goal. A question, not a fault."},
+	{DivPartlyReached, "A route ends without passing a step that `realizes` a goal. A question, not a fault."},
 	{DivUnresolved, "The `ref` of the step is missing or could not be opened."},
 	{DivStale, "What the `ref` points at changed since the plan was written."},
 }
@@ -49,6 +49,13 @@ func (d Divergence) Text() string {
 func (d Divergence) OfContracts() bool {
 	return slices.Contains([]string{DivUnestablished, DivDropped, DivUnguardedChange, DivPartlyReached}, d.Class)
 }
+
+// Quiet reports whether the divergence is no finding: a lane with more
+// detail is what it is for. It is in the records and listed only on request.
+func (d Divergence) Quiet() bool { return d.Class == DivExpanded }
+
+// Question reports whether the divergence asks and finds no fault.
+func (d Divergence) Question() bool { return d.Class == DivPartlyReached }
 
 func (d Divergence) words() (says, about string) {
 	names := strings.Join(d.Names, ", ")
@@ -95,7 +102,7 @@ func (d Divergence) words() (says, about string) {
 			return "add guards " + d.Names[0] + "?", strings.Join(terms, ", ")
 		}
 	case DivPartlyReached:
-		return RouteText(d.Route) + " ends without it", names
+		return RouteText(d.Route) + " ends without a goal", ""
 	}
 	return d.Detail, ""
 }
