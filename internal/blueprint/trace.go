@@ -288,7 +288,7 @@ func (d *Document) buildTraces(fences []fence) {
 		d.traces = append(d.traces, t)
 	}
 	for _, t := range d.traces {
-		where := t.where()
+		where := t.Where()
 		for _, e := range slices.Concat(t.Errors, t.Warnings, t.Notes) {
 			d.problems = append(d.problems, e.problem(where, "step "))
 		}
@@ -637,8 +637,8 @@ func countLabels(es []TraceEdge) int {
 	return n
 }
 
-// where names the trace in messages: its number, and the heading above it.
-func (t *Trace) where() string {
+// Where names the trace in messages: its number, and the heading above it.
+func (t *Trace) Where() string {
 	s := fmt.Sprintf("trace %d", t.Index+1)
 	if t.Title != "" {
 		s += " (" + t.Title + ")"

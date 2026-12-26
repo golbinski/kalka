@@ -4,7 +4,7 @@
 // in the page's storage, per focus. Everything in order is drawn quietly;
 // what needs a person stands out, and a list names it.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { invElementId } from './Aids'
+import { guardHref, invElementId } from './Aids'
 import { api, type Doc, type Graph, type GraphNode, type GoalState, type IssueView, type OpenItem, type Trace } from './api'
 import { ApprovalBadge } from './approval'
 import { STATUS_LABEL } from './groups'
@@ -69,7 +69,7 @@ function stepTrace(g: Graph, n: GraphNode): Trace {
 }
 
 const MARKER_WORDS: Record<string, string> = {
-  unguarded: 'invariant-unguarded: no trace step guards it',
+  unguarded: 'invariant-unguarded: no step of this plan guards it',
   deviation: 'a deviation',
   'block-errors': 'a block has errors and was not read',
   ambiguous: 'ambiguous: two documents claim this domain version',
@@ -368,6 +368,9 @@ function Links({ g, id, onGo }: { g: Graph; id: string; onGo: (id: string) => vo
     const word = e.kind === 'guards' ? (out ? 'guards' : 'guarded by') : out ? 'realizes' : 'realized by'
     groups.set(word, (groups.get(word) ?? new Set()).add(out ? e.to : e.from))
   }
+  // The steps of plans that are not drawn: a domain can have a hundred.
+  const away = g.nodes.find((n) => n.id === id)?.guarded_by ?? []
+  if (away.length > 0 && !groups.has('guarded by')) groups.set('guarded by', new Set())
   return (
     <>
       {[...groups].map(([word, ids]) => (
@@ -387,6 +390,20 @@ function Links({ g, id, onGo }: { g: Graph; id: string; onGo: (id: string) => vo
               </button>
             )
           })}
+          {word === 'guarded by' &&
+            away.map((s) => (
+              <a key={s.doc + ' ' + s.trace + ' ' + s.node} className="gitem kind-step" href={guardHref(s)}>
+                <Icon name="step" />
+                <span className="gitem-text">
+                  <span className="gid">{s.node}</span> {s.text}
+                  {s.removed && ' (removed)'}
+                  <span className="muted small block">
+                    {s.title}
+                    {s.pinned && ` (${s.pinned})`}
+                  </span>
+                </span>
+              </a>
+            ))}
         </div>
       ))}
     </>

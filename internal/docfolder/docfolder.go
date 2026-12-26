@@ -45,6 +45,10 @@ type Folder struct {
 	// searched: a folder or document was read beyond the files checked,
 	// so a plan node missing here is missing, not merely not given.
 	searched bool
+	// plans are the documents of no domain, in the order read, and walked
+	// says that a folder was read, where they would be.
+	plans  []check.Held
+	walked bool
 }
 
 // found is one version: a live file, or a snapshot's bytes.
@@ -70,6 +74,7 @@ func New(paths ...string) *Folder {
 			f.add(p)
 			continue
 		}
+		f.walked = true
 		_ = filepath.WalkDir(p, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return nil
@@ -221,6 +226,9 @@ func (f *Folder) add(path string) {
 			f.children[p] = append(f.children[p], rel)
 			f.files[rel] = path
 		}
+		if _, archived := doc.Archived(); !archived {
+			f.plans = append(f.plans, check.Held{Doc: rel, File: path, Docs: f})
+		}
 	}
 	if !doc.IsDomain() || doc.DomainName() == "" {
 		return
@@ -327,8 +335,19 @@ func (f *Folder) Searched() bool { return f.searched }
 
 // File implements Filer: relative to the working directory, as files are
 // named on the command line.
-func (f *Folder) File(d *bp.Document) string {
-	path := f.files[d]
+func (f *Folder) File(d *bp.Document) string { return fromHere(f.files[d]) }
+
+// Plans implements Planner: of two files with one kalka_id, the first.
+func (f *Folder) Plans() ([]check.Held, bool) {
+	out := make([]check.Held, 0, len(f.plans))
+	for _, h := range f.plans {
+		h.File = fromHere(h.File)
+		out = append(out, h)
+	}
+	return out, f.walked
+}
+
+func fromHere(path string) string {
 	if wd, err := os.Getwd(); err == nil && path != "" {
 		if rel, err := filepath.Rel(wd, path); err == nil {
 			path = rel

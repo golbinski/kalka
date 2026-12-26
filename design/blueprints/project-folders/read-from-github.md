@@ -68,30 +68,26 @@ step C2: Ask GitHub for the commit and the folder's files, then read the Markdow
   guards asks-only-github
   guards says-what-it-left
   next C3: they are there
-  next C7: GitHub refuses, or nothing is there
-step C3: Open the files as a project folder, with nothing in the node that talks to peers
+  next C6: GitHub refuses, or nothing is there
+step C3: Open the files as a project folder, and answer the web UI from it
   realizes B2
   ref gh:internal/core/project.go#L45-L63
   change modified
   guards kalka.projects#no-identity
   guards kalka.projects#reads-only
-  next C4
-step C4: Answer the web UI's requests from that node, in the page or on a loopback port
-  realizes B2
-  ref gh:internal/daemon/project.go#L49-L85
-  change modified
   guards kalka.projects#writes-refused
-  next C5
-step C5: Cut the lines a reference names out of the file at base_sha
+  why in the page as on a loopback port, the same code answers
+  next C4
+step C4: Cut the lines a reference names out of the file at base_sha
   realizes B3
   ref gh:cmd/kalka-plugin-gh/main.go
   change modified
   guards kalka#plugins-stay-local
-  next C6
-step C6: Copy the address with the full commit as its ref
+  next C5
+step C5: Copy the address with the full commit as its ref
   realizes B4
   change new
-step C7: Say in one sentence what failed, with a way on
+step C6: Say in one sentence what failed, with a way on
   realizes B5
   change new
 ```

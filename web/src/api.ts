@@ -422,6 +422,24 @@ export interface Glossary {
   own?: boolean
 }
 
+/** A step that guards an invariant. One of another plan says where that plan
+ * is: doc and what follows are set for it alone. */
+export interface Guard {
+  trace: number
+  node: string
+  section?: string
+  /** The plan removes the step, so it guards nothing in the end. */
+  removed?: boolean
+  text?: string
+  doc?: string
+  kalka_id?: string
+  title?: string
+  /** The trace, where the plan has several: trace 2 (Returns). */
+  in?: string
+  /** The version of the domain that plan reads, when it is not this one. */
+  pinned?: string
+}
+
 /** One row of the invariants matrix (spec 6.15, 12.4). */
 export interface InvariantRow {
   /** The id, or <domain>#<id> for a domain invariant. */
@@ -442,11 +460,9 @@ export interface InvariantRow {
   section?: string
   line: number
   resolved: boolean
-  /** removed: the plan removes the step, so it guards nothing in the end. */
-  guarded_by: { trace: number; node: string; section?: string; removed?: boolean }[]
+  /** The document's own steps, then those of the other plans held. */
+  guarded_by: Guard[]
   gaps: 'unguarded'[]
-  /** For a domain document: the held blueprints naming it. */
-  referenced_by?: string[]
 }
 
 /** One check of kalka doctor (spec 12.5). */
@@ -703,6 +719,8 @@ export interface GraphNode {
   ref?: string
   lanes?: string[]
   divergences?: Divergence[]
+  /** An invariant's guarding steps of plans the graph does not draw. */
+  guarded_by?: Guard[]
   markers?: string[]
   open?: number
   new?: number

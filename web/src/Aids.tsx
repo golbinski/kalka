@@ -3,7 +3,7 @@
 // drawn in the body, and what a domain release would mean for held
 // blueprints.
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { api, type Affected, type Doc, type Entry, type InvariantRow, type Term } from './api'
+import { api, type Affected, type Doc, type Entry, type Guard, type InvariantRow, type Term } from './api'
 import { ruleText } from './diag'
 import { isFrom, Matcher, phraseKey } from './glossary'
 import { goalNodes } from './goalTree'
@@ -20,9 +20,72 @@ export function useLink(): Linker | undefined {
   return useContext(LinkContext)
 }
 
-/** guardNames are the steps guarding an invariant, those the plan removes
- * marked. */
-const guardNames = (r: Pick<InvariantRow, 'guarded_by'>) => r.guarded_by.map((g) => g.node + (g.removed ? ' (removed)' : '')).join(', ')
+/** ownGuards are the document's own steps guarding an invariant. */
+const ownGuards = (r: Pick<InvariantRow, 'guarded_by'>) => r.guarded_by.filter((g) => !g.doc)
+
+const guardName = (g: Guard) => g.node + (g.removed ? ' (removed)' : '')
+
+/** guardPlans are the guarding steps of other plans, plan by plan. */
+export function guardPlans(steps: Guard[]): { doc: string; title: string; pinned?: string; steps: Guard[] }[] {
+  const out = new Map<string, { doc: string; title: string; pinned?: string; steps: Guard[] }>()
+  for (const g of steps) {
+    if (!g.doc) continue
+    const p = out.get(g.doc) ?? { doc: g.doc, title: g.title ?? g.doc, pinned: g.pinned, steps: [] }
+    p.steps.push(g)
+    out.set(g.doc, p)
+  }
+  return [...out.values()]
+}
+
+/** guardHref opens the trace a guarding step of another plan is in. */
+export const guardHref = (g: Guard) => traceHref(g.doc!, g.trace) + '?node=' + encodeURIComponent(g.node)
+
+/** SHOWN is how many plans an invariant's card lists at first: a domain may
+ * have a hundred. */
+const SHOWN = 3
+
+function PlanGuards({ plans }: { plans: ReturnType<typeof guardPlans> }) {
+  return (
+    <ul className="plain">
+      {plans.map((p) => (
+        <li key={p.doc}>
+          <a href={docHref(p.doc)}>{p.title}</a>
+          {p.pinned && ` (${p.pinned})`}
+          <ul className="plain">
+            {p.steps.map((g) => (
+              <li key={g.trace + ' ' + g.node}>
+                <a href={guardHref(g)} title={g.in}>
+                  <span className="item-id">{g.node}</span> {g.text}
+                </a>
+                {g.removed && ' (removed)'}
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** GuardedElsewhere lists the steps of other plans that guard an invariant:
+ * each plan by its title, its steps below it. */
+function GuardedElsewhere({ r }: { r: InvariantRow }) {
+  const plans = guardPlans(r.guarded_by)
+  if (plans.length === 0) return null
+  const rest = plans.length - SHOWN
+  return (
+    <div className="guard-plans">
+      <span className="kw">guarded by</span>
+      <PlanGuards plans={plans.slice(0, SHOWN)} />
+      {rest > 0 && (
+        <details>
+          <summary>and {plural(rest, 'more plan')}</summary>
+          <PlanGuards plans={plans.slice(SHOWN)} />
+        </details>
+      )}
+    </div>
+  )
+}
 
 /** linkerOf links the glossary the daemon resolved, and every item a
  * reference may name: the invariants of the matrix, the goals of the
@@ -33,7 +96,7 @@ export function linkerOf(doc: Doc): Linker {
   const items = new Map<string, ItemRef>()
   for (const r of doc.invariants) {
     const origin = r.domain ? `domain ${r.domain}${r.by ? `, as “${r.by}” changes it` : ''}` : r.ref.startsWith('parent#') ? 'a plan node above' : r.for ? `this document, for ${r.for}` : 'this document'
-    const state = !r.resolved ? 'not found' : r.gaps.includes('unguarded') ? 'not guarded' : r.guarded_by.length > 0 ? `guarded by ${guardNames(r)}` : undefined
+    const state = !r.resolved ? 'not found' : r.gaps.includes('unguarded') ? 'not guarded' : ownGuards(r).length > 0 ? `guarded by ${ownGuards(r).map(guardName).join(', ')}` : undefined
     const text = (r.statement ?? '') + (r.was ? `\nThe domain says: ${r.was}` : '')
     items.set(r.ref, { kind: 'invariant', text, origin, state })
     for (const name of r.also ?? []) items.set(name, { kind: 'invariant', text, origin, state, card: r.ref })
@@ -171,7 +234,7 @@ function Gaps({ r }: { r: InvariantRow }) {
     <>
       {r.gaps.includes('unguarded') && (
         <span className="flag" title="No trace step lists it under guards: invariant-unguarded (MODEL37)">
-          <Icon name="attention" /> No step guards it
+          <Icon name="attention" /> No step of this plan guards it
         </span>
       )}
       {!r.resolved && (
@@ -188,9 +251,17 @@ const forText = (r: InvariantRow) => (!r.for || (r.kind !== 'new' && r.kind !== 
 
 /** guardText says which steps guard an invariant: "S2 and S4 guard it". */
 export function guardText(r: Pick<InvariantRow, 'guarded_by'>): string {
-  const names = r.guarded_by.map((g) => g.node + (g.removed ? ' (removed)' : ''))
+  const names = ownGuards(r).map(guardName)
   if (names.length === 0) return ''
   return names.length === 1 ? `${names[0]} guards it` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} guard it`
+}
+
+/** guardCount says how many steps of other plans guard an invariant: it is
+ * what one going through the rules one by one looks for. */
+function guardCount(doc: Doc, r: InvariantRow): string {
+  const plans = guardPlans(r.guarded_by)
+  if (plans.length > 0) return `guarded by ${plural(plans.reduce((n, p) => n + p.steps.length, 0), 'step')} in ${plural(plans.length, 'plan')}`
+  return doc.domain ? 'guarded by no step held here' : ''
 }
 
 /** InvariantsPanel lists the invariants beside the document (spec 11.1):
@@ -199,13 +270,11 @@ export function InvariantsPanel({ doc, open }: { doc: Doc; open: boolean }) {
   const rows = doc.invariants
   if (rows.length === 0) return null
   const gaps = rows.filter((r) => r.gaps.length > 0 || !r.resolved).length
-  const titles = new Map((doc.domain?.used_by ?? []).map((c) => [c.rel, c.title]))
   return (
     <SideFold icon="invariant" tone="domain" name="Invariants" count={gaps > 0 ? `${rows.length}, ${gaps} with gaps` : rows.length} open={gaps > 0 || (open && !doc.domain)}>
       {rows.map((r) => {
         const n = notesOn(doc.entries, invAnchor(r))
-        const named = (r.referenced_by ?? []).map((p) => titles.get(p) ?? p)
-        const more = [doc.domain ? '' : guardText(r), named.length > 0 ? 'Named by ' + named.join(', ') : '', n > 0 ? plural(n, 'comment') : ''].filter(Boolean)
+        const more = [guardText(r), r.domain ? '' : guardCount(doc, r), n > 0 ? plural(n, 'comment') : ''].filter(Boolean)
         return (
           <div key={r.ref} className="side-row" id={'row-' + invElementId(r.ref)}>
             <button type="button" className="link item-id" onClick={() => showInvariant(r.ref)}>
@@ -337,7 +406,8 @@ export function InvariantBlock({
               {r.why && <div><Kw k="why" /> {r.why}</div>}
               {forText(r) && <div>{forText(r)}</div>}
               {r.was && <div>The domain says: {r.was}</div>}
-              {!doc.domain && r.guarded_by.length > 0 && <div>{guardText(r)}</div>}
+              {ownGuards(r).length > 0 && <div>{guardText(r)}</div>}
+              <GuardedElsewhere r={r} />
               <Gaps r={r} />
               {n > 0 && <div>{plural(n, 'comment')}</div>}
             </div>

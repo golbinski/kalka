@@ -205,7 +205,13 @@ func TestImpactOnEveryPin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(v.Invariants) != 1 || strings.Join(v.Invariants[0].ReferencedBy, " ") != "first.md second.md" {
-		t.Errorf("named by %+v", v.Invariants)
+	var guards []string
+	for _, r := range v.Invariants {
+		for _, g := range r.GuardedBy {
+			guards = append(guards, r.ID+" "+g.Doc+" "+g.Node+" "+g.Title)
+		}
+	}
+	if s := strings.Join(guards, ", "); s != "L1 first.md C1 first.md, L1 second.md C1 second.md" {
+		t.Errorf("guarded by %q", s)
 	}
 }

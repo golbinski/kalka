@@ -109,4 +109,7 @@ invariant grows-by-adding: A keyword a reader does not know is skipped with a wa
 
 invariant same-answer: The same files give the same checker output on every machine, with no network and no plugin
   why an agent and a reviewer must see the same problems
+
+invariant not-read-is-said: What kalka did not read, it says it did not read; it never says there is none
+  why a reader who is told "none" stops looking
 ```

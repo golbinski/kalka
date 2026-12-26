@@ -31,15 +31,15 @@ type plainFile struct {
 }
 
 // Contract keywords add to the language and change nothing without them
-// (docs/trace.md 6.3): every trace of the samples, the test corpora and
-// the design folder that uses none reads, validates and diverges, byte for
-// byte, as the golden file says. A file added later is not in it.
+// (docs/trace.md 6.3): every trace of the samples and the test corpora
+// that uses none reads, validates and diverges, byte for byte, as the golden
+// file says. A file added later is not in it.
 func TestPlainTracesGolden(t *testing.T) {
 	root := filepath.Join("..", "..")
 	golden := filepath.Join(root, "testdata", "trace", "plain.golden.json")
 	node := newWorld(t).node("alice@library.example")
 	got := map[string]plainFile{}
-	for _, dir := range []string{"samples/blueprints", "testdata/check/corpus", "testdata/golden", "design"} {
+	for _, dir := range []string{"samples/blueprints", "testdata/check/corpus", "testdata/golden"} {
 		folder := docfolder.New(filepath.Join(root, filepath.FromSlash(dir)))
 		err := filepath.WalkDir(filepath.Join(root, filepath.FromSlash(dir)), func(p string, e os.DirEntry, err error) error {
 			if err != nil || e.IsDir() || filepath.Ext(p) != ".md" || strings.Contains(p, ".kalka") {

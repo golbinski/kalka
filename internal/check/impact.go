@@ -36,13 +36,12 @@ type Row struct {
 	Line    int    `json:"line"`
 	// Resolved is false for a domain invariant whose version is not here
 	// or that the version does not have.
-	Resolved  bool              `json:"resolved"`
-	GuardedBy []bp.TraceRefNode `json:"guarded_by"`
+	Resolved bool `json:"resolved"`
+	// GuardedBy are the document's own steps, and those of other plans
+	// (Guards.AddGuards).
+	GuardedBy []Guard `json:"guarded_by"`
 	// Gaps name what the checks found missing: unguarded.
 	Gaps []string `json:"gaps"`
-	// ReferencedBy are, for a domain document, the held blueprints that
-	// name this invariant.
-	ReferencedBy []string `json:"referenced_by,omitempty"`
 }
 
 // Matrix is the invariants matrix of doc, read against the domain paths
@@ -59,8 +58,8 @@ func Matrix(doc *bp.Document, c DomainContext, docs Docs) []Row {
 				r.Also = c.namesOf(v)
 			}
 		}
-		r.GuardedBy = doc.GuardedBy(v.ID)
-		if doc.TracesRead() && !slices.ContainsFunc(r.GuardedBy, func(n bp.TraceRefNode) bool { return !n.Removed }) {
+		r.GuardedBy = ownGuards(doc, v.ID)
+		if doc.TracesRead() && !slices.ContainsFunc(r.GuardedBy, func(n Guard) bool { return !n.Removed }) {
 			r.Gaps = append(r.Gaps, "unguarded")
 		}
 		rows = append(rows, r.norm())
@@ -79,7 +78,7 @@ func Matrix(doc *bp.Document, c DomainContext, docs Docs) []Row {
 				}
 			}
 		}
-		r.GuardedBy = doc.GuardedBy(a.Text)
+		r.GuardedBy = ownGuards(doc, a.Text)
 		rows = append(rows, r.norm())
 	}
 	// Invariants inherited from the plan nodes above, named parent#<id>.
@@ -94,7 +93,7 @@ func Matrix(doc *bp.Document, c DomainContext, docs Docs) []Row {
 				}
 			}
 		}
-		r.GuardedBy = doc.GuardedBy(a.Text)
+		r.GuardedBy = ownGuards(doc, a.Text)
 		rows = append(rows, r.norm())
 	}
 	return rows
@@ -102,7 +101,7 @@ func Matrix(doc *bp.Document, c DomainContext, docs Docs) []Row {
 
 func (r Row) norm() Row {
 	if r.GuardedBy == nil {
-		r.GuardedBy = []bp.TraceRefNode{}
+		r.GuardedBy = []Guard{}
 	}
 	if r.Gaps == nil {
 		r.Gaps = []string{}
@@ -110,26 +109,19 @@ func (r Row) norm() Row {
 	return r
 }
 
-// ReferencedBy fills, for a domain document's matrix, the held blueprints
-// naming each invariant. blueprints maps a path to its document.
-func ReferencedBy(rows []Row, dom *bp.Document, blueprints map[string]*bp.Document) {
-	name := dom.DomainName()
-	if name == "" {
-		return
-	}
-	for _, path := range sortedPaths(blueprints) {
-		seen := map[string]bool{}
-		for _, a := range blueprints[path].DomainRefs() {
-			if a.Ref.Domain == name && !otherTeam(a.Ref, dom) {
-				seen[a.Ref.ID] = true
+// ownGuards are the steps of doc itself that guard an invariant.
+func ownGuards(doc *bp.Document, ref string) []Guard {
+	var out []Guard
+	for _, n := range doc.GuardedBy(ref) {
+		g := Guard{TraceRefNode: n}
+		for _, t := range doc.Traces() {
+			if s := t.Node(n.Node); t.Index == n.Trace && s != nil {
+				g.Text = s.Text
 			}
 		}
-		for i := range rows {
-			if rows[i].Domain == "" && seen[rows[i].ID] {
-				rows[i].ReferencedBy = append(rows[i].ReferencedBy, path)
-			}
-		}
+		out = append(out, g)
 	}
+	return out
 }
 
 // otherTeam says that ref names another team's domain than dom.

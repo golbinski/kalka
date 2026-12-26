@@ -8,7 +8,7 @@ base_sha: 17a843618cce9d6d6e741f6d093c511b10a90641
 
 ## Context
 
-A rule of a domain is often kept by several plans together: one does the sender's half, another the receiver's. Whoever changes one of them has to know the other. A step names the invariant it guards, so the link is written down, but it could only be followed from the step. Looked at from the domain or a plan node, the invariant said that nothing guards it, which was false: only the document's own steps were asked.
+A rule of a domain is often kept by several plans together: one does the sender's half, another the receiver's. Whoever changes one of them has to know the other. A step names the invariant it guards, so the link is written down, and it can be followed both ways: from the step to the invariant, and from the invariant to every step that names it.
 
 ## Goals
 
@@ -41,38 +41,35 @@ lane code
 
 step C1: List the plans held beside the document
   realizes B1
-  change new
+  ref gh:internal/core/plan.go#L148-L160
   next C2: plans are held
   next C6: none was read
   why a domain document has no trace, and a duplicate or archived plan is not one to look after
-step C2: Resolve each guards of a plan as the checker does, and keep those that land on the document
+step C2: Resolve each guards of a plan as the checker does, and note the invariants it lands on
   realizes B2
-  change new
+  ref gh:internal/check/guards.go#L85-L194
   guards kalka.language#one-name
   guards parent-is-nearest
   why the plan's own domain path and the plan nodes above it say what a name means there
   next C3
 step C3: Put them in the document's guarded_by list, each with its plan
   realizes B2
-  ref gh:internal/check/impact.go#L47-L111
-  change modified
+  ref gh:internal/check/guards.go#L196-L228
   guards gap-is-own
-  why the command, the page and the graph read this one list
+  why the command and the page read this one list, and the graph adds what it does not draw
   next C4
   next C5
 step C4: Print them by plan, with the pinned version when it is another
   realizes B2
-  ref gh:internal/cli/invariants.go#L73-L104
-  change modified
+  ref gh:internal/cli/invariants.go#L103-L150
 step C5: Show them on the invariant's card, in the side panel and in the graph
   realizes B2
   realizes B3
-  ref gh:web/src/Aids.tsx
-  change modified
+  ref gh:web/src/Aids.tsx#L28-L88
 step C6: Say that no other plan was read, instead of none
   realizes B4
-  change new
-  guards not-read-is-said
+  ref gh:internal/cli/invariants.go#L106-L129
+  guards kalka.language#not-read-is-said
 ```
 
 ## Invariants
@@ -84,18 +81,9 @@ invariant gap-is-own: A step of another plan never clears the gap of a plan's ow
 invariant parent-is-nearest: A guard on parent#<id> counts for the nearest plan node above that has the id, and for no other
 ```
 
-The domain gains a rule kalka follows in most places already:
-
-```invariants
-for kalka.language
-
-invariant not-read-is-said: What kalka did not read, it says it did not read; it never says there is none
-  why a reader who is told "none" stops looking
-```
-
 ## Cases
 
-- A plan that pins an older version of the domain guards the invariant all the same; its version is said beside it.
+- A plan that pins an older version of the domain guards the invariant all the same; its version is said beside it, also when that version is not kept here.
 - A trace with errors has no steps that can be trusted, so it says nothing here. `kalka check` reports it in its own plan.
 - A step with `change removed` is listed and marked: it guards the invariant until the plan is built.
 

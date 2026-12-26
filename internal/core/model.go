@@ -219,8 +219,8 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 	v.Problems, v.Glossary = res.Problems, res.Glossary
 	v.BlockTerms = check.BlockTerms(doc, res.Context)
 	v.Invariants = check.Matrix(doc, res.Context, d.docsAt(path))
-	if doc.IsDomain() && len(v.Invariants) > 0 {
-		check.ReferencedBy(v.Invariants, doc, d.blueprintsOf(doc))
+	if check.Guardable(doc) {
+		check.FindGuards(storeDomains{d}, d.docsAt(path)).AddGuards(v.Invariants, doc)
 	}
 	if v.Headings == nil {
 		v.Headings = []bp.Heading{}

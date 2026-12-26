@@ -145,6 +145,20 @@ func (s storeDocs) Children(id string) []*bp.Document {
 	return out
 }
 
+// Plans implements check.Planner: what is held is always read.
+func (s storeDocs) Plans() ([]check.Held, bool) {
+	var out []check.Held
+	for _, in := range s.d.Store.List() {
+		if in.Domain != "" || in.ParseError != "" || in.Duplicate || in.Archived || !in.Kalka {
+			continue
+		}
+		if f, err := s.d.Store.Load(in.Path); err == nil && !f.Doc.IsDomain() {
+			out = append(out, check.Held{Doc: s.d.released(f.Path, f.Doc), File: in.Rel, Docs: s.d.docsAt(f.Path)})
+		}
+	}
+	return out, true
+}
+
 // released is the document at path as its latest release says (spec
 // 6.19), as docfolder.Folder reads it: itself when its plan is that release's
 // or it has none, else that release's snapshot when kept. A non-owner's

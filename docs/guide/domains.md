@@ -95,6 +95,24 @@ In a repository, a change to the domain document is a pull request like any othe
 kalka check docs/plans --base main
 ```
 
+## 6. See who guards a rule
+
+A shared rule is often kept by several plans together. Before you change or delete a step with `guards`, look who else guards its rule, since other plans may rely on it:
+
+```console
+$ kalka invariants docs/plans/library.md --domain docs/plans
+L1  A member gets at most one email a day about the same loan
+    guarded by:
+      reminders.md
+        B2  The member gets an email
+```
+
+In the app, the rule on the domain's page lists the same steps, and each opens its trace.
+
+kalka lists the steps that say they guard the rule. It does not notice when one of them goes away.
+
+## 7. Bigger domains
+
 Domains can have domains above them, `library.reservations` below `library`, and a plan can suggest a change to one: see [Domain documents](../writing-blueprints.md#domain-documents). In a team, domain documents also have versions ([Documents](../documents.md)).
 
 Next: [create a team](team.md).

@@ -121,6 +121,9 @@ type GraphNode struct {
 	// so the canvas says them in the Trace view's words.
 	Lanes       []string        `json:"lanes,omitempty"`
 	Divergences []bp.Divergence `json:"divergences,omitempty"`
+	// GuardedBy are, for an invariant, the guarding steps of plans the graph
+	// does not draw; those it draws are edges.
+	GuardedBy []Guard `json:"guarded_by,omitempty"`
 	// Markers say what needs attention, and the quiet facts of a card.
 	Markers []string `json:"markers,omitempty"`
 	// Open counts the open items inside a card.
@@ -225,6 +228,7 @@ func BuildGraph(file string, doc *bp.Document, o GraphOptions) Graph {
 	for _, d := range docs {
 		b.links(d)
 	}
+	b.elsewhere(docs)
 	b.openItems(docs)
 	b.g.Alone = !doc.IsDomain() && doc.PlanParent() == "" && len(doc.DomainRefsNamed()) == 0 && len(doc.Goals()) == 0 && len(lens.Children) == 0
 	return *b.g
@@ -679,6 +683,38 @@ func (b *graphBuilder) links(d *bp.Document) {
 	}
 }
 
+// elsewhere gives each invariant the guarding steps no edge says: those of
+// plans that are not drawn.
+func (b *graphBuilder) elsewhere(docs []*bp.Document) {
+	if !slices.ContainsFunc(docs, Guardable) {
+		return
+	}
+	g := FindGuards(b.o.Domains, b.o.Docs)
+	drawn := map[string]bool{}
+	for _, e := range b.g.Edges {
+		if e.Kind == EdgeGuards {
+			drawn[e.From+" "+e.To] = true
+		}
+	}
+	for _, d := range docs {
+		for id, steps := range g.Of(d) {
+			n := b.node(b.cards[d] + "/invariant:" + id)
+			if n == nil {
+				continue
+			}
+			for _, s := range steps {
+				card := "plan:file:" + s.Doc
+				if s.KalkaID != "" {
+					card = "plan:" + s.KalkaID
+				}
+				if !drawn[stepKey(card, s.Trace, s.Node)+" "+n.ID] {
+					n.GuardedBy = append(n.GuardedBy, s)
+				}
+			}
+		}
+	}
+}
+
 // openItems lists what needs a person, card by card, and counts it on
 // each card. Reader-dependent divergences (unresolved and stale
 // references) are markers only: they depend on the reader's plugins.
@@ -718,7 +754,7 @@ func (b *graphBuilder) openItems(docs []*bp.Document) {
 				}
 			case GraphInvariant:
 				if hasMarker(n.Markers, MarkUnguarded) {
-					add = append(add, OpenItem{Kind: MarkUnguarded, Text: "invariant " + n.Item + ": " + rules.InvariantUnguarded + ": no trace step guards it"})
+					add = append(add, OpenItem{Kind: MarkUnguarded, Text: "invariant " + n.Item + ": " + rules.InvariantUnguarded + ": no step of this plan guards it"})
 				}
 			case GraphStep:
 				for _, dv := range graphDivs[n.ID] {

@@ -75,7 +75,9 @@ func TestCheckParity(t *testing.T) {
 		if !reflect.DeepEqual(v.Glossary, res.Glossary) {
 			t.Errorf("%s: glossary\n app   %+v\n check %+v", filepath.Base(p), v.Glossary, res.Glossary)
 		}
-		if m := check.Matrix(doc, res.Context, folder); !doc.IsDomain() && !reflect.DeepEqual(v.Invariants, m) {
+		m := check.Matrix(doc, res.Context, folder)
+		check.FindGuards(folder.Tree(), folder).AddGuards(m, doc)
+		if !doc.IsDomain() && !reflect.DeepEqual(v.Invariants, m) {
 			t.Errorf("%s: invariants\n app   %+v\n check %+v", filepath.Base(p), v.Invariants, m)
 		}
 		for _, pr := range want {
@@ -95,7 +97,7 @@ func TestCheckParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(v.Invariants) != 1 || len(v.Invariants[0].ReferencedBy) != 0 {
+	if len(v.Invariants) != 1 || len(v.Invariants[0].GuardedBy) != 0 {
 		t.Errorf("domain rows %+v", v.Invariants)
 	}
 	imp, err := n.d.DomainImpact(live)

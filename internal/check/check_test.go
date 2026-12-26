@@ -287,11 +287,6 @@ func TestMatrixAndImpact(t *testing.T) {
 	if len(imp) != 1 || ruleList(imp[0].Problems, "glossary invariant") != "invariant-gone-in-newer invariant-gone-in-newer alias-in-new-version" {
 		t.Fatalf("impact %+v", imp)
 	}
-	rows = check.Matrix(dom, check.DomainContext{}, nil)
-	check.ReferencedBy(rows, dom, map[string]*bp.Document{"renewals.md": p})
-	if len(rows) != 1 || len(rows[0].ReferencedBy) != 1 {
-		t.Errorf("referenced by %+v", rows)
-	}
 }
 
 func itoa(n int) string { return string(rune(0x30 + n)) }

@@ -64,6 +64,7 @@ var apiTypes = map[string]apiType{
 	"Term":              {of: bp.Term{}},
 	"Glossary":          {of: check.Glossary{}},
 	"InvariantRow":      {of: check.Row{}},
+	"Guard":             {of: check.Guard{}},
 	"DoctorResult":      {of: doctor.Result{}},
 	"DoctorReport":      {of: doctor.Report{}},
 	"Affected":          {of: check.Affected{}},

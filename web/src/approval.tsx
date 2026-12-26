@@ -47,7 +47,7 @@ export function openItems(doc: Doc, errors = true): string[] {
   const out: string[] = []
   for (const n of ownNodes(doc)) if (unrealized(doc, n)) out.push(`goal ${n.id}: goal-unclaimed: nothing realizes it yet`)
   for (const r of doc.invariants ?? []) {
-    if (r.gaps.includes('unguarded')) out.push(`invariant ${r.ref}: invariant-unguarded: no trace step guards it`)
+    if (r.gaps.includes('unguarded')) out.push(`invariant ${r.ref}: invariant-unguarded: no step of this plan guards it`)
   }
   if (errors) for (const p of doc.problems) if (p.severity === 'error' || p.severity === 'blocking') out.push(`${ruleText(p)}: ${p.message}`)
   return out
