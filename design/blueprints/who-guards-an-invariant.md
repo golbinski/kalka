@@ -1,7 +1,7 @@
 ---
 kalka_parent: kalka.language
 repo: golbinski/kalka
-base_sha: 17a843618cce9d6d6e741f6d093c511b10a90641
+base_sha: 488b01a01c0bb9d54d41bae0e83f60da920032bb
 ---
 
 # Who guards an invariant
