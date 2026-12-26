@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -413,6 +414,19 @@ func TestTeamFolderGone(t *testing.T) {
 
 func (d *Node) goneless() []GoneTeam { return d.keep.goneTeams() }
 
+// moveFolder moves the blueprint folder while kalka runs. Windows renames
+// no folder that is watched, so there kalka is stopped meanwhile.
+func (n *node) moveFolder(from, to string) {
+	n.w.t.Helper()
+	if runtime.GOOS == "windows" {
+		n.stop()
+		defer n.start()
+	}
+	if err := os.Rename(from, to); err != nil {
+		n.w.t.Fatal(err)
+	}
+}
+
 // Without its blueprint folder kalka writes nothing, and goes on when it
 // is back, or restores it.
 func TestBlueprintFolderGone(t *testing.T) {
@@ -421,9 +435,7 @@ func TestBlueprintFolderGone(t *testing.T) {
 	n.write("personal/draft.md", "# Draft\n\nText.\n")
 	n.lookNow()
 	away := n.folder + "-elsewhere"
-	if err := os.Rename(n.folder, away); err != nil {
-		t.Fatal(err)
-	}
+	n.moveFolder(n.folder, away)
 	n.lookNow()
 	if st := n.d.State(); !st.FolderAway || st.Copies != 2 {
 		t.Fatalf("status %+v", st)
@@ -441,9 +453,7 @@ func TestBlueprintFolderGone(t *testing.T) {
 		t.Fatalf("an empty folder counts as the folder: %v", n.trash())
 	}
 	os.Remove(n.folder)
-	if err := os.Rename(away, n.folder); err != nil {
-		t.Fatal(err)
-	}
+	n.moveFolder(away, n.folder)
 	n.lookNow()
 	x.whole(t, n, "Members and branches wait")
 	if n.d.State().FolderAway || len(n.trash()) != 0 {
