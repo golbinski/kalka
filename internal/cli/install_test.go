@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -79,7 +80,10 @@ func TestInstallScripts(t *testing.T) {
 		cmd = exec.Command("powershell", "-NoProfile", "-Command", "$ErrorActionPreference = 'Stop'\n"+script)
 		put = filepath.Join(home, "Programs", base+"windows_amd64", "kalka.exe")
 	}
-	cmd.Dir, cmd.Env = t.TempDir(), append(os.Environ(), "HOME="+home, "LOCALAPPDATA="+home)
+	// Started from PowerShell 7, Windows PowerShell would take over its
+	// modules, which it cannot run. A terminal of its own has not got them.
+	env := slices.DeleteFunc(os.Environ(), func(v string) bool { return strings.HasPrefix(strings.ToLower(v), "psmodulepath=") })
+	cmd.Dir, cmd.Env = t.TempDir(), append(env, "HOME="+home, "LOCALAPPDATA="+home)
 	out, err := cmd.CombinedOutput()
 	if got, _ := os.ReadFile(put); err != nil || string(got) != "kalka" {
 		t.Errorf("%v: %s is %q\n%s", err, put, got, out)
