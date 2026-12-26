@@ -233,6 +233,12 @@ describe('the graph page', () => {
     const panel = host.querySelector('[aria-labelledby="gopen-title"]')!
     expect([...panel.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['goal G3: goal-unclaimed: nothing realizes it yet', 'step C2: implementation-only: realizes no step above', 'step C5: implementation-only: realizes no step above'])
   })
+  it('says no more than "No findings" when nothing needs attention', async () => {
+    vi.spyOn(api, 'graph').mockResolvedValue({ graph: { ...g, open: [] }, rel: doc.rel })
+    await render(<GraphPage doc={doc} />)
+    expect(host.querySelector('.gopen')!.textContent).toBe('No findings')
+    expect(host.querySelector<HTMLElement>('.gopen')!.title).toContain('Whether the plan is right is for you to judge.')
+  })
   it('opens AC1 into B3 and C4, and C4 into the Trace view', async () => {
     await render(<GraphPage doc={doc} />)
     expect(ids('.kind-goal')).toEqual(['AC1', 'AC2'])
