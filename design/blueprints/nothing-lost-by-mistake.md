@@ -1,7 +1,7 @@
 ---
 kalka_parent: [kalka.documents, kalka.teams]
 repo: golbinski/kalka
-base_sha: 78d650d
+base_sha: ac93b50
 ---
 
 # Nothing is lost by mistake
