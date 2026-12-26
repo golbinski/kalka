@@ -19,7 +19,7 @@ Use the headless archive for your system (`kalka_<v>_<os>_<arch>.tar.gz`, or the
 
 A second start finds the running daemon and exits with status 0, so starting it from several places is safe. `kalka stop` stops it; `kalka status` shows its state.
 
-The command line works with or without a running daemon (spec §12). Views (`status`, `teams`, `team members|log|invites`, `waiting`, `seeds`, `transfers`, `domains`, `settings`) read the local files and start nothing; their JSON says `"daemon": false`. File commands (`check`, `comment`, `seed`, `seed backlink`, `reference`) never need it. Commands that write the team log, a release or a transfer start the daemon in the background unless told not to (`--no-start`, or `KALKA_NO_START=1`), which agents in sandboxes should use. Every command takes `--json`; `kalka waiting --json` is what an agent polls for work that waits on the user.
+The command line works with or without a running daemon (spec §12). Views (`status`, `teams`, `team members|log|invites`, `waiting`, `seeds`, `transfers`, `domains`, `settings`) read the local files and start nothing; their JSON says `"daemon": false`. File commands (`check`, `comment`, `seed`, `seed backlink`, `agents`) never need it. Commands that write the team log, a release or a transfer start the daemon in the background unless told not to (`--no-start`, or `KALKA_NO_START=1`), which agents in sandboxes should use. Every command takes `--json`; `kalka waiting --json` is what an agent polls for work that waits on the user.
 
 ## The page
 

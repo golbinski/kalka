@@ -1,6 +1,49 @@
 # Installing kalka
 
-kalka is a desktop app that lives in the menu bar (macOS) or the notification area (Windows, Linux) and keeps syncing with your team in the background. It runs **per user, started at login**, not as a system service: a service runs in a separate session and could not show you anything.
+Choose what you want to do:
+
+1. **[Check plans in a repository](#to-check-plans-in-a-repository)**: the command line only. No setup, no account.
+2. **[Work with a team](#to-work-with-a-team)**: the desktop app.
+3. **[Accept an invite](#you-were-sent-an-invite)** that a teammate sent you.
+
+## To check plans in a repository
+
+You need one program, `kalka`. Download it, unpack it and put it on your `PATH`. Set `v` to the [latest release](https://github.com/golbinski/kalka/releases).
+
+**Linux**, and **macOS** with `darwin` in place of `linux`. Choose `amd64` for an Intel or AMD processor, `arm64` for ARM and Apple Silicon:
+
+```sh
+v=0.10.0
+curl -fLO https://github.com/golbinski/kalka/releases/download/v$v/kalka_${v}_linux_amd64.tar.gz
+tar xzf kalka_${v}_linux_amd64.tar.gz
+mkdir -p ~/.local/bin
+cp kalka_${v}_linux_amd64/kalka ~/.local/bin/
+```
+
+If `kalka` is not found afterwards, add `~/.local/bin` to your `PATH`.
+
+**Windows**, in PowerShell (`arm64` on ARM machines):
+
+```powershell
+$v = "0.10.0"
+curl.exe -fLO "https://github.com/golbinski/kalka/releases/download/v$v/kalka_${v}_windows_amd64.zip"
+Expand-Archive "kalka_${v}_windows_amd64.zip" "$env:LOCALAPPDATA\Programs"
+& "$env:LOCALAPPDATA\Programs\kalka_${v}_windows_amd64\kalka.exe" path add
+```
+
+Open a new terminal, on any system, and see that it works:
+
+```sh
+kalka version
+```
+
+Next: [your first plan](start/first-plan.md). To check a download first, see [Downloads](#downloads).
+
+## To work with a team
+
+The desktop app lives in the menu bar (macOS) or the notification area (Windows, Linux) and keeps syncing with your team in the background. Install it for [Windows](#windows), [macOS](#macos) or [Linux](#linux), then [create a team](guide/team.md).
+
+It runs **per user, started at login**, not as a system service: a service runs in a separate session and could not show you anything.
 
 ## You were sent an invite
 

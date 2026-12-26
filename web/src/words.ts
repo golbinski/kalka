@@ -77,8 +77,8 @@ export function attentionText(places: number, questions: number): string {
   return [places > 0 && several(places, 'place needs', 'places need') + ' attention', questions > 0 && several(questions, 'question', 'questions')].filter(Boolean).join(' · ')
 }
 
-/** Five things that are enough to start reading a trace, as the README has
- * them, each with the keywords that the picture shows it by. */
+/** Five things that are enough to start reading a trace, as the guide has
+ * them (docs/guide/read-a-trace.md), each with the keywords that the picture shows it by. */
 export const READING: { lead: string; text: string; shows: ('next' | 'back' | 'realizes' | 'requires' | 'ensures' | 'finding')[] }[] = [
   { lead: 'Read the first `lane` from top to bottom.', text: 'It is the whole process in the words of the business.', shows: ['next'] },
   { lead: 'Follow `realizes` across.', text: 'It shows which steps below put a step above into effect.', shows: ['realizes'] },

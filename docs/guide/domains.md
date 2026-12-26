@@ -1,0 +1,100 @@
+# Share terms and invariants
+
+At the end, two plans use one definition of a word and one rule, both from a document of their own.
+
+## 1. Find what plans share
+
+One plan says *member*, another says *borrower*. Each explains the word, and both rely on the same rule: nobody gets two emails a day about one loan. When the rule changes, somebody has to find every plan.
+
+## 2. Move it to a domain document
+
+A **domain document** holds the words and rules that several plans share. Create `docs/plans/library.md`:
+
+````markdown
+---
+kalka_kind: domain
+kalka_domain: library
+---
+# The library
+
+```glossary
+term member: A person with a valid library card
+  form members
+  alias borrower
+
+term loan: One copy given to one member until a due date
+  form loans
+```
+
+```invariants
+invariant L1: A member gets at most one email a day about the same loan
+  why members who get many emails read none
+```
+````
+
+`alias` is a word people also use, and plans should not.
+
+## 3. Name it in a plan
+
+Say `kalka_parent: library` at the top of each plan that uses it. This is `docs/plans/reminders.md`:
+
+````markdown
+---
+kalka_parent: library
+---
+# Remind members before a loan ends
+
+A borrower gets an email the day before.
+
+```trace
+lane business
+
+step B1: A loan ends tomorrow
+  next B2
+step B2: The member gets an email
+  changes loan
+```
+````
+
+```console
+$ kalka check docs/plans
+docs/plans/reminders.md:6:3: warning: alias-used (MODEL16): "borrower" is an alias in the library glossary; write "member"
+docs/plans/reminders.md:13: divergence: step B2: unguarded-change loan: add guards library#L1?
+  library#L1: A member gets at most one email a day about the same loan
+2 files checked: 1 warning, 1 divergence
+```
+
+kalka now knows the shared words and the rule. It asks whether B2, which changes something about a loan, keeps the rule.
+
+## 4. Answer it
+
+Use the agreed word, and say that the step keeps the rule:
+
+```diff
+-A borrower gets an email the day before.
++A member gets an email the day before.
+```
+
+```diff
+   changes loan
++  guards library#L1
+```
+
+```console
+$ kalka check docs/plans
+2 files checked: no problems
+```
+
+In the app, *member* and *loan* are now links in every plan, with their definition.
+
+## 5. Change a shared rule
+
+In a repository, a change to the domain document is a pull request like any other. Ask first which plans it touches:
+
+```sh
+kalka check docs/plans --base main
+```
+
+Domains can have domains above them, `library.reservations` below `library`, and a plan can suggest a change to one: see [Domain documents](../writing-blueprints.md#domain-documents). In a team, domain documents also have versions ([Documents](../documents.md)).
+
+Next: [create a team](team.md).

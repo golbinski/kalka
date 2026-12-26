@@ -35,8 +35,8 @@ export default defineConfig({
   server: {
     proxy: { '/api': 'http://127.0.0.1:7717' },
     // parity.test.ts reads internal/cli/parity.json (spec 12.2), and
-    // words.test.ts the README, as text.
-    fs: { allow: [here, resolve(here, '../internal/cli/parity.json'), resolve(here, '../README.md?raw')] },
+    // words.test.ts the guide's page on traces, as text.
+    fs: { allow: [here, resolve(here, '../internal/cli/parity.json'), resolve(here, '../docs/guide/read-a-trace.md?raw')] },
   },
   test: {
     environment: 'jsdom',

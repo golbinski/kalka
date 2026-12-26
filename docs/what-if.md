@@ -2,7 +2,7 @@
 
 `kalka check` compares what a plan says with itself. It cannot notice what the author forgot: a notice that bounces, a step that runs twice, a job that stops halfway.
 
-`kalka what-if <file>` lists four fixed questions to ask of the steps of a trace, with what the plan already says about each step. A person or an agent answers them. The list is no check: it finds no problems, has no rules and no severities, and `kalka check` prints the same with or without it. How an agent goes through it, and where an answer is written, is in [writing-blueprints.md](writing-blueprints.md).
+`kalka what-if <file>` lists four fixed questions to ask of the steps of a trace, with what the plan already says about each step. A person or an agent answers them. The list is no check: it finds no problems, has no rules and no severities, and `kalka check` prints the same with or without it. How to go through it, and where an answer is written, is in [Writing blueprints](writing-blueprints.md#ask-what-if).
 
 ## 1. The questions
 

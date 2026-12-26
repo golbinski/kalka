@@ -61,32 +61,9 @@ gives the same findings on every machine. A finding is for a person to
 judge, and it never stops you from publishing or approving. The app shows it
 on the step, and `kalka check` prints it.
 
-## Reading a trace takes a little practice
-
-You need no training to start, and it gets easier as you go. A diagram helps
-more once you know its notation: in an experiment with university students,
-those who had learned one got more out of a process diagram than those who
-had not
-([Ottensooser et al., 2012](https://doi.org/10.1016/j.jss.2011.09.023)).
-They used another notation than kalka's, but expect something similar here:
-your first trace may be slower to read than prose, and the next ones less so.
-
-It is worth it because the lanes and links show what prose hides: a promise
-that no step keeps, or a step that no goal asked for. Five things are enough
-to start:
-
-1. **Read the first `lane` from top to bottom.** It is the whole process in
-   the words of the business.
-2. **Follow `realizes` across.** It shows which steps below put a step above
-   into effect.
-3. **`requires` and `ensures` are the promises between steps.** What one step
-   requires, a step before it has to ensure.
-4. **`back` is a loop.** Ask what is still true the second time round.
-5. **Findings are questions for you.** kalka compares names. You judge
-   whether the plan is right.
-
-You can always read the plan as plain Markdown. The blocks are written to be
-read that way too.
+A diagram like this takes a little practice to read, and the five things to
+start with fit on half a page. [Read a trace](docs/guide/read-a-trace.md) has
+them.
 
 ## What you can write
 
@@ -123,13 +100,9 @@ kalka's own domains and plans are in [design](design): try
 
 ## Sharing with your team
 
-1. **Write a plan** in any editor, or let an agent write it: a Markdown
-   file in your kalka folder's `personal/` area. Nobody sees it yet.
-2. **Publish it to your team.** Every teammate gets a copy, kept in step
-   directly between your machines.
-3. **Read their comments beside the text.** Teammates comment on a
-   section, or record a *deviation* when the code did something
-   differently. You edit the plan and release the next version.
+A plan is yours until you publish it. Then every teammate has a copy, and
+comments on it beside the text. You edit it and release the next version.
+[Create a team](docs/guide/team.md) is where to start.
 
 *Needs you* lists what only you can move forward, across your teams: a
 blueprint that became yours, an offer to decide on, comments you have not
@@ -179,52 +152,21 @@ shows how to check a download and how to report a vulnerability.
 
 ## Quick start
 
-**You**
+**On your own:** [your first plan](docs/start/first-plan.md) needs the
+`kalka` command and a text editor, and takes a few minutes.
 
-1. Install kalka and open it. The setup form asks for your email, your
-   team's kalka server (the *rendezvous*; choose the public demo server to
-   try kalka) and your blueprint folder.
-2. *Create team…* in the switcher at the top left.
-3. On the Team page, enter a teammate's email and *Copy invite message*.
-   Paste it into any chat: it says how to install kalka and holds the
-   invite.
-
-**Your teammate**
-
-1. Installs kalka and clicks the link in your message (or pastes the
-   code under *Join with an invite…*).
-2. Chooses a folder and clicks *Save and join*. They are in as soon as
-   your kalka is running.
-
-**Then**
-
-- You drop a plan into `personal/`, open it and *Publish to team…*.
-- Your teammate finds it under *Needs you*, comments beside the text.
-- You edit the file and *Release v2*.
-
-The same from the command line:
+**With a team:** [create a team](docs/guide/team.md), then
+[publish and review](docs/guide/review.md) a plan and
+[release and approve](docs/guide/release.md) it. In short:
 
 ```sh
-# You
 kalka setup --email ewa@example.org --rendezvous peerjs-cloud --folder ~/blueprints
-kalka team create kalka-core
-kalka team invite marek@example.org        # prints a kalka://join/… link; send it any way you like
-
-# Your teammate, after their own setup
-kalka join 'kalka://join/…'               # waits for your kalka; `kalka join --list` shows progress
-
-# You: share a blueprint, then release your edits
-kalka publish ~/blueprints/personal/push-during-round.md --team kalka-core
-kalka release ~/blueprints/kalka-core/push-during-round.md -m "Keep the flag for a paused daemon"
-
-# Your teammate: review it
-kalka comment ~/blueprints/kalka-core/push-during-round.md --anchor plan -m "What if the round fails halfway?"
-
-# Either of you: what needs you
-kalka waiting
+kalka team create lending
+kalka team invite marek@example.org
+kalka publish ~/blueprints/personal/hold-notice.md --team lending
 ```
 
-`samples/` holds blueprints to try this with, about kalka's own code ([samples/README.md](samples/README.md)).
+`samples/` holds blueprints to try kalka with, about its own code ([samples/README.md](samples/README.md)).
 
 ## Documentation
 

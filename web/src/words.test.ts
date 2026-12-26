@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import findings from '../../testdata/language/findings.json'
 import words from '../../testdata/language/words.json'
 import type { Divergence } from './api'
-import readme from '../../README.md?raw'
+import page from '../../docs/guide/read-a-trace.md?raw'
 import { findingText } from './traceCard'
 import { attentionText, CHANGE, CLASSES, KEYWORDS, READING, tally } from './words'
 
@@ -21,8 +21,8 @@ describe('the words of the language', () => {
     expect([...new Set(findings.map((c) => c.divergence.class)), 'unresolved', 'stale'].sort()).toEqual(Object.keys(words.classes).sort())
   })
 
-  it('teaches a trace as the README does', () => {
-    const section = readme.split('\n## Reading a trace takes a little practice\n')[1].split('\n## ')[0]
+  it('teaches a trace as the guide does', () => {
+    const section = page.split('\n## Five things to start with\n')[1].split('\n## ')[0]
     const points = section.replace(/\n {3}/g, ' ').split('\n').filter((l) => /^\d\. /.test(l))
     expect(points).toEqual(READING.map((p, i) => `${i + 1}. **${p.lead}** ${p.text}`))
   })

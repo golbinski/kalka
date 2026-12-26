@@ -146,7 +146,7 @@ retires L5
 ```
 ````
 
-`kalka check` labels each item with what it does to the node at the pinned version (`for-item-effect`, MODEL40): new, changes it (with the text it has now), or retires it (with the text it removes). Read the labels: a name you meant as new that the node already has is a change. `retires` outside a `for` block is an error (`retires-without-for`, SYNTAX26). Approving the blueprint proposes the items to the node's owner, who adopts or declines each; `proposal-open` (DOC30)–`proposal-declined` (DOC31) say what became of each item. An adopted item keeps the plan's name unless the owner gives another. Once it is released, reference it in the domain rather than copying it. A `for` block may name a new child of a node on the path, `for library.renewals`: approving asks the owners of the team it would live in to found it.
+`kalka check` labels each item with what it does to the node at the pinned version (`for-item-effect`, MODEL40): new, changes it (with the text it has now), or retires it (with the text it removes). Read the labels: a name you meant as new that the node already has is a change. `retires` outside a `for` block is an error (`retires-without-for`, SYNTAX26). Approving the blueprint proposes the items to the node's owner, who adopts or declines each; `proposal-open` (DOC30)–`proposal-declined` (DOC31) say what became of each item. Once it is released, reference it in the domain rather than copying it. A `for` block may name a new child of a node on the path, `for library.renewals`: approving asks the owners of the team it would live in to found it.
 
 ## The kalka language
 
@@ -237,7 +237,7 @@ Renaming the heading above a block detaches the comments on its steps, as it doe
 
 ## Describing a system that exists
 
-The same documents describe a system as it is. The goals say what it does for its users, the invariants what its code really keeps, and the trace has no `change` lines. Check every invariant against the code: one that holds only sometimes is not an invariant. Put weaknesses and surprises in the text, under a heading of their own.
+The same documents describe a system as it is: [Describe an existing system](guide/existing-system.md).
 
 ## Domain documents
 
@@ -298,14 +298,7 @@ In kalka, "Create seed" on a deviation entry, or `kalka seed <file> --from <entr
 
 ## Ask what if
 
-`kalka check` compares what the plan says. It cannot notice what the plan forgot: a notice that bounces, a step that runs twice, a job that stops halfway. To find that, ask four questions of every step:
-
-| Name | The question |
-|---|---|
-| `missing` | What if it does not happen when it should? |
-| `unwanted` | What if it happens when it should not, or a second time? |
-| `mistimed` | What if it happens too early, too late or in another order? |
-| `halfway` | What if it stops halfway? |
+`kalka check` cannot notice what the plan forgot. To find that, ask the [four questions](what-if.md#1-the-questions) of every step.
 
 *Why agents benefit:* a plan tells what should happen, and an agent builds what the plan tells. A failure nobody asked about is found after the code is written. Fixed questions find more of them than looking for problems in general, and an agent does not tire of asking.
 
