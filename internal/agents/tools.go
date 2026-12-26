@@ -18,16 +18,18 @@ import (
 type Tool struct {
 	ID   string // its program too
 	Name string
-	// uninstall is what its uninstall command calls the plugin.
-	uninstall string
+	// disconnect are the commands that take kalka out.
+	disconnect [][]string
 }
 
 const pluginRef = name.Product + "@" + name.Product
 
 // Tools are the tools, in the order they are shown.
 var Tools = []Tool{
-	{ID: "claude", Name: "Claude Code", uninstall: pluginRef},
-	{ID: "copilot", Name: "Copilot CLI", uninstall: name.Product},
+	{ID: "claude", Name: "Claude Code", disconnect: [][]string{{"plugin", "uninstall", pluginRef}, {"plugin", "marketplace", "remove", name.Product}}},
+	// Its uninstall only turns the plugin off and leaves that in the
+	// settings; this takes out both.
+	{ID: "copilot", Name: "Copilot CLI", disconnect: [][]string{{"plugin", "marketplace", "remove", name.Product, "--force"}}},
 }
 
 // ToolByID finds a tool.
@@ -41,10 +43,6 @@ func ToolByID(id string) (Tool, bool) {
 
 func (a *Agents) connectArgs(Tool) [][]string {
 	return [][]string{{"plugin", "marketplace", "add", a.Dir()}, {"plugin", "install", pluginRef}}
-}
-
-func (t Tool) disconnectArgs() [][]string {
-	return [][]string{{"plugin", "uninstall", t.uninstall}, {"plugin", "marketplace", "remove", name.Product}}
 }
 
 // line is a command as a person types it.
@@ -167,7 +165,7 @@ func pathFix(goos, exe string) string {
 }
 
 func (a *Agents) stateOf(t Tool, ask bool) ToolState {
-	s := ToolState{ID: t.ID, Name: t.Name, State: NotConnected, Connect: lines(t, a.connectArgs(t)), Disconnect: lines(t, t.disconnectArgs())}
+	s := ToolState{ID: t.ID, Name: t.Name, State: NotConnected, Connect: lines(t, a.connectArgs(t)), Disconnect: lines(t, t.disconnect)}
 	path, err := a.Find(t.ID)
 	if err != nil {
 		s.State = NotFound
@@ -241,7 +239,7 @@ func (a *Agents) list(path string, v any, args ...string) error {
 func (a *Agents) names(v any) bool {
 	switch v := v.(type) {
 	case string:
-		return samePath(v, a.Dir())
+		return samePath(strings.TrimPrefix(v, "Local: "), a.Dir()) // as Copilot CLI writes it
 	case map[string]any:
 		for _, x := range v {
 			if a.names(x) {
@@ -304,6 +302,11 @@ func (a *Agents) Connect(t Tool) error {
 		if err != nil {
 			return err
 		}
+		// Copilot CLI refuses to add what it has. A tool that cannot say is
+		// told everything.
+		if h, err := a.held(path); err == nil && h.ours {
+			all = all[1:]
+		}
 		for _, args := range all {
 			if _, err := a.Run(path, args...); err != nil {
 				return &Error{Tool: t, Message: line(t.ID, args) + " failed:\n" + err.Error(), ByHand: lines(t, all)}
@@ -320,7 +323,7 @@ func (a *Agents) Disconnect(t Tool) error {
 		return nil // nothing was ever connected
 	}
 	return a.locked(func() error {
-		all := t.disconnectArgs()
+		all := t.disconnect
 		path, err := a.program(t, all)
 		if err != nil {
 			if !slices.Contains(a.recorded(), t.ID) {
@@ -334,7 +337,7 @@ func (a *Agents) Disconnect(t Tool) error {
 		}
 		if h.ours {
 			for i, args := range all {
-				if i == 0 && !h.plugin {
+				if args[1] == "uninstall" && !h.plugin {
 					continue
 				}
 				if _, err := a.Run(path, args...); err != nil {

@@ -113,3 +113,32 @@ func TestKalkaFile(t *testing.T) {
 		}
 	}
 }
+
+// A patch of Copilot CLI names several files; those it leaves are checked.
+func TestCheckHookPatch(t *testing.T) {
+	t.Setenv("KALKA_CONFIG_DIR", t.TempDir())
+	dir := t.TempDir()
+	twice := "# Returns\n\n```goals\ngoal G1: a\ngoal G1: b\n```\n"
+	for _, f := range []string{"new.md", "changed.md", "moved.md", "quoted.md"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte(twice), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, nl := range []string{"\n", "\r\n"} {
+		patch := strings.Join([]string{"*** Begin Patch", "*** Add File: " + filepath.Join(dir, "new.md"), "+# Returns", "+*** Add File: quoted.md",
+			"*** Update File: changed.md", "@@", "-a", "+b", "*** Update File: before.md", "*** Move to: moved.md", "*** Delete File: gone.md", "*** End Patch"}, nl)
+		in, _ := json.Marshal(map[string]any{"cwd": dir, "toolName": "apply_patch", "toolArgs": patch})
+		var got struct{ AdditionalContext string }
+		if err := json.Unmarshal([]byte(runHook(t, string(in))), &got); err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range []string{"new.md", "changed.md", "moved.md"} {
+			if strings.Count(got.AdditionalContext, filepath.Join(dir, f)+":5: ") != 1 {
+				t.Errorf("%s: %s", f, got.AdditionalContext)
+			}
+		}
+		if strings.Contains(got.AdditionalContext, "quoted.md") {
+			t.Errorf("a file the patch only quotes: %s", got.AdditionalContext)
+		}
+	}
+}

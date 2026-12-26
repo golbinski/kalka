@@ -21,7 +21,7 @@ const (
 )
 
 // hookEdit is what the tools say about an edit: Claude Code tool_input,
-// Copilot CLI toolArgs, which may come as an object or as a string.
+// Copilot CLI toolArgs, an object or, of its tool apply_patch, the patch.
 type hookEdit struct {
 	Cwd       string          `json:"cwd"`
 	ToolInput json.RawMessage `json:"tool_input"`
@@ -46,14 +46,13 @@ func cmdCheckHook(stdin io.Reader, stdout io.Writer) (code int) {
 	if len(args) == 0 {
 		args, copilot = in.ToolArgs, true
 	}
-	path := editedFile(args)
-	if path == "" {
-		return exitOK
+	paths := editedFiles(args)
+	for i, p := range paths {
+		if !filepath.IsAbs(p) {
+			paths[i] = filepath.Join(in.Cwd, p)
+		}
 	}
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(in.Cwd, path)
-	}
-	says := hookSays(path)
+	says := hookSays(paths)
 	switch {
 	case says == "":
 	case copilot:
@@ -64,41 +63,57 @@ func cmdCheckHook(stdin io.Reader, stdout io.Writer) (code int) {
 	return exitOK
 }
 
-// editedFile is the path in the arguments of an edit.
-func editedFile(args json.RawMessage) string {
+// patchFile is a line of a patch that names a file it leaves. Every line of
+// a file's text begins with +, - or a space.
+var patchFile = regexp.MustCompile(`(?m)^\*\*\* (?:Add File|Update File|Move to): (.+?)\r?$`)
+
+// editedFiles are the paths in the arguments of an edit. One a patch moves
+// is there under both names.
+func editedFiles(args json.RawMessage) []string {
 	var text string
 	if json.Unmarshal(args, &text) == nil {
+		var out []string
+		for _, m := range patchFile.FindAllStringSubmatch(text, -1) {
+			if !slices.Contains(out, m[1]) {
+				out = append(out, m[1])
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
 		args = json.RawMessage(text)
 	}
 	var v map[string]any
 	if json.Unmarshal(args, &v) != nil {
-		return ""
+		return nil
 	}
 	for _, k := range []string{"file_path", "path", "filePath"} {
 		if s, ok := v[k].(string); ok && s != "" {
-			return s
+			return []string{s}
 		}
 	}
-	return ""
+	return nil
 }
 
-// hookSays is what the agent is told about a file: "" when it is not
-// kalka's, or has no errors.
-func hookSays(path string) string {
-	if !slices.Contains([]string{".md", ".markdown"}, strings.ToLower(filepath.Ext(path))) {
-		return ""
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil || !kalkaFile(raw) {
-		return ""
-	}
-	folder := checkFolder("", []string{path})
+// hookSays is what the agent is told about the files: "" when none is
+// kalka's, or none has errors.
+func hookSays(paths []string) string {
 	var lines []string
-	for _, p := range checkPath(path, check.Options{Domains: folder.Tree(), Docs: folder}).Diagnostics {
-		if p.Severity == bp.Blocking || p.Severity == bp.Error {
-			var b strings.Builder
-			printProblem(&b, path, p)
-			lines = append(lines, b.String())
+	for _, path := range paths {
+		if !slices.Contains([]string{".md", ".markdown"}, strings.ToLower(filepath.Ext(path))) {
+			continue
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil || !kalkaFile(raw) {
+			continue
+		}
+		folder := checkFolder("", []string{path})
+		for _, p := range checkPath(path, check.Options{Domains: folder.Tree(), Docs: folder}).Diagnostics {
+			if p.Severity == bp.Blocking || p.Severity == bp.Error {
+				var b strings.Builder
+				printProblem(&b, path, p)
+				lines = append(lines, b.String())
+			}
 		}
 	}
 	if len(lines) == 0 {
@@ -108,7 +123,7 @@ func hookSays(path string) string {
 	if n := len(lines) - hookLines; n > 0 {
 		lines, more = lines[:hookLines], fmt.Sprintf("and %d more: run kalka check\n", n)
 	}
-	return "kalka check found errors in the file you just edited. Fix them before you go on.\n" + strings.Join(lines, "") + more
+	return "kalka check found errors in what you just edited. Fix them before you go on.\n" + strings.Join(lines, "") + more
 }
 
 var (

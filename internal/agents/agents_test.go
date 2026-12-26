@@ -90,6 +90,10 @@ func TestConnectAndDisconnect(t *testing.T) {
 	}
 
 	must(t, a.Connect(copilot))
+	must(t, a.Connect(copilot)) // it refuses a folder it has
+	if s := a.State(); s.Tools[1].State != agents.Connected || s.Tools[1].Problem != "" {
+		t.Errorf("Copilot: %+v", s.Tools[1])
+	}
 	must(t, a.Disconnect(claude))
 	if names(tree(t, a.Dir())) != whole {
 		t.Error("the folder went while Copilot uses it")
@@ -126,7 +130,7 @@ func TestManifests(t *testing.T) {
 	}
 	for path, parts := range map[string][]string{
 		"plugins/kalka/hooks/hooks.json":   {`"PostToolUse"`, `"matcher": "Edit|Write"`, `"if": "Edit(*.md)"`, `"if": "Write(*.md)"`, `"command": "kalka check --hook"`, `"timeout": 10`},
-		"plugins/kalka/hooks/copilot.json": {`"version": 1`, `"postToolUse"`, `"matcher": "create|edit"`, `"command": "kalka check --hook"`, `"timeoutSec": 10`},
+		"plugins/kalka/hooks/copilot.json": {`"version": 1`, `"postToolUse"`, `"matcher": "create|edit|apply_patch"`, `"command": "kalka check --hook"`, `"timeoutSec": 10`},
 	} {
 		for _, p := range parts {
 			if !strings.Contains(files[path], p) {
@@ -178,7 +182,7 @@ func TestRefresh(t *testing.T) {
 			t.Errorf("%s: %s", m, got["plugins/kalka/"+m+"/plugin.json"])
 		}
 	}
-	if !slices.Equal(f.Ran, []string{"claude plugin marketplace add " + old.Dir(), "claude plugin install kalka@kalka"}) {
+	if !slices.Equal(f.Ran, []string{"claude plugin list --json", "claude plugin marketplace list --json", "claude plugin marketplace add " + old.Dir(), "claude plugin install kalka@kalka"}) {
 		t.Errorf("a refresh ran %v", f.Ran)
 	}
 	// Connecting writes it whatever the version.
@@ -206,7 +210,7 @@ func TestToolThatIsNotThere(t *testing.T) {
 	if names(tree(t, a.Dir())) != whole {
 		t.Error("the folder went")
 	}
-	if err := a.Disconnect(copilot); err == nil || !strings.Contains(err.Error(), "copilot plugin uninstall kalka") {
+	if err := a.Disconnect(copilot); err == nil || !strings.Contains(err.Error(), "copilot plugin marketplace remove kalka --force") {
 		t.Errorf("%v", err)
 	}
 }

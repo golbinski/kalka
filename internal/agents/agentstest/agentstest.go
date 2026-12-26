@@ -72,26 +72,39 @@ func (f *Tools) run(path string, args ...string) ([]byte, error) {
 		if f.Installed[tool] && tool == "claude" {
 			out = append(out, map[string]any{"id": "kalka@kalka", "enabled": true, "scope": "user"})
 		} else if f.Installed[tool] {
-			out = append(out, map[string]any{"name": "kalka", "marketplace": "kalka", "enabled": true, "source": "marketplace"})
+			out = append(out, map[string]any{"name": "kalka", "marketplace": "kalka", "version": "1.0.0", "enabled": true, "source": "live", "installedFrom": market})
+		} else if ok && tool == "copilot" {
+			out = append(out, map[string]any{"name": "kalka", "marketplace": "kalka", "version": "1.0.0", "enabled": false, "source": "live", "installedFrom": market})
 		}
 		return list(out)
 	case rest == "marketplace list --json":
 		var out []map[string]any
-		if ok {
+		if ok && tool == "copilot" {
+			out = append(out, map[string]any{"name": "kalka", "source": "Local: " + market, "isDefault": false})
+		} else if ok {
 			out = append(out, map[string]any{"name": "kalka", "source": map[string]any{"source": "directory", "path": market}})
 		}
 		return list(out)
 	case strings.HasPrefix(rest, "marketplace add "):
+		if ok && tool == "copilot" {
+			return nil, errors.New(`Marketplace "kalka" already registered`)
+		}
 		f.Market[tool] = args[len(args)-1]
 	case rest == "install kalka@kalka":
 		if !ok {
 			return nil, errors.New("no marketplace kalka")
 		}
 		f.Installed[tool] = true
-	case rest == "uninstall kalka@kalka" && tool == "claude", rest == "uninstall kalka" && tool == "copilot":
+	case rest == "uninstall kalka@kalka" && tool == "claude":
 		if !f.Installed[tool] {
 			return nil, errors.New("kalka is not installed")
 		}
+		f.Installed[tool] = false
+	case rest == "marketplace remove kalka --force" && tool == "copilot":
+		if !ok {
+			return nil, errors.New(`Marketplace "kalka" is not registered`)
+		}
+		delete(f.Market, tool)
 		f.Installed[tool] = false
 	case rest == "marketplace remove kalka":
 		if !ok || f.Installed[tool] {

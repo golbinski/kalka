@@ -45,7 +45,13 @@ claude plugin uninstall kalka@kalka
 claude plugin marketplace remove kalka
 ```
 
-For Copilot CLI they start with `copilot`, and the plugin to uninstall is named `kalka`. When a tool is not found or its command fails, kalka prints the tool's message and the commands to run by hand. Before you connect a tool, kalka writes nothing and runs none of them.
+For Copilot CLI they start with `copilot`, and one command disconnects:
+
+```sh
+copilot plugin marketplace remove kalka --force
+```
+
+Copilot CLI has to be recent enough to list its plugins as JSON (`copilot plugin list --json`); update it when kalka says that it does not know the option. When a tool is not found or its command fails, kalka prints the tool's message and the commands to run by hand. Before you connect a tool, kalka writes nothing and runs none of them.
 
 ## 3. The agent folder
 
@@ -61,7 +67,7 @@ Off until you turn it on, for all connected tools together. When an agent saves 
 
 Only `blocking` and `error` are told. A plan in progress always has warnings, notes and divergences. Files that are not kalka's are left alone: those without a `kalka_` key and without a typed block. Whatever goes wrong in the check itself is silent, so it never stops an agent.
 
-`kalka check --hook` reads the tool's JSON from standard input: the edited file is `tool_input.file_path` from Claude Code and `toolArgs.path` from Copilot CLI.
+`kalka check --hook` reads the tool's JSON from standard input: the edited file is `tool_input.file_path` from Claude Code and `toolArgs.path` from Copilot CLI, or every file its `apply_patch` names, which it uses with some models.
 
 ## 5. Agents elsewhere
 

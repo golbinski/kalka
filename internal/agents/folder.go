@@ -207,7 +207,7 @@ func (a *Agents) files(checks bool) (order []string, files map[string][]byte, er
 			{Type: "command", Command: HookCommand, If: "Write(*.md)", Timeout: hookTimeout},
 		}}}}})
 		put(copilotHooks, map[string]any{"version": 1, "hooks": map[string]any{"postToolUse": []copilotHook{
-			{Matcher: "create|edit", hook: hook{Type: "command", Command: HookCommand, TimeoutSec: hookTimeout}},
+			{Matcher: "create|edit|apply_patch", hook: hook{Type: "command", Command: HookCommand, TimeoutSec: hookTimeout}},
 		}}})
 	}
 	put(copilotManifest, m)
