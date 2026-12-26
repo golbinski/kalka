@@ -65,7 +65,7 @@ The first command of a newer kalka rewrites it, whichever command that is, and s
 
 Off until you turn it on, for all connected tools together. When an agent saves a kalka file, the tool runs `kalka check --hook`, and the agent is told the errors at once, in the lines `kalka check` prints.
 
-Only `blocking` and `error` are told. A plan in progress always has warnings, notes and divergences. Files that are not kalka's are left alone: those without a `kalka_` key and without a typed block. Whatever goes wrong in the check itself is silent, so it never stops an agent.
+Only `blocking` and `error` are told. A plan in progress always has warnings, notes and divergences. The check runs after the tools an agent edits files with, so a file that a shell command writes is not checked. Files that are not kalka's are left alone: those without a `kalka_` key and without a typed block. Whatever goes wrong in the check itself is silent, so it never stops an agent.
 
 `kalka check --hook` reads the tool's JSON from standard input: the edited file is `tool_input.file_path` from Claude Code and `toolArgs.path` from Copilot CLI, or every file its `apply_patch` names, which it uses with some models.
 
