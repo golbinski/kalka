@@ -46,6 +46,9 @@ type PublishResult struct {
 	// LocalOnly counts entries that stay in this file: unsigned, or signed
 	// by someone the team log does not know (spec 20.4).
 	LocalOnly int `json:"local_only"`
+	// NewID: the document had the id of one that was deleted for the
+	// team, so it is published as a new one.
+	NewID bool `json:"new_id,omitempty"`
 	// keys are the kalka_ keys a Meta release changed.
 	keys []string
 }
@@ -123,6 +126,10 @@ func formatErrors(f *store.File) error {
 func (d *Node) release(path string, o relOpts) (PublishResult, error) {
 	teamName := o.team
 	var res PublishResult
+	asNew := false
+	if err := d.whole(path); err != nil {
+		return res, err
+	}
 	for attempt := 0; ; attempt++ {
 		f, err := d.Store.Load(d.resolve(path))
 		if err != nil {
@@ -154,12 +161,28 @@ func (d *Node) release(path string, o relOpts) (PublishResult, error) {
 			return res, &Error{Kind: KindInPersonal, Msg: fmt.Sprintf("%s lies in Personal: publish it to a team first (`%s publish`)", d.rel(f.Path), name.Binary)}
 		}
 		teamName = h.dir.Name
+		if d.deletedFor(h, doc.KalkaID()) {
+			// No release over a deletion counts: it goes on as a new
+			// document (spec 20.6).
+			if o.mode != modePublish {
+				return res, fmt.Errorf("this document was deleted for %s; `%s publish` makes a new document of it", h.dir.Name, name.Binary)
+			}
+			if doc, err = d.asNew(doc); err != nil {
+				return res, err
+			}
+			if err := d.Store.Update(f, doc); err != nil && !(errors.Is(err, fsutil.ErrChanged) && attempt < 3) {
+				return res, err
+			}
+			asNew = true
+			continue
+		}
 		id := doc.KalkaID()
 		unlock, ok := d.Store.Lock(id, syncproto.LockWait)
 		if !ok {
 			return res, errBusy
 		}
 		res, again, err := d.releaseLocked(f, doc, h, personal, teamName, id, o)
+		res.NewID = asNew
 		unlock()
 		if again && attempt < 3 {
 			continue
@@ -227,6 +250,9 @@ func (d *Node) releaseLocked(f *store.File, doc *bp.Document, h *held, personal 
 	}
 	doc.SetFrontmatter(bp.KeyTeam, teamName)
 	if doc, err = d.resignOwn(doc, h); err != nil {
+		return res, false, err
+	}
+	if err := d.lacksRelease(h, id, doc); err != nil {
 		return res, false, err
 	}
 	team := h.team()
@@ -399,6 +425,9 @@ func (d *Node) publishTarget(f *store.File, doc *bp.Document, teamName string) (
 // release whose plan is a stub, kept in the team's tombstones; the last
 // full copy goes to the team's trash.
 func (d *Node) Delete(path string) error {
+	if err := d.whole(path); err != nil {
+		return err
+	}
 	f, err := d.Store.Load(d.resolve(path))
 	if err != nil {
 		return err

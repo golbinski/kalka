@@ -107,6 +107,9 @@ func (d *Node) approvalOf(doc *bp.Document) bp.Approval {
 // approves; a team owner takes the document over first (TakeOverApprove).
 func (d *Node) Approve(path, note string, incorporates []string) (ApproveResult, error) {
 	var res ApproveResult
+	if err := d.whole(path); err != nil {
+		return res, err
+	}
 	f, err := d.Store.Load(d.resolve(path))
 	if err != nil {
 		return res, err

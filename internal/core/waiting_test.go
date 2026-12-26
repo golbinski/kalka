@@ -5,6 +5,7 @@ package core
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -126,10 +127,21 @@ func TestWaitingDisputed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	kept, versions := t.TempDir(), filepath.Join(filepath.Dir(path), ".kalka", "snapshots")
+	if err := os.CopyFS(kept, os.DirFS(versions)); err != nil {
+		t.Fatal(err)
+	}
 	courier.edit("lockers.md", "Parcel lockers", "Parcel lockers, north")
 	courier.publish("lockers.md")
 	courier.replicate(depot)
-	// The backup comes back, and a different version 2 is released.
+	// The backup of the whole team folder comes back, and a different
+	// version 2 is released.
+	if err := os.RemoveAll(versions); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(versions, os.DirFS(kept)); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(path, backup, 0o644); err != nil {
 		t.Fatal(err)
 	}

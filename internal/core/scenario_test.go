@@ -52,6 +52,7 @@ type node struct {
 	folder   string
 	d        *Node
 	stop     func()
+	keep     int  // days copies are kept (KeepOff: none)
 	autoRepl bool // run the replication loop (otherwise rounds run only when a test asks)
 
 	// moved maps a file name a test wrote to where publishing moved it
@@ -77,6 +78,7 @@ func (n *node) start() {
 		Config:    &config.Config{Email: n.email, Rendezvous: n.w.url, Folder: n.folder, UIPort: 1},
 		ConfigDir: n.cfgDir, Now: n.w.now, Loopback: true, Network: &rtc.Network{},
 		manualReplication: !n.autoRepl, Log: testLog(n.email),
+		CopiesDir: n.copiesDir(), KeepCopies: n.keep,
 	})
 	if err != nil {
 		t.Fatal(err)

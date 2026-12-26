@@ -7,8 +7,10 @@ package cli
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"fmt"
+	"github.com/golbinski/kalka/internal/identity"
 	"io"
 	"os"
 	"sort"
@@ -61,6 +63,22 @@ func reportFields(asJSON bool, stdout, stderr io.Writer, kind, msg string, field
 // notSetUp is the message for a command that needs a configuration.
 var notSetUp = fmt.Sprintf("%s is not set up: run `%s` and finish setup in the browser, or `%[2]s setup --email ... --rendezvous ... --folder ...`", name.Product, name.Binary)
 
+// localKey is this computer's key. No command but setup makes one.
+func localKey(dir string) (ed25519.PrivateKey, error) {
+	key, _, err := identity.Load(dir, copiesDir())
+	return key, err
+}
+
+// copiesDir is where the copies lie, or "" where that cannot be said: then
+// there are none.
+func copiesDir() string {
+	dir, err := config.CopiesDir()
+	if err != nil {
+		return ""
+	}
+	return dir
+}
+
 // daemonFor returns a client of the running daemon for a daemon command,
 // starting one in the background when none answers. On failure it has
 // reported the problem and returns the exit code.
@@ -78,6 +96,9 @@ func daemonFor(asJSON bool, stdout, stderr io.Writer) (*daemon.Client, int) {
 	defer cancel()
 	if c := answering(ctx, dir); c != nil {
 		return c, exitOK
+	}
+	if _, err := localKey(dir); errors.Is(err, identity.ErrGone) {
+		return nil, failWith(asJSON, stdout, stderr, err)
 	}
 	if noStart || os.Getenv(NoStartEnv) == "1" {
 		return nil, report(asJSON, stdout, stderr, core.KindNotRunning,
@@ -114,13 +135,16 @@ func openViews(asJSON bool, stdout, stderr io.Writer) (*views, int) {
 	if c := answering(ctx, dir); c != nil {
 		return &views{c: c}, exitOK
 	}
-	n, err := core.Open(core.Options{Config: cfg, ConfigDir: dir, Log: io.Discard})
+	st, err := daemon.LoadState(dir)
 	if err != nil {
 		return nil, failWith(asJSON, stdout, stderr, err)
 	}
-	if st, err := daemon.LoadState(dir); err == nil {
-		n.SetSeen(func() map[string]string { return st.Seen })
+	n, err := core.Open(core.Options{Config: cfg, ConfigDir: dir, CopiesDir: copiesDir(), KeepCopies: st.KeepDays(), Log: io.Discard})
+	if err != nil {
+		return nil, failWith(asJSON, stdout, stderr, err)
 	}
+	n.SetSeen(func() map[string]string { return st.Seen })
+	n.SeeGone()
 	return &views{n: n}, exitOK
 }
 
@@ -307,6 +331,17 @@ func cmdStatus(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	tw.Flush()
+	if st.FolderAway {
+		fmt.Fprintf(stdout, "\nThe folder %s is not there, and nothing is written until it is.\n", st.Folder)
+		fmt.Fprintln(stdout, "If it is on a drive that is not connected, connect it: kalka goes on by itself.")
+		if st.Copies > 0 {
+			fmt.Fprintf(stdout, "`%s trash restore folder` makes it again with the %d documents kalka has copies of.\n", name.Binary, st.Copies)
+		}
+		fmt.Fprintf(stdout, "`%s setup --folder <dir>` chooses another folder (stop kalka first).\n", name.Binary)
+	}
+	if st.CopiesError != "" {
+		fmt.Fprintln(stdout, "kalka cannot keep copies of your texts: "+st.CopiesError)
+	}
 	if st.Notice != "" {
 		fmt.Fprintln(stdout, "NOTICE: "+strings.TrimSpace(st.Notice))
 	}

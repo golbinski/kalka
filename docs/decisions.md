@@ -100,6 +100,12 @@ Decisions taken where the design left a choice, with the reason.
 54. **A walkthrough changes the plan's version, like every other text.** What was approved is what was read. An approval that lives on under a new story would say something nobody read.
 55. **A stop cannot show a step of another plan.** The language has no such reference, and a trace is complete in itself. The story can name the other plan in words.
 56. **No walkthrough is made up for a plan that has none.** One drawn from the steps would read them aloud, and nobody would have asked whether it is a good story.
+57. **Copies lie outside the blueprint folder.** The folder can be deleted as a whole, and a sync program would carry copies inside it to other computers. On Windows they are in `%LOCALAPPDATA%`, since `%APPDATA%` travels between computers in some companies.
+58. **A draft is not put back, a team document is.** Deleting a file is how one deletes a draft, so it stays one step, with a way back. In a team it never meant anything: the next round brought the file back. Now kalka does it at once, with the unreleased edits, which no teammate has.
+59. **A restored document gets a new id.** The deletion was released to everybody, and no release above it counts (20.6). Two documents with one id would be worse than a review log that starts again.
+60. **Copies are counted in days this computer has seen.** One day at most is counted between two looks at the clock. A computer that was off for a month, or a clock set a year forward, takes no text away early. A text may stay longer than the setting says.
+61. **A key is made once.** A new key by itself looks like a repair and is a loss: the teams know the old one, and nobody notices until the first refused sync. So kalka stops and asks.
+62. **A whole folder that is gone is asked about.** One missing file is a mistake most of the time. A missing folder may be a drive that is not connected, or a team somebody wants to be rid of.
 
 ### Future work
 

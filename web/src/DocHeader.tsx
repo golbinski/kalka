@@ -22,6 +22,8 @@ import { ApproveDialog, approveRole, approveVersion } from './approval'
 import { AdoptFromDialog, AskDomainsDialog, Foundings, ProposeDialog, Proposals } from './Proposals'
 import { KeyEditsNote, PropertiesDialog, TrackDialog, canEditProperties, untracked } from './Properties'
 import { docHref, plural, warningOf } from './util'
+import { EarlierCopiesDialog } from './Copies'
+import { readOnly } from './readonly'
 
 type Panel = '' | 'release' | 'owner' | 'delete' | 'take-release' | 'take-delete'
 
@@ -32,6 +34,7 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
   const [proposing, setProposing] = useState(false)
   const [adopting, setAdopting] = useState(false)
   const [asking, setAsking] = useState(false)
+  const [copies, setCopies] = useState(false)
   const [props, setProps] = useState<'' | 'properties' | 'track'>('')
   const [approving, setApproving] = useState<'' | 'owner' | 'take-over'>('')
   const [note, setNote] = useState('')
@@ -88,6 +91,7 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
     more.push({ label: 'Copy to another team…', sep: true, onSelect: () => setTransfer('copy') })
     more.push({ label: 'Move to another team…', onSelect: () => setTransfer('move') })
   }
+  if (!readOnly(doc)) more.push({ label: 'Earlier copies…', sub: 'the text as it was on other days', onSelect: () => setCopies(true) })
   const archiver = dm?.viewing ? '' : archiveRole(doc)
   if (archiver) {
     const undo = !!doc.archived
@@ -327,6 +331,7 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
       {err && <div className="error-text">{err}</div>}
       {warn && <div className="warn-box">{warn}</div>}
 
+      {copies && <EarlierCopiesDialog doc={doc} onClose={() => setCopies(false)} onRestored={reload} />}
       {agent && <AgentContextDialog doc={doc} onClose={() => setAgent(false)} />}
       {whatIf && <WhatIfDialog doc={doc} onClose={() => setWhatIf(false)} />}
       {approving && (

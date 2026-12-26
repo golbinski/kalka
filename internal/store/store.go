@@ -137,9 +137,31 @@ type Event struct {
 	External bool `json:"external"`
 }
 
+// Keeper is told what kalka itself does to the files, so that it is not
+// taken for a change by hand (spec 14.2).
+type Keeper interface {
+	// Wrote: kalka wrote raw to path.
+	Wrote(path string, raw []byte)
+	// Moved: the document of from is at to now, already written there.
+	Moved(from, to string)
+	// Removed: kalka took the file away.
+	Removed(path string)
+}
+
+// ErrAway means that the blueprint folder is not there: its drive is not
+// connected, or somebody deleted it. Nothing is written then.
+type ErrAway struct{ Dir string }
+
+func (e *ErrAway) Error() string {
+	return fmt.Sprintf("the folder %s is not there, so nothing is written", e.Dir)
+}
+
 // Store is one blueprint folder.
 type Store struct {
-	dir string
+	dir atomic.Pointer[string]
+	// away: the folder is there by name only, as an empty mount point is.
+	away   atomic.Bool
+	keeper atomic.Pointer[Keeper]
 	// snapZip: new snapshot versions are written to one zip per document
 	// (the default), else as plain files (spec 6.19).
 	snapZip atomic.Bool
@@ -153,28 +175,91 @@ type Store struct {
 
 // Open indexes dir, which must exist.
 func Open(dir string) (*Store, error) {
+	s, err := OpenAway(dir)
+	if err != nil {
+		return nil, err
+	}
+	return s, s.Reopen(dir)
+}
+
+// OpenAway is a store over a folder that is not there. It holds nothing
+// and writes nothing until Reopen.
+func OpenAway(dir string) (*Store, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
+	}
+	s := &Store{index: map[string]*Info{}, own: map[string][32]byte{}, locks: map[string]chan struct{}{}, subs: map[chan Event]struct{}{}}
+	s.dir.Store(&abs)
+	s.snapZip.Store(true)
+	s.away.Store(true)
+	return s, nil
+}
+
+// Reopen reads the folder at dir from the start: it is back, or it is
+// another one. Watch has to be started again.
+func (s *Store) Reopen(dir string) error {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return err
 	}
 	if real, err := filepath.EvalSymlinks(abs); err == nil {
 		abs = real
 	}
 	info, err := os.Stat(abs)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if !info.IsDir() {
-		return nil, fmt.Errorf("%s is not a folder", abs)
+		return fmt.Errorf("%s is not a folder", abs)
 	}
-	s := &Store{dir: abs, index: map[string]*Info{}, own: map[string][32]byte{}, locks: map[string]chan struct{}{}, subs: map[chan Event]struct{}{}}
-	s.snapZip.Store(true)
+	s.mu.Lock()
+	s.index, s.own = map[string]*Info{}, map[string][32]byte{}
+	s.mu.Unlock()
+	s.dir.Store(&abs)
+	s.away.Store(false)
 	s.scan(abs, nil)
-	return s, nil
+	return nil
 }
 
 // Dir is the folder's absolute path.
-func (s *Store) Dir() string { return s.dir }
+func (s *Store) Dir() string { return *s.dir.Load() }
+
+// SetAway says that the folder is not there, whatever the disk says.
+func (s *Store) SetAway() {
+	s.away.Store(true)
+	s.mu.Lock()
+	s.index = map[string]*Info{}
+	s.mu.Unlock()
+}
+
+// Here is nil while the folder is there, else *ErrAway. Whatever makes a
+// folder asks first, or it would make the blueprint folder anew.
+func (s *Store) Here() error {
+	if !s.away.Load() {
+		if st, err := os.Stat(s.Dir()); err == nil && st.IsDir() {
+			return nil
+		}
+	}
+	return &ErrAway{Dir: s.Dir()}
+}
+
+// MkdirAll is os.MkdirAll for a folder below the blueprint folder.
+func (s *Store) MkdirAll(dir string) error {
+	if err := s.Here(); err != nil {
+		return err
+	}
+	return os.MkdirAll(dir, 0o755)
+}
+
+// SetKeeper names who is told of kalka's own writes.
+func (s *Store) SetKeeper(k Keeper) { s.keeper.Store(&k) }
+
+func (s *Store) told(f func(Keeper)) {
+	if k := s.keeper.Load(); k != nil {
+		f(*k)
+	}
+}
 
 // ignored reports whether a file or folder name is outside kalka's view.
 func ignored(name string, isDir bool) bool {
@@ -235,6 +320,9 @@ func (s *Store) scan(root string, dirs *[]string, changed ...func(p string, exte
 // refresh re-reads one path into the index and reports whether it changed
 // and whether the change came from outside kalka.
 func (s *Store) refresh(p string) (changed, external bool) {
+	if ignored(filepath.Base(p), false) {
+		return false, false // a team log is no document
+	}
 	raw, err := os.ReadFile(p)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -255,7 +343,7 @@ func (s *Store) refresh(p string) (changed, external bool) {
 		return false, false
 	}
 	info := &Info{Path: p, hash: h}
-	info.Rel, _ = filepath.Rel(s.dir, p)
+	info.Rel, _ = filepath.Rel(s.Dir(), p)
 	info.Rel = filepath.ToSlash(info.Rel) // the page's and the API's form, on every system
 	info.Scope = ScopeOf(info.Rel)
 	if st, err := os.Stat(p); err == nil {
@@ -341,7 +429,7 @@ func (s *Store) Contains(path string) (string, bool) {
 	if real, err := filepath.EvalSymlinks(filepath.Dir(abs)); err == nil {
 		abs = filepath.Join(real, filepath.Base(abs))
 	}
-	rel, err := filepath.Rel(s.dir, abs)
+	rel, err := filepath.Rel(s.Dir(), abs)
 	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return abs, false
 	}
@@ -352,7 +440,7 @@ func (s *Store) Contains(path string) (string, bool) {
 func (s *Store) Load(path string) (*File, error) {
 	abs, ok := s.Contains(path)
 	if !ok {
-		return nil, fmt.Errorf("%s is not inside the blueprint folder %s", path, s.dir)
+		return nil, fmt.Errorf("%s is not inside the blueprint folder %s", path, s.Dir())
 	}
 	raw, err := os.ReadFile(abs)
 	if err != nil {
@@ -362,7 +450,11 @@ func (s *Store) Load(path string) (*File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", abs, err)
 	}
-	s.refresh(abs)
+	// A change seen here first is announced here: the watch finds nothing
+	// new in the file after this.
+	if changed, external := s.refresh(abs); changed && external {
+		s.publish(Event{Path: abs, External: true})
+	}
 	return &File{Path: abs, Raw: raw, Doc: d}, nil
 }
 
@@ -404,7 +496,7 @@ func (s *Store) find(kalkaID, dir string) (*File, error) {
 	paths := s.pathsFor(kalkaID, dir)
 	if len(paths) == 0 {
 		// The watcher may lag behind: rescan before deciding it is new.
-		s.scan(s.dir, nil)
+		s.scan(s.Dir(), nil)
 		paths = s.pathsFor(kalkaID, dir)
 	}
 	var found []*File
@@ -455,10 +547,25 @@ func (s *Store) write(path string, data, expect []byte) error {
 		s.mu.Unlock()
 		return err
 	}
+	s.told(func(k Keeper) { k.Wrote(path, data) })
 	if changed, _ := s.refresh(path); changed {
 		s.publish(Event{Path: path})
 	}
 	return nil
+}
+
+// PutBack writes raw as the file at path, which is missing (expect nil) or
+// still holds expect.
+func (s *Store) PutBack(path string, raw, expect []byte) error {
+	if err := s.MkdirAll(filepath.Dir(path)); err != nil {
+		return err
+	}
+	if expect == nil {
+		if _, err := os.Lstat(path); err == nil {
+			return fsutil.ErrChanged
+		}
+	}
+	return s.write(path, raw, expect)
 }
 
 // Update replaces f's file with doc if the file still holds f.Raw;
@@ -470,14 +577,17 @@ func (s *Store) Update(f *File, doc *bp.Document) error {
 // Create writes a new blueprint under a sanitized version of the sender's
 // suggested name, adding a numeric suffix if the name is taken.
 func (s *Store) Create(doc *bp.Document, suggested string) (string, error) {
-	return s.CreateIn(s.dir, doc, suggested)
+	return s.CreateIn(s.Dir(), doc, suggested)
 }
 
 // CreateIn is Create in a directory inside the folder, such as the
 // directory of a seed's parent.
 func (s *Store) CreateIn(dir string, doc *bp.Document, suggested string) (string, error) {
-	if _, ok := s.Contains(dir); !ok && filepath.Clean(dir) != filepath.Clean(s.dir) {
+	if _, ok := s.Contains(dir); !ok && filepath.Clean(dir) != filepath.Clean(s.Dir()) {
 		return "", fmt.Errorf("%s is outside the folder", dir)
+	}
+	if err := s.Here(); err != nil {
+		return "", err
 	}
 	base := SafeName(suggested)
 	s.mu.Lock()
@@ -510,7 +620,7 @@ func (s *Store) Move(f *File, dir string, doc *bp.Document) (string, error) {
 	if !bytes.Equal(raw, f.Raw) {
 		return "", fsutil.ErrChanged
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := s.MkdirAll(dir); err != nil {
 		return "", err
 	}
 	path, err := s.CreateIn(dir, doc, strings.TrimSuffix(filepath.Base(f.Path), filepath.Ext(f.Path)))
@@ -520,6 +630,7 @@ func (s *Store) Move(f *File, dir string, doc *bp.Document) (string, error) {
 	if err := os.Remove(f.Path); err != nil {
 		return path, fmt.Errorf("%s was written, but %s could not be removed: %w", path, f.Path, err)
 	}
+	s.told(func(k Keeper) { k.Moved(f.Path, path) })
 	s.Forget(f.Path)
 	return path, nil
 }
@@ -611,10 +722,10 @@ func (s *Store) Watch(ctx context.Context) error {
 	// Watch first, then scan, as for a new folder below: a file written
 	// between Open's scan and this point is caught by the scan and
 	// announced, and one written after it by the watch.
-	for _, d := range dirsUnder(s.dir) {
+	for _, d := range dirsUnder(s.Dir()) {
 		_ = w.Add(d)
 	}
-	s.scan(s.dir, nil, func(p string, external bool) {
+	s.scan(s.Dir(), nil, func(p string, external bool) {
 		s.publish(Event{Path: p, External: external})
 	})
 
@@ -659,6 +770,10 @@ func (s *Store) Watch(ctx context.Context) error {
 				// A removed folder: drop what was indexed below it.
 				if ev.Has(fsnotify.Remove) || ev.Has(fsnotify.Rename) {
 					s.dropBelow(ev.Name)
+					// It can also be a team log or a team's .kalka.
+					if !strings.Contains(name, ".tmp-") {
+						s.publish(Event{Path: ev.Name, Removed: true, External: true})
+					}
 				}
 				continue
 			}
@@ -697,6 +812,7 @@ func (s *Store) dropBelow(dir string) {
 // Forget re-reads path after kalka removed or moved it, so the index does
 // not wait for the watcher.
 func (s *Store) Forget(path string) {
+	s.told(func(k Keeper) { k.Removed(path) })
 	if changed, _ := s.refresh(path); changed {
 		s.publish(Event{Path: path, Removed: true})
 	}
@@ -712,7 +828,7 @@ func (s *Store) SnapshotsOf(team string) (Snapshots, bool) {
 	if team == "" || strings.EqualFold(team, PersonalDir) {
 		return Snapshots{}, false
 	}
-	return Snapshots{Dir: SnapshotDir(filepath.Join(s.dir, team)), Zip: s.snapZip.Load()}, true
+	return Snapshots{Dir: SnapshotDir(filepath.Join(s.Dir(), team)), Zip: s.snapZip.Load()}, true
 }
 
 // SnapshotsAt is the snapshot store of the team folder at teamDir.
@@ -727,7 +843,7 @@ func (s *Store) snapsFor(live string, doc *bp.Document) (Snapshots, string, bool
 	if !inside {
 		return Snapshots{}, "", false
 	}
-	rel, err := filepath.Rel(s.dir, live)
+	rel, err := filepath.Rel(s.Dir(), live)
 	if err != nil {
 		return Snapshots{}, "", false
 	}

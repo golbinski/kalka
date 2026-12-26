@@ -235,7 +235,7 @@ Use the same documents. Goals say what the system does for its users, invariants
 ## Working on a plan
 
 1. `kalka context <file>`: the goals above, the invariants that bind it, the terms, what is missing. `--term <word>` for one term.
-2. In a team, only the owner (`kalka_owner`) edits the body and releases (`kalka release`) and approves (`kalka approve`). Everyone else writes entries: `kalka comment <file> --anchor <heading-slug>#<name> -m "…"`, and `--kind deviation` when the code departed from the plan.
+2. In a team, only the owner (`kalka_owner`) edits the body and releases (`kalka release`) and approves (`kalka approve`). Everyone else writes entries: `kalka comment <file> --anchor <heading-slug>#<name> -m "…"`, and `--kind deviation` when the code departed from the plan. `kalka delete` deletes for every member of the team; a draft of your own is deleted like any file.
 3. The `## Review log` is signed and append-only. Never edit it, nor the `kalka_` keys kalka wrote.
 4. Work outside the scope becomes a *seed*: `kalka seed <file> --title "…"`.
 

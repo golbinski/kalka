@@ -244,17 +244,6 @@ func idsDigest(ids []string) string {
 func tombDir(h *held) string  { return filepath.Join(h.dir.Dir, ".kalka", "tombstones") }
 func trashDir(h *held) string { return filepath.Join(h.dir.Dir, ".kalka", "trash") }
 
-// mkTech creates a folder under a team's .kalka/, which gets the hidden
-// attribute on Windows (spec 14): nothing technical lies beside the
-// documents, and a dot-folder alone is not hidden in Explorer.
-func mkTech(dir string) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	_ = fsutil.Hide(filepath.Dir(dir))
-	return nil
-}
-
 // replicaSet lists the team's documents held here: the team documents in
 // its folder (isTeamDoc), the tombstones, and the pending transfers with
 // the stubs of those declined or withdrawn (spec 14, 20.1, 20.6, 20.7).
@@ -433,7 +422,7 @@ func (d *Node) mergeOps(h *held, raws []json.RawMessage) (int, error) {
 	}
 	before := len(h.ops)
 	d.teams.mu.Lock()
-	all, err := teamlog.AppendFile(h.dir.Log, ops)
+	all, err := d.appendLog(h.dir, ops)
 	d.teams.mu.Unlock()
 	if err != nil {
 		return 0, err
@@ -962,6 +951,7 @@ func (d *Node) applyReplica(h *held, from string, off syncproto.TeamDoc) (bool, 
 	}
 	defer unlock()
 	d.revive(h, id, nil)
+	d.bringBack(h, id)
 	for attempt := 0; attempt < 3; attempt++ {
 		var local *bp.Document
 		var live *store.File
@@ -1027,7 +1017,7 @@ func (d *Node) applyReplica(h *held, from string, off syncproto.TeamDoc) (bool, 
 				continue
 			}
 		} else {
-			if err = os.MkdirAll(h.dir.Dir, 0o755); err == nil {
+			if err = d.Store.MkdirAll(h.dir.Dir); err == nil {
 				path, err = d.Store.CreateIn(h.dir.Dir, doc, strings.TrimSuffix(off.Filename, ".md"))
 			}
 		}
@@ -1077,7 +1067,7 @@ func voidPlan(local, in, merged *bp.Document, team merge.Team) string {
 // writeTombstone stores a deletion stub and moves the last full copy to
 // the team's trash (spec 20.6).
 func (d *Node) writeTombstone(h *held, stub *bp.Document, live *store.File) error {
-	if err := mkTech(tombDir(h)); err != nil {
+	if err := store.MkTech(tombDir(h)); err != nil {
 		return err
 	}
 	if err := fsutil.WriteAtomic(filepath.Join(tombDir(h), stub.KalkaID()+".md"), stub.Bytes(), nil); err != nil {
@@ -1092,7 +1082,7 @@ func (d *Node) writeTombstone(h *held, stub *bp.Document, live *store.File) erro
 		}
 	}
 	if live != nil {
-		if err := mkTech(trashDir(h)); err != nil {
+		if err := store.MkTech(trashDir(h)); err != nil {
 			return err
 		}
 		dst := filepath.Join(trashDir(h), strings.TrimSuffix(filepath.Base(live.Path), ".md")+lastCopySuffix(stub.KalkaID()))

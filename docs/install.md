@@ -81,7 +81,7 @@ The window needs the Microsoft Edge WebView2 runtime, which Windows 10 and 11 no
 
 Unsigned builds trigger SmartScreen on first start: *More info*, then *Run anyway*.
 
-**Uninstall:** *Settings > Apps > kalka*, or `uninstall.exe` in the install folder. It stops kalka, disconnects Claude Code and Copilot CLI ([agents.md](agents.md)), and removes the login entry, the files and the `PATH` entry. Your settings, keys and team logs stay in `%APPDATA%\kalka`, your blueprints in their folder.
+**Uninstall:** *Settings > Apps > kalka*, or `uninstall.exe` in the install folder. It stops kalka, disconnects Claude Code and Copilot CLI ([agents.md](agents.md)), and removes the login entry, the files and the `PATH` entry. Your settings and your key stay in `%APPDATA%\kalka`, your teams and blueprints in their folder, and the [copies of their texts](guide/keep-safe.md) in `%LOCALAPPDATA%\kalka\copies`.
 
 **By hand, from the zip:** unzip to a folder of your own, add it to `PATH` (`kalka.exe path add` in that folder does it; `path remove` takes it out), and start `kalka-desktop.exe`. Keep `kalka.exe`, `kalka-desktop.exe`, `kalka-plugin-gh.exe` and `kalka-plugin-jira.exe` together: `kalka.exe` is the command line, `kalka-desktop.exe` the app (and, with arguments, the command line without a console window).
 
@@ -98,7 +98,7 @@ Unsigned builds trigger SmartScreen on first start: *More info*, then *Run anywa
 
 Unsigned builds cannot post to the notification centre: prompts that need an answer show as dialogs, other notices only in the window.
 
-**Uninstall:** *Quit kalka* from the menu bar, `kalka autostart off`, `kalka agents disconnect claude` and `… copilot` if you connected them, then delete `Kalka.app` and `~/.config/kalka`.
+**Uninstall:** *Quit kalka* from the menu bar, `kalka autostart off`, `kalka agents disconnect claude` and `… copilot` if you connected them, then delete `Kalka.app` and `~/.config/kalka`. That deletes your key: keep a copy of `identity.key` if you want to come back to your teams. The [copies of your texts](guide/keep-safe.md) are in `~/.local/state/kalka`, and your blueprints stay in their folder.
 
 ## Linux
 
@@ -108,7 +108,7 @@ Unsigned builds cannot post to the notification centre: prompts that need an ans
 
 The tray icon uses StatusNotifierItem. Stock GNOME shows it only with an extension such as *AppIndicator and KStatusNotifierItem Support*; without one, closing the window minimises it, and starting kalka again shows it.
 
-**Uninstall:** *Quit kalka* from its menu, `kalka autostart off`, `kalka agents disconnect claude` and `… copilot` if you connected them, then delete the files above and `~/.config/kalka`.
+**Uninstall:** *Quit kalka* from its menu, `kalka autostart off`, `kalka agents disconnect claude` and `… copilot` if you connected them, then delete the files above and `~/.config/kalka`. That deletes your key: keep a copy of `identity.key` if you want to come back to your teams. The [copies of your texts](guide/keep-safe.md) are in `~/.local/state/kalka`, and your blueprints stay in their folder.
 
 ## Updates
 

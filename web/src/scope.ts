@@ -26,7 +26,7 @@ export function resolveScope(route: string, remembered: string, teams: Team[] | 
   if (remembered === PERSONAL) return PERSONAL
   if (teams === null) return remembered || ''
   if (remembered && findTeam(remembered, teams)) return remembered
-  const first = sortTeams(teams)[0]
+  const first = sortTeams(teams).find((t) => !t.gone) ?? sortTeams(teams)[0]
   return first ? teamKey(first, teams) : PERSONAL
 }
 
@@ -74,7 +74,7 @@ export function switcherRows(teams: Team[], scope: string): SwitcherRow[] {
     const key = teamKey(t, teams)
     rows.push({
       key,
-      label: t.name,
+      label: t.gone ? `${t.name}: its folder is gone` : t.name,
       hash: key === t.team ? t.team.slice(0, 8) : undefined,
       waiting: t.waiting ?? 0,
       current: cur?.team === t.team,
@@ -134,7 +134,7 @@ export function teamSlug(input: string): string {
     .replace(/-+$/, '')
 }
 
-export type WaitingButton = 'accept' | 'decline' | 'open' | 'choose'
+export type WaitingButton = 'accept' | 'decline' | 'open' | 'choose' | 'restore' | 'delete'
 
 /** Needs you's groups: what only you can decide, and what became yours. */
 export type WaitingGroup = 'decide' | 'yours'
@@ -160,6 +160,7 @@ const KIND_LABEL: Record<WaitingItem['kind'], string> = {
   'owner-gone': 'No owner',
   proposal: 'Proposal',
   founding: 'New subdomain',
+  'team-gone': 'Folder gone',
 }
 
 // cap capitalizes a sentence, but not one that starts with an address.
@@ -172,7 +173,7 @@ export function waitingRows(items: WaitingItem[]): WaitingRow[] {
   return items.map((it) => {
     const doc = it.kind !== 'transfer' && it.target.startsWith('#/doc/')
     const buttons: WaitingButton[] =
-      it.kind === 'transfer' ? ['accept', 'decline'] : it.kind === 'disputed' || it.kind === 'owner-gone' ? ['choose', 'open'] : ['open']
+      it.kind === 'team-gone' ? ['restore', 'delete'] : it.kind === 'transfer' ? ['accept', 'decline'] : it.kind === 'disputed' || it.kind === 'owner-gone' ? ['choose', 'open'] : ['open']
     return {
       key: it.kind + ':' + (it.transfer ?? it.proposal ?? it.kalka_id ?? it.path ?? it.title),
       group: it.kind === 'handed' ? 'yours' : 'decide',

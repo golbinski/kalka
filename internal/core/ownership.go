@@ -319,12 +319,21 @@ func (d *Node) keepDisplaced(h *held, live *bp.Document, merged *bp.Document, pa
 			return ""
 		}
 	}
-	if err := mkTech(trashDir(h)); err != nil {
+	if err := store.MkTech(trashDir(h)); err != nil {
 		d.logf("displaced copy of %s: %v", path, err)
 		return ""
 	}
 	base := strings.TrimSuffix(filepath.Base(path), ".md")
-	dst := filepath.Join(trashDir(h), fmt.Sprintf("%s.displaced-%s.md", base, d.now().UTC().Format("20060102T150405Z")))
+	// Two files of one name, from two subfolders, can be replaced within
+	// the same second.
+	stem := filepath.Join(trashDir(h), fmt.Sprintf("%s.displaced-%s", base, d.now().UTC().Format("20060102T150405Z")))
+	dst := stem + ".md"
+	for i := 2; ; i++ {
+		if _, err := os.Lstat(dst); err != nil {
+			break
+		}
+		dst = fmt.Sprintf("%s-%d.md", stem, i)
+	}
 	if err := fsutil.WriteAtomic(dst, live.Bytes(), nil); err != nil {
 		d.logf("displaced copy of %s: %v", path, err)
 		return ""

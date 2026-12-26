@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
@@ -419,6 +421,9 @@ func cmdPublish(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	fmt.Fprintf(stdout, "published %s to %s as version %d; it replicates to the team's members\n", r.Path, r.Team, r.Version)
+	if r.NewID {
+		fmt.Fprintln(stdout, "it is a new document: the one it is a copy of was deleted for the team, and that stays")
+	}
 	if r.LocalOnly > 0 {
 		fmt.Fprintf(stdout, "%d entries stay in your file only: unsigned, or by someone outside the team\n", r.LocalOnly)
 	}
@@ -426,17 +431,22 @@ func cmdPublish(args []string, stdout, stderr io.Writer) int {
 }
 
 // cmdDelete implements `kalka delete <file>` (spec 20.6).
-func cmdDelete(args []string, stdout, stderr io.Writer) int {
+func cmdDelete(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("delete", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "print JSON")
+	yes := fs.Bool("yes", false, "do not ask")
 	pos, err := parseInterspersed(fs, args)
 	if err != nil {
 		return exitUsage
 	}
 	if len(pos) != 1 {
-		fmt.Fprintf(stderr, "usage: %s delete <file> [--json]\n", name.Binary)
+		fmt.Fprintf(stderr, "usage: %s delete <file> [--yes] [--json]\n", name.Binary)
 		return exitUsage
+	}
+	title, team := deletedName(absPath(pos[0]))
+	if code := confirm(*yes, *asJSON, fmt.Sprintf("Delete “%s” for every member of %s?", title, team), stdin, stdout, stderr); code != exitOK {
+		return code
 	}
 	c, code := daemonFor(*asJSON, stdout, stderr)
 	if c == nil {
@@ -451,8 +461,20 @@ func cmdDelete(args []string, stdout, stderr io.Writer) int {
 		writeJSON(stdout, map[string]string{"deleted": absPath(pos[0])})
 		return exitOK
 	}
-	fmt.Fprintf(stdout, "deleted %s for the team; the last copy is in the team folder's .kalka/trash\n", pos[0])
+	fmt.Fprintf(stdout, "deleted “%s” for every member of %s; `%[3]s trash restore <id>` brings it back as a new document (`%[3]s trash` has the id)\n", title, team, name.Binary)
 	return exitOK
+}
+
+// deletedName is what the question before a deletion calls the document
+// and its team. What is wrong with the file, the deletion itself says.
+func deletedName(p string) (title, team string) {
+	title, team = filepath.Base(p), "the team"
+	if raw, err := os.ReadFile(p); err == nil {
+		if doc, err := bp.Parse(raw); err == nil {
+			title, team = cmp.Or(doc.Title(), title), cmp.Or(doc.Team(), team)
+		}
+	}
+	return title, team
 }
 
 func absPath(p string) string {

@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/identity"
 	"github.com/golbinski/kalka/internal/plugin"
 	"github.com/golbinski/kalka/internal/store"
 )
@@ -21,6 +22,12 @@ const (
 	// KindTextMissing: the latest version's text is not on this computer
 	// (spec 7.3).
 	KindTextMissing = "text-missing"
+	// KindEntriesMissing: a version of the document is released, and its
+	// entry is not in the file (spec 7.3).
+	KindEntriesMissing = "entries-missing"
+	// KindNeedsYes: something that cannot be undone was asked for where
+	// nobody can be asked back; --yes says it (spec 12).
+	KindNeedsYes = "needs-yes"
 	// Adoption (spec 6.21).
 	KindNotApproved     = "not-approved"
 	KindDomainNotHeld   = "domain-not-held"
@@ -102,6 +109,8 @@ func KindOf(err error) string {
 		return ""
 	case errors.As(err, &e):
 		return e.Kind
+	case errors.Is(err, identity.ErrGone):
+		return KindNotSetUp
 	case errors.Is(err, plugin.ErrNotFound):
 		return KindNoPlugin
 	case errors.Is(err, plugin.ErrNoSettings), errors.Is(err, plugin.ErrIncomplete):

@@ -33,7 +33,11 @@ func TestPlanOnly(t *testing.T) {
 // Versions are written zipped or plain, read in both, even mixed; a
 // version written in the other format replaces the first; Drop removes all.
 func TestSnapshotStore(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "lending", ".kalka", "snapshots")
+	team := filepath.Join(t.TempDir(), "lending")
+	if err := os.Mkdir(team, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(team, ".kalka", "snapshots")
 	const id = "0d4e2f6a-1b3c-4d5e-8f70-a1b2c3d4e5f6"
 	zipped, plain := Snapshots{Dir: dir, Zip: true}, Snapshots{Dir: dir}
 	if err := zipped.Put(id, 1, []byte("one")); err != nil {

@@ -9,8 +9,8 @@ export function localTime(utc: string): string {
 }
 
 /** The views that show one scope: a team, or Personal (spec 11.1). */
-export type ScopedView = 'list' | 'seeds' | 'team' | 'domains'
-const scopedViews: ScopedView[] = ['seeds', 'team', 'domains']
+export type ScopedView = 'list' | 'seeds' | 'team' | 'domains' | 'trash'
+const scopedViews: ScopedView[] = ['seeds', 'team', 'domains', 'trash']
 
 export type Route =
   /** scope is the route's `#/t/<scope>/`; '' when the route names none. */

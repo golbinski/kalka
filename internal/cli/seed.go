@@ -15,7 +15,6 @@ import (
 	"github.com/golbinski/kalka/internal/config"
 	"github.com/golbinski/kalka/internal/core"
 	"github.com/golbinski/kalka/internal/fsutil"
-	"github.com/golbinski/kalka/internal/identity"
 	"github.com/golbinski/kalka/internal/name"
 	"github.com/golbinski/kalka/internal/store"
 )
@@ -35,7 +34,7 @@ func signerFromConfig() (string, func(path string) bp.Signer, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	key, err := identity.LoadOrCreateKey(dir)
+	key, err := localKey(dir)
 	if err != nil {
 		return "", nil, err
 	}

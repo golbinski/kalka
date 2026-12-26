@@ -47,6 +47,9 @@ export const ACTIONS = {
   'agents.disconnect': 'Disconnect one (kalka agents disconnect)',
   'agents.check': 'Check files after each edit (kalka agents --check-after-edit)',
   'agents.guide': 'Agent guide: save a copy (kalka agents guide)',
+  'trash.restore': 'Restore in the Trash (kalka trash restore)',
+  'trash.delete': 'Delete for good… (kalka trash delete)',
+  'copies.restore': 'Restore an earlier copy (kalka trash copies --restore)',
 } as const
 
 export type ActionId = keyof typeof ACTIONS

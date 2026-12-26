@@ -154,7 +154,7 @@ func (d *Node) transfer(path, to, mode string, takeOver bool) (TransferResult, e
 		return res, err
 	}
 	newID := offer.KalkaID()
-	if err := mkTech(incomingDir(dst)); err != nil {
+	if err := store.MkTech(incomingDir(dst)); err != nil {
 		return res, err
 	}
 	pending := filepath.Join(incomingDir(dst), newID+".md")
@@ -383,7 +383,7 @@ func (d *Node) stubOffer(h *held, p pendingDoc) error {
 		return err
 	}
 	for _, dir := range []string{tombDir(h), trashDir(h)} {
-		if err := mkTech(dir); err != nil {
+		if err := store.MkTech(dir); err != nil {
 			return err
 		}
 	}
@@ -410,7 +410,7 @@ func (d *Node) restoreOffer(h *held, id string) {
 		_ = os.Remove(filepath.Join(tombDir(h), id+".md")) // the offer comes again from a peer
 		return
 	}
-	if err := mkTech(incomingDir(h)); err != nil {
+	if err := store.MkTech(incomingDir(h)); err != nil {
 		return
 	}
 	if err := fsutil.WriteAtomic(filepath.Join(incomingDir(h), id+".md"), raw, nil); err != nil {
@@ -473,7 +473,7 @@ func (d *Node) applyPendingLocked(h *held, in *bp.Document, refuse func(string, 
 				return d.stubOffer(h, p) == nil, nil
 			}
 		}
-		if err := mkTech(tombDir(h)); err != nil {
+		if err := store.MkTech(tombDir(h)); err != nil {
 			return refuse(in.Title(), err.Error())
 		}
 		return fsutil.WriteAtomic(filepath.Join(tombDir(h), id+".md"), in.Bytes(), nil) == nil, nil
@@ -493,7 +493,7 @@ func (d *Node) applyPendingLocked(h *held, in *bp.Document, refuse func(string, 
 	if local != nil && bytes.Equal(merged.Bytes(), local.Bytes()) {
 		return false, nil
 	}
-	if err := mkTech(incomingDir(h)); err != nil {
+	if err := store.MkTech(incomingDir(h)); err != nil {
 		return refuse(in.Title(), err.Error())
 	}
 	if err := fsutil.WriteAtomic(path, merged.Bytes(), nil); err != nil {
@@ -614,7 +614,7 @@ func (d *Node) install(h *held, id string) {
 			d.logf("installing %s: %v", id, err)
 			return
 		}
-		if err := os.MkdirAll(h.dir.Dir, 0o755); err != nil {
+		if err := d.Store.MkdirAll(h.dir.Dir); err != nil {
 			return
 		}
 		path, err = d.Store.CreateIn(h.dir.Dir, final, store.SafeName(final.Title()))

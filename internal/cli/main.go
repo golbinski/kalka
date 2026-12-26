@@ -15,7 +15,6 @@ import (
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/config"
 	"github.com/golbinski/kalka/internal/fsutil"
-	"github.com/golbinski/kalka/internal/identity"
 	"github.com/golbinski/kalka/internal/name"
 	"github.com/golbinski/kalka/internal/plugin"
 )
@@ -92,6 +91,7 @@ func usage(w io.Writer) {
   %[1]s open [--print] [<link>]  open the running daemon's UI; with a kalka:// link, its join screen
   %[1]s view [<folder>|<address on GitHub>] [--print] [--standalone] [--port <n>]   read a project folder in the app, read only; needs no setup
   %[1]s setup --email <e> --rendezvous <url|peerjs-cloud> --folder <dir>
+  %[1]s setup --key <file> | --new-key   when this computer's key is gone
   %[1]s check <files or folders>... [--json] [--verbose] [--strict]
           [--with-plugins] [--domain <path>] | check --explain <rule> | check --hook
   %[1]s invariants <file> [--json] [--domain <path>]   the invariants matrix
@@ -118,6 +118,7 @@ func usage(w io.Writer) {
   %[1]s team remove <email> [--dry-run] | add-owner|remove-owner <email>   (any team command: --team <name>)
   %[1]s waiting [--team <t>] [--json] | --seen <file>   what only you can move forward
   %[1]s settings [--notifications on|off] [--keep-running on|off] [--auto-update on|off] [--snapshot-zip on|off] [--json]
+  %[1]s settings --keep-copies <days>|forever|off [--yes]   how long copies of deleted and overwritten texts are kept
   %[1]s update [--check] [--json]   look for a new kalka, and install it and restart (--check: only look)
   %[1]s settings --rendezvous <url|peerjs-cloud> [--force]   switch the server (teammates must switch too)
   %[1]s join <link or token> [--wait 20s]   redeem an invite
@@ -132,7 +133,10 @@ func usage(w io.Writer) {
   %[1]s copy|move <file> --to <team> [--json]   offer a document to another team
   %[1]s transfers [--team <t>] [--json]   the pending transfers you decide or started
   %[1]s transfer accept <id> [--owner <email>] | decline <id> | withdraw <id> [--json]
-  %[1]s delete <file>         delete a published document for the team
+  %[1]s delete <file> [--yes]   delete a published document for every member of the team
+  %[1]s trash [--team <t>|personal] [--json]   what was deleted or replaced, and until when it is kept
+  %[1]s trash show|restore <id> | delete <id> [--yes]   read it, bring it back, or delete it for good
+  %[1]s trash copies <file> [--restore <date>]   the earlier copies of a document
   %[1]s export <file> [--json]   send the released version to its kalka_issue (attachment and comment)
   %[1]s archive <file> [--undo] [--json]   hide a blueprint from lists, or show it again
   %[1]s domains [--team <t>] [--json]   list the team domain documents held here
@@ -143,10 +147,10 @@ func usage(w io.Writer) {
   %[1]s version [--json]
 
 Commands that act through kalka (team changes, join, publish, release, handoff,
-reassign, delete, copy, move, transfer, promote, meta, track, export, archive, waiting --seen, settings with an
+reassign, delete, trash restore|delete, copy, move, transfer, promote, meta, track, export, archive, waiting --seen, settings with an
 option (--rendezvous alone writes config.yaml when kalka is not running), pause, resume) start it in the background when it is not running;
 --no-start or %[2]s=1 makes them fail with kind "not-running" instead. Views (status,
-teams, team members|log|invites, waiting, seeds, transfers, domains, settings, plugins,
+teams, team members|log|invites, waiting, seeds, transfers, domains, trash, settings, plugins,
 plugin settings) never start it: with none running they read the local files (or run
 the plugins) and their JSON says "daemon": false. check, context, what-if, invariants,
 comment, seed, seed backlink, agents, plugin set and plugin clear never need it.
@@ -209,7 +213,7 @@ func cmdComment(args []string, stdin io.Reader, stdout, stderr io.Writer, now fu
 	if err != nil {
 		return failWith(*asJSON, stdout, stderr, fmt.Errorf("comment: %w", err))
 	}
-	key, err := identity.LoadOrCreateKey(dir)
+	key, err := localKey(dir)
 	if err != nil {
 		return failWith(*asJSON, stdout, stderr, fmt.Errorf("comment: %w", err))
 	}

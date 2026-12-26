@@ -116,7 +116,9 @@ func SaveIn(dir string, c *Config) error {
 // SetRendezvous changes the rendezvous in the config file in dir and
 // nothing else: comments, the order of keys and settings left out stay as
 // they are. It returns ErrMissing if there is no file.
-func SetRendezvous(dir, server string) error {
+func SetRendezvous(dir, server string) error { return setValue(dir, "rendezvous", server) }
+
+func setValue(dir, key, value string) error {
 	path := filepath.Join(dir, FileName)
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -135,16 +137,16 @@ func SetRendezvous(dir, server string) error {
 	m := doc.Content[0]
 	set := false
 	for i := 0; i+1 < len(m.Content); i += 2 {
-		if m.Content[i].Value == "rendezvous" {
+		if m.Content[i].Value == key {
 			v := m.Content[i+1]
-			v.Kind, v.Tag, v.Style, v.Value = yaml.ScalarNode, "!!str", 0, server
+			v.Kind, v.Tag, v.Style, v.Value = yaml.ScalarNode, "!!str", 0, value
 			set = true
 		}
 	}
 	if !set {
 		m.Content = append(m.Content,
-			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "rendezvous"},
-			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: server})
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key},
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: value})
 	}
 	out, err := yaml.Marshal(&doc)
 	if err != nil {

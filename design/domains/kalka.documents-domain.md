@@ -47,6 +47,14 @@ term decision: The domain owner's one answer to a proposal, per item adopted or 
 term adoption: Taking a proposed item into a domain: a decision, then the domain's next release
   form adopted
 
+term copy: The text of a document as kalka on this computer last saw it, kept outside the blueprint folder to bring the text back
+  form copies
+
+term earlier copy: The text a document had before its first change on a day, or before a change that looks like an accident
+  form earlier copies
+
+term trash: The list of the texts that were deleted or replaced and can still be brought back
+
 term founding: Creating a subdomain a plan proposed, answered by an owner of the team it goes to
 ```
 
@@ -66,4 +74,13 @@ invariant open-proposals-hold: A domain with open proposals does not move to ano
   why the proposer's plan would point at a domain whose owner can no longer decide
 
 invariant decided-by-owner: Only the domain owner adopts or declines a proposed item, and only once
+
+invariant text-is-kept: A text that kalka has seen in the blueprint folder is not gone before the time the person set is over
+  why a draft has no version control behind it, and people and agents delete by mistake
+
+invariant copies-decide-nothing: No state of a document is computed from a copy; a copy only brings text and signed entries back
+  why the file is the state, and a teammate who has no copy must see the same
+
+invariant version-once: A version number is released once, also when the file lost its review log
+  why two releases of one version make a dispute that only a team owner can end
 ```

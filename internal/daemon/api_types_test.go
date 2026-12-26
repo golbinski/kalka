@@ -33,7 +33,13 @@ type apiType struct {
 
 var apiTypes = map[string]apiType{
 	// The setup handler answers with setup and defaults, in a map.
-	"Status":            {of: core.Status{}, added: []string{"setup", "defaults"}},
+	"Status":            {of: core.Status{}, added: []string{"setup", "defaults", "key_gone", "teams"}},
+	"TrashItem":         {of: core.TrashItem{}},
+	"TrashText":         {of: core.TrashText{}},
+	"Restored":          {of: core.Restored{}},
+	"EarlierCopy":       {of: core.EarlierCopy{}},
+	"EarlierCopies":     {of: core.EarlierCopies{}},
+	"EarlierText":       {of: core.EarlierText{}},
 	"Backend":           {}, // how the page reaches kalka
 	"Project":           {of: core.Project{}},
 	"ProjectSource":     {of: core.ProjectSource{}},

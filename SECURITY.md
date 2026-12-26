@@ -60,6 +60,15 @@ The key's secret is held only as a secret of the repository's `release` environm
 
 `kalka view <address on GitHub>` asks GitHub through your `gh` login when you have one, and removes the files when it ends.
 
+## Copies on your computer
+
+kalka keeps copies of the documents in your blueprint folder, so that a text somebody deleted can be brought back ([guide](docs/guide/keep-safe.md)).
+
+- **They hold the texts of your teams**, also of a document after it was deleted for the team, for as long as *Keep copies for* says: 30 days unless you change it. They are plain files that only your user account can read, and they never leave your computer.
+- **Where:** `%LOCALAPPDATA%\kalka\copies` on Windows, `~/.local/state/kalka/copies` elsewhere (`$XDG_STATE_HOME/kalka/copies` when that is set).
+- **To remove them:** choose *off* in *Settings*, or run `kalka settings --keep-copies off`. From then on nothing is kept. An uninstall leaves the folder there: delete it by hand.
+- **The key:** a copy of `identity.key` is in the same folder, with the same permissions, also with the copies *off*. Whoever has your key can write in your name in your teams. If it was read by somebody else, ask a team owner to remove you and invite you again with a new key.
+
 ## Dependencies
 
 `govulncheck` runs on every push and fails the build on a known vulnerability in code kalka calls, the Go standard library's included. The GitHub Actions the workflows use are pinned to commits, and Dependabot proposes updates to them and to the Go and npm dependencies.

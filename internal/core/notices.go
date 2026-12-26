@@ -24,6 +24,10 @@ const (
 	NoticeJoinFail = "join-failed"  // your join failed for good
 	NoticeDomain   = "domain-newer" // a domain you reference has a newer version
 	NoticeUpdate   = "update"       // a new kalka is downloaded and waits for a restart
+	NoticeTrashed  = "trashed"      // drafts were deleted and are in the Trash
+	NoticePutBack  = "put-back"     // team files were deleted and are back
+	NoticeWrapped  = "wrapped"      // a team file got its keys and its review back
+	NoticeMissing  = "missing"      // a team file is gone and waits for a teammate
 )
 
 // Notice is one notification.
@@ -35,6 +39,9 @@ type Notice struct {
 	// it); Team the team, if any.
 	Path string `json:"path,omitempty"`
 	Team string `json:"team,omitempty"`
+	// Trash are the ids of what the notice says is in the Trash, for
+	// Restore.
+	Trash []string `json:"trash,omitempty"`
 }
 
 // notices holds the switch and what was already said.

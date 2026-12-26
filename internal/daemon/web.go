@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/golbinski/kalka/internal/config"
+	"github.com/golbinski/kalka/internal/identity"
 	"github.com/golbinski/kalka/internal/store"
 	"github.com/golbinski/kalka/internal/ui"
 )
@@ -282,6 +283,18 @@ func SaveSetup(cfg *config.Config) error {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Join(cfg.Folder, store.PersonalDir), 0o755); err != nil {
+		return err
+	}
+	dir, err := config.Dir()
+	if err != nil {
+		return err
+	}
+	copies, _ := config.CopiesDir()
+	if _, _, err := identity.Load(dir, copies); errors.Is(err, identity.ErrGone) && !config.Exists(dir) {
+		if _, err := identity.Create(dir, copies); err != nil {
+			return err
+		}
+	} else if err != nil {
 		return err
 	}
 	return config.Save(cfg)

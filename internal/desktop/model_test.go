@@ -97,15 +97,19 @@ func TestHashes(t *testing.T) {
 	if h := DocHash("plans/Parcel routing.md"); h != "#/doc/plans%2FParcel%20routing.md" {
 		t.Error(h)
 	}
-	for n, want := range map[core.Notice]string{
-		{Team: "lending desk"}:                       "#/t/lending%20desk/team",
-		{Team: "lending", Kind: core.NoticeJoinDone}: "#/t/lending/",
-		{Team: "lending", Kind: core.NoticeJoinFail}: "#/join",
-		{Team: "lending", Kind: core.NoticeTransfer}: "#/needs",
-		{Team: "lending", Path: "lending/loans.md"}:  "#/doc/lending%2Floans.md",
+	for _, c := range []struct {
+		n    core.Notice
+		want string
+	}{
+		{core.Notice{Team: "lending desk"}, "#/t/lending%20desk/team"},
+		{core.Notice{Team: "lending", Kind: core.NoticeJoinDone}, "#/t/lending/"},
+		{core.Notice{Team: "lending", Kind: core.NoticeJoinFail}, "#/join"},
+		{core.Notice{Team: "lending", Kind: core.NoticeTransfer}, "#/needs"},
+		{core.Notice{Kind: core.NoticeTrashed}, "#/t/personal/trash"},
+		{core.Notice{Team: "lending", Path: "lending/loans.md"}, "#/doc/lending%2Floans.md"},
 	} {
-		if h := NoticeHash(n); h != want {
-			t.Errorf("%+v: %s, want %s", n, h, want)
+		if h := NoticeHash(c.n); h != c.want {
+			t.Errorf("%+v: %s, want %s", c.n, h, c.want)
 		}
 	}
 	if h := NoticeHash(core.Notice{}); h != "" {

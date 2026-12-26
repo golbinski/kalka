@@ -35,6 +35,13 @@ func ReadFile(path string) ([]Op, []BadLine, error) {
 	return ops, bad, nil
 }
 
+// Parse reads the operations of a log's bytes, without the lines that do
+// not decode.
+func Parse(raw []byte) []Op {
+	ops, _ := parseLines(raw)
+	return ops
+}
+
 func parseLines(raw []byte) ([]Op, []BadLine) {
 	var ops []Op
 	var bad []BadLine

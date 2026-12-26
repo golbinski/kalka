@@ -162,6 +162,7 @@ export function PublishDialog({ doc, onClose, onDone }: { doc: Pick<Doc, 'rel' |
           <p>
             “{doc.title}” is published to {done.team} as version {done.version}. Your teammates get it the next time kalka syncs with them.
           </p>
+          {done.new_id && <p>It is a new document: the one it is a copy of was deleted for the team, and that stays.</p>}
           {done.local_only > 0 && (
             <p className="muted">
               {done.local_only} {done.local_only === 1 ? 'comment stays' : 'comments stay'} only in your copy: not signed, or by

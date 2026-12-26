@@ -478,7 +478,7 @@ func (d *Node) acceptJoinLog(iv teamlog.Invite, m syncproto.TeamLog) error {
 		}
 		t = d.newTeamDir(iv.TeamName, iv.Team)
 	}
-	if _, err := teamlog.AppendFile(t.Log, ops); err != nil {
+	if _, err := d.appendLog(t, ops); err != nil {
 		return err
 	}
 	d.bus.Publish(BusEvent{Type: "teams"})

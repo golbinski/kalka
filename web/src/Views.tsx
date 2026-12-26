@@ -11,6 +11,27 @@ import { AUTOJOIN_KEY } from './Join'
 import { inDesktopWindow } from './shell'
 import { ago, docHref, plural, scopeHref, setupFromInvite, useRoute } from './util'
 
+/** waitForStart waits for the daemon to start, on the same port, after
+ * settings or a key were saved, and reloads the page. It answers '' then,
+ * else what to say. */
+export async function waitForStart(): Promise<string> {
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 500))
+    try {
+      const s = await api.status()
+      if (!s.setup) {
+        location.reload()
+        return ''
+      }
+    } catch {
+      /* restarting */
+    }
+  }
+  return inDesktopWindow()
+    ? 'kalka did not start with these settings. Open it again from its icon; what went wrong is in kalka.log in its configuration folder.'
+    : 'kalka did not come back after saving. Check the terminal it runs in, or kalka.log in its configuration folder.'
+}
+
 // Setup asks for the three required settings (spec 5). Opened from an
 // invite, the email and the server come from it and only the folder is
 // asked; "Save and join" then joins without a second click (spec 11.1).
@@ -68,24 +89,9 @@ export function Setup({ status }: { status: Status }) {
           /* then the join screen asks once more */
         }
       }
-      // The daemon starts on the same port; wait for it.
-      for (let i = 0; i < 60; i++) {
-        await new Promise((r) => setTimeout(r, 500))
-        try {
-          const s = await api.status()
-          if (!s.setup) {
-            location.reload()
-            return
-          }
-        } catch {
-          /* restarting */
-        }
-      }
-      setErr(
-        inDesktopWindow()
-          ? 'kalka did not start with these settings. Open it again from its icon; what went wrong is in kalka.log in its configuration folder.'
-          : 'kalka did not come back after saving. Check the terminal it runs in, or kalka.log in its configuration folder.',
-      )
+      const problem = await waitForStart()
+      if (problem === '') return
+      setErr(problem)
     } catch (e) {
       setErr((e as Error).message)
     }

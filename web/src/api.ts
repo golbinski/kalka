@@ -18,6 +18,81 @@ export interface Status {
   notice?: string
   /** Set when the page shows a project folder, read only (spec 14.1). */
   project?: Project
+  /** The blueprint folder is not there, and nothing is written. */
+  folder_away?: boolean
+  /** How many documents kalka has copies of then. */
+  copies?: number
+  /** Why the copies cannot be written (spec 14.2). */
+  copies_error?: string
+  /** With setup: the computer's key is gone (spec 8.1). */
+  key_gone?: boolean
+  /** The teams that know you by the key that is gone. */
+  teams?: { name: string; owners: string[] }[]
+}
+
+/** What happened to a text in the Trash (spec 14.2). */
+export interface TrashItem {
+  id: string
+  what: 'deleted' | 'team' | 'replaced' | 'team-folder' | 'folder'
+  title: string
+  rel?: string
+  team?: string
+  by?: string
+  at: string
+  /** When it is removed; absent, it stays until deleted for good. */
+  until?: string
+  can_restore: boolean
+  /** It comes back as a new document, and children name the old one. */
+  new_id?: boolean
+  children?: string[]
+  docs?: number
+}
+
+export interface TrashText {
+  id: string
+  what: 'deleted' | 'team' | 'replaced' | 'team-folder' | 'folder'
+  title: string
+  rel?: string
+  team?: string
+  by?: string
+  at: string
+  until?: string
+  can_restore: boolean
+  new_id?: boolean
+  children?: string[]
+  docs?: number
+  text: string
+}
+
+/** What came back. */
+export interface Restored {
+  path?: string
+  rel?: string
+  title: string
+  what: string
+  new_id?: boolean
+  children?: string[]
+  docs?: number
+  /** The files that could not be written. */
+  left?: string[]
+}
+
+export interface EarlierCopy {
+  date: string
+  at: string
+  until?: string
+}
+
+export interface EarlierCopies {
+  path: string
+  rel: string
+  can_restore: boolean
+  copies: EarlierCopy[]
+}
+
+export interface EarlierText {
+  text: string
+  now: string
 }
 
 /** A project folder (spec 14.1): documents kept with the code, read here
@@ -82,7 +157,7 @@ export interface WaitingSummary {
 
 // WaitingItem is one waiting item (spec 11.3).
 export interface WaitingItem {
-  kind: 'transfer' | 'handed' | 'disputed' | 'owner-gone' | 'proposal' | 'founding'
+  kind: 'transfer' | 'handed' | 'disputed' | 'owner-gone' | 'proposal' | 'founding' | 'team-gone'
   team: string
   team_name: string
   at: string
@@ -100,6 +175,8 @@ export interface WaitingItem {
   /** A transfer: copy or move, and the team it comes from. */
   mode?: 'copy' | 'move'
   from?: string
+  /** The id in the Trash of a team whose folder is gone. */
+  trash?: string
   message: string
 }
 
@@ -130,6 +207,10 @@ export interface Settings {
   auto_update?: boolean
   /** Released versions as one zip per document (default) or plain files (spec 6.19). */
   snapshot_zip?: boolean
+  /** Keep copies for: a number of days, "forever" or "off". */
+  keep_copies?: string
+  /** Confirms a shorter time, which removes copies. */
+  yes?: boolean
   start_at_login?: boolean
   start_at_login_available?: boolean
   start_at_login_error?: string
@@ -155,6 +236,8 @@ export interface Notice {
   message: string
   path?: string
   team?: string
+  /** The ids of what is in the Trash now, for Restore. */
+  trash?: string[]
 }
 
 export interface BlueprintInfo {
@@ -1081,6 +1164,8 @@ export interface PublishResult {
   team: string
   version: number
   local_only: number
+  /** The file had the id of a deleted document, and is a new one now. */
+  new_id?: boolean
 }
 export interface Refusal {
   kalka_id: string
@@ -1144,7 +1229,7 @@ export interface Backend {
   events: (on: (type: string, data: string) => void, onState: (open: boolean) => void) => () => void
 }
 
-const busTypes = ['folder', 'status', 'refs', 'issues', 'plugins', 'teams', 'waiting', 'notice', 'settings'] as const
+const busTypes = ['trash', 'folder', 'status', 'refs', 'issues', 'plugins', 'teams', 'waiting', 'notice', 'settings'] as const
 export type BusType = (typeof busTypes)[number]
 
 // The kalka that served the page.
@@ -1261,7 +1346,13 @@ export interface Team {
   pending?: number
   replication?: ReplicationStatus
   published: number
-  deleted: { kalka_id: string; title: string; version: number; by: string }[]
+  deleted: { kalka_id: string; title: string; version: number; by: string; trash?: string }[]
+  /** The team's folder is gone, and nothing else is known of it. */
+  gone?: boolean
+  /** Documents that are not here and that a teammate's kalka brings back. */
+  missing?: { kalka_id: string; title: string; since: string }[]
+  /** You are the only owner of a team with others. */
+  only_owner?: boolean
   /** Files whose location and team: disagree: listed, never replicated (spec 14). */
   not_shared: { rel: string; title: string; kalka_id?: string; reason: string }[]
 }
@@ -1321,6 +1412,17 @@ export const api = {
   update: () => call<UpdateStatus>('GET', '/api/update'),
   checkUpdate: () => call<UpdateStatus>('POST', '/api/update/check', {}),
   installUpdate: () => call<object>('POST', '/api/update/install', {}),
+  trash: (team = '') => call<TrashItem[]>('GET', '/api/trash' + scope(team)),
+  trashText: (id: string) => call<TrashText>('GET', '/api/trash/text?id=' + enc(id)),
+  trashRestore: (id: string) => call<Restored>('POST', '/api/trash/restore', { id }),
+  trashDelete: (id: string) => call<object>('POST', '/api/trash/delete', { id }),
+  earlierCopies: (path: string) => call<EarlierCopies>('GET', '/api/copies?path=' + enc(path)),
+  earlierText: (path: string, date: string) => call<EarlierText>('GET', `/api/copies/text?path=${enc(path)}&date=${enc(date)}`),
+  earlierRestore: (path: string, date: string) => call<Restored>('POST', '/api/copies/restore', { path, date }),
+  lookFolder: () => call<object>('POST', '/api/folder/look', {}),
+  useFolder: (folder: string) => call<object>('POST', '/api/folder/use', { folder }),
+  takeKey: (key: string) => call<object>('POST', '/api/key', { key }),
+  newKey: () => call<object>('POST', '/api/key', { new: true }),
   setPaused: (paused: boolean) => call<Settings>('POST', paused ? '/api/pause' : '/api/resume', {}),
   teams: () => call<Team[]>('GET', '/api/teams'),
   waiting: (team = '') =>

@@ -53,14 +53,23 @@ func cmdTeams(args []string, stdout, stderr io.Writer) int {
 	}
 	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(tw, "TEAM\tYOU\tMEMBERS\tWAITING\tHASH")
+	var gone []string
 	for _, t := range ts {
 		me := t.Me
 		if t.Error != "" {
 			me = "error: " + t.Error
 		}
+		if t.Gone {
+			fmt.Fprintf(tw, "%s\tits folder is gone\t\t%d\t%s\n", t.Name, t.Waiting, t.Team)
+			gone = append(gone, t.Name)
+			continue
+		}
 		fmt.Fprintf(tw, "%s\t%s\t%d\t%d\t%s\n", t.Name, me, len(t.Members), t.Waiting, t.Team)
 	}
 	tw.Flush()
+	if len(gone) > 0 {
+		fmt.Fprintf(stdout, "%s: `%[2]s trash` has the id; `%[2]s trash restore <id>` brings the folder back, `%[2]s trash delete <id>` takes the team off this computer\n", strings.Join(gone, ", "), name.Binary)
+	}
 	if !vs.live() {
 		notRunningNote(stdout)
 	}
@@ -235,6 +244,8 @@ type settingsView struct {
 	SnapshotZip        bool `json:"snapshot_zip"`
 	Paused             bool `json:"paused"`
 	StartAtLogin       bool `json:"start_at_login"`
+	// KeepCopies is a number of days, "forever" or "off".
+	KeepCopies string `json:"keep_copies"`
 	// Rendezvous is the server, as set in config.yaml.
 	Rendezvous string `json:"rendezvous,omitempty"`
 }
@@ -242,7 +253,7 @@ type settingsView struct {
 // cmdSettings is `kalka settings [--notifications on|off] [--keep-running
 // on|off]`: with no change it shows them, from state.yaml when kalka is
 // not running.
-func cmdSettings(args []string, stdout, stderr io.Writer) int {
+func cmdSettings(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("settings", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "print JSON")
@@ -250,10 +261,12 @@ func cmdSettings(args []string, stdout, stderr io.Writer) int {
 	keep := fs.String("keep-running", "", "keep kalka running when the window closes: on or off")
 	auto := fs.String("auto-update", "", "install updates automatically: on or off")
 	zipped := fs.String("snapshot-zip", "", "store released versions as one zip per document: on or off")
+	copies := fs.String("keep-copies", "", "how long copies of your texts are kept: a number of days, forever or off")
+	yes := fs.Bool("yes", false, "with --keep-copies: do not ask before copies are removed")
 	rdv := fs.String("rendezvous", "", "switch the rendezvous server: a wss:// or https:// address, or peerjs-cloud")
 	force := fs.Bool("force", false, "with --rendezvous: switch although the server does not answer")
 	use := func() int {
-		fmt.Fprintf(stderr, "usage: %s settings [--notifications on|off] [--keep-running on|off] [--auto-update on|off] [--snapshot-zip on|off] [--rendezvous <url|peerjs-cloud> [--force]] [--json]\n", name.Binary)
+		fmt.Fprintf(stderr, "usage: %s settings [--notifications on|off] [--keep-running on|off] [--auto-update on|off] [--snapshot-zip on|off] [--keep-copies <days>|forever|off [--yes]] [--rendezvous <url|peerjs-cloud> [--force]] [--json]\n", name.Binary)
 		return exitUsage
 	}
 	pos, err := parseInterspersed(fs, args)
@@ -274,6 +287,13 @@ func cmdSettings(args []string, stdout, stderr io.Writer) int {
 			return use()
 		}
 	}
+	if *copies != "" {
+		if _, err := daemon.ParseKeep(*copies); err != nil {
+			fmt.Fprintln(stderr, err)
+			return use()
+		}
+		in.KeepCopies, in.Yes = copies, *yes
+	}
 	var server string
 	if *rdv != "" {
 		server = strings.TrimSpace(*rdv)
@@ -291,7 +311,7 @@ func cmdSettings(args []string, stdout, stderr io.Writer) int {
 			return code
 		}
 	}
-	change := in.Notifications != nil || in.KeepRunningOnClose != nil || in.AutoUpdate != nil || in.SnapshotZip != nil
+	change := in.Notifications != nil || in.KeepRunningOnClose != nil || in.AutoUpdate != nil || in.SnapshotZip != nil || in.KeepCopies != nil
 	var set daemon.Settings
 	live := true
 	if change {
@@ -299,7 +319,17 @@ func cmdSettings(args []string, stdout, stderr io.Writer) int {
 		if c == nil {
 			return code
 		}
-		if set, err = c.ApplySettings(ctx, in); err != nil {
+		set, err = c.ApplySettings(ctx, in)
+		if kindOf(err) == core.KindNeedsYes {
+			if code := confirm(false, *asJSON, err.Error()+".", stdin, stdout, stderr); code != exitOK {
+				return code
+			}
+			in.Yes = true
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second) // the question took its time
+			defer cancel()
+			set, err = c.ApplySettings(ctx, in)
+		}
+		if err != nil {
 			return failWith(*asJSON, stdout, stderr, err)
 		}
 	} else {
@@ -329,6 +359,9 @@ func cmdSettings(args []string, stdout, stderr io.Writer) int {
 	}
 	v := settingsView{Rendezvous: rendezvous, Daemon: live, Notifications: isOn(set.Notifications), KeepRunningOnClose: isOn(set.KeepRunningOnClose), AutoUpdate: isOn(set.AutoUpdate),
 		SnapshotZip: isOn(set.SnapshotZip), Paused: isOn(set.Paused), StartAtLogin: isOn(set.StartAtLogin)}
+	if set.KeepCopies != nil {
+		v.KeepCopies = *set.KeepCopies
+	}
 	if *asJSON {
 		writeJSON(stdout, v)
 		return exitOK
@@ -341,6 +374,11 @@ func cmdSettings(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "notifications  %s\nkeep running   %s\nauto update    %s\nsnapshot zip   %s\npaused         %s\nstart at login %s\n",
 		word(v.Notifications), word(v.KeepRunningOnClose), word(v.AutoUpdate), word(v.SnapshotZip), word(v.Paused), word(v.StartAtLogin))
+	keptFor := v.KeepCopies
+	if days, err := daemon.ParseKeep(keptFor); err == nil && days > 0 {
+		keptFor += " days"
+	}
+	fmt.Fprintf(stdout, "keep copies    %s\n", keptFor)
 	if rendezvous != "" {
 		fmt.Fprintf(stdout, "server         %s\n", rendezvous)
 	}

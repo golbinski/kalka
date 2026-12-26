@@ -193,10 +193,9 @@ func (s Snapshots) Put(id string, v int64, raw []byte) error {
 	if old, ok := s.Get(id, v); ok && bytes.Equal(old, raw) {
 		return nil
 	}
-	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
+	if err := MkTech(s.Dir); err != nil {
 		return err
 	}
-	_ = fsutil.Hide(filepath.Dir(s.Dir))
 	if s.Zip {
 		vs := s.readZip(id)
 		vs[v] = raw

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"time"
 
@@ -32,6 +33,9 @@ type State struct {
 	// SnapshotZip: released versions are stored as one zip per document
 	// (the default), else as plain files (spec 6.19). Local storage only.
 	SnapshotZip *bool `yaml:"snapshot_zip,omitempty"`
+	// KeepCopies is how long copies are kept (spec 14.2): a number of
+	// days, "forever" or "off". Absent, it is core.KeepDays.
+	KeepCopies string `yaml:"keep_copies,omitempty"`
 	// UpdateNoticed is the version whose "ready" notice was raised (spec 24.2).
 	UpdateNoticed        string `yaml:"update_noticed,omitempty"`
 	CloseNoticeShown     bool   `yaml:"close_notice_shown,omitempty"`
@@ -42,6 +46,40 @@ type State struct {
 	// Projects are the project folders opened from the app, the latest
 	// first (spec 14.1).
 	Projects []string `yaml:"projects,omitempty"`
+}
+
+// ParseKeep reads the setting Keep copies for: a number of days,
+// "forever" or "off".
+func ParseKeep(v string) (int, error) {
+	switch v {
+	case "forever":
+		return core.KeepForever, nil
+	case "off":
+		return core.KeepOff, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 || n > 36500 {
+		return 0, fmt.Errorf("%q is not a number of days, forever or off", v)
+	}
+	return n, nil
+}
+
+// KeepDays is the setting in days, core.KeepForever or core.KeepOff.
+func (s State) KeepDays() int {
+	if n, err := ParseKeep(s.KeepCopies); err == nil {
+		return n
+	}
+	return core.KeepDays
+}
+
+func keepText(days int) string {
+	switch days {
+	case core.KeepForever:
+		return "forever"
+	case core.KeepOff:
+		return "off"
+	}
+	return strconv.Itoa(days)
 }
 
 func on(b *bool) bool { return b == nil || *b }
@@ -99,7 +137,12 @@ type Settings struct {
 	KeepRunningOnClose *bool `json:"keep_running_on_close,omitempty"`
 	AutoUpdate         *bool `json:"auto_update,omitempty"`
 	SnapshotZip        *bool `json:"snapshot_zip,omitempty"`
-	StartAtLogin       *bool `json:"start_at_login,omitempty"`
+	// KeepCopies is a number of days, "forever" or "off". A change that
+	// removes copies there are needs Yes; without it the answer says how
+	// many (kind needs-yes).
+	KeepCopies   *string `json:"keep_copies,omitempty"`
+	Yes          bool    `json:"yes,omitempty"`
+	StartAtLogin *bool   `json:"start_at_login,omitempty"`
 	// StartAtLoginAvailable is false where this kalka cannot change the
 	// entry (tests, or a build without autostart).
 	StartAtLoginAvailable bool   `json:"start_at_login_available"`
@@ -118,6 +161,8 @@ type settings struct {
 
 func ptr(b bool) *bool { return &b }
 
+func ptrTo[T any](v T) *T { return &v }
+
 func (d *Daemon) notificationsOn() bool {
 	d.set.mu.Lock()
 	defer d.set.mu.Unlock()
@@ -131,7 +176,7 @@ func (d *Daemon) Settings() Settings {
 	d.set.mu.Unlock()
 	out := Settings{Paused: ptr(d.Paused()), Notifications: ptr(on(st.Notifications)),
 		KeepRunningOnClose: ptr(on(st.KeepRunningOnClose)), AutoUpdate: ptr(on(st.AutoUpdate)), SnapshotZip: ptr(on(st.SnapshotZip)), CloseNoticeShown: ptr(st.CloseNoticeShown),
-		AutostartInitialized: ptr(st.AutostartInitialized)}
+		AutostartInitialized: ptr(st.AutostartInitialized), KeepCopies: ptrTo(keepText(st.KeepDays()))}
 	if a := d.opts.Autostart; a != nil {
 		out.StartAtLoginAvailable = true
 		s, err := a.Get()
@@ -148,11 +193,32 @@ func (d *Daemon) Settings() Settings {
 func (s State) Settings() Settings {
 	return Settings{Paused: ptr(s.Paused), Notifications: ptr(on(s.Notifications)),
 		KeepRunningOnClose: ptr(on(s.KeepRunningOnClose)), AutoUpdate: ptr(on(s.AutoUpdate)), SnapshotZip: ptr(on(s.SnapshotZip)), CloseNoticeShown: ptr(s.CloseNoticeShown),
-		AutostartInitialized: ptr(s.AutostartInitialized)}
+		AutostartInitialized: ptr(s.AutostartInitialized), KeepCopies: ptrTo(keepText(s.KeepDays()))}
+}
+
+func counted(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }
 
 // Apply changes the settings given and saves state.yaml.
 func (d *Daemon) Apply(in Settings) (Settings, error) {
+	keep := 0
+	if in.KeepCopies != nil {
+		var err error
+		if keep, err = ParseKeep(*in.KeepCopies); err != nil {
+			return Settings{}, err
+		}
+		if n := d.CopiesOver(keep); n > 0 && !in.Yes {
+			what := fmt.Sprintf("Keeping copies for %d days", keep)
+			if keep == core.KeepOff {
+				what = "Switching the copies off"
+			}
+			return Settings{}, &core.Error{Kind: core.KindNeedsYes, Msg: fmt.Sprintf("%s removes %s that cannot be brought back then", what, counted(n, "copy", "copies"))}
+		}
+	}
 	if in.StartAtLogin != nil {
 		a := d.opts.Autostart
 		if a == nil {
@@ -185,6 +251,9 @@ func (d *Daemon) Apply(in Settings) (Settings, error) {
 	if in.SnapshotZip != nil {
 		st.SnapshotZip = ptr(*in.SnapshotZip)
 	}
+	if in.KeepCopies != nil {
+		st.KeepCopies = keepText(keep)
+	}
 	if in.CloseNoticeShown != nil {
 		st.CloseNoticeShown = *in.CloseNoticeShown
 	}
@@ -201,6 +270,11 @@ func (d *Daemon) Apply(in Settings) (Settings, error) {
 	}
 	d.SetNotifications(on(st.Notifications))
 	d.Store.SetSnapshotZip(on(st.SnapshotZip))
+	if in.KeepCopies != nil {
+		if err := d.SetKeepCopies(keep); err != nil {
+			return Settings{}, fmt.Errorf("the copies: %w", err)
+		}
+	}
 	d.SetPaused(st.Paused)
 	if d.upd != nil && in.AutoUpdate != nil && *in.AutoUpdate {
 		// Turned on: take what is waiting. A check is cheap (ETag).

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/copies"
 	"github.com/golbinski/kalka/internal/merge"
 	"github.com/golbinski/kalka/internal/store"
 	"github.com/golbinski/kalka/internal/teamlog"
@@ -25,6 +26,7 @@ const (
 	WaitDisputed  = "disputed"   // ownership disputed, for team owners
 	WaitOwnerGone = "owner-gone" // the owner is no longer a member, for team owners
 	WaitProposal  = "proposal"   // an open proposal on a domain you own
+	WaitTeamGone  = "team-gone"  // the folder of a team is gone: bring it back or not
 	WaitFounding  = "founding"   // an open request to found a subdomain, for team owners
 )
 
@@ -52,6 +54,8 @@ type WaitingItem struct {
 	Mode    string `json:"mode,omitempty"`
 	From    string `json:"from,omitempty"`
 	Message string `json:"message"`
+	// Trash is the id in the Trash of a team whose folder is gone.
+	Trash string `json:"trash,omitempty"`
 
 	mark string // handed: what a seen mark names (a release id or an op hash)
 }
@@ -112,11 +116,14 @@ func (d *Node) Waiting(scope string) ([]WaitingItem, error) {
 		dirs = d.teamDirs()
 	case store.PersonalDir:
 	default:
+		gone := slices.ContainsFunc(d.keep.goneTeams(), func(g GoneTeam) bool { return g.Name == scope || g.Team == scope })
 		t, err := d.findTeam(scope)
-		if err != nil {
+		if err != nil && !gone {
 			return nil, err
 		}
-		dirs = []teamDir{t}
+		if err == nil {
+			dirs = []teamDir{t}
+		}
 	}
 	seen := d.seenMarks()
 	out := []WaitingItem{}
@@ -125,6 +132,13 @@ func (d *Node) Waiting(scope string) ([]WaitingItem, error) {
 			continue
 		}
 		out = append(out, it)
+	}
+	for _, g := range d.keep.goneTeams() {
+		if scope == "" || scope == g.Name || scope == g.Team {
+			out = append(out, WaitingItem{Kind: WaitTeamGone, Team: g.Team, TeamName: g.Name, At: g.Since.Format(bp.TimeLayout), Target: NeedsRoute,
+				Title: g.Name, Trash: copies.ShortID(g.Team),
+				Message: "the folder of " + g.Name + " is gone; restore it, or delete it for good on this computer"})
+		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].At != out[j].At {
@@ -355,7 +369,11 @@ func (d *Node) SeenMark(path string) (id, mark string, ok bool) {
 // WaitingSummary counts the items of every team.
 func (d *Node) WaitingSummary() WaitingSummary {
 	items, _ := d.Waiting("")
-	return summarize(items, d.teamDirs())
+	dirs := d.teamDirs()
+	for _, g := range d.keep.goneTeams() {
+		dirs = append(dirs, teamDir{Team: g.Team, Name: g.Name})
+	}
+	return summarize(items, dirs)
 }
 
 // summarize is the summary of items, with the teams in the order held.

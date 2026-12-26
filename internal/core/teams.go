@@ -5,10 +5,12 @@ package core
 // (joins.yaml), and the roster operations a team owner signs.
 
 import (
+	"cmp"
 	"crypto/rand"
 	"errors"
 	"fmt"
 	"github.com/golbinski/kalka/internal/addr"
+	"github.com/golbinski/kalka/internal/copies"
 	"os"
 	"path/filepath"
 	"slices"
@@ -214,6 +216,11 @@ func (d *Node) findTeam(ref string) (teamDir, error) {
 	}
 	switch len(hit) {
 	case 0:
+		for _, g := range d.keep.goneTeams() {
+			if g.Team == ref || g.Name == ref {
+				return teamDir{}, &Error{Kind: KindUnknownTeam, Msg: fmt.Sprintf("the folder of team %s is gone; `%s trash restore %s` brings it back", g.Name, name.Binary, copies.ShortID(g.Team))}
+			}
+		}
 		return teamDir{}, &Error{Kind: KindUnknownTeam, Msg: fmt.Sprintf("no team %q in the folder", ref)}
 	case 1:
 		return hit[0], nil
@@ -229,6 +236,11 @@ func (d *Node) teamNameTaken(teamName, team string) *Error {
 	for _, t := range d.teamDirs() {
 		if t.Name == teamName && t.Team != team {
 			return &Error{Kind: KindTeamNameTaken, Msg: fmt.Sprintf("you already hold a team named %s (in %s); a member holds one team of a name, so a pin names one team", teamName, t.Dir)}
+		}
+	}
+	for _, g := range d.keep.goneTeams() {
+		if g.Name == teamName && g.Team != team {
+			return &Error{Kind: KindTeamNameTaken, Msg: fmt.Sprintf("the folder of your team %s is gone; restore it, or delete it for good, before another team takes the name (`%s trash`)", teamName, name.Binary)}
 		}
 	}
 	return nil
@@ -281,10 +293,23 @@ func (d *Node) teamSigner(t teamDir) teamlog.Signer {
 	return teamlog.Signer{Key: d.self.Key, Team: t.Team}
 }
 
+// appendLog adds ops to a team's log. The log has to be there, unless ops
+// begin it: written without its first operations, it would name no team.
+func (d *Node) appendLog(t teamDir, ops []teamlog.Op) ([]teamlog.Op, error) {
+	if err := d.Store.Here(); err != nil {
+		return nil, err
+	}
+	begins := slices.ContainsFunc(ops, func(o teamlog.Op) bool { return o.Kind == teamlog.CreateTeam })
+	if _, err := os.Stat(t.Log); err != nil && !begins {
+		return nil, err
+	}
+	return teamlog.AppendFile(t.Log, ops)
+}
+
 // commit appends ops to the team's log and checks that the first of them
 // counts after replay.
 func (d *Node) commit(t teamDir, ops []teamlog.Op) (*teamlog.State, error) {
-	all, err := teamlog.AppendFile(t.Log, ops)
+	all, err := d.appendLog(t, ops)
 	if err != nil {
 		return nil, err
 	}
@@ -540,6 +565,9 @@ type TeamView struct {
 	Log   string `json:"log"`
 	Me    string `json:"me"` // owner, member or none
 	Error string `json:"error,omitempty"`
+	// Gone: the team's folder is gone, and nothing else is known of it
+	// until it is restored (spec 14.2).
+	Gone bool `json:"gone,omitempty"`
 	// Warning, after a removal or an owner's demotion, says that no other
 	// member could be reached first (spec 19.5).
 	Warning string `json:"warning,omitempty"`
@@ -563,6 +591,11 @@ type TeamView struct {
 	Deleted   []DeletedDoc `json:"deleted"`
 	// NotShared lists the mismatches (spec 14).
 	NotShared []NotSharedDoc `json:"not_shared"`
+	// Missing lists the documents that are not here and that a teammate's
+	// kalka brings back.
+	Missing []MissingDoc `json:"missing,omitempty"`
+	// OnlyOwner: the local user is the only owner of a team with others.
+	OnlyOwner bool `json:"only_owner,omitempty"`
 }
 
 // DeletedDoc is a document deleted for the team.
@@ -571,6 +604,8 @@ type DeletedDoc struct {
 	Title   string `json:"title"`
 	Version int64  `json:"version"`
 	By      string `json:"by"`
+	// Trash is its id in the Trash, while its last copy is there.
+	Trash string `json:"trash,omitempty"`
 }
 
 // MemberView is one current member.
@@ -623,6 +658,10 @@ func (d *Node) Teams() []TeamView {
 		v := d.teamView(t)
 		v.Waiting = counts[t.Team]
 		out = append(out, v)
+	}
+	for _, g := range d.keep.goneTeams() {
+		out = append(out, TeamView{Team: g.Team, Name: g.Name, Dir: filepath.Join(d.Store.Dir(), g.Dir), Me: "none", Gone: true, Waiting: counts[g.Team],
+			Members: []MemberView{}, Owners: []string{}, Invites: []InviteView{}, History: []HistoryLine{}, Deleted: []DeletedDoc{}, NotShared: []NotSharedDoc{}})
 	}
 	return out
 }
@@ -713,13 +752,19 @@ func (d *Node) teamView(t teamDir) TeamView {
 		if head, ok := td.chain.Head(); ok {
 			dd.By = head.Entry.Author
 		}
-		if _, doc := lastCopy(h, td.item.ID); doc != nil && doc.Title() != "" {
-			dd.Title = doc.Title()
+		if p, doc := lastCopy(h, td.item.ID); doc != nil {
+			dd.Title = cmp.Or(doc.Title(), dd.Title)
+			if td.doc.MovedTo() == "" {
+				dd.Trash = copies.ShortID(filepath.Base(t.Dir) + "/" + filepath.Base(p))
+			}
 		}
 		v.Deleted = append(v.Deleted, dd)
 	}
 	sort.Slice(v.Deleted, func(i, j int) bool { return v.Deleted[i].Title < v.Deleted[j].Title })
 	v.NotShared = d.notShared(h)
+	v.Missing = d.keep.missingIn(t.Team)
+	// Nobody else could invite the local user back (spec 14.2).
+	v.OnlyOwner = v.Me == "owner" && len(v.Owners) == 1 && len(v.Members) > 1
 	return v
 }
 

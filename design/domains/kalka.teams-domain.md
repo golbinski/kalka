@@ -61,4 +61,7 @@ invariant server-sees-nothing: The rendezvous stores nothing and sees no documen
   why the server is not trusted
 
 invariant teams-apart: Nothing crosses from one team to another except a transfer the receiving team accepts
+
+invariant gone-team-is-named: A team whose folder is gone is still named, and its name is not free, until the person restores it or lets it go
+  why the person is still a member, and a new team of the same name would hide what was lost
 ```

@@ -26,6 +26,8 @@ GET /api/agents
 GET /api/agents/guide
 GET /api/blueprints
 GET /api/context
+GET /api/copies
+GET /api/copies/text
 GET /api/doc
 GET /api/doctor
 GET /api/domain-impact
@@ -43,6 +45,13 @@ GET /api/settings
 GET /api/status
 GET /api/summary
 GET /api/teams
+GET /api/trash
+GET /api/trash/text
+POST /api/copies/restore
+POST /api/folder/look
+POST /api/folder/use
+POST /api/trash/delete
+POST /api/trash/restore
 GET /api/teams/{team}
 GET /api/teams/{team}/deps
 GET /api/teams/{team}/removal
@@ -107,6 +116,13 @@ POST /api/pick-folder
 POST /api/setup
 `
 
+// keyRoutes are those of a computer whose key is gone.
+const keyRoutes = `
+/api/
+GET /api/status
+POST /api/key
+`
+
 func routeList(s string) []string {
 	l := strings.Split(strings.TrimSpace(s), "\n")
 	slices.Sort(l)
@@ -116,7 +132,7 @@ func routeList(s string) []string {
 // No route gets lost, and none comes unnoticed: the lists above are what the
 // code registers, and each route is served under its own pattern.
 func TestRoutes(t *testing.T) {
-	inCode := map[bool][]string{}
+	inCode := map[string][]string{}
 	var files []*ast.File
 	for _, dir := range []string{".", "../api"} {
 		pkgs, err := parser.ParseDir(token.NewFileSet(), dir, func(f fs.FileInfo) bool { return !strings.HasSuffix(f.Name(), "_test.go") }, 0)
@@ -140,17 +156,20 @@ func TestRoutes(t *testing.T) {
 					return true
 				}
 				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && (sel.Sel.Name == "HandleFunc" || sel.Sel.Name == "Handle") {
-					setup := fn.Name.Name == "SetupHandler"
-					inCode[setup] = append(inCode[setup], pattern(call.Args[0]))
+					of := fn.Name.Name
+					if of != "SetupHandler" && of != "KeyGoneHandler" {
+						of = "daemon"
+					}
+					inCode[of] = append(inCode[of], pattern(call.Args[0]))
 				}
 				return true
 			})
 		}
 	}
-	for setup, want := range map[bool][]string{false: routeList(apiRoutes), true: routeList(setupRoutes)} {
-		slices.Sort(inCode[setup])
-		if !slices.Equal(inCode[setup], want) {
-			t.Errorf("setup %v: the code registers\n%s\nthe list has\n%s", setup, strings.Join(inCode[setup], "\n"), strings.Join(want, "\n"))
+	for of, want := range map[string][]string{"daemon": routeList(apiRoutes), "SetupHandler": routeList(setupRoutes), "KeyGoneHandler": routeList(keyRoutes)} {
+		slices.Sort(inCode[of])
+		if !slices.Equal(inCode[of], want) {
+			t.Errorf("%s: the code registers\n%s\nthe list has\n%s", of, strings.Join(inCode[of], "\n"), strings.Join(want, "\n"))
 		}
 	}
 

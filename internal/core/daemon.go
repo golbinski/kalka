@@ -57,6 +57,12 @@ type Options struct {
 	// Plugins resolves references (spec 10); nil means none installed.
 	Plugins resolve.Plugins
 
+	// CopiesDir is where the copies of the blueprint folder lie (spec
+	// 14.2), config.CopiesDir in the real binary; "" keeps none.
+	CopiesDir string
+	// KeepCopies is how many days they are kept, KeepForever or KeepOff.
+	KeepCopies int
+
 	// manualReplication, set by tests, runs replication rounds only when
 	// asked (ReplicateNow), so scenarios are deterministic.
 	manualReplication bool
@@ -93,6 +99,7 @@ type Node struct {
 	cloud   bool
 
 	Store *store.Store
+	keep  *keeper
 	bus   *Bus
 	refs  *resolve.Refs
 	// issues caches what trackers say about the issues blueprints name
@@ -137,11 +144,22 @@ func New(opts Options) (*Node, error) {
 	if err := Validate(opts.Config); err != nil {
 		return nil, err
 	}
-	key, err := identity.LoadOrCreateKey(opts.ConfigDir)
+	key, restored, err := identity.Load(opts.ConfigDir, opts.CopiesDir)
+	if errors.Is(err, identity.ErrGone) && !config.Exists(opts.ConfigDir) {
+		key, err = identity.Create(opts.ConfigDir, opts.CopiesDir)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("identity key: %w", err)
 	}
-	return newNode(opts, key)
+	n, err := newNode(opts, key)
+	if err != nil {
+		return nil, err
+	}
+	n.Store.SetKeeper(ownWrites{n})
+	if restored {
+		n.logf("the identity key was gone; kalka put it back from its copy")
+	}
+	return n, nil
 }
 
 // Open is the read-only node for views with no daemon running (spec 12):
@@ -152,7 +170,7 @@ func Open(opts Options) (*Node, error) {
 	if err := Validate(opts.Config); err != nil {
 		return nil, err
 	}
-	key, err := identity.LoadKey(opts.ConfigDir)
+	key, _, err := identity.Load(opts.ConfigDir, opts.CopiesDir)
 	if err != nil {
 		return nil, err
 	}
@@ -161,17 +179,30 @@ func Open(opts Options) (*Node, error) {
 
 func newNode(opts Options, key ed25519.PrivateKey) (*Node, error) {
 	cfg := opts.Config
-	// The Personal folder: files there never leave this machine (spec 14).
-	_ = os.Mkdir(filepath.Join(cfg.Folder, store.PersonalDir), 0o755)
-	st, err := store.Open(cfg.Folder)
+	now := opts.Now
+	if now == nil {
+		now = time.Now
+	}
+	keep := newKeeper(opts.CopiesDir, cfg.Folder, opts.KeepCopies, now())
+	// A folder that is not there is no error: its drive may come back, and
+	// the page has to say so (spec 14.2).
+	keep.away = folderIsAway(cfg.Folder, keep.set)
+	open := store.Open
+	if keep.away {
+		open = store.OpenAway
+	} else {
+		// The Personal folder: files there never leave this machine (spec 14).
+		_ = os.Mkdir(filepath.Join(cfg.Folder, store.PersonalDir), 0o755)
+	}
+	st, err := open(cfg.Folder)
 	if err != nil {
 		return nil, fmt.Errorf("blueprint folder: %w", err)
 	}
-	return newNodeOn(opts, key, st)
+	return newNodeOn(opts, key, st, keep)
 }
 
 // newNodeOn is the node over an opened folder.
-func newNodeOn(opts Options, key ed25519.PrivateKey, st *store.Store) (*Node, error) {
+func newNodeOn(opts Options, key ed25519.PrivateKey, st *store.Store, keep *keeper) (*Node, error) {
 	cfg := opts.Config
 	now := opts.Now
 	if now == nil {
@@ -188,7 +219,7 @@ func newNodeOn(opts Options, key ed25519.PrivateKey, st *store.Store) (*Node, er
 		pub:   key.Public().(ed25519.PublicKey),
 		keyID: transport.KeyPeerID(key.Public().(ed25519.PublicKey)),
 		rdv:   cfg.Rendezvous, srv: srv, cloud: cfg.Rendezvous == config.PeerJSCloud,
-		Store: st, bus: newBus(), refs: resolve.NewRefs(opts.Plugins, now),
+		Store: st, keep: keep, bus: newBus(), refs: resolve.NewRefs(opts.Plugins, now),
 		issues:   resolve.NewIssues(opts.Plugins, now, opts.ConfigDir, func(f string, a ...any) { fmt.Fprintf(log, f+"\n", a...) }),
 		teams:    newTeams(opts.ConfigDir),
 		repl:     newReplication(),
@@ -262,8 +293,9 @@ func (d *Node) Run(ctx context.Context) error {
 	})
 	go d.forward(ctx)
 	var wg, sig sync.WaitGroup
-	wg.Add(1)
-	go func() { defer wg.Done(); _ = d.Store.Watch(ctx) }()
+	wg.Add(2)
+	go func() { defer wg.Done(); d.watchFolder(ctx) }()
+	go func() { defer wg.Done(); d.expireOthers(); d.keepLoop(ctx) }()
 	sig.Add(1)
 	go func() { defer sig.Done(); d.network(ctx, work) }()
 	if !d.opts.manualReplication {
@@ -419,7 +451,7 @@ func (d *Node) Bus() *Bus { return d.bus }
 func (d *Node) ConfigDir() string { return d.dir }
 
 // Folder is the blueprint folder.
-func (d *Node) Folder() string { return d.cfg.Folder }
+func (d *Node) Folder() string { return d.Store.Dir() }
 
 // Ready is closed when the daemon first registers with the rendezvous.
 func (d *Node) Ready() <-chan struct{} { return d.readyCh }
@@ -649,6 +681,12 @@ type Status struct {
 	Online      bool   `json:"online"`
 	Paused      bool   `json:"paused"`
 	Error       string `json:"error,omitempty"`
+	// FolderAway: the blueprint folder is not there, and nothing is
+	// written; Copies is how many documents kalka has copies of then.
+	FolderAway bool `json:"folder_away,omitempty"`
+	Copies     int  `json:"copies,omitempty"`
+	// CopiesError says why the copies cannot be written (spec 14.2).
+	CopiesError string `json:"copies_error,omitempty"`
 	// Notice is the permanent public-cloud warning (spec 9.7).
 	Notice string `json:"notice,omitempty"`
 	// Project is set when the page shows a project folder (spec 14.1).
@@ -672,6 +710,7 @@ func (d *Node) State() Status {
 	if cloud {
 		s.Notice = CloudNotice
 	}
+	s.FolderAway, s.Copies, s.CopiesError = d.keep.status()
 	if d.project != nil {
 		p := *d.project
 		s = Status{Folder: d.Store.Dir(), Project: &p}

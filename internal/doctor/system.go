@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/golbinski/kalka/internal/autostart"
 	"github.com/golbinski/kalka/internal/config"
+	"github.com/golbinski/kalka/internal/core"
 	"github.com/golbinski/kalka/internal/identity"
 	"github.com/golbinski/kalka/internal/name"
 	"github.com/golbinski/kalka/internal/peerjs"
@@ -39,6 +41,21 @@ func System(configDir string) Probes {
 		Key: func() error {
 			_, err := identity.LoadKey(configDir)
 			return err
+		},
+		KeyCopy: func() bool {
+			dir, err := config.CopiesDir()
+			if err != nil {
+				return false
+			}
+			_, err = identity.LoadKey(dir)
+			return err == nil
+		},
+		OtherKey: func(c Config) []string {
+			key, err := identity.LoadKey(configDir)
+			if err != nil {
+				return nil
+			}
+			return core.OtherKey(c.Folder, c.Email, key.Public().(ed25519.PublicKey))
 		},
 		Rendezvous: AskRendezvous,
 		Folder:     Writable,
@@ -111,6 +128,22 @@ func Writable(dir string) error {
 	p := f.Name()
 	f.Close()
 	return os.Remove(p)
+}
+
+// CanMake checks that kalka can write below dir, which may not be there
+// yet.
+func CanMake(dir string) error {
+	at := dir
+	for {
+		if _, err := os.Stat(at); err == nil || filepath.Dir(at) == at {
+			break
+		}
+		at = filepath.Dir(at)
+	}
+	if err := Writable(at); err != nil {
+		return fmt.Errorf("%s: %w", at, err)
+	}
+	return nil
 }
 
 // urlSchemeHere reads the kalka:// registration and compares it with the

@@ -208,3 +208,11 @@ func hasUnparsed(d *bp.Document) bool {
 	}
 	return false
 }
+
+// Entries is the review log of plan with the valid entries of other that
+// it does not have: what a file that lost entries gets back (spec 14.2).
+func Entries(plan, other *bp.Document) (lead []string, items []*bp.Item) {
+	all := func(*bp.Entry, bool) bool { return true }
+	lead, items, _ = assembleWith(plan, other, plan, all, func(*bp.Entry) bool { return true })
+	return lead, items
+}

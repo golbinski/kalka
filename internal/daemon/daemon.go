@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -121,7 +122,7 @@ func New(opts Options) (*Daemon, error) {
 		opts.Lock.Release()
 		return nil, err
 	}
-	opts.Options.Paused = st.Paused
+	opts.Options.Paused, opts.Options.KeepCopies = st.Paused, st.KeepDays()
 	// The samples the installer asked for before setup (spec 23.1); a
 	// failure keeps the request for the next start.
 	if c := opts.Config; c != nil {
@@ -252,11 +253,18 @@ func (d *Daemon) doctorProbes() doctor.Probes {
 		return d.opts.Doctor()
 	}
 	p := doctor.System(d.dir)
+	look := CopiesProbe(d.dir)
+	p.Copies = func() (string, error) {
+		if e := d.State().CopiesError; e != "" {
+			return "", errors.New(e)
+		}
+		return look()
+	}
 	// The daemon runs with its configuration loaded.
 	if c := d.opts.Config; c != nil {
 		p.Config = func() (doctor.Config, error) {
 			st := d.State()
-			return doctor.Config{Email: c.Email, Rendezvous: st.Rendezvous, Folder: c.Folder}, nil
+			return doctor.Config{Email: c.Email, Rendezvous: st.Rendezvous, Folder: d.Folder()}, nil
 		}
 	}
 	if d.opts.Autostart == nil {

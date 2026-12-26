@@ -37,4 +37,6 @@ kalka release ~/blueprints/lending/hold-notice.md -m "Say who handles an email t
 kalka approve ~/blueprints/lending/hold-notice.md
 ```
 
+Did a text go missing on the way? [Get it back](keep-safe.md).
+
 Next: [use Jira](../jira.md).

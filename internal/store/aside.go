@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 
 	"github.com/golbinski/kalka/internal/fsutil"
 )
@@ -20,6 +21,23 @@ type Aside struct{ Dir string }
 
 // AsideAt is the store of the team folder at teamDir.
 func AsideAt(teamDir string) Aside { return Aside{Dir: filepath.Join(teamDir, ".kalka", "void")} }
+
+// MkTech makes dir, a folder under a team's .kalka/, which gets the hidden
+// attribute on Windows (spec 14): nothing technical lies beside the
+// documents, and a dot-folder alone is not hidden in Explorer. It does not
+// make the team's folder: when that is gone, somebody has to say whether
+// the team comes back (spec 14.2).
+func MkTech(dir string) error {
+	tech := filepath.Dir(dir)
+	if _, err := os.Stat(filepath.Dir(tech)); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	_ = fsutil.Hide(tech)
+	return nil
+}
 
 var planRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
@@ -36,6 +54,21 @@ func (a Aside) Has(id string) bool {
 	return err == nil && len(ents) > 0
 }
 
+// Plans are the plan hashes of the texts kept of id.
+func (a Aside) Plans(id string) []string {
+	if !validID(id) {
+		return nil
+	}
+	ents, _ := os.ReadDir(filepath.Join(a.Dir, id))
+	var out []string
+	for _, e := range ents {
+		if plan, ok := strings.CutSuffix(e.Name(), ".md"); ok && planRe.MatchString(plan) {
+			out = append(out, plan)
+		}
+	}
+	return out
+}
+
 // Put keeps raw, a plan as PlanOnly gives it.
 func (a Aside) Put(id string, raw []byte) error {
 	p, ok := a.path(id, PlanHashOf(raw))
@@ -45,10 +78,12 @@ func (a Aside) Put(id string, raw []byte) error {
 	if _, err := os.Stat(p); err == nil {
 		return nil
 	}
+	if err := MkTech(a.Dir); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
-	_ = fsutil.Hide(filepath.Dir(a.Dir))
 	return fsutil.WriteAtomic(p, raw, nil)
 }
 

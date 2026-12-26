@@ -5,6 +5,7 @@ package cli
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -20,6 +21,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -155,6 +157,16 @@ func ServeDaemon(ctx context.Context, o DaemonOptions) int {
 		fmt.Fprintln(stderr, err)
 		return exitProblems
 	}
+	if _, err := localKey(dir); errors.Is(err, identity.ErrGone) {
+		// No new key by itself: the teams know the old one (spec 8.1).
+		if err := runKeyGone(ctx, dir, cfg, token, openUI, stdout); err != nil {
+			fmt.Fprintln(stderr, err)
+			return exitProblems
+		}
+		if ctx.Err() != nil {
+			return exitOK
+		}
+	}
 	ln, err := listen(cfg.UIPort)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -162,9 +174,10 @@ func ServeDaemon(ctx context.Context, o DaemonOptions) int {
 	}
 	opts := daemon.Options{Config: cfg, ConfigDir: dir, Log: stderr, Listener: ln, Token: token, OpenUI: openUI, Lock: lock,
 		NoUI: *noUI, OpenExternal: openBrowser, OpenFolder: openFolder, Autostart: o.Autostart,
-		About:   daemon.About{Version: version, WireProtocol: wireProtocol, PluginProtocol: pluginProtocol},
-		Update:  &daemon.UpdateOptions{Version: version, Install: o.Shell},
-		Plugins: &plugin.Host{Dir: filepath.Join(dir, "plugins"), ExeDir: exeDir(), Log: stderr}}
+		CopiesDir: copiesDir(),
+		About:     daemon.About{Version: version, WireProtocol: wireProtocol, PluginProtocol: pluginProtocol},
+		Update:    &daemon.UpdateOptions{Version: version, Install: o.Shell},
+		Plugins:   &plugin.Host{Dir: filepath.Join(dir, "plugins"), ExeDir: exeDir(), Log: stderr}}
 	var d *daemon.Daemon
 	if (*noNotes || *noUI) && o.OpenUI == nil {
 		opts.OpenUI = nil
@@ -400,6 +413,40 @@ func listen(port int) (net.Listener, error) {
 	return ln, nil
 }
 
+// runKeyGone serves the page that asks for the key until there is one,
+// from there or from kalka setup.
+func runKeyGone(ctx context.Context, dir string, cfg *config.Config, token string, open func(string), stdout io.Writer) error {
+	ln, err := listen(cfg.UIPort)
+	if err != nil {
+		return err
+	}
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	done := make(chan struct{}, 1)
+	srv := &http.Server{Handler: daemon.KeyGoneHandler(token, func() string { return port }, dir, copiesDir(), cfg, done), ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = srv.Serve(ln) }()
+	url := "http://127.0.0.1:" + port + "/?token=" + token
+	fmt.Fprintf(stdout, "%v\nor choose in the browser: %s\n", identity.ErrGone, url)
+	open(url)
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for waiting := true; waiting; {
+		select {
+		case <-done:
+			time.Sleep(200 * time.Millisecond) // let the response reach the browser
+			waiting = false
+		case <-t.C:
+			_, err := identity.LoadKey(dir)
+			waiting = err != nil
+		case <-ctx.Done():
+			waiting = false
+		}
+	}
+	sctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(sctx)
+	return nil
+}
+
 // runSetup serves the setup form until it is saved; it returns nil when ctx
 // ends first.
 func runSetup(ctx context.Context, token string, open func(string), stdout, stderr io.Writer) (*config.Config, error) {
@@ -508,8 +555,20 @@ func cmdSetup(args []string, stdout, stderr io.Writer) int {
 	rdv := fs.String("rendezvous", "", "rendezvous server URL, or peerjs-cloud (required)")
 	folder := fs.String("folder", "", "where blueprints live (required)")
 	port := fs.Int("ui-port", 0, "optional localhost port of the UI and API (default 7717)")
+	keyFile := fs.String("key", "", "take this computer's key from a backup of identity.key")
+	newKey := fs.Bool("new-key", false, "go on with a new key: your teams have to invite you again")
 	if _, err := parseInterspersed(fs, args); err != nil {
 		return exitUsage
+	}
+	dir, err := config.Dir()
+	if err != nil {
+		fmt.Fprintln(stderr, "setup:", err)
+		return exitProblems
+	}
+	if *keyFile != "" || *newKey {
+		if code := setupKey(dir, *keyFile, *newKey, stdout, stderr); code != exitOK || *email == "" && *rdv == "" && *folder == "" {
+			return code
+		}
 	}
 	if *folder != "" {
 		if abs, err := filepath.Abs(*folder); err == nil {
@@ -529,17 +588,70 @@ func cmdSetup(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "setup:", err)
 		return exitProblems
 	}
-	if err := config.Save(cfg); err != nil {
-		fmt.Fprintln(stderr, "setup:", err)
-		return exitProblems
+	// The identity key too, so views work before the daemon first runs. It
+	// is made once: on a computer that is set up, a lost one is not
+	// replaced without a word.
+	_, err = localKey(dir)
+	if errors.Is(err, identity.ErrGone) && !config.Exists(dir) {
+		_, err = identity.Create(dir, copiesDir())
 	}
-	dir, _ := config.Dir()
-	// The identity key too, so views work before the daemon first runs.
-	if _, err := identity.LoadOrCreateKey(dir); err != nil {
+	if err == nil {
+		err = config.Save(cfg)
+	}
+	if err != nil {
 		fmt.Fprintln(stderr, "setup:", err)
 		return exitProblems
 	}
 	fmt.Fprintf(stdout, "saved %s\nstart %s with `%s`\n", filepath.Join(dir, config.FileName), name.Product, name.Binary)
+	return exitOK
+}
+
+// setupKey gives a computer whose key is gone the one in file, or a new
+// one, and says which teams will not know it.
+func setupKey(dir, file string, fresh bool, stdout, stderr io.Writer) int {
+	fail := func(err error) int {
+		fmt.Fprintln(stderr, "setup:", err)
+		return exitProblems
+	}
+	if file != "" && fresh {
+		fmt.Fprintln(stderr, "setup: --key and --new-key are two ways: choose one")
+		return exitUsage
+	}
+	var pub ed25519.PublicKey
+	if fresh {
+		key, err := identity.Create(dir, copiesDir())
+		if err != nil {
+			return fail(err)
+		}
+		pub = key.Public().(ed25519.PublicKey)
+		fmt.Fprintln(stdout, "this computer has a new key")
+	} else {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			return fail(err)
+		}
+		key, err := identity.Take(dir, copiesDir(), raw)
+		if err != nil {
+			return fail(err)
+		}
+		pub = key.Public().(ed25519.PublicKey)
+		fmt.Fprintf(stdout, "this computer has the key of %s\n", file)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		return exitOK // not set up yet: there is no team to tell of
+	}
+	other := core.OtherKey(cfg.Folder, cfg.Email, pub)
+	for _, t := range core.KeyTeams(cfg.Folder, cfg.Email) {
+		if !slices.Contains(other, t.Name) {
+			continue
+		}
+		if len(t.Owners) == 0 {
+			fmt.Fprintf(stdout, "%s does not know this key, and you are its only owner: nobody can invite you back\n", t.Name)
+			continue
+		}
+		fmt.Fprintf(stdout, "%s does not know this key: ask an owner (%s) to remove you and invite you again\n", t.Name, strings.Join(t.Owners, ", "))
+	}
 	return exitOK
 }
 

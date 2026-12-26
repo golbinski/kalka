@@ -99,6 +99,7 @@ func (d *Daemon) routes() *http.ServeMux {
 	mux.HandleFunc("POST /api/backlink", d.apiBacklink)
 	mux.HandleFunc("POST /api/promote", d.apiPromote)
 	d.mountTeams(mux)
+	d.mountTrash(mux)
 	d.mountJoins(mux)
 	d.mountTransfers(mux)
 	d.mountReleases(mux)
@@ -140,7 +141,7 @@ func (d *Daemon) routes() *http.ServeMux {
 	})
 	// kalka samples (spec 12.1): the sample blueprints into Personal.
 	mux.HandleFunc("POST /api/samples", func(w http.ResponseWriter, r *http.Request) {
-		written, err := samples.Seed(d.opts.Config.Folder)
+		written, err := samples.Seed(d.Folder())
 		if err != nil {
 			api.Fail(w, http.StatusInternalServerError, err)
 			return

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/golbinski/kalka/internal/agents"
+	"github.com/golbinski/kalka/internal/identity"
 	"github.com/golbinski/kalka/internal/plugin"
 )
 
@@ -28,6 +29,8 @@ func healthy() Probes {
 		Key:        func() error { return nil },
 		Daemon:     func(context.Context) DaemonState { return DaemonState{Running: true} },
 		Rendezvous: func(context.Context, string) (Rendezvous, error) { return Rendezvous{Date: t0, TURN: true}, nil },
+		Copies:     func() (string, error) { return "30 days", nil },
+		OtherKey:   func(Config) []string { return nil },
 		Now:        func() time.Time { return t0.Add(30 * time.Second) },
 		Folder:     func(string) error { return nil },
 		WebView2:   func() (string, bool) { return "131.0.2903.70", true },
@@ -46,7 +49,7 @@ func states(r Report) string {
 
 func TestHealthy(t *testing.T) {
 	r := Run(context.Background(), healthy())
-	want := "config=ok key=ok daemon=ok local-api=ok rendezvous=ok turn=ok clock=ok folder=ok webview2=ok autostart=ok url-scheme=ok"
+	want := "config=ok key=ok daemon=ok local-api=ok rendezvous=ok turn=ok clock=ok folder=ok copies=ok webview2=ok autostart=ok url-scheme=ok"
 	if got := states(r); got != want || r.Exit() != 0 {
 		t.Fatalf("%s (exit %d)", got, r.Exit())
 	}
@@ -74,6 +77,11 @@ func TestEachProblem(t *testing.T) {
 			"config=fail key=skip rendezvous=skip turn=skip clock=skip folder=skip", 1},
 		{"bad config", func(p *Probes) { p.Config = func() (Config, error) { return Config{}, errors.New("yaml: line 3") } }, "config=fail", 1},
 		{"no key", func(p *Probes) { p.Key = func() error { return errors.New("no identity key yet") } }, "key=fail", 1},
+		{"key gone", func(p *Probes) { p.Key = func() error { return identity.ErrNoKey } }, "key=fail", 1},
+		{"another key", func(p *Probes) { p.OtherKey = func(Config) []string { return []string{"lending"} } }, "key=warn", 2},
+		{"copies", func(p *Probes) {
+			p.Copies = func() (string, error) { return "30 days", errors.New("the disk is full") }
+		}, "copies=warn", 2},
 		{"no daemon", func(p *Probes) { p.Daemon = func(context.Context) DaemonState { return DaemonState{} } }, "daemon=warn local-api=skip", 2},
 		{"api refuses", func(p *Probes) {
 			p.Daemon = func(context.Context) DaemonState {

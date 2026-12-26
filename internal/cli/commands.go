@@ -53,7 +53,9 @@ var commands = []command{
 	{"status", ClassView, plain(cmdStatus)},
 	{"pause", ClassWorkflow, plain(func(a []string, o, e io.Writer) int { return cmdPause(true, a, o, e) })},
 	{"resume", ClassWorkflow, plain(func(a []string, o, e io.Writer) int { return cmdPause(false, a, o, e) })},
-	{"settings", ClassWorkflow, plain(cmdSettings)},
+	{"settings", ClassWorkflow, func(_ string, a []string, in io.Reader, o, e io.Writer, _ func() time.Time) int {
+		return cmdSettings(a, in, o, e)
+	}},
 	{"update", ClassWorkflow, plain(cmdUpdate)},
 	{"autostart", ClassWorkflow, plain(cmdAutostart)},
 	{"path", ClassProcess, plain(cmdPath)},
@@ -102,7 +104,12 @@ var commands = []command{
 	{"transfers", ClassView, plain(cmdTransfers)},
 	{"transfer", ClassWorkflow, plain(cmdTransfer)},
 	{"domains", ClassView, plain(cmdDomains)},
-	{"delete", ClassWorkflow, plain(cmdDelete)},
+	{"delete", ClassWorkflow, func(_ string, a []string, in io.Reader, o, e io.Writer, _ func() time.Time) int {
+		return cmdDelete(a, in, o, e)
+	}},
+	{"trash", ClassWorkflow, func(_ string, a []string, in io.Reader, o, e io.Writer, _ func() time.Time) int {
+		return cmdTrash(a, in, o, e)
+	}},
 	{"export", ClassWorkflow, plain(cmdExport)},
 	{"archive", ClassWorkflow, plain(cmdArchive)},
 }

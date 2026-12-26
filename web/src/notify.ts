@@ -44,6 +44,7 @@ export function noticeHref(n: Notice): string {
   if (n.path) return '#/doc/' + encodeURIComponent(n.path)
   if (n.kind === 'join-failed') return '#/join'
   if (n.kind === 'update') return '#/settings'
+  if (n.kind === 'trashed') return '#/t/personal/trash'
   if (!n.team) return ''
   if (n.kind === 'join-done') return team
   if (n.kind === 'transfer') return '#/needs'

@@ -57,7 +57,9 @@ A command that is refused fails with an error kind. With `--json` it prints `{"e
 <!-- error-kinds -->
 | Kind | Meaning |
 |---|---|
-| `not-set-up` | No configuration; a daemon command does not start a daemon that would wait for the setup form. |
+| `not-set-up` | No configuration, or the key of this computer is gone; a daemon command does not start a daemon that would wait for the setup form. |
+| `needs-yes` | It cannot be taken back, or not easily, and nobody could be asked: say `--yes`. |
+| `entries-missing` | The file lost entries of its review log, a released version among them, and kalka could not put them back. Sync with a member who has them, or restore an earlier copy. |
 | `not-running` | No daemon, and `--no-start` said not to start one. |
 | `paused` | `join` while paused. |
 | `no-shell` | `ui/show` with no desktop shell attached. |

@@ -9,6 +9,7 @@ import { api, type Join, type Notice, type TransferView, type Unread, type Waiti
 import { MemberSelect, useMembers } from './Members'
 import { shortName, waitingRows, type WaitingRow } from './scope'
 import { AcceptButton, DeclineButton } from './Transfer'
+import { GoneButtons } from './Trash'
 import { docHref, localTime, plural, warningOf } from './util'
 import { noticeHref } from './notify'
 
@@ -156,6 +157,7 @@ function NeedsCard({ r, onDone, onError, onWarn }: { r: WaitingRow; onDone: () =
       <div className="row">
         {r.buttons.includes('accept') && it.transfer && <AcceptButton id={it.transfer} team={it.team_name} onDone={onDone} onError={onError} />}
         {r.buttons.includes('decline') && it.transfer && <DeclineButton id={it.transfer} who={it.by} onDone={onDone} onError={onError} />}
+        {r.buttons.includes('restore') && it.trash && <GoneButtons id={it.trash} team={it.team_name} onDone={onDone} onError={onError} />}
         {r.buttons.includes('choose') && it.path && (
           <ChooseOwner path={it.path} team={it.team_name} first={it.candidates} exclude={it.kind === 'owner-gone' && it.by ? [it.by] : []} onDone={onDone} onError={onError} onWarn={onWarn} />
         )}

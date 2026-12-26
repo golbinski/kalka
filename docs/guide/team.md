@@ -28,6 +28,8 @@ They install kalka and click the link in the message. If the link does nothing, 
 
 They are in as soon as your kalka is running. From then on, neither of you has to be online for the other to read.
 
+Then make one of them an owner too: ⋯ beside their name, *Make team owner…*. A team should have two owners. If you lose your key and are the only one, [nobody can invite you back](keep-safe.md#what-kalka-cannot-do-for-you).
+
 ## The same with commands
 
 ```sh

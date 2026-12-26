@@ -12,8 +12,9 @@ import { KindIcon } from './icons'
 import { Menu } from './Menu'
 import { findTeam, shortName } from './scope'
 import { Transfers } from './Transfer'
-import { ago, docHref, localTime, plural, shortTime, warningOf } from './util'
+import { ago, docHref, localTime, plural, scopeHref, shortTime, warningOf } from './util'
 import { OpenFolder } from './Views'
+import { GoneTeam, restoredNote, RestoreButton, useTrash } from './Trash'
 
 export function TeamPage({ self, team, reloadKey, list }: { self: string; team: string; reloadKey: number; list: BlueprintInfo[] }) {
   const [teams, setTeams] = useState<Team[] | null>(null)
@@ -34,7 +35,8 @@ export function TeamPage({ self, team, reloadKey, list }: { self: string; team: 
           <div className="empty">No team “{team}” on this computer. Choose one in the switcher, or create or join one there.</div>
         </>
       )}
-      {t && <TeamCard key={t.team} t={t} self={self} reload={load} reloadKey={reloadKey} list={list} />}
+      {t?.gone && <GoneTeam t={t} />}
+      {t && !t.gone && <TeamCard key={t.team} t={t} self={self} reload={load} reloadKey={reloadKey} list={list} />}
     </div>
   )
 }
@@ -56,6 +58,8 @@ function TeamCard({ t, self, reload, reloadKey, list }: { t: Team; self: string;
       setErr((e as Error).message)
     }
   }
+  const trash = useTrash(t.team, reloadKey, t.deleted.some((d) => !!d.trash))
+  const [back, setBack] = useState<React.ReactNode>(null)
   const owns = new Map<string, number>()
   for (const b of list) if (b.owner && b.version) owns.set(b.owner.toLowerCase(), (owns.get(b.owner.toLowerCase()) ?? 0) + 1)
   const ownsOf = (email: string) => owns.get(email.toLowerCase()) ?? 0
@@ -90,6 +94,16 @@ function TeamCard({ t, self, reload, reloadKey, list }: { t: Team; self: string;
       )}
       {err && <div className="error-box">{err}</div>}
       {warn && <div className="warn-box">{warn}</div>}
+      {t.only_owner && <p className="muted small">You are the only owner. If your key is lost, nobody can invite you back. Make somebody else an owner too.</p>}
+      {(t.missing?.length ?? 0) > 0 && (
+        <ul className="plain small">
+          {t.missing!.map((m) => (
+            <li key={m.kalka_id}>
+              <b>{m.title || m.kalka_id}</b> · Missing here since {localTime(m.since)}; a teammate's kalka brings it back.
+            </li>
+          ))}
+        </ul>
+      )}
 
       {owner && <Invites t={t} run={run} />}
 
@@ -305,13 +319,30 @@ function TeamCard({ t, self, reload, reloadKey, list }: { t: Team; self: string;
           <>
             <h3>Deleted for the team</h3>
             <ul className="plain small">
-              {t.deleted.map((d) => (
-                <li key={d.kalka_id}>
-                  {d.title || d.kalka_id} · deleted by {d.by === self ? 'you' : d.by} at version {d.version}
-                </li>
-              ))}
+              {t.deleted.map((d) => {
+                const item = d.trash ? trash.items?.find((x) => x.id === d.trash) : undefined
+                return (
+                  <li key={d.kalka_id}>
+                    {d.title || d.kalka_id} · deleted by {d.by === self ? 'you' : d.by} at version {d.version}{' '}
+                    {item?.can_restore && (
+                      <RestoreButton
+                        item={item}
+                        onDone={(r) => {
+                          setBack(restoredNote(r, t.name))
+                          trash.reload()
+                          reload()
+                        }}
+                        onError={setErr}
+                      />
+                    )}
+                  </li>
+                )
+              })}
             </ul>
-            <p className="muted small">The last full copy of each is in the team folder's .kalka/trash.</p>
+            {back}
+            <p className="muted small">
+              The last full copy of each is in the team's <a href={scopeHref(t.name, 'trash')}>Trash</a>.
+            </p>
           </>
         )}
       </details>

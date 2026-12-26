@@ -60,6 +60,7 @@ var Sections = []Section{
 			{"Create a team", "docs/guide/team.md", "guide/team"},
 			{"Publish and review", "docs/guide/review.md", "guide/review"},
 			{"Release and approve", "docs/guide/release.md", "guide/release"},
+			{"Get a text back", "docs/guide/keep-safe.md", "guide/keep-safe"},
 			{"Use Jira", "docs/jira.md", "guide/jira"},
 		}},
 	}},

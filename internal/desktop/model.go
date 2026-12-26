@@ -225,6 +225,8 @@ func NoticeHash(n core.Notice) string {
 		return "#/settings"
 	case n.Kind == core.NoticeJoinFail:
 		return "#/join"
+	case n.Kind == core.NoticeTrashed:
+		return "#/t/personal/trash"
 	case n.Team == "":
 		return ""
 	case n.Kind == core.NoticeJoinDone:

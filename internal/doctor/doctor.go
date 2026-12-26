@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/golbinski/kalka/internal/agents"
+	"github.com/golbinski/kalka/internal/identity"
 	"github.com/golbinski/kalka/internal/plugin"
 )
 
@@ -79,9 +80,17 @@ type DaemonState struct {
 
 // Probes read the system. A nil probe skips its check.
 type Probes struct {
-	OS         string // runtime.GOOS when empty
-	Config     func() (Config, error)
-	Key        func() error
+	OS     string // runtime.GOOS when empty
+	Config func() (Config, error)
+	Key    func() error
+	// KeyCopy: whether there is a copy of the key, which kalka puts back
+	// when the key is gone. OtherKey names the teams that know the person
+	// by another key than this computer's.
+	KeyCopy  func() bool
+	OtherKey func(Config) []string
+	// Copies says how long copies of texts are kept, "" when they are
+	// switched off, and why they cannot be written (spec 14.2).
+	Copies     func() (kept string, err error)
 	Daemon     func(ctx context.Context) DaemonState
 	Rendezvous func(ctx context.Context, server string) (Rendezvous, error)
 	Now        func() time.Time
@@ -153,7 +162,16 @@ func Run(ctx context.Context, p Probes) Report {
 		if !haveCfg {
 			add("key", Skip, "not checked: no configuration", "")
 		} else if err := p.Key(); err != nil {
-			add("key", Fail, "the identity key cannot be read: "+err.Error(), "restore identity.key in the configuration folder from a backup; a new key means joining every team again")
+			detail, fix := "the identity key cannot be read: "+err.Error(), "put identity.key from a backup into the configuration folder"
+			if errors.Is(err, identity.ErrNoKey) {
+				detail, fix = "this computer's key is gone; your teams know you by it", "run `kalka setup --key <file>` with a backup of identity.key, or `kalka setup --new-key`: then your teams have to invite you again"
+				if p.KeyCopy != nil && p.KeyCopy() {
+					fix = "run `kalka stop`, then `kalka`: it puts the key back from its copy"
+				}
+			}
+			add("key", Fail, detail, fix)
+		} else if other := otherKey(p, cfg); len(other) > 0 {
+			add("key", Warn, "another key than this computer's has your email in "+strings.Join(other, ", "), "ask an owner of the team to remove you and invite you again, or run kalka where that key is")
 		} else {
 			add("key", OK, "the identity key is readable", "")
 		}
@@ -214,6 +232,18 @@ func Run(ctx context.Context, p Probes) Report {
 		}
 	}
 
+	if p.Copies != nil && haveCfg {
+		kept, err := p.Copies()
+		switch {
+		case err != nil:
+			add("copies", Warn, "kalka cannot keep copies of your texts: "+err.Error(), "make room on the disk, or give yourself write access to that folder")
+		case kept == "":
+			add("copies", OK, "copies of your texts are switched off", "")
+		default:
+			add("copies", OK, "deleted and overwritten texts are kept: "+kept, "")
+		}
+	}
+
 	if goos == "windows" && p.WebView2 != nil {
 		if v, ok := p.WebView2(); ok {
 			add("webview2", OK, "the WebView2 runtime "+v+" is installed", "")
@@ -256,6 +286,13 @@ func Run(ctx context.Context, p Probes) Report {
 		agentsRow(add, p.Agents())
 	}
 	return r
+}
+
+func otherKey(p Probes, cfg Config) []string {
+	if p.OtherKey == nil {
+		return nil
+	}
+	return p.OtherKey(cfg)
 }
 
 // agentsRow is the row of the connected tools: never a failure, since

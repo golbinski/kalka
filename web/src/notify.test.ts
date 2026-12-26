@@ -62,5 +62,6 @@ describe('noticeHref', () => {
     expect(noticeHref({ kind: 'transfer', title: '', message: '', team: 'lending' })).toBe('#/needs')
     expect(noticeHref({ kind: 'joined', title: '', message: '', team: 'lending' })).toBe('#/t/lending/team')
     expect(noticeHref({ kind: 'joined', title: '', message: '' })).toBe('')
+    expect(noticeHref({ kind: 'trashed', title: 'Hold notices', message: '', trash: ['a1'] })).toBe('#/t/personal/trash')
   })
 })

@@ -191,6 +191,20 @@ so the order entries arrive in changes nothing.
       trash/                  last copies and displaced edits
 ```
 
+Outside the folder, on each computer, kalka keeps copies that only bring a text
+back: no state is computed from them and they are never sent.
+
+```
+%LOCALAPPDATA%\kalka\copies          Windows
+~/.local/state/kalka/copies          elsewhere ($XDG_STATE_HOME)
+  identity.key                       the copy of the key
+  <folder name>-<8 hex>/             one set for each blueprint folder
+    now/<path>                       the last text of every file
+    earlier/<path>/<date>.md         the text before a change on that date
+    trash/<path>.<id>.md             the last text of a file that is gone
+    index.json                       made again from the files when it is lost
+```
+
 - Location decides scope: a document belongs to the team whose folder it lies
   in, or to Personal.
 - Within a team folder files may be moved into subfolders freely, except that

@@ -23,6 +23,9 @@ import { Review } from './Review'
 import { Blueprints, PreBacklog, Setup } from './Views'
 import { JoinScreen } from './Join'
 import { WalkthroughPage } from './Walkthrough'
+import { GoneTeam, TrashLink, TrashPage } from './Trash'
+import { FolderBanner } from './Folder'
+import { KeyGone } from './KeyGone'
 import { TracePage } from './Trace'
 import { DomainsPage, TeamPage } from './Team'
 import { Switcher } from './Switcher'
@@ -37,7 +40,7 @@ import { activeSection } from './section'
 import { scopeHref, useRoute } from './util'
 import { About, ProjectNote, type Viewer } from './Viewer'
 
-type Toast = { id: number; text: string; href: string }
+type Toast = { id: number; text: string; href: string; restore?: string[] }
 
 /** App is kalka's page. viewer is set where kalka itself runs in the browser. */
 export function App({ viewer }: { viewer?: Viewer }) {
@@ -52,6 +55,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
   const [toasts, setToasts] = useState<Toast[]>([])
   const [live, setLive] = useState(true)
   const [teamTick, setTeamTick] = useState(0)
+  const [trashTick, setTrashTick] = useState(0)
   const [teams, setTeams] = useState<Team[] | null>(null)
   const [joins, setJoins] = useState<Join[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
@@ -65,8 +69,10 @@ export function App({ viewer }: { viewer?: Viewer }) {
   const team = scope === PERSONAL || project || !teams ? undefined : findTeam(scope, teams)
   const projectRef = useRef(project)
   projectRef.current = project
+  // Nothing can be read while the team's folder, or the whole folder, is gone.
+  const away = !!team?.gone || (!project && !!status?.folder_away)
   const scopeRef = useRef(scope)
-  scopeRef.current = scope
+  scopeRef.current = away ? '' : scope
   const [notifyPerm, setNotifyPerm] = useState(permission)
   const [notifyAsked, setNotifyAsked] = useState(() => {
     try {
@@ -101,10 +107,25 @@ export function App({ viewer }: { viewer?: Viewer }) {
   useEffect(() => setSeedFor(null), [docPath])
   docPathRef.current = docPath
 
-  const toast = (text: string, href = '') => {
+  const toast = (text: string, href = '', restore?: string[]) => {
     const id = Date.now() + Math.random()
-    setToasts((t) => [...t, { id, text, href }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 8000)
+    setToasts((t) => [...t, { id, text, href, restore }])
+    // One with a button stays long enough to reach it.
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), restore ? 30000 : 8000)
+  }
+  const restoreAll = async (t: Toast) => {
+    setToasts((l) => l.filter((x) => x.id !== t.id))
+    let done = 0
+    let failed = ''
+    for (const id of t.restore!) {
+      try {
+        await api.trashRestore(id)
+        done++
+      } catch (e) {
+        failed = (e as Error).message
+      }
+    }
+    toast(failed || (done === 1 ? 'Restored.' : `Restored ${done} documents.`), t.href)
   }
 
   const loadStatus = useCallback(async () => {
@@ -188,13 +209,18 @@ export function App({ viewer }: { viewer?: Viewer }) {
       loadList()
       loadIssues()
     }
-  }, [ready, scope, loadList, loadIssues])
+  }, [ready, scope, away, loadList, loadIssues])
   useEffect(() => {
     if (!ready) return
     const stop = events(
       (type, data) => {
         switch (type) {
+          case 'trash':
+            setTrashTick((n) => n + 1)
+            break
           case 'folder':
+            loadStatus()
+            setTrashTick((n) => n + 1)
             loadList()
             loadIssues()
             loadDoc()
@@ -219,7 +245,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
             const n = data as Notice
             if (!n) break
             setNotices((l) => [{ ...n, at: new Date().toISOString() }, ...l].slice(0, 10))
-            if (!notifyNotice(n)) toast(n.message, noticeHref(n))
+            if (!notifyNotice(n)) toast(n.message, noticeHref(n), n.kind === 'trashed' && n.trash?.length ? n.trash : undefined)
             break
           }
           case 'teams':
@@ -271,6 +297,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
       seeds: 'Seeds',
       team: 'Team',
       domains: 'Domains',
+      trash: 'Trash',
       settings: 'Settings',
       join: 'Join a team',
     }
@@ -303,12 +330,12 @@ export function App({ viewer }: { viewer?: Viewer }) {
     )
   }
   if (!status) return <div className="page muted">Loading…</div>
-  if (status.setup) return <Setup status={status} />
+  if (status.setup) return status.key_gone ? <KeyGone status={status} /> : <Setup status={status} />
 
   const inDoc = route.view === 'doc' || route.view === 'trace' || route.view === 'walkthrough' || route.view === 'graph'
   const personal = scope === PERSONAL || !!project
   // In a document, the section it belongs to stays highlighted (sectionOf).
-  const active = activeSection(route.view, doc)
+  const active = activeSection(route.view === 'trash' ? 'list' : route.view, doc)
   const where = personal ? 'Personal' : (team?.name ?? scope)
   const needs = (summary?.waiting.total ?? 0) + unreadCount
 
@@ -335,6 +362,8 @@ export function App({ viewer }: { viewer?: Viewer }) {
         {project && (
           <ProjectNote source={project.source} viewer={viewer} />
         )}
+        {!project && status.folder_away && <FolderBanner status={status} reload={loadStatus} />}
+        {!project && status.copies_error && <div className="banner warn">kalka cannot keep copies of your texts: {status.copies_error}</div>}
         {status.notice && <div className="banner notice">{status.notice}</div>}
         {!project && status.paused && (
           <div className="banner warn">
@@ -420,9 +449,21 @@ export function App({ viewer }: { viewer?: Viewer }) {
             {route.view === 'walkthrough' && doc && <WalkthroughPage doc={doc} index={route.index} stop={route.stop} reload={loadDoc} />}
           </div>
         )}
-        {route.view === 'list' && scope && <Blueprints list={list} status={status} scope={scope} team={team} reload={loadList} issues={issues} />}
-        {route.view === 'seeds' && scope && <PreBacklog scope={scope} list={list} reload={loadList} undated={!!project?.source} />}
-        {project && (route.view === 'team' || route.view === 'needs' || route.view === 'settings' || route.view === 'join') && (
+        {(route.view === 'list' || route.view === 'seeds' || route.view === 'domains') && away && !team?.gone && (
+          <div className="page">
+            <div className="empty">Your documents are shown again when the folder is back.</div>
+          </div>
+        )}
+        {(route.view === 'list' || route.view === 'seeds' || route.view === 'domains') && team?.gone && (
+          <div className="page">
+            <GoneTeam t={team} />
+          </div>
+        )}
+        {route.view === 'list' && scope && !away && <Blueprints list={list} status={status} scope={scope} team={team} reload={loadList} issues={issues} />}
+        {route.view === 'list' && scope && !away && !project && <TrashLink scope={scope} tick={trashTick} />}
+        {route.view === 'trash' && scope && !project && <TrashPage scope={scope} where={where} self={status.email} tick={trashTick} />}
+        {route.view === 'seeds' && scope && !away && <PreBacklog scope={scope} list={list} reload={loadList} undated={!!project?.source} />}
+        {project && (route.view === 'team' || route.view === 'needs' || route.view === 'settings' || route.view === 'join' || route.view === 'trash') && (
           <div className="page">
             <div className="empty">
               A project folder has no team, nothing waiting and no settings here: it is read only. <a href={scopeHref(PROJECT, 'list')}>Its blueprints</a>
@@ -445,7 +486,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
             onResume={() => api.setPaused(false).then(loadStatus, (e: Error) => toast(e.message))}
           />
         )}
-        {route.view === 'domains' && (!personal || project) && scope && <DomainsPage team={scope} project={!!project} reloadKey={teamTick} list={list} />}
+        {route.view === 'domains' && (!personal || project) && scope && !away && <DomainsPage team={scope} project={!!project} reloadKey={teamTick} list={list} />}
       </main>
 
       {publishing && doc && (
@@ -471,7 +512,16 @@ export function App({ viewer }: { viewer?: Viewer }) {
       )}
       <div className="toasts" aria-live="polite">
         {toasts.map((t) =>
-          t.href ? (
+          t.restore ? (
+            <div className="toast with-button" key={t.id}>
+              <a href={t.href} onClick={() => setToasts((l) => l.filter((x) => x.id !== t.id))}>
+                {t.text}
+              </a>
+              <button type="button" {...act('trash.restore')} onClick={() => restoreAll(t)}>
+                Restore
+              </button>
+            </div>
+          ) : t.href ? (
             <a className="toast" key={t.id} href={t.href} onClick={() => setToasts((l) => l.filter((x) => x.id !== t.id))}>
               {t.text}
             </a>

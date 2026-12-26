@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/golbinski/kalka/internal/identity"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,6 +23,9 @@ func setup(t *testing.T, content string) string {
 	}
 	os.WriteFile(filepath.Join(cfgDir, "config.yaml"), []byte("email: bob@corp.com\nrendezvous: peerjs-cloud\nfolder: "+dir+"\n"), 0o600)
 	t.Setenv("KALKA_CONFIG_DIR", cfgDir)
+	if _, err := identity.Create(cfgDir, ""); err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(dir, "plan.md")
 	os.WriteFile(path, []byte(content), 0o644)
 	return path

@@ -6,6 +6,7 @@ import { AddSamples, OpenFolder } from "./Views";
 import { inDesktopWindow } from "./shell";
 import { PluginsSection } from "./Plugins";
 import { AgentsSection } from "./Agents";
+import { Modal } from "./Modal";
 
 // SettingsPage is the Settings view (spec 11, 22.2): the daemon keeps the
 // values in state.yaml; start at login is the system's own entry.
@@ -15,6 +16,8 @@ export function SettingsPage({ tick, status }: { tick: number; status: Status })
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [about, setAbout] = useState<About | null>(null);
+  // A change the daemon wants confirmed, with its sentence.
+  const [confirm, setConfirm] = useState<{ patch: Settings; text: string } | null>(null);
   const load = useCallback(() => {
     api.settings().then(setS, (e: Error) => setErr(e.message));
     api.summary().then(setSum, () => {});
@@ -29,8 +32,13 @@ export function SettingsPage({ tick, status }: { tick: number; status: Status })
     try {
       setS(await api.applySettings(patch));
       api.summary().then(setSum, () => {});
+      setConfirm(null);
     } catch (e) {
-      setErr((e as Error).message);
+      if (e instanceof ApiError && e.kind === "needs-yes" && !patch.yes) setConfirm({ patch, text: e.message });
+      else {
+        setConfirm(null);
+        setErr((e as Error).message);
+      }
     }
     setBusy(false);
   };
@@ -182,6 +190,21 @@ export function SettingsPage({ tick, status }: { tick: number; status: Status })
           </span>
         </label>
       </div>
+      <h2>Copies</h2>
+      <KeepCopies value={s.keep_copies ?? "30"} busy={busy} onChange={(v) => change({ keep_copies: v })} />
+      {confirm && (
+        <Modal title="Remove copies?" busy={busy} onClose={() => setConfirm(null)}>
+          <p>{confirm.text}.</p>
+          <div className="row end">
+            <button type="button" onClick={() => setConfirm(null)}>
+              Cancel
+            </button>
+            <button type="button" className="danger" {...act("settings.save")} disabled={busy} onClick={() => change({ ...confirm.patch, yes: true })}>
+              Remove them
+            </button>
+          </div>
+        </Modal>
+      )}
       <h2>Updates</h2>
       <UpdatesSection s={s} busy={busy} change={change} tick={tick} />
       <h2>Plugins</h2>
@@ -198,6 +221,28 @@ export function SettingsPage({ tick, status }: { tick: number; status: Status })
           </p>
         </details>
       )}
+    </div>
+  );
+}
+
+const KEEP = ["7", "30", "90", "365", "forever", "off"];
+
+// KeepCopies is how long copies and the Trash are kept (spec 14.2).
+function KeepCopies({ value, busy, onChange }: { value: string; busy: boolean; onChange: (v: string) => void }) {
+  const options = KEEP.includes(value) ? KEEP : [value, ...KEEP];
+  return (
+    <div>
+      <label className="row">
+        <b>Keep copies for</b>
+        <select value={value} {...act("settings.save")} disabled={busy} onChange={(e) => onChange(e.target.value)}>
+          {options.map((v) => (
+            <option key={v} value={v}>
+              {v === "forever" || v === "off" ? v : `${v} days`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted small">Earlier copies and the Trash are on this computer only.</p>
     </div>
   );
 }

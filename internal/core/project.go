@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/golbinski/kalka/internal/config"
 	"github.com/golbinski/kalka/internal/store"
@@ -72,7 +73,7 @@ func OpenProject(dir string, opts Options) (*Node, error) {
 		return nil, err
 	}
 	opts.Config = &config.Config{Folder: st.Dir()}
-	n, err := newNodeOn(opts, key, st)
+	n, err := newNodeOn(opts, key, st, newKeeper("", st.Dir(), KeepOff, time.Now()))
 	if err != nil {
 		return nil, err
 	}
