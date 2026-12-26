@@ -116,6 +116,12 @@ func (d *Daemon) routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/what-if", d.apiWhatIf)
 	mux.HandleFunc("GET /api/graph", d.apiGraph)
 	d.mountTeams(mux)
+	d.mountJoins(mux)
+	d.mountTransfers(mux)
+	d.mountReleases(mux)
+	d.mountMeta(mux)
+	d.mountAdoption(mux)
+	d.mountDomains(mux)
 	mux.HandleFunc("POST /api/shutdown", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]int{"pid": os.Getpid()})
 		// Send the answer before the server starts closing, or the caller
