@@ -24,7 +24,7 @@ import (
 func projectFolder(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	src := filepath.Join("..", "..", "samples", "blueprints", "library")
+	src := filepath.Join("..", "..", "samples", "library")
 	ents, err := os.ReadDir(src)
 	if err != nil {
 		t.Fatal(err)

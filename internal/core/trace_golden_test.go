@@ -39,7 +39,7 @@ func TestPlainTracesGolden(t *testing.T) {
 	golden := filepath.Join(root, "testdata", "trace", "plain.golden.json")
 	node := newWorld(t).node("alice@library.example")
 	got := map[string]plainFile{}
-	for _, dir := range []string{"samples/blueprints", "testdata/check/corpus", "testdata/golden"} {
+	for _, dir := range []string{"samples", "testdata/samples", "testdata/check/corpus", "testdata/golden"} {
 		folder := docfolder.New(filepath.Join(root, filepath.FromSlash(dir)))
 		err := filepath.WalkDir(filepath.Join(root, filepath.FromSlash(dir)), func(p string, e os.DirEntry, err error) error {
 			if err != nil || e.IsDir() || filepath.Ext(p) != ".md" || strings.Contains(p, ".kalka") {

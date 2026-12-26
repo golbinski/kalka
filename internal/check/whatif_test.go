@@ -190,7 +190,7 @@ func TestWhatIfNotHere(t *testing.T) {
 // short enough to go through.
 func TestWhatIfOnSamples(t *testing.T) {
 	changes := 0
-	for _, root := range []string{"../../samples/blueprints", "../../design"} {
+	for _, root := range []string{"../../samples", "../../testdata/samples", "../../design"} {
 		f := docfolder.New(root)
 		o := check.Options{Domains: f.Tree(), Docs: f}
 		err := filepath.WalkDir(root, func(path string, e os.DirEntry, err error) error {
@@ -237,7 +237,9 @@ func TestWhatIfOnSamples(t *testing.T) {
 						t.Errorf("%s, step %s: %v, unguarded-change has %v", path, s.Step, got, want)
 					}
 				}
-				if len(w.Steps) > 6 || questions > 18 {
+				// The longest is samples/seastar/sleep-when-idle.md, nine steps of
+				// real code that all depend on each other.
+				if len(w.Steps) > 9 || questions > 28 {
 					t.Errorf("%s, trace %d: %d steps, %d questions", path, w.Trace, len(w.Steps), questions)
 				}
 			}

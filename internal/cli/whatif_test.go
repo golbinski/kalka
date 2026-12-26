@@ -15,7 +15,7 @@ import (
 
 // kalka what-if on the sample of the drop box (docs/what-if.md).
 func TestWhatIfCommand(t *testing.T) {
-	file := filepath.Join("..", "..", "samples", "blueprints", "lending", "drop-box-returns.md")
+	file := filepath.Join("..", "..", "samples", "lending", "drop-box-returns.md")
 	folder := filepath.Dir(file)
 	code, out, errs := runCLI("what-if", file, "--domain", folder)
 	if code != exitOK {

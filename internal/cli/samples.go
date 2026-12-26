@@ -47,8 +47,9 @@ func cmdSamples(args []string, stdout, stderr io.Writer) int {
 	where := filepath.Join(cfg.Folder, store.PersonalDir, samples.Dir)
 	if len(written) == 0 {
 		fmt.Fprintf(stdout, "the samples are already in %s\n", where)
-		return exitOK
+	} else {
+		fmt.Fprintf(stdout, "added %d sample blueprints to %s\n", len(written), where)
 	}
-	fmt.Fprintf(stdout, "added %d sample blueprints to %s\n", len(written), where)
+	fmt.Fprintf(stdout, "\nTo read one as a project: kalka view \"%s\"\n", filepath.Join(where, "seastar"))
 	return exitOK
 }

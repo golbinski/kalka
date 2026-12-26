@@ -169,7 +169,7 @@ kalka team invite marek@example.org
 kalka publish ~/blueprints/personal/hold-notice.md --team lending
 ```
 
-`samples/` holds blueprints to try kalka with, about its own code ([samples/README.md](samples/README.md)).
+`samples/` holds plans of four real projects and of an invented lending library, to see what kalka is good for and to try it with ([samples/README.md](samples/README.md)). kalka's own design is in [design](design/README.md).
 
 ## Documentation
 
@@ -208,7 +208,8 @@ The specification holds the principles, the architecture, the app, the CLI and t
 | [docs/decisions.md](docs/decisions.md) | What was decided, and why |
 | [docs/teamlog.md](docs/teamlog.md) | The team log's encoding and replay rules |
 | [docs/peerjs.md](docs/peerjs.md) | How the PeerJS servers behave where kalka depends on it |
-| [samples/README.md](samples/README.md) | Sample blueprints for trying kalka |
+| [samples/README.md](samples/README.md) | Samples: four real projects and an invented lending library |
+| [testdata/samples/README.md](testdata/samples/README.md) | Documents for trying the whole app by hand |
 
 ## For agents
 
@@ -306,7 +307,7 @@ as a draft, signs its checksums, attests its provenance and publishes it
 | `docs/start`, `docs/guide`, `site` | The guide's pages; the documentation site around them (Starlight) |
 | `internal/site`, `tools/site` | The site's list of pages and its live examples; the program that writes its content from `docs` |
 | `tools/release`, `tools/sign`, `tools/winicon` | The reproducible release build; signing `SHA256SUMS` with the release key; the Windows icon resources of the desktop app |
-| `samples`, `testdata` | Sample blueprints, and golden files for the format |
+| `samples`, `testdata` | Samples for users; documents and golden files for the tests |
 
 ## License
 

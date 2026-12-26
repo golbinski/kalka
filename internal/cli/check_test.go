@@ -151,7 +151,7 @@ func TestCheckFolders(t *testing.T) {
 // kalka invariants prints the matrix and exits on the invariant
 // diagnostics as check does (spec 12.4).
 func TestInvariantsCommand(t *testing.T) {
-	lending := filepath.Join("..", "..", "samples", "blueprints", "lending")
+	lending := filepath.Join("..", "..", "samples", "lending")
 	code, out, _ := runCLI("invariants", "--json", "--domain", filepath.Join(lending, "loans-domain.md"), filepath.Join(lending, "online-renewals.md"))
 	var res invariantsOutput
 	if err := json.Unmarshal([]byte(out), &res); err != nil || code != checkWarnings {

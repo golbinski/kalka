@@ -27,13 +27,14 @@ func TestSamplesCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, out, _ = runCLI("samples")
-	if code != 0 || !strings.Contains(out, "added") {
+	view := `To read one as a project: kalka view "` + filepath.Join(folder, "personal", "samples", "seastar") + `"`
+	if code != 0 || !strings.Contains(out, "added") || !strings.HasSuffix(out, view+"\n") {
 		t.Fatalf("%d %s", code, out)
 	}
 	if _, err := os.Stat(filepath.Join(folder, "personal", "samples", "lending", "loans-domain.md")); err != nil {
 		t.Fatal(err)
 	}
-	if code, out, _ = runCLI("samples"); code != 0 || !strings.Contains(out, "already") {
+	if code, out, _ = runCLI("samples"); code != 0 || !strings.Contains(out, "already") || !strings.HasSuffix(out, view+"\n") {
 		t.Fatalf("again: %d %s", code, out)
 	}
 	if code, _, _ = runCLI("samples", "extra"); code != exitUsage {

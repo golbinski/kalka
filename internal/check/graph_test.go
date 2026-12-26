@@ -16,7 +16,7 @@ import (
 	"github.com/golbinski/kalka/internal/docfolder"
 )
 
-const samplesDir = "../../samples/blueprints"
+const samplesDir = "../../samples"
 
 func sampleGraph(t *testing.T, sub, file string) check.Graph {
 	t.Helper()
@@ -112,7 +112,7 @@ func TestGraphLibrary(t *testing.T) {
 // which are an addition to the lens and not a change of it.
 func TestGraphAndContextSelectTheSame(t *testing.T) {
 	n := 0
-	err := filepath.WalkDir(samplesDir, func(path string, e fs.DirEntry, err error) error {
+	one := func(path string, e fs.DirEntry, err error) error {
 		if err != nil || e.IsDir() || filepath.Ext(path) != ".md" {
 			return err
 		}
@@ -164,9 +164,14 @@ func TestGraphAndContextSelectTheSame(t *testing.T) {
 		}
 		n++
 		return nil
-	})
-	if err != nil || n < 10 {
-		t.Fatalf("%v, %d samples", err, n)
+	}
+	for _, dir := range []string{samplesDir, "../../testdata/samples"} {
+		if err := filepath.WalkDir(dir, one); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n < 30 {
+		t.Fatalf("%d samples", n)
 	}
 }
 

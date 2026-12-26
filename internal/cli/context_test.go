@@ -13,7 +13,7 @@ import (
 // prints what the document's work needs for an agent (spec 6.18); --full
 // prints everything on the paths, --term one term.
 func TestContextCommand(t *testing.T) {
-	lib := filepath.Join("..", "..", "samples", "blueprints", "library")
+	lib := filepath.Join("..", "..", "samples", "library")
 	leaf := filepath.Join(lib, "return-creates-hold.md")
 	code, out, errs := runCLI("context", leaf, "--domain", lib)
 	if code != exitOK {
@@ -62,7 +62,7 @@ func TestContextCommand(t *testing.T) {
 // kalka graph prints the lens the graph canvas draws, the same bytes for
 // the same files (spec 6.18, 11.1).
 func TestGraphCommand(t *testing.T) {
-	lib := filepath.Join("..", "..", "samples", "blueprints", "library")
+	lib := filepath.Join("..", "..", "samples", "library")
 	leaf := filepath.Join(lib, "return-creates-hold.md")
 	code, out, errs := runCLI("graph", leaf, "--domain", lib)
 	if code != exitOK {

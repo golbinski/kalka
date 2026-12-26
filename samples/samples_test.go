@@ -1,7 +1,9 @@
 package samples
 
 import (
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -10,8 +12,16 @@ import (
 func TestSeed(t *testing.T) {
 	folder := t.TempDir()
 	names := Names()
-	if len(names) < 5 {
-		t.Fatalf("only %v", names)
+	dirs := map[string]int{}
+	for _, n := range names {
+		dir, file := path.Split(n)
+		dirs[dir]++
+		if file == "README.md" { // it would be listed as a plan
+			t.Errorf("%s is copied", n)
+		}
+	}
+	if !maps.Equal(dirs, map[string]int{"agnesse/": 2, "certmagic/": 3, "healthchecks/": 4, "lending/": 5, "library/": 5, "seastar/": 5}) {
+		t.Fatalf("samples %v", dirs)
 	}
 	written, err := Seed(folder)
 	if err != nil || len(written) != len(names) {
@@ -27,7 +37,7 @@ func TestSeed(t *testing.T) {
 		t.Fatalf("team sample in Personal: %v\n%s", err, b)
 	}
 	// A sample the user changed stays as they left it.
-	mine := filepath.Join(folder, "personal", "samples", "relay-indicator.md")
+	mine := filepath.Join(folder, "personal", "samples", "seastar", "sleep-when-idle.md")
 	os.WriteFile(mine, []byte("# mine\n"), 0o644)
 	if written, err := Seed(folder); err != nil || len(written) != 0 {
 		t.Fatalf("again: %v %v", written, err)

@@ -15,7 +15,7 @@ import (
 
 // kalka: kalka.language#same-answer
 func TestViewsOutsideTheFolder(t *testing.T) {
-	root, _ := filepath.Abs(filepath.Join("..", "..", "samples", "blueprints"))
+	root, _ := filepath.Abs(filepath.Join("..", "..", "samples"))
 	for _, c := range []struct{ file, domain string }{
 		{"lending/online-renewals.md", "lending"},
 		{"library/return-creates-hold.md", "library"},

@@ -56,13 +56,16 @@ func guardsOf(t *testing.T, folder, file string) string {
 // The samples: an invariant shows the steps of every plan that guard it.
 func TestGuardsInSamples(t *testing.T) {
 	for _, c := range []struct{ folder, file, want string }{
+		{"seastar", "shards-domain.md", "S1: run-on-another-shard.md C4\nS1: run-on-another-shard.md C6\nS1: sleep-when-idle.md C6\nS2: run-on-another-shard.md C7"},
+		{"seastar", "disk-domain.md", "D1: sleep-when-idle.md C7\nD2: read-from-disk.md C5"},
+		{"healthchecks", "alerting-domain.md", "I1: claim-on-main-thread.md C2\nI1: claim-on-worker.md C3\nI1: missed-job.md C5\nI2: missed-job.md C6"},
 		{"library", "holds-on-return.md", "E1: return-creates-hold.md C4"},
 		{"library", "team-lending-library-domain.md", "L1: return-creates-hold.md C1"},
 		{"library", "team-lending-library.reservations-domain.md", "R1: hold-blocks-lending.md C1\nR1: return-creates-hold.md C3"},
 		{"lending", "loans-domain.md", "I1: drop-box-returns.md S1 (loans@v1)\nI2: online-renewals.md B2 (loans@v1)\nI3: online-renewals.md B2 (loans@v1)\n" +
 			"I6: overdue-reminders.md S3 (loans@v1)\nI6: overdue-reminders.md D2 (loans@v1)"},
 	} {
-		if got := guardsOf(t, filepath.Join("..", "..", "samples", "blueprints", c.folder), c.file); got != c.want {
+		if got := guardsOf(t, filepath.Join("..", "..", "samples", c.folder), c.file); got != c.want {
 			t.Errorf("%s:\n%s\nwant\n%s", c.file, got, c.want)
 		}
 	}

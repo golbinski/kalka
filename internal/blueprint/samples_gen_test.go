@@ -18,7 +18,7 @@ func TestResignSamples(t *testing.T) {
 	if os.Getenv("KALKA_RESIGN_SAMPLES") == "" {
 		t.Skip("set KALKA_RESIGN_SAMPLES=1 to rebuild the signed samples")
 	}
-	root := filepath.Join("..", "..", "samples", "blueprints")
+	root := filepath.Join("..", "..", "samples")
 	key := func(email string) Signer { return signerOf(testKey(strings.Split(email, "@")[0])) }
 	at := func(e *Entry) time.Time {
 		tm, err := time.Parse(TimeLayout, e.Timestamp)

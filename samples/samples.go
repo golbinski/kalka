@@ -1,5 +1,5 @@
-// Package samples holds the sample blueprints, built into kalka so that
-// `kalka samples`, the app and the Windows installer can copy them into
+// Package samples holds the samples, a folder for each, built into kalka so
+// that `kalka samples`, the app and the Windows installer can copy them into
 // Personal to try kalka with (spec 12.1).
 package samples
 
@@ -15,7 +15,7 @@ import (
 	"github.com/golbinski/kalka/internal/store"
 )
 
-//go:embed blueprints
+//go:embed */*.md
 var files embed.FS
 
 // Dir is the folder under Personal the samples are copied to.
@@ -35,49 +35,52 @@ func Seed(folder string) ([]string, error) {
 		return nil, errors.New("no folder is set")
 	}
 	var written []string
-	err := fs.WalkDir(files, "blueprints", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || path.Ext(p) != ".md" {
-			return err
-		}
-		rel := path.Join(store.PersonalDir, Dir, p[len("blueprints/"):])
-		dst := filepath.Join(folder, filepath.FromSlash(rel))
-		if _, err := os.Stat(dst); err == nil {
-			return nil
-		}
-		b, err := files.ReadFile(p)
+	for _, p := range Names() {
+		rel := path.Join(store.PersonalDir, Dir, p)
+		ok, err := seed(p, filepath.Join(folder, filepath.FromSlash(rel)))
 		if err != nil {
-			return err
+			return written, err
 		}
-		b = personalCopy(b)
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return err
+		if ok {
+			written = append(written, rel)
 		}
-		f, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-		if errors.Is(err, fs.ErrExist) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if _, err := f.Write(b); err != nil {
-			f.Close()
-			return err
-		}
-		if err := f.Close(); err != nil {
-			return err
-		}
-		written = append(written, rel)
-		return nil
-	})
-	return written, err
+	}
+	return written, nil
 }
 
-// Names are the samples' paths under personal/samples.
+// seed writes one sample to dst, unless a file is there.
+func seed(p, dst string) (bool, error) {
+	if _, err := os.Stat(dst); err == nil {
+		return false, nil
+	}
+	b, err := files.ReadFile(p)
+	if err != nil {
+		return false, err
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return false, err
+	}
+	f, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, fs.ErrExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if _, err := f.Write(personalCopy(b)); err != nil {
+		f.Close()
+		return false, err
+	}
+	return true, f.Close()
+}
+
+// Names are the samples' paths under personal/samples. A folder's README.md
+// is not one: in Personal every Markdown file is listed as a blueprint.
 func Names() []string {
 	var out []string
-	_ = fs.WalkDir(files, "blueprints", func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && path.Ext(p) == ".md" {
-			out = append(out, p[len("blueprints/"):])
+	_ = fs.WalkDir(files, ".", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && path.Base(p) != "README.md" {
+			out = append(out, p)
 		}
 		return nil
 	})
