@@ -480,12 +480,7 @@ invariant I1: A parcel has at most three redelivery attempts
 
 The block is allowed in domain documents and in blueprints, anywhere in the body; a document may hold several, read as one list.
 
-| Keyword | Level | Meaning |
-|---|---|---|
-| `invariant <id>: <statement>` | item | One invariant, 1 to 100 per document. The id `[A-Za-z][A-Za-z0-9_-]*`, at most 32 characters, unique in the document (`I1`, `I2`… is the advised form); the statement one sentence saying what holds, at most 300 characters advised. |
-| `why` | attribute | Why it must hold. |
-| `for <node>` | declaration, first line, blueprints only | The block says what the plan does to that domain node (below). |
-| `retires <id>` | declaration, in a `for` block | The plan removes that invariant of the node. |
+[docs/language.md](docs/language.md#72-invariants) defines its keywords and limits.
 
 **What a plan does to its domains.** A blueprint's own invariants hold for its work; they sit below its domain path. A block whose first line is `for <node>` (`for-misplaced`, SYNTAX25 when misplaced) says what the plan does to a domain node: the node is on the blueprint's domain path or a new child of one (`for-off-path`, MODEL39). In it items are named plainly: an invariant whose name the node has at the pinned version changes that item, any other is new to the node, and `retires <id>` removes one (`retires-unknown-item`, MODEL09 when the node has none). The checker labels each item with what it does (`for-item-effect`, MODEL40, information): new, changes it (with its current text), or retires it (with the text removed). `retires` outside a `for` block is `retires-without-for` (SYNTAX26); a domain document uses none of these (`for-in-domain`, SYNTAX27). The domain owner adopts them into the next version.
 
@@ -519,15 +514,9 @@ term delivery attempt: One visit by a courier to hand a parcel over
 ```
 ````
 
-| Keyword | Level | Meaning |
-|---|---|---|
-| `term <term>: <definition>` | item | The canonical term, at most 60 characters, which may hold spaces and ends at the first `: `; and what it means here, at most 400 characters advised. |
-| `form` | attribute, repeatable | Another form of the term itself (plural, other inflections); it links like the term. |
-| `alias` | attribute, repeatable | A word people also use for it. Using one is a warning naming the term. |
-| `see` | attribute, repeatable | A related term of the same glossary, or of a domain node above. |
-| `for <node>`, `retires <term>` | declarations, blueprints only | As in invariants (6.15): a term the node has is changed, any other is new, and `retires` names one by its name, spaces allowed. A domain document's is `for-in-domain` (SYNTAX27). |
+[docs/language.md](docs/language.md#74-glossary) defines its keywords and limits.
 
-The block is a list of 1 to 500 entries. Several glossary blocks in one document are read as one glossary; the same term twice, or a term, form or alias that names two entries, is an error. A blueprint's own term, form or alias outside a `for` block that the domain path already defines is an error (`term-redefined`, MODEL17), or a note where the entry is repeated unchanged (`term-repeated`, MODEL19): its own words only add.
+Several glossary blocks in one document are read as one glossary; the same term twice, or a term, form or alias that names two entries, is an error. A blueprint's own term, form or alias outside a `for` block that the domain path already defines is an error (`term-redefined`, MODEL17), or a note where the entry is repeated unchanged (`term-repeated`, MODEL19): its own words only add.
 
 **Linking.** A blueprint's text is linked against the glossary of **the domain version it references**, read from that version's snapshot, together with the glossaries of every node above it on its domain path at their pinned versions (6.12). When that version is not kept here the view says "glossary v3 not kept here" and nothing is linked or checked; another version is never used instead. A blueprint's own words are linked together with the path's. A domain document links its text the same way, against its own glossary and those of every node above it on its path, at the versions it pins: a subdomain writes in its parent's words.
 

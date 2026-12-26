@@ -129,7 +129,7 @@ States are computed, never written: a goal is claimed when a goal or a step real
 
 ### 7.2 invariants
 
-What must hold (specification 6.15).
+What must hold (specification 6.15). `I1`, `I2`… is the advised form of the ids. A document has at most 100 invariants (`too-many-items`, SYNTAX31). A statement is one sentence, at most 300 characters advised (`text-too-long`, SYNTAX32).
 
 ```invariants
 invariant N1: A copy on hold is never put back on the shelf
@@ -172,7 +172,7 @@ term queue head: The member whose reservation is first in the queue
   see member
 ```
 
-A term's name may hold spaces, but no `#` (`name-invalid`, SYNTAX16), and ends at the first `: `. A word names one entry: the same term, form or alias in two entries is `word-used-twice` (MODEL03). A definition may continue on lines indented four spaces.
+A term's name may hold spaces, but no `#` (`name-invalid`, SYNTAX16), and ends at the first `: `. It has at most 60 characters (`term-too-long`, SYNTAX33), and its definition at most 400 advised (`text-too-long`, SYNTAX32). A document has at most 500 terms (`too-many-items`, SYNTAX31). A word names one entry: the same term, form or alias in two entries is `word-used-twice` (MODEL03). A definition may continue on lines indented four spaces.
 
 **Renaming a term.** There is no rename keyword. In a `for` block, write the new term, give the old word as an `alias` if people should stop using it (the checker then points it out, `alias-used`, MODEL16), and `retires` the old term:
 
