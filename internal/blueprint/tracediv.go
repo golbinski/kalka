@@ -141,7 +141,7 @@ func (g *graph) closure(id string, liveOnly bool) map[string]bool {
 	return seen
 }
 
-// divergences computes the graph classes of spec 6.10 for a valid block.
+// divergences computes the graph classes of docs/trace.md, 5, for a valid block.
 func divergences(t *Trace) []Divergence {
 	g := newGraph(t)
 	last := len(t.Lanes) - 1

@@ -13,10 +13,10 @@ import (
 	"github.com/golbinski/kalka/internal/rules"
 )
 
-// TraceInfo is the first word of a trace block's fence (spec 6.10).
+// TraceInfo is the first word of a trace block's fence (docs/trace.md).
 const TraceInfo = "trace"
 
-// Limits of a trace block (spec 6.10).
+// Limits of a trace block (docs/trace.md).
 const (
 	MaxTraceNodes     = 40
 	AdvisedTraceNodes = 20
@@ -37,7 +37,7 @@ const (
 	ChangeRemoved  = "removed"
 )
 
-// Divergence classes (spec 6.10). The library computes the graph classes;
+// Divergence classes (docs/trace.md, 5). The library computes the graph classes;
 // Unresolved and Stale depend on the reader's plugins and are added by the
 // daemon.
 const (

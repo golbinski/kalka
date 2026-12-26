@@ -1,6 +1,6 @@
 # kalka trace blocks
 
-This is the full definition of the trace block that `specification.md` section 6.10 summarizes. It is written in the kalka language, whose lexis is shared by every typed block and defined in [`language.md`](language.md); this document defines what is particular to traces. Every block fenced as `trace` in this document is a valid instance, and the divergences listed under each example are the ones kalka computes; a test (`TestTraceSpecExamples`) keeps both true.
+This is the definition of the trace block, whose purpose the [specification](../specification.md) gives in section 6.10. [core-model.md](core-model.md) says the same in formulas; where the two differ, this document is right. It is written in the kalka language, whose lexis is shared by every typed block and defined in [`language.md`](language.md); this document defines what is particular to traces. Every block fenced as `trace` in this document is a valid instance, and the divergences listed under each example are the ones kalka computes; a test (`TestTraceSpecExamples`) keeps both true.
 
 ## 1. Purpose and scope
 

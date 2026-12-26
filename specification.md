@@ -57,7 +57,7 @@ kalka works in four layers. Each has one home that describes it in full; this sp
 | 3. Documents: the `kalka_` keys, kinds, the one parent relation, the lifecycle, review log entries, the files on disk | [docs/documents.md](docs/documents.md) | 6, 7, 14 |
 | 4. Business language: terms, invariants, goals, traces, `for` blocks, knowledge paths, rules | [docs/language.md](docs/language.md), [docs/trace.md](docs/trace.md), [docs/rules.md](docs/rules.md) | 6.10, 6.12, 6.15–6.18, 6.21 |
 
-[docs/core-model.md](docs/core-model.md) restates layer 4 as one formal model, with the properties kalka claims about itself. Its sections on traces and contracts are binding, together with trace.md; the rest is informative.
+[docs/core-model.md](docs/core-model.md) restates layer 4 as one formal model, with the properties kalka claims about itself. For traces, trace.md is the definition and the model follows it.
 
 ---
 
@@ -335,7 +335,7 @@ File at most 2 MiB; entry body at most 64 KiB. Larger inputs are rejected with a
 
 ### 6.10 Trace blocks
 
-A trace block describes the same process at one or more levels of abstraction and links the levels; with one lane it tells the process once and has nothing to compare. Its purpose is to make visible where a high-level description (the idea) and its formalization (typically code) stop lining up, because those are the details a reviewer needs and prose loses. The language is defined in full in [`docs/trace.md`](docs/trace.md); this section summarizes it.
+A trace block describes the same process at one or more levels of abstraction and links the levels; with one lane it tells the process once and has nothing to compare. Its purpose is to make visible where a high-level description (the idea) and its formalization (typically code) stop lining up, because those are the details a reviewer needs and prose loses. [`docs/trace.md`](docs/trace.md) defines it: the keywords, when a block is valid, and each class of divergence. This section says what a trace is for and what depends on the reader.
 
 It is a fenced code block with the info string `trace`, written in the kalka language (6.14, [`docs/language.md`](docs/language.md)). It is part of the body, so only the owner can change it. It is intended to be written by an agent and read by people; `kalka` renders it and never edits it.
 
@@ -360,53 +360,9 @@ step I2: Extract and classify in one pass
 ```
 ````
 
-**Syntax.** A `lane <name>` line opens each lane, most abstract first; `step <id>: <text>` lines under it are its steps, with their attributes indented by two spaces below them, one per line:
+`kalka` computes the divergences from the graph; an author never declares one. Most follow from the block and the documents of its knowledge path, so every reader sees the same. Two depend on the reader's plugins and may differ between members: *unresolved*, where a `ref` is missing, has no plugin or did not resolve, and *stale*, where the plugin returned a warning.
 
-| Keyword | Meaning |
-|---|---|
-| `lane` | 1 to 5 distinct lanes, most abstract first. The core attaches no meaning to the names. |
-| `step` | 1 to 40 steps (20 or fewer advised), each `<id>: <text>`: an id `[A-Za-z][A-Za-z0-9_-]*` of at most 32 characters, unique in the block, and one short line. |
-| `next` | A step of the same lane that follows, with an optional label saying when the edge is taken (`next C3: queue not empty`). `next` edges never form a cycle. |
-| `back` | A step of the same lane the flow returns to (a loop or retry): the step itself or one before it. Same form as `next`. |
-| `realizes` | A step in a more abstract lane that this step implements; on a step of the first lane, also a goal it reaches (6.18). |
-| `ref` | A reference target `scheme:payload` (the target of a link as in 10.1, without the Markdown), resolved by plugins. |
-| `why` | Why the step exists or differs from the lanes above. Expected on a step that realizes nothing. |
-| `change` | `new`, `modified` or `removed`: what the plan does to the step. Absent means unchanged. |
-| `guards` | An invariant the step keeps true (6.15): the document's own by id, `parent#<id>` for an inherited one, `<domain>#<id>` for a domain node's. |
-| `requires` | A condition that must hold before the step runs: `<id>`, with `: <text>` where the block first says what it means. |
-| `ensures` | A condition that holds once the step is done, in the same form. |
-| `ends` | A condition that no longer holds once the step is done, in the same form. |
-| `changes` | A glossary term the step modifies. |
-
-A *condition* is a named fact local to the block. Conditions flow along `next` within a lane; one that a lane requires and never ensures is an *assumption* of the lane, shown with the trace. An invariant always holds, a goal holds eventually, a condition holds from the step that makes it true until one that ends it. kalka compares names and never reads a condition's text.
-
-A keyword starting with `x-` belongs to the author and is ignored silently; any other unknown keyword is ignored with a warning naming the nearest known one (`unknown-keyword`, SYNTAX07).
-
-**Validation** (`kalka check`, and on render) returns errors, warnings and notes, each a diagnostic with its rule (6.17), a file line and the node. A block with errors is shown as a plain code block with the errors beside it; a block with only warnings is drawn with them. Neither ever stops a sync; an error confirms before Publish and Release (6.17).
-
-**Planned change.** A trace with `change` lines describes the state after the plan. A removed step stays in the flow where it is today, drawn struck through; order passes through it, and it takes no part in divergences, but that a partly-reached route may end at it. A new step is never unresolved for lack of a `ref`.
-
-**Divergences** are computed by `kalka` from the graph, never declared by the author, over live (not removed) nodes. "A precedes B" means a path of `next` edges leads from A to B; `back` edges take no part.
-
-| Class | Definition |
-|---|---|
-| Implementation-only | A node outside the most abstract lane that realizes nothing. |
-| Unrealized | A node outside the least abstract lane that nothing realizes. |
-| Merged | One node realizes two or more nodes of one lane above. |
-| Expanded | One node is realized by two or more nodes of one lane below. |
-| Scattered | Another step of the realizers' lane, which realizes something itself, lies between two realizers of one node. |
-| Reordered | A precedes B above, but in a lane below a realizer of B precedes a realizer of A and never the other way round; only the minimal pairs are reported. |
-| Skipped | A node realizes M directly across a middle lane that has no step between them. |
-| Unestablished | A step requires a condition its lane establishes, but not on every route to it. |
-| Dropped | A step ensures a condition that none of its realizers in a lane below ensures. |
-| Unguarded-change | A step changes a term that an invariant mentions, and does not guard that invariant. |
-| Partly-reached | A route of the first lane, from a start to an end, passes no step that realizes a goal, though some step of the lane does. |
-| Unresolved | A live node not marked new with no `ref` in the least abstract lane of two or more, or whose `ref`, in any lane, has no plugin or fails to resolve. |
-| Stale | A plugin returned a warning for the node's `ref`. |
-
-The last two depend on the reader's plugins and may differ between peers. Unestablished, dropped and unguarded-change arise only from `requires`, `ensures`, `ends` and `changes`; partly-reached reads the flow and the goals of any trace. Both unestablished and partly-reached follow routes, and a route follows `back` edges too: a condition that a loop ends does not hold the next time round. Unguarded-change needs the documents of the knowledge path and is left out when one is not here. Each record of these two carries one route as an example, `route`, chosen the same way by every reader: the fewest `back` edges, then the fewest steps, then the first in the block. The exact definitions and a reference algorithm are in `docs/trace.md`, section 5.
-
-Every class but expanded is a finding. A lower lane has more detail, which is what it is for: `kalka check` prints an expanded record only with `--verbose`, the app says it only in the panel of the selected step, and the graph does not count it; `--json` has it. Partly-reached is a question and no fault.
+A block with errors is shown as a plain code block with the errors beside it, and one with only warnings is drawn with them. Neither ever stops a sync; an error asks before Publish and Release (6.17).
 
 A trace shows that a mapping was claimed and that referenced code exists, not that the mapping is correct. The divergence list exists to make each claim quick for a reviewer to check.
 

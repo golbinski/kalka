@@ -2,9 +2,7 @@
 
 This document writes kalka's business language and document graph down as one formal model: sets of things, relations between them, and every rule as a condition over those. It is for people who change kalka's rules, and for tools that check them.
 
-**Sections 5 and 6**, traces and contracts, are **binding**, together with [trace.md](trace.md): they say when a trace is valid and which records it has, and the program is tested against them (section 8, K4). Neither goes before the other. Where they read differently, one of them has a mistake, and it is listed in section 9 until it is decided.
-
-**The rest is informative.** [language.md](language.md), [documents.md](documents.md) and [rules.md](rules.md) define kalka there; where this model reads differently, section 9 says so.
+**It is informative.** [trace.md](trace.md) defines traces and contracts, and [language.md](language.md), [documents.md](documents.md) and [rules.md](rules.md) define the rest. Sections 5 and 6 say in formulas what trace.md says in words, and the program is tested against them (section 8, K4). Where the two differ, trace.md is right, and section 9 lists the difference until this model follows.
 
 You can read it without the formulas. Each one is followed by a sentence, marked *In words*, that says the same.
 
