@@ -17,6 +17,8 @@ export default defineConfig({
       sidebar: menu,
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/golbinski/kalka' }],
       components: { Footer: './src/components/Footer.astro' },
+      // The highlighter does not know kalka's own blocks.
+      expressiveCode: { shiki: { langAlias: Object.fromEntries(['goals', 'invariants', 'glossary', 'trace', 'for', 'ebnf'].map((l) => [l, 'text'])) } },
       customCss: ['./src/generated/colours.css', './src/site.css'],
     }),
   ],

@@ -100,8 +100,10 @@ try {
     assert.notEqual(await colour(), light)
   })
 
-  await test('the search leads to pages of the site', async () => {
+  await test('the icon is there, and the search leads to pages of the site', async () => {
     const page = await open('')
+    // Not every browser asks for the icon by itself.
+    assert.equal((await page.request.get(await page.locator('link[rel~="icon"]').first().evaluate((l) => l.href))).status(), 200)
     await page.locator('button[data-open-modal]').click()
     await page.locator('.pagefind-ui__search-input').fill('unguarded')
     const found = page.locator('.pagefind-ui__result-link')

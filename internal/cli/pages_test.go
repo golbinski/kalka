@@ -79,7 +79,7 @@ func TestPagesPrintWhatTheySay(t *testing.T) {
 						case len(args) > 1 && args[0] == "kalka" && slicesHas(reads, args[1]):
 							var out, errs string
 							code, out, errs = runCLI(args[1:]...)
-							got = out + errs
+							got = filepath.ToSlash(out + errs) // the pages write paths with /
 							printed += got
 						default:
 							t.Fatalf("%s: a console block runs only %v; put %q into a sh block", at(b), reads, c.Line)
