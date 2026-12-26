@@ -1,4 +1,4 @@
-package check
+package check_test
 
 import (
 	"fmt"
@@ -9,11 +9,13 @@ import (
 	"testing"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/check"
+	"github.com/golbinski/kalka/internal/docfolder"
 )
 
-func whatIf(t *testing.T, body, step string) WhatIfList {
+func whatIf(t *testing.T, body, step string) check.WhatIfList {
 	t.Helper()
-	l, err := WhatIf(parsed(t, "", body), Options{}, step)
+	l, err := check.WhatIf(parsed(t, "", body), check.Options{}, step)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +23,7 @@ func whatIf(t *testing.T, body, step string) WhatIfList {
 }
 
 // asked is the steps asked about with the questions, "C1 missing …".
-func asked(w WhatIfTrace) string {
+func asked(w check.WhatIfTrace) string {
 	var out []string
 	for _, s := range w.Steps {
 		out = append(out, s.Step+" "+strings.Join(s.Ask, " "))
@@ -29,7 +31,7 @@ func asked(w WhatIfTrace) string {
 	return strings.Join(out, "; ")
 }
 
-func left(w WhatIfTrace) string {
+func left(w check.WhatIfTrace) string {
 	var out []string
 	for _, s := range w.LeftOut {
 		out = append(out, s.Step+" "+s.Reason)
@@ -162,7 +164,7 @@ func TestWhatIfStep(t *testing.T) {
 			t.Errorf("--step %s: %+v", id, l.Traces)
 		}
 	}
-	if _, err := WhatIf(parsed(t, "", body), Options{}, "C9"); err == nil || !strings.Contains(err.Error(), "no trace of the document has a step C9; it has C1, C2, C3, D1") {
+	if _, err := check.WhatIf(parsed(t, "", body), check.Options{}, "C9"); err == nil || !strings.Contains(err.Error(), "no trace of the document has a step C9; it has C1, C2, C3, D1") {
 		t.Errorf("an unknown step: %v", err)
 	}
 }
@@ -171,7 +173,7 @@ func TestWhatIfStep(t *testing.T) {
 // and the rest is printed.
 func TestWhatIfNotHere(t *testing.T) {
 	doc := parsed(t, "kalka_parent: lending/loans@v9\n", fenced("goals", "goal G1: The copy is back\n")+steps("step C1: Close the loan\n  realizes G1\n  changes loan\n  guards loans#I1\n"))
-	l, err := WhatIf(doc, Options{}, "")
+	l, err := check.WhatIf(doc, check.Options{}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,8 +191,8 @@ func TestWhatIfNotHere(t *testing.T) {
 func TestWhatIfOnSamples(t *testing.T) {
 	changes := 0
 	for _, root := range []string{"../../samples/blueprints", "../../design"} {
-		f := NewFolder(root)
-		o := Options{Domains: f.Tree(), Docs: f}
+		f := docfolder.New(root)
+		o := check.Options{Domains: f.Tree(), Docs: f}
 		err := filepath.WalkDir(root, func(path string, e os.DirEntry, err error) error {
 			if err != nil || e.IsDir() || filepath.Ext(path) != ".md" {
 				return err
@@ -203,14 +205,14 @@ func TestWhatIfOnSamples(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			l, err := WhatIf(doc, o, "")
+			l, err := check.WhatIf(doc, o, "")
 			if err != nil {
 				return err
 			}
-			if again, _ := WhatIf(doc, o, ""); again.Markdown() != l.Markdown() {
+			if again, _ := check.WhatIf(doc, o, ""); again.Markdown() != l.Markdown() {
 				t.Errorf("%s: not the same twice", path)
 			}
-			divs := Divergences(doc, o)
+			divs := check.Divergences(doc, o)
 			for i, w := range l.Traces {
 				questions := 0
 				for _, s := range w.Steps {
@@ -257,7 +259,7 @@ func TestWhatIfWords(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, q := range Questions {
+		for _, q := range check.Questions {
 			if row := fmt.Sprintf("| `%s` | %s |", q.Name, q.Text); strings.Count(string(raw), row) != 1 {
 				t.Errorf("%s does not have the row %s once", file, row)
 			}
@@ -284,7 +286,7 @@ func TestWhatIfEnds(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		l, err := WhatIf(d, Options{}, "C2")
+		l, err := check.WhatIf(d, check.Options{}, "C2")
 		if err != nil || len(l.Traces) != 1 || len(l.Traces[0].Steps) != 1 {
 			t.Fatalf("%s: %v %+v", name, err, l)
 		}

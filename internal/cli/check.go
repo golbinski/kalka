@@ -13,6 +13,7 @@ import (
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/check"
 	"github.com/golbinski/kalka/internal/config"
+	"github.com/golbinski/kalka/internal/docfolder"
 	"github.com/golbinski/kalka/internal/plugin"
 	"github.com/golbinski/kalka/internal/rules"
 )
@@ -172,7 +173,7 @@ func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return checkUsage
 		}
 		defer os.RemoveAll(dir)
-		opt.Base, opt.BaseName = check.NewFolder(dir).Tree(), *base
+		opt.Base, opt.BaseName = docfolder.New(dir).Tree(), *base
 	}
 	if *withPlugins {
 		dir, _ := config.Dir()
@@ -226,7 +227,7 @@ func location(f string, p bp.Problem) string {
 // checkFolder is where domain versions and plan nodes are read: the files
 // checked, and --domain, else the local folder when one is set up (spec
 // 12.4).
-func checkFolder(flagged string, files []string) *check.Folder {
+func checkFolder(flagged string, files []string) *docfolder.Folder {
 	roots := []string{}
 	if flagged != "" {
 		roots = append(roots, flagged)
@@ -235,7 +236,7 @@ func checkFolder(flagged string, files []string) *check.Folder {
 			roots = append(roots, cfg.Folder)
 		}
 	}
-	f := check.NewFolder(roots...)
+	f := docfolder.New(roots...)
 	for _, p := range files {
 		f.Add(p)
 	}

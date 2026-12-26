@@ -1,4 +1,4 @@
-package check
+package check_test
 
 import (
 	"os"
@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/check"
+	"github.com/golbinski/kalka/internal/docfolder"
 )
 
 // Two child plans with no kalka_id are two documents, told apart by their
@@ -36,28 +38,28 @@ func TestChildrenWithNoID(t *testing.T) {
 		}
 		return d
 	}
-	f := NewFolder(dir)
-	o := Options{Domains: f.Tree(), Docs: f}
+	f := docfolder.New(dir)
+	o := check.Options{Domains: f.Tree(), Docs: f}
 
-	for _, p := range Document(read("epic.md"), o).Problems {
+	for _, p := range check.Document(read("epic.md"), o).Problems {
 		if p.Rule == "goal-unclaimed" {
 			t.Errorf("a goal a child realizes: %s", p.Message)
 		}
 	}
-	tree := GoalTree(read("epic.md"), f)
+	tree := check.GoalTree(read("epic.md"), f)
 	for i, want := range []string{"Renewal page", "Due date notice"} {
 		c := tree[i].Claimants
 		if len(c) != 1 || c[0].Title != want || c[0].Repeat || c[0].Doc == "" {
 			t.Errorf("%s is realized by %+v, want AC1 of %q", tree[i].ID, c, want)
 		}
 	}
-	g := BuildGraph(filepath.Join(dir, "epic.md"), read("epic.md"), GraphOptions{Options: o})
+	g := check.BuildGraph(filepath.Join(dir, "epic.md"), read("epic.md"), check.GraphOptions{Options: o})
 	if got, want := cardsOf(g), []string{"plan Epic", "plan Due date notice", "plan Renewal page"}; !slices.Equal(got, want) {
 		t.Errorf("cards %q, want %q", got, want)
 	}
 	links := 0
 	for _, e := range g.Edges {
-		if e.Kind == EdgeRealizes {
+		if e.Kind == check.EdgeRealizes {
 			links++
 		}
 	}

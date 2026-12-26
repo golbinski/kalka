@@ -1,4 +1,4 @@
-package check
+package check_test
 
 import (
 	"encoding/json"
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/check"
 )
 
 const contractEpic = "7c1d0a4e-2f3b-4c8a-9d21-5b6e7f8a9c01"
@@ -36,7 +37,7 @@ func (h held) ByID(id string) *bp.Document { return h.plan[id] }
 
 func (h held) Children(string) []*bp.Document { return nil }
 
-func (h held) options() Options { return Options{Domains: h, Docs: h} }
+func (h held) options() check.Options { return check.Options{Domains: h, Docs: h} }
 
 func parsed(t *testing.T, fm, body string) *bp.Document {
 	t.Helper()
@@ -74,9 +75,9 @@ func contractHeld(t *testing.T) held {
 }
 
 // unguarded lists the unguarded-change records as "step detail".
-func unguarded(doc *bp.Document, o Options) []string {
+func unguarded(doc *bp.Document, o check.Options) []string {
 	var out []string
-	for _, ds := range Divergences(doc, o) {
+	for _, ds := range check.Divergences(doc, o) {
 		for _, d := range ds {
 			if d.Class == bp.DivUnguardedChange {
 				out = append(out, d.Node+" "+d.Detail)
@@ -86,7 +87,7 @@ func unguarded(doc *bp.Document, o Options) []string {
 	return out
 }
 
-func t026(r Result) []string {
+func t026(r check.Result) []string {
 	var out []string
 	for _, p := range r.Problems {
 		if p.Rule == "changes-unknown-term" {
@@ -130,7 +131,7 @@ func TestUnguardedChange(t *testing.T) {
 		fenced("glossary", "term copy: One scan of a record\nterm record: What the catalogue says of a title\n")+
 			fenced("invariants", "invariant K1: Every copy has one record\n")+
 			steps("step C1: Scan\n  changes record\n  changes copy\n  next C2\nstep C2: File\n  changes copy\n  guards catalogue#K1\n"))
-	equal(t, unguarded(doc, Options{Domains: held{domains: map[string]*bp.Document{"lending/catalogue@v1": own}}}), "C1 K1 (record, copy)")
+	equal(t, unguarded(doc, check.Options{Domains: held{domains: map[string]*bp.Document{"lending/catalogue@v1": own}}}), "C1 K1 (record, copy)")
 }
 
 func TestUnguardedChangeForBlock(t *testing.T) {
@@ -169,7 +170,7 @@ func TestUnguardedChangeTwoPaths(t *testing.T) {
 		doc = parsed(t, both, steps("step C1: Scan\n  changes "+v+"\n"))
 		equal(t, unguarded(doc, h.options()), "C1 catalogue#K1 (copy)")
 	}
-	equal(t, t026(Document(doc, h.options())))
+	equal(t, t026(check.Document(doc, h.options())))
 }
 
 func TestContractsPartialKnowledge(t *testing.T) {
@@ -177,9 +178,9 @@ func TestContractsPartialKnowledge(t *testing.T) {
 	body := steps("step C1: Scan\n  changes loan\n  changes nothing\n")
 	for name, c := range map[string]struct {
 		fm string
-		o  Options
+		o  check.Options
 	}{
-		"no domains":      {"kalka_parent: lending/loans@v1\n", Options{}},
+		"no domains":      {"kalka_parent: lending/loans@v1\n", check.Options{}},
 		"missing version": {"kalka_parent: lending/loans@v2\n", h.options()},
 		"one of two":      {"kalka_parent: [lending/loans@v1, lending/members@v1]\n", h.options()},
 		"missing parent":  {"kalka_parent: 00000000-0000-4000-8000-000000000000\n", h.options()},
@@ -188,7 +189,7 @@ func TestContractsPartialKnowledge(t *testing.T) {
 		if got := unguarded(doc, c.o); len(got) > 0 {
 			t.Errorf("%s: %v", name, got)
 		}
-		if got := t026(Document(doc, c.o)); len(got) > 0 {
+		if got := t026(check.Document(doc, c.o)); len(got) > 0 {
 			t.Errorf("%s: %v", name, got)
 		}
 	}
@@ -198,11 +199,11 @@ func TestChangesNamesNoTerm(t *testing.T) {
 	h := contractHeld(t)
 	doc := parsed(t, "kalka_parent: lending/loans@v1\n",
 		steps("step C1: Scan\n  changes shelf\n  changes new\n  changes catalogue#copy\n  next C2\nstep C2: File\n  changes Copies\n  guards loans#L1\n"))
-	equal(t, t026(Document(doc, h.options())),
+	equal(t, t026(check.Document(doc, h.options())),
 		"trace 1, step C1: changes shelf names no term of the glossary; write a term it has (or a form or alias of one), or define shelf in a glossary block",
 		"trace 1, step C1: changes new names no term; did you mean change new?",
 		"trace 1, step C1: changes catalogue#copy names no term of the glossary; write a term it has (or a form or alias of one), or define copy in a glossary block")
-	equal(t, t026(Document(parsed(t, "", steps("step C1: Scan\n  changes loan\n")), Options{})),
+	equal(t, t026(check.Document(parsed(t, "", steps("step C1: Scan\n  changes loan\n")), check.Options{})),
 		"trace 1, step C1: changes loan: the document has no glossary; name the domain in kalka_parent, or define loan in a glossary block")
 }
 
@@ -222,7 +223,7 @@ func TestContractDivergenceOrder(t *testing.T) {
 	body := fenced("goals", "goal G1: The copy is back\n") + fenced("trace", orderTrace)
 	doc := parsed(t, "kalka_parent: lending/loans@v1\n", body)
 	var got []string
-	for _, d := range Divergences(doc, h.options())[0] {
+	for _, d := range check.Divergences(doc, h.options())[0] {
 		if d.Class == bp.DivUnestablished || d.Class == bp.DivDropped || d.Class == bp.DivUnguardedChange || d.Class == bp.DivPartlyReached {
 			got = append(got, d.Node+" "+d.Class)
 		}
@@ -232,7 +233,7 @@ func TestContractDivergenceOrder(t *testing.T) {
 
 	// Without the knowledge path the block's own list stands.
 	own := doc.Traces()[0].Divergences
-	if a, b := fmt.Sprint(Divergences(doc, Options{})[0]), fmt.Sprint(own); a != b {
+	if a, b := fmt.Sprint(check.Divergences(doc, check.Options{})[0]), fmt.Sprint(own); a != b {
 		t.Errorf("got %s, want %s", a, b)
 	}
 }
@@ -243,8 +244,8 @@ func TestContractsDeterministic(t *testing.T) {
 		fenced("invariants", "for loans\ninvariant L3: A loan of a copy ends once\n")+
 			steps("step C1: Scan\n  changes copy\n  changes loan\n  changes shelf\n"))
 	run := func() string {
-		r := Document(doc, h.options())
-		b, err := json.Marshal([]any{r.Divergences, r.Problems, Context("a.md", doc, h.options(), false).Contracts})
+		r := check.Document(doc, h.options())
+		b, err := json.Marshal([]any{r.Divergences, r.Problems, check.Context("a.md", doc, h.options(), false).Contracts})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -265,7 +266,7 @@ func TestContextContracts(t *testing.T) {
 		"step B2: Tell\n  requires returned\n  requires queued: the title has a hold\n"+
 		"lane code\nstep C1: Record\n  realizes B1\n  ensures returned\n  changes loan\n  guards loans#L1\n  guards loans#L4\n  requires gone\n  change removed\n"+
 		"step C2: Close\n  realizes B1\n  ensures returned\n  changes loan\n  guards loans#L1\n  guards loans#L4\n"))
-	c := Context("a.md", doc, h.options(), false)
+	c := check.Context("a.md", doc, h.options(), false)
 	md := c.Markdown()
 	want := "## Contracts of the trace\n\n" +
 		"- returned: the loan is closed (ensured by B1, C2; required by B2)\n" +
@@ -282,13 +283,13 @@ func TestContextContracts(t *testing.T) {
 
 	// Several traces: each is named.
 	doc = parsed(t, "", steps("step A1: Look\n")+fenced("trace", "lane code\nstep C1: Close\n  ensures shut: the desk is shut\n"))
-	if md := Context("a.md", doc, Options{}, false).Markdown(); !strings.Contains(md, "## Contracts of the trace\n\n### Trace 2: Plan\n\n- shut: the desk is shut (ensured by C1)\n") &&
+	if md := check.Context("a.md", doc, check.Options{}, false).Markdown(); !strings.Contains(md, "## Contracts of the trace\n\n### Trace 2: Plan\n\n- shut: the desk is shut (ensured by C1)\n") &&
 		!strings.Contains(md, "## Contracts of the trace\n\n### Trace 2\n\n- shut: the desk is shut (ensured by C1)\n") {
 		t.Errorf("markdown:\n%s", md)
 	}
 
 	// A document without contracts says nothing of them.
-	c = Context("a.md", parsed(t, "kalka_parent: lending/loans@v1\n", steps("step C1: Look\n")), h.options(), false)
+	c = check.Context("a.md", parsed(t, "kalka_parent: lending/loans@v1\n", steps("step C1: Look\n")), h.options(), false)
 	b, _ := json.Marshal(c)
 	if strings.Contains(string(b), `"contracts"`) || strings.Contains(c.Markdown(), "Contracts") {
 		t.Errorf("context:\n%s", b)
@@ -298,7 +299,7 @@ func TestContextContracts(t *testing.T) {
 // The context says which step ends a condition.
 func TestContextConditionEnded(t *testing.T) {
 	doc := parsed(t, "kalka_kind: blueprint\n", steps("step C1: a\n  ensures held: the copy waits\n  next C2\nstep C2: b\n  requires held\n  ends held\n"))
-	if md := Context("a.md", doc, Options{}, false).Markdown(); !strings.Contains(md, "- held: the copy waits (ensured by C1; required by C2; ended by C2)\n") {
+	if md := check.Context("a.md", doc, check.Options{}, false).Markdown(); !strings.Contains(md, "- held: the copy waits (ensured by C1; required by C2; ended by C2)\n") {
 		t.Fatalf("context\n%s", md)
 	}
 }

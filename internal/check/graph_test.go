@@ -1,4 +1,4 @@
-package check
+package check_test
 
 import (
 	"encoding/json"
@@ -12,11 +12,13 @@ import (
 	"testing"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/check"
+	"github.com/golbinski/kalka/internal/docfolder"
 )
 
 const samplesDir = "../../samples/blueprints"
 
-func sampleGraph(t *testing.T, sub, file string) Graph {
+func sampleGraph(t *testing.T, sub, file string) check.Graph {
 	t.Helper()
 	dir := filepath.Join(samplesDir, sub)
 	raw, err := os.ReadFile(filepath.Join(dir, file))
@@ -27,16 +29,16 @@ func sampleGraph(t *testing.T, sub, file string) Graph {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := NewFolder(dir)
-	return BuildGraph(file, d, GraphOptions{Options: Options{Domains: f.Tree(), Docs: f}})
+	f := docfolder.New(dir)
+	return check.BuildGraph(file, d, check.GraphOptions{Options: check.Options{Domains: f.Tree(), Docs: f}})
 }
 
-func cardsOf(g Graph) []string {
+func cardsOf(g check.Graph) []string {
 	var out []string
 	for _, n := range g.Nodes {
 		if n.Card == "" {
 			s := n.Band + " " + n.Title
-			if n.Kind == GraphDomain {
+			if n.Kind == check.GraphDomain {
 				s = fmt.Sprintf("%s %s@v%d", n.Band, n.Domain, n.Version)
 			}
 			out = append(out, s)
@@ -66,18 +68,18 @@ func TestGraphLibrary(t *testing.T) {
 		t.Errorf("focus %s", g.Focus)
 	}
 	has := func(from, to, kind string) bool {
-		return slices.ContainsFunc(g.Edges, func(e GraphEdge) bool { return e.From == from && e.To == to && e.Kind == kind })
+		return slices.ContainsFunc(g.Edges, func(e check.GraphEdge) bool { return e.From == from && e.To == to && e.Kind == kind })
 	}
 	epic := "plan:8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11"
 	for _, e := range []struct{ from, to, kind string }{
-		{"domain:library@v2", "domain:library.reservations@v1", EdgeDomainParent},
-		{epic, focus, EdgeParent},
-		{epic, "domain:library.reservations@v1", EdgePin},
-		{focus + "/goal:AC1", epic + "/goal:G1", EdgeRealizes},
-		{focus + "/step:1:B3", focus + "/goal:AC1", EdgeRealizes},
-		{focus + "/step:1:C4", focus + "/step:1:B3", EdgeStep},
-		{focus + "/step:1:C4", epic + "/invariant:E1", EdgeGuards},
-		{focus + "/step:1:C3", "domain:library.reservations@v1/invariant:R1", EdgeGuards},
+		{"domain:library@v2", "domain:library.reservations@v1", check.EdgeDomainParent},
+		{epic, focus, check.EdgeParent},
+		{epic, "domain:library.reservations@v1", check.EdgePin},
+		{focus + "/goal:AC1", epic + "/goal:G1", check.EdgeRealizes},
+		{focus + "/step:1:B3", focus + "/goal:AC1", check.EdgeRealizes},
+		{focus + "/step:1:C4", focus + "/step:1:B3", check.EdgeStep},
+		{focus + "/step:1:C4", epic + "/invariant:E1", check.EdgeGuards},
+		{focus + "/step:1:C3", "domain:library.reservations@v1/invariant:R1", check.EdgeGuards},
 	} {
 		if !has(e.from, e.to, e.kind) {
 			t.Errorf("no %s edge %s → %s", e.kind, e.from, e.to)
@@ -122,9 +124,9 @@ func TestGraphAndContextSelectTheSame(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		f := NewFolder(filepath.Dir(path))
-		o := Options{Domains: f.Tree(), Docs: f}
-		c := Context(path, d, o, false)
+		f := docfolder.New(filepath.Dir(path))
+		o := check.Options{Domains: f.Tree(), Docs: f}
+		c := check.Context(path, d, o, false)
 		fromContext := []string{"plan:" + c.Focus.KalkaID}
 		for _, l := range c.Goals {
 			fromContext = append(fromContext, "plan:"+l.Doc.KalkaID)
@@ -133,11 +135,11 @@ func TestGraphAndContextSelectTheSame(t *testing.T) {
 			for _, n := range p.Nodes {
 				name, v, _ := strings.Cut(n, "@v")
 				ver, _ := strconv.ParseInt(v, 10, 64)
-				fromContext = append(fromContext, domainKey(name, ver))
+				fromContext = append(fromContext, check.DomainKey(name, ver))
 			}
 		}
 		fromContext = slices.Compact(slices.Sorted(slices.Values(fromContext)))
-		g := BuildGraph(path, d, GraphOptions{Options: o})
+		g := check.BuildGraph(path, d, check.GraphOptions{Options: o})
 		var fromGraph []string
 		for _, x := range g.Nodes {
 			if x.Card == "" && !x.Child && !x.Placeholder {
@@ -152,7 +154,7 @@ func TestGraphAndContextSelectTheSame(t *testing.T) {
 			}
 		}
 		if d.IsDomain() {
-			fromContext = slices.DeleteFunc(fromContext, func(s string) bool { return s == domainKey(d.DomainName(), d.DomainVersion()) })
+			fromContext = slices.DeleteFunc(fromContext, func(s string) bool { return s == check.DomainKey(d.DomainName(), d.DomainVersion()) })
 			fromContext = slices.DeleteFunc(fromContext, func(s string) bool { return s == "plan:"+d.KalkaID() })
 		}
 		slices.Sort(fromContext)
@@ -179,7 +181,7 @@ func TestGraphPlaceholdersAndCycles(t *testing.T) {
 	placeholders := func(file string) []string {
 		raw, _ := os.ReadFile(filepath.Join(c.dir, file))
 		d, _ := bp.Parse(raw)
-		g := BuildGraph(file, d, GraphOptions{Options: Options{Domains: f.Tree(), Docs: c.f}})
+		g := check.BuildGraph(file, d, check.GraphOptions{Options: check.Options{Domains: f.Tree(), Docs: c.f}})
 		var out []string
 		for _, n := range g.Nodes {
 			if n.Placeholder {
@@ -196,8 +198,10 @@ func TestGraphPlaceholdersAndCycles(t *testing.T) {
 	}
 	raw, _ := os.ReadFile(filepath.Join(c.dir, "leaf.md"))
 	d, _ := bp.Parse(raw)
-	g := BuildGraph("leaf.md", d, GraphOptions{Options: Options{Domains: f.Tree(), Docs: c.f}})
-	if !slices.ContainsFunc(g.Edges, func(e GraphEdge) bool { return e.From == "plan:"+epicID && e.Kind == EdgeParent && e.Dashed }) {
+	g := check.BuildGraph("leaf.md", d, check.GraphOptions{Options: check.Options{Domains: f.Tree(), Docs: c.f}})
+	if !slices.ContainsFunc(g.Edges, func(e check.GraphEdge) bool {
+		return e.From == "plan:"+epicID && e.Kind == check.EdgeParent && e.Dashed
+	}) {
 		t.Errorf("no dashed edge from the missing parent: %+v", g.Edges)
 	}
 
@@ -208,8 +212,8 @@ func TestGraphPlaceholdersAndCycles(t *testing.T) {
 	})
 	raw, _ = os.ReadFile(filepath.Join(c.dir, "leaf.md"))
 	d, _ = bp.Parse(raw)
-	g = BuildGraph("leaf.md", d, GraphOptions{Options: Options{Docs: c.f}})
-	if !slices.ContainsFunc(g.Edges, func(e GraphEdge) bool { return e.Marker == MarkCycle }) {
+	g = check.BuildGraph("leaf.md", d, check.GraphOptions{Options: check.Options{Docs: c.f}})
+	if !slices.ContainsFunc(g.Edges, func(e check.GraphEdge) bool { return e.Marker == check.MarkCycle }) {
 		t.Errorf("no cycle edge: %+v", g.Edges)
 	}
 	if len(cardsOf(g)) != 3 {
@@ -217,7 +221,7 @@ func TestGraphPlaceholdersAndCycles(t *testing.T) {
 	}
 	// A document outside any graph is alone.
 	d, _ = bp.Parse([]byte("# Lone\n\nJust prose.\n"))
-	if g := BuildGraph("lone.md", d, GraphOptions{}); !g.Alone || len(g.Nodes) != 1 || !g.Nodes[0].Focus {
+	if g := check.BuildGraph("lone.md", d, check.GraphOptions{}); !g.Alone || len(g.Nodes) != 1 || !g.Nodes[0].Focus {
 		t.Errorf("lone %+v", g)
 	}
 }
@@ -230,7 +234,7 @@ func TestGraphDoesNotCountExpanded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := BuildGraph("returns.md", d, GraphOptions{})
+	g := check.BuildGraph("returns.md", d, check.GraphOptions{})
 	if len(g.Open) != 0 {
 		t.Errorf("open %+v", g.Open)
 	}

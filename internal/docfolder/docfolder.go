@@ -1,4 +1,6 @@
-package check
+// Package docfolder reads documents and the released versions of domains
+// from files and folders, for the checker.
+package docfolder
 
 import (
 	"io/fs"
@@ -8,10 +10,11 @@ import (
 	"strings"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/check"
 	"github.com/golbinski/kalka/internal/store"
 )
 
-// Folder is a Domains read from files and folders: a version of a domain
+// Folder is a check.Domains read from files and folders: a version of a domain
 // is its snapshot under the team folder's .kalka/snapshots/ (spec 6.19),
 // or the live document when its plan is that version's (spec 12.4, 18.2).
 // A version counts only as the file's releases say (FileReleases), and a
@@ -52,9 +55,9 @@ type found struct {
 
 func (x found) snapshot() bool { return x.raw != nil }
 
-// NewFolder reads the domain documents under the paths, files or folders.
+// New reads the domain documents under the paths, files or folders.
 // Unreadable files are skipped.
-func NewFolder(paths ...string) *Folder {
+func New(paths ...string) *Folder {
 	f := &Folder{byKey: map[string]map[int64]found{}, byID: map[string]*bp.Document{}, children: map[string][]*bp.Document{}, seen: map[string]bool{}, files: map[*bp.Document]string{}, snapDirs: map[string]string{},
 		live: map[string]bool{}, moved: map[string]move{}, logs: map[string]*bp.Document{}}
 	for _, p := range paths {
@@ -370,4 +373,4 @@ func (s folderSiblings) Children(team, domain string) []*bp.Document {
 }
 
 // Tree is the folder as Domains with Siblings, for the checker.
-func (f *Folder) Tree() Domains { return folderSiblings{f} }
+func (f *Folder) Tree() check.Domains { return folderSiblings{f} }

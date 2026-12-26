@@ -1,4 +1,4 @@
-package check
+package check_test
 
 import (
 	"fmt"
@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/check"
+	"github.com/golbinski/kalka/internal/docfolder"
 )
 
 const (
@@ -39,10 +41,10 @@ const leafGoal = "goal AC1: The queue head is notified once\n  realizes parent#G
 
 type planCase struct {
 	dir string
-	f   *Folder
+	f   *docfolder.Folder
 }
 
-func (c planCase) check(t *testing.T, file, parts string) (string, Result) {
+func (c planCase) check(t *testing.T, file, parts string) (string, check.Result) {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(c.dir, file))
 	if err != nil {
@@ -52,17 +54,17 @@ func (c planCase) check(t *testing.T, file, parts string) (string, Result) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := Document(d, Options{Docs: c.f})
+	r := check.Document(d, check.Options{Docs: c.f})
 	return ruleList(r.Problems, parts), r
 }
 
 func plans(t *testing.T, write func(dir string)) planCase {
 	dir := t.TempDir()
 	write(dir)
-	return planCase{dir, NewFolder(dir)}
+	return planCase{dir, docfolder.New(dir)}
 }
 
-func states(ns []GoalNode) string {
+func states(ns []check.GoalNode) string {
 	var out []string
 	for _, n := range ns {
 		s := n.Kind + " " + n.ID
@@ -91,7 +93,7 @@ func TestGoalStates(t *testing.T) {
 		})
 		raw, _ := os.ReadFile(filepath.Join(c.dir, "epic.md"))
 		d, _ := bp.Parse(raw)
-		return states(GoalTree(d, c.f))
+		return states(check.GoalTree(d, c.f))
 	}
 	want := "goal G1=claimed[goal S1=claimed[goal AC1=unclaimed]] goal G2=unclaimed"
 	for _, status := range []string{"", "kalka_status: closed\n"} {
@@ -161,7 +163,7 @@ func TestPlanRules(t *testing.T) {
 	}
 	raw, _ := os.ReadFile(filepath.Join(c.dir, "epic.md"))
 	ed, _ := bp.Parse(raw)
-	if got := states(GoalTree(ed, c.f)); got != "goal G1=claimed[goal S1=unclaimed goal AC1=unclaimed]" {
+	if got := states(check.GoalTree(ed, c.f)); got != "goal G1=claimed[goal S1=unclaimed goal AC1=unclaimed]" {
 		t.Errorf("grandparent tree %s", got)
 	}
 	// The parent's own G1 shadows the grandparent's.
@@ -172,13 +174,13 @@ func TestPlanRules(t *testing.T) {
 	})
 	raw, _ = os.ReadFile(filepath.Join(c.dir, "epic.md"))
 	ed, _ = bp.Parse(raw)
-	if got := states(GoalTree(ed, c.f)); got != "goal G1=claimed[goal G1=claimed[goal AC1=unclaimed]]" {
+	if got := states(check.GoalTree(ed, c.f)); got != "goal G1=claimed[goal G1=claimed[goal AC1=unclaimed]]" {
 		t.Errorf("shadowed tree %s", got)
 	}
 	// Not looked up at all: plans-not-here, nothing else.
 	raw, _ = os.ReadFile(filepath.Join(c.dir, "leaf.md"))
 	d, _ := bp.Parse(raw)
-	if got := ruleList(Document(d, Options{}).Problems, "plan"); got != "plans-not-here" {
+	if got := ruleList(check.Document(d, check.Options{}).Problems, "plan"); got != "plans-not-here" {
 		t.Errorf("no docs: %q", got)
 	}
 }
@@ -209,10 +211,10 @@ func TestGoalsBlock(t *testing.T) {
 	if n := d.Traces()[0].Node("B1"); n == nil || len(n.Goals) != 1 || n.Goals[0] != "G1" {
 		t.Errorf("step goals %+v", n)
 	}
-	if got := ruleList(Document(d, Options{}).Problems, "plan"); got != "goal-unclaimed" {
+	if got := ruleList(check.Document(d, check.Options{}).Problems, "plan"); got != "goal-unclaimed" {
 		t.Errorf("unrealized with a trace: %q", got)
 	}
-	if got := states(GoalTree(d, nil)); got != "goal G1=claimed[step B1] goal G2=unclaimed" {
+	if got := states(check.GoalTree(d, nil)); got != "goal G1=claimed[step B1] goal G2=unclaimed" {
 		t.Errorf("tree %s", got)
 	}
 }
@@ -229,7 +231,7 @@ func TestAgentContext(t *testing.T) {
 	f := library(t, nil)
 	raw, _ := os.ReadFile(filepath.Join(c.dir, "leaf.md"))
 	d, _ := bp.Parse(raw)
-	ctx := Context("leaf.md", d, Options{Docs: c.f, Domains: f.Tree()}, false)
+	ctx := check.Context("leaf.md", d, check.Options{Docs: c.f, Domains: f.Tree()}, false)
 	if len(ctx.Goals) != 1 || ctx.Goals[0].Doc.Issue != "jira:DEV-100" || len(ctx.Invariants.Plan) != 1 {
 		t.Fatalf("plan %+v %+v", ctx.Goals, ctx.Invariants.Plan)
 	}
@@ -264,8 +266,8 @@ func TestPlanNotHere(t *testing.T) {
 	dir := t.TempDir()
 	planDoc(t, dir, "epic.md", epicID, "", "kalka_status: closed\n", "Holds", goals(epicGoals))
 	planDoc(t, dir, "leaf.md", leafID, epicID, "", "Hold record", goals(leafGoal))
-	only := func(files ...string) *Folder {
-		f := NewFolder()
+	only := func(files ...string) *docfolder.Folder {
+		f := docfolder.New()
 		for _, x := range files {
 			f.Add(filepath.Join(dir, x))
 		}
@@ -283,7 +285,7 @@ func TestPlanNotHere(t *testing.T) {
 	} {
 		raw, _ := os.ReadFile(filepath.Join(dir, x.file))
 		d, _ := bp.Parse(raw)
-		if got := ruleList(Document(d, Options{Docs: only(x.given...)}).Problems, "plan"); got != x.want {
+		if got := ruleList(check.Document(d, check.Options{Docs: only(x.given...)}).Problems, "plan"); got != x.want {
 			t.Errorf("%s given %v: %q, want %q", x.file, x.given, got, x.want)
 		}
 	}
@@ -293,7 +295,7 @@ func TestPlanNotHere(t *testing.T) {
 // naming an own goal that does not exist is a root of its own (unknown-goal).
 func TestOwnGoals(t *testing.T) {
 	d, _ := bp.Parse([]byte("# Plan\n\n" + goals("goal G1: x\ngoal G2: y\ngoal AC1: z\n  realizes G1\n  realizes G2\ngoal AC2: v\n  realizes G9\n")))
-	if got := states(GoalTree(d, nil)); got != "goal G1=claimed[goal AC1=unclaimed] goal G2=claimed[goal AC1=unclaimed] goal AC2=unclaimed" {
+	if got := states(check.GoalTree(d, nil)); got != "goal G1=claimed[goal AC1=unclaimed] goal G2=claimed[goal AC1=unclaimed] goal AC2=unclaimed" {
 		t.Errorf("tree %s", got)
 	}
 	for _, p := range d.Problems() {
@@ -338,7 +340,7 @@ func TestSharedGoals(t *testing.T) {
 	d, _ := bp.Parse([]byte(layered(3)))
 	const first = "goal L0a=claimed[goal L1a=claimed[goal L2a=unclaimed goal L2b=unclaimed] goal L1b=claimed[goal L2a=unclaimed goal L2b=unclaimed]]"
 	const again = " goal L0b=claimed[goal L1a=claimed goal L1b=claimed]"
-	tree := GoalTree(d, nil)
+	tree := check.GoalTree(d, nil)
 	if got := states(tree); got != first+again {
 		t.Errorf("tree %s", got)
 	}
@@ -352,14 +354,14 @@ func TestSharedGoals(t *testing.T) {
 	// 30 levels have about a billion ways to the top.
 	d, _ = bp.Parse([]byte(layered(30)))
 	n := 0
-	var walk func(ns []GoalNode)
-	walk = func(ns []GoalNode) {
+	var walk func(ns []check.GoalNode)
+	walk = func(ns []check.GoalNode) {
 		for _, g := range ns {
 			n++
 			walk(g.Claimants)
 		}
 	}
-	walk(GoalTree(d, nil))
+	walk(check.GoalTree(d, nil))
 	if n < 60 || n > 240 {
 		t.Errorf("%d nodes for 60 goals", n)
 	}
@@ -371,7 +373,7 @@ func TestSharedGoals(t *testing.T) {
 // A shared goal nothing realizes is one goal-unclaimed, not one per goal it serves.
 func TestSharedGoalUnclaimedOnce(t *testing.T) {
 	d, _ := bp.Parse([]byte("# Plan\n\n" + goals("goal G1: x\ngoal G2: y\ngoal AC1: z\n  realizes G1\n  realizes G2\n") + "```trace\nlane a\nstep A1: x\n```\n"))
-	if got := ruleList(Document(d, Options{}).Problems, "plan"); got != "goal-unclaimed" {
+	if got := ruleList(check.Document(d, check.Options{}).Problems, "plan"); got != "goal-unclaimed" {
 		t.Errorf("rules %q, want one goal-unclaimed", got)
 	}
 }
@@ -391,14 +393,14 @@ func TestBrokenTraceHoldsCoverageBack(t *testing.T) {
 		{"broken beside a valid one", trace("B9") + valid, ""},
 	} {
 		d, _ := bp.Parse([]byte("# Plan\n\n" + goals("goal G1: x\ngoal G2: y\n") + items + c.body))
-		r := Document(d, Options{})
+		r := check.Document(d, check.Options{})
 		if got := ruleList(r.Problems, "plan invariant"); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
-		if gap := slices.Contains(Matrix(d, r.Context, nil)[0].Gaps, "unguarded"); gap != (c.want != "") {
+		if gap := slices.Contains(check.Matrix(d, r.Context, nil)[0].Gaps, "unguarded"); gap != (c.want != "") {
 			t.Errorf("%s: unguarded %v", c.name, gap)
 		}
-		if got := states(GoalTree(d, nil)); (got == "goal G1 goal G2") != (c.want == "") {
+		if got := states(check.GoalTree(d, nil)); (got == "goal G1 goal G2") != (c.want == "") {
 			t.Errorf("%s: tree %s", c.name, got)
 		}
 	}
@@ -438,7 +440,7 @@ func TestRemovedGuard(t *testing.T) {
 		{"  guards N1\n", "", "B1- B2"},
 	} {
 		d := plan(c.also)
-		r := Document(d, Options{})
+		r := check.Document(d, check.Options{})
 		if got := ruleList(r.Problems, "invariant"); got != c.want {
 			t.Errorf("%q: rules %q, want %q", c.also, got, c.want)
 		}
@@ -447,7 +449,7 @@ func TestRemovedGuard(t *testing.T) {
 				t.Errorf("invariant-unguarded: %s", p.Message)
 			}
 		}
-		row := Matrix(d, r.Context, nil)[0]
+		row := check.Matrix(d, r.Context, nil)[0]
 		var got []string
 		for _, n := range row.GuardedBy {
 			if n.Removed {
@@ -486,7 +488,7 @@ func TestLongChains(t *testing.T) {
 	last := fmt.Sprintf("p%d.md", n-1)
 	for _, c := range []struct{ top, want string }{{"lib/library@v1", ""}, {id(n / 2), "parent-cycle"}, {id(n - 1), "parent-cycle"}} {
 		p := chain(c.top)
-		if got := ruleList(Document(docOf(t, p.dir, last), Options{Domains: p.f.Tree(), Docs: p.f}).Problems, "plan invariant domain reference"); got != c.want {
+		if got := ruleList(check.Document(docOf(t, p.dir, last), check.Options{Domains: p.f.Tree(), Docs: p.f}).Problems, "plan invariant domain reference"); got != c.want {
 			t.Errorf("top %s: %q, want %q", c.top, got, c.want)
 		}
 	}
@@ -497,7 +499,7 @@ func TestLongChains(t *testing.T) {
 		teamNode(t, dir, "lib", name+".b", "lib/"+name+"@v1", 1, "")
 		name += ".b"
 	}
-	f := NewFolder(dir)
+	f := docfolder.New(dir)
 	r := teamPlan(t, f, "kalka_parent: lib/"+name+"@v1\n", "Text.\n")
 	if got := ruleList(r.Problems, "domain reference"); got != "" || len(r.Context.Paths[0].Nodes) != 40 {
 		t.Errorf("domains: %q, %d nodes", got, len(r.Context.Paths[0].Nodes))
@@ -511,7 +513,7 @@ func TestLongChains(t *testing.T) {
 		}
 	}
 	d, _ := bp.Parse([]byte("# Plan\n\n" + goals(b.String()) + fmt.Sprintf("```trace\nlane a\nstep A1: x\n  realizes G%d\n```\n", n-1)))
-	if got := ruleList(Document(d, Options{}).Problems, "plan"); got != "" {
+	if got := ruleList(check.Document(d, check.Options{}).Problems, "plan"); got != "" {
 		t.Errorf("goals: %q", got)
 	}
 }
@@ -541,12 +543,12 @@ func TestTermRulesOfThePlan(t *testing.T) {
 		{"", "story.md", "reminder", "parent#N1: One reminder per loan|N2: No reminder for a lost copy"},
 	} {
 		p := build(c.top)
-		tc, err := TermContext(docOf(t, p.dir, c.file), Options{Domains: p.f.Tree(), Docs: p.f}, c.term)
+		tc, err := check.TermContext(docOf(t, p.dir, c.file), check.Options{Domains: p.f.Tree(), Docs: p.f}, c.term)
 		if err != nil {
 			t.Errorf("%s, %s of %q: %v", c.file, c.term, c.top, err)
 			continue
 		}
-		_, md, _ := strings.Cut(TermMarkdown(tc), "- invariants that mention it:\n  - ")
+		_, md, _ := strings.Cut(check.TermMarkdown(tc), "- invariants that mention it:\n  - ")
 		if got := strings.ReplaceAll(strings.TrimSpace(md), "\n  - ", "|"); got != c.want {
 			t.Errorf("%s, %s of %q:\n got %s\nwant %s", c.file, c.term, c.top, got, c.want)
 		}
@@ -565,7 +567,7 @@ func TestCaseHints(t *testing.T) {
 		planDoc(t, dir, "epic.md", epic, "lib/library@v1", "kalka_team: lib\n", "Epic", goals("goal G1: x\n")+invs("invariant N1: x\n"))
 		planDoc(t, dir, "story.md", story, epic, "kalka_team: lib\n", "Story", "```trace\nlane desk\nstep A1: x\n  realizes parent#g1\n  guards parent#n1\n  guards library#l1\n```\n")
 	})
-	got := fmt.Sprint(Document(docOf(t, p.dir, "story.md"), Options{Domains: p.f.Tree(), Docs: p.f}).Problems)
+	got := fmt.Sprint(check.Document(docOf(t, p.dir, "story.md"), check.Options{Domains: p.f.Tree(), Docs: p.f}).Problems)
 	for _, want := range []string{"did you mean parent#G1?", "did you mean parent#N1?", "did you mean library#L1?"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in %s", want, got)
@@ -578,19 +580,19 @@ func TestCaseHints(t *testing.T) {
 //
 // kalka: kalka.language#prose-is-not-coverage
 func TestProseClaimsNothing(t *testing.T) {
-	plan := func(b1, c1 string) (*bp.Document, Result) {
+	plan := func(b1, c1 string) (*bp.Document, check.Result) {
 		d, _ := bp.Parse([]byte("# Plan\n\nB1 realizes G1 and guards N1, and C1 realizes B1.\n\n" +
 			goals("goal G1: A member is told once\n") + invs("invariant N1: A member is told once, see G1\n") +
 			"```trace\nlane business\nstep B1: Tell the member, which realizes G1 and guards N1\n" + b1 +
 			"lane code\nstep C1: Send the mail, which realizes B1\n  ref gh:a.go\n" + c1 + "```\n"))
-		return d, Document(d, Options{})
+		return d, check.Document(d, check.Options{})
 	}
 	for _, c := range []struct{ name, b1, c1, goal, rules, guards, classes string }{
 		{"named in prose", "", "", "unclaimed", "goal-unclaimed invariant-unguarded", "", "implementation-only unrealized"},
 		{"written as attributes", "  realizes G1\n  guards N1\n", "  realizes B1\n", "claimed[step B1]", "", "B1", ""},
 	} {
 		d, r := plan(c.b1, c.c1)
-		if got := states(GoalTree(d, nil)); got != "goal G1="+c.goal {
+		if got := states(check.GoalTree(d, nil)); got != "goal G1="+c.goal {
 			t.Errorf("%s: %s", c.name, got)
 		}
 		if got := ruleList(r.Problems, "plan invariant"); got != c.rules {
@@ -600,7 +602,7 @@ func TestProseClaimsNothing(t *testing.T) {
 		for _, g := range d.GuardedBy("N1") {
 			guards = append(guards, g.Node)
 		}
-		for _, v := range Divergences(d, Options{})[0] {
+		for _, v := range check.Divergences(d, check.Options{})[0] {
 			classes = append(classes, v.Class)
 		}
 		slices.Sort(classes)

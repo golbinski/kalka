@@ -270,7 +270,7 @@ func (d *Node) DocumentAt(ctx context.Context, path string, version int64) (*Doc
 }
 
 // storeDomains reads domain versions for the checker from the documents
-// held here, exactly as check.Folder reads them from files (spec 6.19,
+// held here, exactly as docfolder.Folder reads them from files (spec 6.19,
 // 12.4): a version is the snapshot of a release that counts as the file
 // says, or a live document holding that release's plan, or a document
 // with no releases standing for the version it names. A snapshot wins

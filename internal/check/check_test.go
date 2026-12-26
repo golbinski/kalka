@@ -1,4 +1,4 @@
-package check
+package check_test
 
 import (
 	"crypto/ed25519"
@@ -11,6 +11,8 @@ import (
 	"time"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/check"
+	"github.com/golbinski/kalka/internal/docfolder"
 	"github.com/golbinski/kalka/internal/rules/ruletest"
 	"github.com/golbinski/kalka/internal/store"
 )
@@ -73,7 +75,7 @@ func TestFolderVersions(t *testing.T) {
 	// An edit not released yet.
 	os.WriteFile(path, []byte(strings.Replace(string(doc.Bytes()), "kept two", "live draft", 1)), 0o644)
 
-	f := NewFolder(filepath.Dir(team))
+	f := docfolder.New(filepath.Dir(team))
 	if got := f.Latest("lending", "loans"); got != 2 {
 		t.Fatalf("latest %d", got)
 	}
@@ -89,13 +91,13 @@ func TestFolderVersions(t *testing.T) {
 	sn := store.Snapshots{Dir: store.SnapshotDir(team)}
 	forged, _ := sn.Get("6b1f0c2e-8a7d-4e3b-9f51-0d2c4a6e8b13", 1)
 	sn.Put("6b1f0c2e-8a7d-4e3b-9f51-0d2c4a6e8b13", 1, []byte(strings.Replace(string(forged), "kept one", "forged", 1)))
-	if NewFolder(team).Version("lending", "loans", 1) != nil {
+	if docfolder.New(team).Version("lending", "loans", 1) != nil {
 		t.Fatal("a forged snapshot counts")
 	}
 
 	repo := t.TempDir()
 	domainFile(t, filepath.Join(repo, "docs", "loans.md"), "", 4, "repository copy")
-	g := NewFolder(filepath.Join(repo, "docs", "loans.md"))
+	g := docfolder.New(filepath.Join(repo, "docs", "loans.md"))
 	if d := g.Version("anyone", "loans", 4); d == nil {
 		t.Fatal("a document with no team does not serve")
 	}
@@ -104,14 +106,14 @@ func TestFolderVersions(t *testing.T) {
 func TestDomainRules(t *testing.T) {
 	dir := t.TempDir()
 	domainFile(t, filepath.Join(dir, "lending-loans-domain.md"), "lending", 2, "two")
-	f := NewFolder(dir)
-	rules := func(fm string, ds Domains) string {
+	f := docfolder.New(dir)
+	rules := func(fm string, ds check.Domains) string {
 		d, err := bp.Parse([]byte("---\n" + fm + "\n---\n# Holds\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		var ids []string
-		for _, p := range Document(d, Options{Domains: ds}).Problems {
+		for _, p := range check.Document(d, check.Options{Domains: ds}).Problems {
 			if ruletest.In("reference", p.Rule) || p.Rule == "parent-invalid" {
 				ids = append(ids, p.Rule)
 			}
@@ -120,7 +122,7 @@ func TestDomainRules(t *testing.T) {
 	}
 	for _, c := range []struct {
 		fm   string
-		ds   Domains
+		ds   check.Domains
 		want string
 	}{
 		{"kalka_parent: lending/loans@v2", f, ""},
@@ -153,12 +155,12 @@ const (
 	invV2   = "invariant I1: A loan is renewed at most twice\n"
 )
 
-func lendingFolder(t *testing.T) *Folder {
+func lendingFolder(t *testing.T) *docfolder.Folder {
 	dir := t.TempDir()
 	writeDomain(t, dir, 1, true, glossV1, invV1)
 	writeDomain(t, dir, 2, true, glossV2, invV2)
 	writeDomain(t, dir, 2, false, glossV2, invV2)
-	return NewFolder(dir)
+	return docfolder.New(dir)
 }
 
 func plan(t *testing.T, version, body string) *bp.Document {
@@ -184,7 +186,7 @@ const guardsTrace = "```trace\nlane business\nstep B1: A borrowing is renewed\n 
 func TestDomainInvariantsAndTerms(t *testing.T) {
 	f := lendingFolder(t)
 	body := "A member renews a Borrowing.\n\n" + guardsTrace
-	r := Document(plan(t, "v1", body), Options{Domains: f})
+	r := check.Document(plan(t, "v1", body), check.Options{Domains: f})
 	if got := ruleList(r.Problems, "glossary invariant reference"); got != "domain-newer domain-newer alias-used alias-used invariant-gone-in-newer" {
 		t.Errorf("v1: %q", got)
 	}
@@ -207,23 +209,23 @@ func TestDomainInvariantsAndTerms(t *testing.T) {
 	if fix == nil || fix.Text != "Loan" || fix.Line != 6 || fix.Column != 19 || fix.EndColumn != 28 {
 		t.Errorf("fix %+v", fix)
 	}
-	if r.Glossary.State != GlossaryHeld || r.Glossary.Ref != "lending/loans@v1" || len(r.Glossary.Terms) != 2 {
+	if r.Glossary.State != check.GlossaryHeld || r.Glossary.Ref != "lending/loans@v1" || len(r.Glossary.Terms) != 2 {
 		t.Errorf("glossary %+v", r.Glossary)
 	}
 
 	// v2 has no I3: an error against v2 itself.
-	r = Document(plan(t, "v2", body), Options{Domains: f})
+	r = check.Document(plan(t, "v2", body), check.Options{Domains: f})
 	if got := ruleList(r.Problems, "glossary invariant reference"); got != "alias-used unknown-invariant alias-used" {
 		t.Errorf("v2: %q", got)
 	}
 	// Not kept here: one domain-not-here, nothing else checked.
-	r = Document(plan(t, "v7", body), Options{Domains: f})
-	if got := ruleList(r.Problems, "glossary invariant reference"); got != "domain-not-here" || r.Glossary.State != GlossaryNotKept {
+	r = check.Document(plan(t, "v7", body), check.Options{Domains: f})
+	if got := ruleList(r.Problems, "glossary invariant reference"); got != "domain-not-here" || r.Glossary.State != check.GlossaryNotKept {
 		t.Errorf("v7: %q %s", got, r.Glossary.State)
 	}
 	// No domain reference at all: the guards cannot resolve.
 	d, _ := bp.Parse([]byte("# Renewals\n\n" + guardsTrace))
-	if got := ruleList(Document(d, Options{Domains: f}).Problems, "glossary invariant reference"); got != "unknown-invariant unknown-invariant" {
+	if got := ruleList(check.Document(d, check.Options{Domains: f}).Problems, "glossary invariant reference"); got != "unknown-invariant unknown-invariant" {
 		t.Errorf("no reference: %q", got)
 	}
 }
@@ -236,8 +238,8 @@ func TestOwnGlossary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := Document(d, Options{})
-	if r.Glossary.State != GlossaryHeld || !r.Glossary.Own || r.Glossary.Ref != "" || len(r.Glossary.Terms) != 1 {
+	r := check.Document(d, check.Options{})
+	if r.Glossary.State != check.GlossaryHeld || !r.Glossary.Own || r.Glossary.Ref != "" || len(r.Glossary.Terms) != 1 {
 		t.Fatalf("glossary %+v", r.Glossary)
 	}
 	var alias *bp.Problem
@@ -251,13 +253,13 @@ func TestOwnGlossary(t *testing.T) {
 	}
 	// Naming a domain, its own words are linked below the domain's.
 	d, _ = bp.Parse([]byte("---\nkalka_parent: lending/loans@v1\n---\n" + src))
-	r = Document(d, Options{Domains: lendingFolder(t)})
+	r = check.Document(d, check.Options{Domains: lendingFolder(t)})
 	if len(r.Glossary.Terms) != 3 || r.Glossary.Terms[2].Term != "returns cart" || ruleList(r.Problems, "glossary domain") != "alias-used" {
 		t.Errorf("with a domain: %+v %q", r.Glossary, ruleList(r.Problems, "glossary domain"))
 	}
 	// A word of the path redefined outside a for block is term-redefined.
 	d, _ = bp.Parse([]byte("---\nkalka_parent: lending/loans@v1\n---\n# Loans\n\n```glossary\nterm loan: A book out\n```\n"))
-	if got := ruleList(Document(d, Options{Domains: lendingFolder(t)}).Problems, "domain"); got != "term-redefined" {
+	if got := ruleList(check.Document(d, check.Options{Domains: lendingFolder(t)}).Problems, "domain"); got != "term-redefined" {
 		t.Errorf("redefined: %q", got)
 	}
 }
@@ -265,8 +267,8 @@ func TestOwnGlossary(t *testing.T) {
 func TestMatrixAndImpact(t *testing.T) {
 	f := lendingFolder(t)
 	p := plan(t, "v1", "## Plan\n\n```invariants\ninvariant N1: A renewal is logged\n```\n\nThe member returns the borrowing.\n\n"+guardsTrace)
-	r := Document(p, Options{Domains: f})
-	rows := Matrix(p, r.Context, nil)
+	r := check.Document(p, check.Options{Domains: f})
+	rows := check.Matrix(p, r.Context, nil)
 	_ = r
 	var got []string
 	for _, row := range rows {
@@ -281,12 +283,12 @@ func TestMatrixAndImpact(t *testing.T) {
 	// "returning" as a new alias of loan.
 	dom := f.Version("lending", "loans", 2)
 	next, _ := bp.Parse([]byte(strings.Replace(strings.Replace(string(dom.Bytes()), "  alias borrowing\n", "  alias borrowing\n  alias returns\n", 1), "invariant I1: A loan is renewed at most twice\n", "invariant I2: x\n", 1)))
-	imp := Impact(next, map[string]*bp.Document{"renewals.md": p}, f)
+	imp := check.Impact(next, map[string]*bp.Document{"renewals.md": p}, f)
 	if len(imp) != 1 || ruleList(imp[0].Problems, "glossary invariant") != "invariant-gone-in-newer invariant-gone-in-newer alias-in-new-version" {
 		t.Fatalf("impact %+v", imp)
 	}
-	rows = Matrix(dom, DomainContext{}, nil)
-	ReferencedBy(rows, dom, map[string]*bp.Document{"renewals.md": p})
+	rows = check.Matrix(dom, check.DomainContext{}, nil)
+	check.ReferencedBy(rows, dom, map[string]*bp.Document{"renewals.md": p})
 	if len(rows) != 1 || len(rows[0].ReferencedBy) != 1 {
 		t.Errorf("referenced by %+v", rows)
 	}
@@ -311,14 +313,14 @@ func TestMovedDomain(t *testing.T) {
 	os.Remove(path)
 	os.WriteFile(filepath.Join(team, "sub.md"), []byte("---\nkalka_kind: domain\nkalka_domain: loans.desk\nkalka_team: lending\nkalka_parent: lending/loans@v1\nkalka_version: 1\n---\n# Desk\n"), 0o644)
 
-	f := NewFolder(root)
+	f := docfolder.New(root)
 	if f.Version("lending", "loans", 1) == nil {
 		t.Fatal("the moved domain's v1 does not resolve")
 	}
 	bpDoc, _ := bp.Parse([]byte("---\nkalka_parent: lending/loans@v1\n---\n# Renewals\n\nA loan.\n"))
 	for name, d := range map[string]*bp.Document{"blueprint": bpDoc, "subdomain": f.Version("lending", "loans.desk", 1)} {
 		var r004 *bp.Problem
-		ps := Document(d, Options{Domains: f.Tree(), Docs: f}).Problems
+		ps := check.Document(d, check.Options{Domains: f.Tree(), Docs: f}).Problems
 		for i, p := range ps {
 			if p.Rule == "domain-not-here" {
 				t.Errorf("%s: %s %s", name, p.Rule, p.Message)

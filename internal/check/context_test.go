@@ -1,4 +1,4 @@
-package check
+package check_test
 
 import (
 	"encoding/json"
@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/check"
+	"github.com/golbinski/kalka/internal/docfolder"
 )
 
 // The focused agent context (spec 6.18): only what the focus's work
@@ -52,13 +54,13 @@ func parseFile(t *testing.T, path string) *bp.Document {
 	return d
 }
 
-func contextIn(t *testing.T, dir, file string, full bool) AgentContext {
+func contextIn(t *testing.T, dir, file string, full bool) check.AgentContext {
 	t.Helper()
-	f := NewFolder(dir)
-	return Context(file, parseFile(t, filepath.Join(dir, file)), Options{Domains: f.Tree(), Docs: f}, full)
+	f := docfolder.New(dir)
+	return check.Context(file, parseFile(t, filepath.Join(dir, file)), check.Options{Domains: f.Tree(), Docs: f}, full)
 }
 
-func termRefs(c AgentContext) []string {
+func termRefs(c check.AgentContext) []string {
 	var out []string
 	for _, t := range c.Terms {
 		out = append(out, t.Ref)
@@ -66,7 +68,7 @@ func termRefs(c AgentContext) []string {
 	return out
 }
 
-func invariantLine(c AgentContext, ref string) *InvariantLine {
+func invariantLine(c check.AgentContext, ref string) *check.InvariantLine {
 	for i := range c.Invariants.Plan {
 		if c.Invariants.Plan[i].Ref == ref {
 			return &c.Invariants.Plan[i]
@@ -176,15 +178,15 @@ func TestContextParentNotHere(t *testing.T) {
 	}
 	// A single file, no folder.
 	path := filepath.Join(samplesDir, "library", "return-creates-hold.md")
-	f := NewFolder()
+	f := docfolder.New()
 	f.Add(path)
-	md = Context(path, parseFile(t, path), Options{Domains: f.Tree(), Docs: f}, false).Markdown()
+	md = check.Context(path, parseFile(t, path), check.Options{Domains: f.Tree(), Docs: f}, false).Markdown()
 	if !strings.Contains(md, "Unclaimed goals of the parent: not looked for") || strings.Contains(md, "Unclaimed goals of the parent: none") {
 		t.Errorf("single file:\n%s", md)
 	}
 	// The parent given, its other children not looked for.
 	f.Add(filepath.Join(samplesDir, "library", "holds-on-return.md"))
-	md = Context(path, parseFile(t, path), Options{Domains: f.Tree(), Docs: f}, false).Markdown()
+	md = check.Context(path, parseFile(t, path), check.Options{Domains: f.Tree(), Docs: f}, false).Markdown()
 	for _, s := range []string{"Unclaimed goals of DEV-100: not looked for (only the files given were read).", "Other children of DEV-100: not looked for."} {
 		if !strings.Contains(md, s) {
 			t.Errorf("lacks %q:\n%s", s, md)
@@ -238,7 +240,7 @@ func TestContextGoalChain(t *testing.T) {
 		planDoc(t, d, "epic.md", epicID, rootID, "kalka_issue: jira:DEV-10\n", "Epic", goals("goal G4: Holds are kept\n  realizes parent#G1\ngoal G5: Copies are counted\n"))
 		planDoc(t, d, "leaf.md", leafID, epicID, "", "Leaf", goals("goal AC1: A hold is kept\n  realizes parent#G4\n"))
 	})
-	ctx := Context("leaf.md", parseFile(t, filepath.Join(c.dir, "leaf.md")), Options{Docs: c.f}, false)
+	ctx := check.Context("leaf.md", parseFile(t, filepath.Join(c.dir, "leaf.md")), check.Options{Docs: c.f}, false)
 	md := ctx.Markdown()
 	for _, s := range []string{
 		"### DEV-10 Epic (parent)",
@@ -252,7 +254,7 @@ func TestContextGoalChain(t *testing.T) {
 		}
 	}
 	// --full prints every goal on the path.
-	full := Context("leaf.md", parseFile(t, filepath.Join(c.dir, "leaf.md")), Options{Docs: c.f}, true).Markdown()
+	full := check.Context("leaf.md", parseFile(t, filepath.Join(c.dir, "leaf.md")), check.Options{Docs: c.f}, true).Markdown()
 	if !strings.Contains(full, "- goal G5: Copies are counted") || !strings.Contains(full, "- goal G2: Staff work less") || strings.Contains(full, "Left out") {
 		t.Errorf("full:\n%s", full)
 	}
@@ -273,8 +275,8 @@ func TestContextSiblings(t *testing.T) {
 		planDoc(t, d, "mine.md", personalID, epicID, "kalka_issue: jira:DEV-999\n", "Mine", goals("goal AC1: Mine\n  realizes parent#G1\n"))
 	})
 	run := func() string {
-		f := NewFolder(dir)
-		return Context("leaf.md", parseFile(t, filepath.Join(c.dir, "leaf.md")), Options{Docs: f}, false).Markdown()
+		f := docfolder.New(dir)
+		return check.Context("leaf.md", parseFile(t, filepath.Join(c.dir, "leaf.md")), check.Options{Docs: f}, false).Markdown()
 	}
 	before := run()
 	if strings.Contains(before, "DEV-999") || !strings.Contains(before, "  - parent#G2: claimed by this document (AC2); also claimed by DEV-124 AC1 (draft).\n  - No other children of DEV-100.") {
@@ -300,8 +302,8 @@ func TestContextSiblings(t *testing.T) {
 		t.Errorf("a change of claims changed %q", diff)
 	}
 	// A focus in Personal gets no sibling lines.
-	f := NewFolder(dir)
-	md := Context("mine.md", parseFile(t, filepath.Join(dir, "mine.md")), Options{Docs: f}, false).Markdown()
+	f := docfolder.New(dir)
+	md := check.Context("mine.md", parseFile(t, filepath.Join(dir, "mine.md")), check.Options{Docs: f}, false).Markdown()
 	if strings.Contains(md, "Claims on") || !strings.Contains(md, "## Focus: DEV-999 Mine\n\nApproval not applicable, unreleased.") {
 		t.Errorf("Personal focus:\n%s", md)
 	}
@@ -342,20 +344,20 @@ func TestContextPlanNodeAndDomain(t *testing.T) {
 // unknown one is an error.
 func TestTermContext(t *testing.T) {
 	lib := filepath.Join(samplesDir, "library")
-	f := NewFolder(lib)
+	f := docfolder.New(lib)
 	d := parseFile(t, filepath.Join(lib, "return-creates-hold.md"))
-	o := Options{Domains: f.Tree(), Docs: f}
-	tc, err := TermContext(d, o, "checkout")
+	o := check.Options{Domains: f.Tree(), Docs: f}
+	tc, err := check.TermContext(d, o, "checkout")
 	if err != nil || tc.Ref != "library#loan" || len(tc.Rules) != 2 || tc.Rules[0].Ref != "library#L1" || tc.Rules[1].Ref != "library.reservations#R2" {
 		t.Fatalf("%v %+v", err, tc)
 	}
-	if md := TermMarkdown(tc); !strings.Contains(md, "- invariants that mention it:\n  - library#L1: A copy is on at most one loan at a time\n  - library.reservations#R2: A loan of a copy") || !strings.Contains(md, "- form: loans") {
+	if md := check.TermMarkdown(tc); !strings.Contains(md, "- invariants that mention it:\n  - library#L1: A copy is on at most one loan at a time\n  - library.reservations#R2: A loan of a copy") || !strings.Contains(md, "- form: loans") {
 		t.Errorf("term:\n%s", md)
 	}
-	if tc, err := TermContext(d, o, "library.reservations#held"); err != nil || tc.Ref != "library.reservations#hold" {
+	if tc, err := check.TermContext(d, o, "library.reservations#held"); err != nil || tc.Ref != "library.reservations#hold" {
 		t.Errorf("qualified form: %v %+v", err, tc)
 	}
-	if _, err := TermContext(d, o, "fee"); err == nil {
+	if _, err := check.TermContext(d, o, "fee"); err == nil {
 		t.Error("an unknown term")
 	}
 }

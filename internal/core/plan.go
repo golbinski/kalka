@@ -146,7 +146,7 @@ func (s storeDocs) Children(id string) []*bp.Document {
 }
 
 // released is the document at path as its latest release says (spec
-// 6.19), as check.Folder reads it: itself when its plan is that release's
+// 6.19), as docfolder.Folder reads it: itself when its plan is that release's
 // or it has none, else that release's snapshot when kept. A non-owner's
 // stray edits, or the owner's unreleased ones, never reach what others'
 // documents are checked against.

@@ -1,4 +1,4 @@
-package check
+package check_test
 
 import (
 	"crypto/ed25519"
@@ -11,6 +11,8 @@ import (
 	"time"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/check"
+	"github.com/golbinski/kalka/internal/docfolder"
 )
 
 // kalka graph and kalka context, reading files with no team log, name a
@@ -49,11 +51,11 @@ func TestApprovalInGraphAndContext(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	f := NewFolder(dir)
+	f := docfolder.New(dir)
 	lraw, _ := os.ReadFile(filepath.Join(dir, "leaf.md"))
 	leaf, _ := bp.Parse(lraw)
-	o := Options{Domains: f.Tree(), Docs: f}
-	g := BuildGraph("leaf.md", leaf, GraphOptions{Options: o})
+	o := check.Options{Domains: f.Tree(), Docs: f}
+	g := check.BuildGraph("leaf.md", leaf, check.GraphOptions{Options: o})
 	got := map[string]string{}
 	for _, n := range g.Nodes {
 		if n.Card == "" && n.Approval != nil {
@@ -64,11 +66,11 @@ func TestApprovalInGraphAndContext(t *testing.T) {
 		t.Fatalf("cards %v", got)
 	}
 	first, _ := json.Marshal(g)
-	again, _ := json.Marshal(BuildGraph("leaf.md", leaf, GraphOptions{Options: o}))
+	again, _ := json.Marshal(check.BuildGraph("leaf.md", leaf, check.GraphOptions{Options: o}))
 	if string(first) != string(again) {
 		t.Fatal("kalka graph is not deterministic")
 	}
-	c := Context("leaf.md", leaf, o, false)
+	c := check.Context("leaf.md", leaf, o, false)
 	if c.Goals[0].Doc.State != "approved v1" || c.Goals[0].Doc.Released != 1 || c.Focus.State != "draft" || c.Focus.Released != 0 {
 		t.Fatalf("context %+v %+v", c.Goals[0].Doc, c.Focus)
 	}

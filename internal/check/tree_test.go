@@ -1,4 +1,4 @@
-package check
+package check_test
 
 import (
 	"fmt"
@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/check"
+	"github.com/golbinski/kalka/internal/docfolder"
 )
 
 // node writes a domain node of the team lending: its name, its parent pin
@@ -32,7 +34,7 @@ const libraryRoot = "term member: A person registered with the library\n  alias 
 
 // library is a domain tree: library@v1 and v2, reservations on v2, fines
 // on v1, and the given extra nodes.
-func library(t *testing.T, extra func(dir string)) *Folder {
+func library(t *testing.T, extra func(dir string)) *docfolder.Folder {
 	dir := t.TempDir()
 	libDir[t.Name()] = dir
 	node(t, dir, "lending-library-domain@v1.md", "library", "", 1, gloss(libraryRoot)+invs("invariant L1: A member has at most ten loans\n"))
@@ -46,21 +48,21 @@ func library(t *testing.T, extra func(dir string)) *Folder {
 	if extra != nil {
 		extra(dir)
 	}
-	return NewFolder(dir)
+	return docfolder.New(dir)
 }
 
-func checkNode(t *testing.T, f *Folder, file, parts string) (string, Result) {
+func checkNode(t *testing.T, f *docfolder.Folder, file, parts string) (string, check.Result) {
 	t.Helper()
-	d := f.byPath(t, file)
-	r := Document(d, Options{Domains: f.Tree(), Docs: f})
+	d := byPath(t, file)
+	r := check.Document(d, check.Options{Domains: f.Tree(), Docs: f})
 	return ruleList(r.Problems, parts), r
 }
 
 // libDir is the folder library last wrote, by test.
 var libDir = map[string]string{}
 
-// byPath parses a file of the folder.
-func (f *Folder) byPath(t *testing.T, file string) *bp.Document {
+// byPath parses a file of the folder library last wrote.
+func byPath(t *testing.T, file string) *bp.Document {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(libDir[t.Name()], file))
 	if err != nil {
@@ -144,20 +146,20 @@ func blueprintIn(t *testing.T, fm, body string) *bp.Document {
 // branches, a word they define differently is written qualified.
 func TestPlanOnTheTree(t *testing.T) {
 	f := library(t, nil)
-	o := Options{Domains: f.Tree(), Docs: f}
+	o := check.Options{Domains: f.Tree(), Docs: f}
 	d := blueprintIn(t, "kalka_parent: lending/library.reservations@v1", "A patron's hold.\n\n")
-	if got := ruleList(Document(d, o).Problems, "glossary invariant domain reference"); got != "alias-used" {
+	if got := ruleList(check.Document(d, o).Problems, "glossary invariant domain reference"); got != "alias-used" {
 		t.Errorf("one branch: %q", got)
 	}
 	// An invariant of a domain off the path.
 	d = blueprintIn(t, "kalka_parent: lending/library.reservations@v1", "```trace\nlane business\nstep B1: x\n  guards library.fines#F1\nlane code\nstep C1: y\n  realizes B1\n  ref gh:a.go\n```\n")
-	if got := ruleList(Document(d, o).Problems, "invariant"); got != "unknown-invariant" {
+	if got := ruleList(check.Document(d, o).Problems, "invariant"); got != "unknown-invariant" {
 		t.Errorf("off the path: %q", got)
 	}
 	// Two branches: hold means two things; library pinned at two versions.
 	two := "kalka_parent: [lending/library.reservations@v1, lending/library.fines@v1]"
 	d = blueprintIn(t, two, "A hold, a library.fines#hold and a member.\n")
-	r := Document(d, o)
+	r := check.Document(d, o)
 	if got := ruleList(r.Problems, "domain"); got != "ancestor-versions-differ word-ambiguous" {
 		t.Errorf("two branches: %q", got)
 	}
@@ -172,13 +174,13 @@ func TestPlanOnTheTree(t *testing.T) {
 // that exists off the path is for-off-path, not a second founding (language 7.3).
 func TestForOffThePath(t *testing.T) {
 	f := library(t, nil)
-	o := Options{Domains: f.Tree(), Docs: f}
+	o := check.Options{Domains: f.Tree(), Docs: f}
 	d := blueprintIn(t, "kalka_parent: lending/library.reservations@v1", "```invariants\nfor library.renewals\n\ninvariant N1: A loan is renewed online\n```\n")
-	if got := ruleList(Document(d, o).Problems, "for"); got != "for-item-effect" {
+	if got := ruleList(check.Document(d, o).Problems, "for"); got != "for-item-effect" {
 		t.Errorf("a new child: %q", got)
 	}
 	d = blueprintIn(t, "kalka_parent: lending/library.reservations@v1", "```glossary\nfor library.fines\n\nterm fine: Money owed for a late return\n```\n")
-	r := Document(d, o)
+	r := check.Document(d, o)
 	if got := ruleList(r.Problems, "for"); got != "for-off-path" || !strings.Contains(fmt.Sprint(r.Problems), "exists (v1)") {
 		t.Errorf("an existing node off the path: %q %v", got, r.Problems)
 	}
@@ -193,14 +195,14 @@ func TestNewerVersionTouched(t *testing.T) {
 	base := gloss("term loan: One copy lent\nterm fine: Money owed\n") + invs("invariant I1: A loan lasts three weeks\n")
 	node(t, dir, "lending-loans-domain@v1.md", "loans", "", 1, base)
 	node(t, dir, "lending-loans-domain.md", "loans", "", 2, strings.Replace(base, "Money owed", "A charge for a late return", 1))
-	f := NewFolder(dir)
-	o := Options{Domains: f.Tree(), Docs: f}
+	f := docfolder.New(dir)
+	o := check.Options{Domains: f.Tree(), Docs: f}
 	for _, c := range []struct{ body, want string }{
 		{"A loan ends.\n", ""},
 		{"A fine is charged.\n", "domain-newer"},
 	} {
 		d := blueprintIn(t, "kalka_parent: lending/loans@v1", c.body)
-		r := Document(d, o)
+		r := check.Document(d, o)
 		if got := ruleList(r.Problems, "reference"); got != c.want {
 			t.Errorf("%q: %q, want %q", c.body, got, c.want)
 		}
@@ -219,7 +221,7 @@ func TestNewerVersionTouched(t *testing.T) {
 // A domain document points at no code (ref-in-domain).
 func TestDomainCodeRefs(t *testing.T) {
 	d, _ := bp.Parse([]byte("---\nkalka_kind: domain\nkalka_domain: loans\n---\n# Loans\n\n## Flow\n\n```trace\nlane business\nstep B1: A member returns a copy\n  ref gh:src/loans.py\n```\n"))
-	if got := ruleList(Document(d, Options{}).Problems, "domain"); got != "ref-in-domain" {
+	if got := ruleList(check.Document(d, check.Options{}).Problems, "domain"); got != "ref-in-domain" {
 		t.Errorf("domain ref: %q", got)
 	}
 }
@@ -229,11 +231,11 @@ func TestDomainCodeRefs(t *testing.T) {
 func TestDomainLinksItsPath(t *testing.T) {
 	f := lendingFolder(t)
 	d, _ := bp.Parse([]byte("---\nkalka_kind: domain\nkalka_domain: loans.renewals\nkalka_team: lending\nkalka_parent: lending/loans@v2\nkalka_version: 1\n---\n# Renewals\n\nA member renews a borrowing.\n\n```glossary\nterm renewal: Another period\n```\n"))
-	r := Document(d, Options{Domains: f})
+	r := check.Document(d, check.Options{Domains: f})
 	if got := ruleList(r.Problems, "glossary"); got != "alias-used" {
 		t.Errorf("rules %q", got)
 	}
-	if g := r.Glossary; g.State != GlossaryHeld || len(g.Terms) != 3 {
+	if g := r.Glossary; g.State != check.GlossaryHeld || len(g.Terms) != 3 {
 		t.Errorf("glossary %+v", g)
 	}
 }

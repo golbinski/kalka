@@ -11,6 +11,7 @@ import (
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/check"
+	"github.com/golbinski/kalka/internal/docfolder"
 	"github.com/golbinski/kalka/internal/rules/ruletest"
 )
 
@@ -54,7 +55,7 @@ func TestCheckParity(t *testing.T) {
 	dir := filepath.Join(n.folder, "personal", "corpus")
 	docs := copyCorpus(t, dir)
 	waitIndexed(t, n, len(docs))
-	folder := check.NewFolder(dir)
+	folder := docfolder.New(dir)
 	compared := 0
 	for _, p := range docs {
 		v, err := n.d.Document(context.Background(), p)

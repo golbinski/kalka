@@ -10,6 +10,7 @@ import (
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/check"
+	"github.com/golbinski/kalka/internal/docfolder"
 )
 
 var updateTraces = flag.Bool("update-traces", false, "rewrite testdata/trace/plain.golden.json")
@@ -39,7 +40,7 @@ func TestPlainTracesGolden(t *testing.T) {
 	node := newWorld(t).node("alice@library.example")
 	got := map[string]plainFile{}
 	for _, dir := range []string{"samples/blueprints", "testdata/check/corpus", "testdata/golden", "design"} {
-		folder := check.NewFolder(filepath.Join(root, filepath.FromSlash(dir)))
+		folder := docfolder.New(filepath.Join(root, filepath.FromSlash(dir)))
 		err := filepath.WalkDir(filepath.Join(root, filepath.FromSlash(dir)), func(p string, e os.DirEntry, err error) error {
 			if err != nil || e.IsDir() || filepath.Ext(p) != ".md" || strings.Contains(p, ".kalka") {
 				return err

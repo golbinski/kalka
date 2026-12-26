@@ -1,4 +1,4 @@
-package check
+package check_test
 
 // Domain trees and plan trees across teams (spec 6.12, 6.18): a domain
 // team's root, product teams' subdomains and blueprints below it.
@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/check"
+	"github.com/golbinski/kalka/internal/docfolder"
 )
 
 // teamNode writes a domain node of a team.
@@ -29,7 +31,7 @@ func teamNode(t *testing.T, dir, team, name, parent string, v int, body string) 
 }
 
 // platform is a domain team's tree with app-a's subdomain below it.
-func platform(t *testing.T, extra func(dir string)) (*Folder, string) {
+func platform(t *testing.T, extra func(dir string)) (*docfolder.Folder, string) {
 	dir := t.TempDir()
 	teamNode(t, dir, "platform", "library", "", 1, gloss(libraryRoot)+invs("invariant L1: A member has at most ten loans\n"))
 	teamNode(t, dir, "platform", "library", "", 2, gloss(libraryRoot)+invs("invariant L1: A member has at most ten loans\ninvariant L2: A copy is on one loan\n"))
@@ -37,16 +39,16 @@ func platform(t *testing.T, extra func(dir string)) (*Folder, string) {
 	if extra != nil {
 		extra(dir)
 	}
-	return NewFolder(dir), dir
+	return docfolder.New(dir), dir
 }
 
-func teamPlan(t *testing.T, f *Folder, fm, body string) Result {
+func teamPlan(t *testing.T, f *docfolder.Folder, fm, body string) check.Result {
 	t.Helper()
 	d, err := bp.Parse([]byte("---\nkalka_team: app-a\n" + fm + "---\n# Plan\n\n" + body))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Document(d, Options{Domains: f.Tree(), Docs: f})
+	return check.Document(d, check.Options{Domains: f.Tree(), Docs: f})
 }
 
 func TestDomainPathAcrossTeams(t *testing.T) {
@@ -67,7 +69,7 @@ func TestDomainPathAcrossTeams(t *testing.T) {
 	}
 	// The subdomain sees its parent newer across teams (parent-domain-newer).
 	sub := f.Version("app-a", "library.desk", 1)
-	if got := ruleList(Document(sub, Options{Domains: f.Tree()}).Problems, "domain"); got != "parent-domain-newer" {
+	if got := ruleList(check.Document(sub, check.Options{Domains: f.Tree()}).Problems, "domain"); got != "parent-domain-newer" {
 		t.Errorf("subdomain: %q", got)
 	}
 	// A node of a team not held here is not kept here.
@@ -121,7 +123,7 @@ func TestCycleAcrossTeams(t *testing.T) {
 	dir := t.TempDir()
 	teamNode(t, dir, "a", "x", "b/x@v1", 1, "")
 	teamNode(t, dir, "b", "x", "a/x@v1", 1, "")
-	f := NewFolder(dir)
+	f := docfolder.New(dir)
 	r := teamPlan(t, f, "kalka_parent: a/x@v1\n", "")
 	if got := ruleList(r.Problems, "domain"); !strings.Contains(got, "parent-cycle") {
 		t.Errorf("rules %q", got)
@@ -135,7 +137,7 @@ func TestSiblingsAcrossTeams(t *testing.T) {
 		teamNode(t, dir, "app-b", "library.kiosk", "platform/library@v1", 1, gloss("term slip: The paper a loan is printed on\n"))
 	})
 	sub := f.Version("app-a", "library.desk", 1)
-	if got := ruleList(Document(sub, Options{Domains: f.Tree()}).Problems, "domain"); !strings.Contains(got, "term-shared-by-siblings") {
+	if got := ruleList(check.Document(sub, check.Options{Domains: f.Tree()}).Problems, "domain"); !strings.Contains(got, "term-shared-by-siblings") {
 		t.Errorf("rules %q", got)
 	}
 }
@@ -151,7 +153,7 @@ func TestStoryInheritsEpicWords(t *testing.T) {
 	for file, want := range map[string]string{"leaf.md": "term-redefined", "same.md": "term-repeated"} {
 		raw, _ := os.ReadFile(filepath.Join(c.dir, file))
 		d, _ := bp.Parse(raw)
-		r := Document(d, Options{Docs: c.f})
+		r := check.Document(d, check.Options{Docs: c.f})
 		if got := ruleList(r.Problems, "domain"); got != want {
 			t.Errorf("%s: %q, want %s", file, got, want)
 		}
@@ -159,7 +161,7 @@ func TestStoryInheritsEpicWords(t *testing.T) {
 	raw, _ := os.ReadFile(filepath.Join(c.dir, "epic.md"))
 	_ = raw
 	d, _ := bp.Parse([]byte("---\nkalka_parent: " + epicID + "\n---\n# Child\n\nThe desk hold waits.\n"))
-	if g := Document(d, Options{Docs: c.f}).Glossary; len(g.Terms) != 1 || g.Terms[0].Definition != "A copy kept behind the desk" {
+	if g := check.Document(d, check.Options{Docs: c.f}).Glossary; len(g.Terms) != 1 || g.Terms[0].Definition != "A copy kept behind the desk" {
 		t.Errorf("inherited %+v", g)
 	}
 }
@@ -168,7 +170,7 @@ func TestStoryInheritsEpicWords(t *testing.T) {
 func TestAcrossTeamsDeterministic(t *testing.T) {
 	f, dir := platform(t, nil)
 	a := teamPlan(t, f, "kalka_parent: app-a/library.desk@v1\n", "")
-	b := teamPlan(t, NewFolder(dir), "kalka_parent: app-a/library.desk@v1\n", "")
+	b := teamPlan(t, docfolder.New(dir), "kalka_parent: app-a/library.desk@v1\n", "")
 	if ruleList(a.Problems, "domain invariant reference glossary") != ruleList(b.Problems, "domain invariant reference glossary") || a.Context.Paths[0].String() != b.Context.Paths[0].String() {
 		t.Error("results differ")
 	}
@@ -183,7 +185,7 @@ func TestSharedNodeWordsAtTheNewerVersion(t *testing.T) {
 	teamNode(t, dir, "lib", "library", "", 2, gloss("term hold: A copy kept at the desk for a member\nterm booking: A member's place in the queue for a title\nterm slip: A note in a kept copy\n"))
 	teamNode(t, dir, "lib", "library.desk", "lib/library@v1", 1, gloss("term slip: The paper a loan is printed on\n"))
 	teamNode(t, dir, "lib", "library.fines", "lib/library@v2", 1, gloss("term fine: What a late member owes\n"))
-	f := NewFolder(dir)
+	f := docfolder.New(dir)
 	for _, pins := range []string{"[lib/library.desk@v1, lib/library.fines@v1]", "[lib/library.fines@v1, lib/library.desk@v1]"} {
 		// card is free to define again; hold is repeated as v2 has it.
 		r := teamPlan(t, f, "kalka_parent: "+pins+"\n", "A booking becomes a hold.\n\n"+
@@ -222,7 +224,7 @@ func TestWordOfTwoTeams(t *testing.T) {
 	dir := t.TempDir()
 	teamNode(t, dir, "tl", "library", "", 1, gloss("term hold: A member's place in the queue for a title\nterm copy: One item on the shelf\n")+invs("invariant L1: A hold ends after a year\n"))
 	teamNode(t, dir, "pf", "library", "", 1, gloss("term hold: A copy kept at the desk for a member\nterm copy: One item on the shelf\n")+invs("invariant L1: A hold ends after a week\n"))
-	f := NewFolder(dir)
+	f := docfolder.New(dir)
 	for _, pins := range []string{"[tl/library@v1, pf/library@v1]", "[pf/library@v1, tl/library@v1]"} {
 		for _, c := range []struct{ body, want string }{
 			{"A hold ends.\n", "word-ambiguous"},
@@ -257,7 +259,7 @@ func TestWordOfTwoTeams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := Context("plan.md", d, Options{Domains: f.Tree(), Docs: f}, false)
+	c := check.Context("plan.md", d, check.Options{Domains: f.Tree(), Docs: f}, false)
 	if len(c.Terms) == 0 || c.Terms[0].Ref != "tl/library#hold" {
 		t.Errorf("terms %+v", c.Terms)
 	}
@@ -280,13 +282,13 @@ func TestContextReadsTheNewerVersion(t *testing.T) {
 	teamNode(t, dir, "lib", "library", "", 2, invs("invariant L1: A hold lasts three days\n"))
 	teamNode(t, dir, "lib", "library.desk", "lib/library@v1", 1, "")
 	teamNode(t, dir, "lib", "library.fines", "lib/library@v2", 1, "")
-	f := NewFolder(dir)
+	f := docfolder.New(dir)
 	for _, pins := range []string{"[lib/library.desk@v1, lib/library.fines@v1]", "[lib/library.fines@v1, lib/library.desk@v1]"} {
 		d, err := bp.Parse([]byte("---\nkalka_team: lib\nkalka_parent: " + pins + "\n---\n# Plan\n\nA hold.\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		md := Context("plan.md", d, Options{Domains: f.Tree(), Docs: f}, false).Markdown()
+		md := check.Context("plan.md", d, check.Options{Domains: f.Tree(), Docs: f}, false).Markdown()
 		if strings.Contains(md, "seven days") || strings.Count(md, "three days") != 1 || !strings.Contains(md, "library@v1 (read at v2), library.desk@v1") {
 			t.Errorf("%s:\n%s", pins, md)
 		}
@@ -304,7 +306,7 @@ func TestRulesOfASharedTerm(t *testing.T) {
 	teamNode(t, dir, "lib", "library.desk", "lib/library@v1", 1, gloss("term slip: The paper a loan is printed on\n")+invs("invariant K1: A loan starts with a slip\n"))
 	teamNode(t, dir, "lib", "library.fines", "lib/library@v2", 1, invs("invariant F1: A loan returned late is fined\n"))
 	teamNode(t, dir, "lib", "library.shelf", "lib/library@v2", 1, invs("invariant S1: A copy on loan has no place\n"))
-	f := NewFolder(dir)
+	f := docfolder.New(dir)
 	for pins, want := range map[string]string{
 		"[lib/library.fines@v1, lib/library.shelf@v1]": "library#L1 library.fines#F1 library.shelf#S1",
 		"[lib/library.shelf@v1, lib/library.fines@v1]": "library#L1 library.shelf#S1 library.fines#F1",
@@ -362,14 +364,14 @@ func TestDomainRefOfAStory(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r := Document(d, Options{Domains: p.f.Tree(), Docs: p.f})
+		r := check.Document(d, check.Options{Domains: p.f.Tree(), Docs: p.f})
 		if got := ruleList(r.Problems, "plan invariant reference domain"); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 		if !slices.ContainsFunc(r.Problems, func(p bp.Problem) bool { return strings.Contains(p.Message, c.says) }) {
 			t.Errorf("%s: %+v", c.name, r.Problems)
 		}
-		gaps := strings.Join(Context("story.md", d, Options{Domains: p.f.Tree(), Docs: p.f}, false).Gaps.NotHere, "\n")
+		gaps := strings.Join(check.Context("story.md", d, check.Options{Domains: p.f.Tree(), Docs: p.f}, false).Gaps.NotHere, "\n")
 		if strings.Contains(gaps, "library#L1") != (c.name == "epic names no domain") {
 			t.Errorf("%s: gaps %s", c.name, gaps)
 		}
@@ -378,7 +380,7 @@ func TestDomainRefOfAStory(t *testing.T) {
 	p := plans(t, story)
 	raw, _ := os.ReadFile(filepath.Join(p.dir, "story.md"))
 	d, _ := bp.Parse(raw)
-	if got := ruleList(Document(d, Options{}).Problems, "plan invariant reference domain"); got != "plans-not-here" {
+	if got := ruleList(check.Document(d, check.Options{}).Problems, "plan invariant reference domain"); got != "plans-not-here" {
 		t.Errorf("only the file: %q", got)
 	}
 }
@@ -388,7 +390,7 @@ func TestDomainRefOfAStory(t *testing.T) {
 func TestChangedInvariantHasOneRow(t *testing.T) {
 	dir := t.TempDir()
 	teamNode(t, dir, "lib", "library", "", 1, invs("invariant L1: A hold lasts seven days\ninvariant L2: A copy is on one loan\n"))
-	f := NewFolder(dir)
+	f := docfolder.New(dir)
 	for _, c := range []struct{ guard, want string }{
 		{"L1", ""}, {"library#L1", ""}, {"lib/library#L1", ""},
 		{"library#L2", "invariant-unguarded"},
@@ -403,19 +405,19 @@ func TestChangedInvariantHasOneRow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		o := Options{Domains: f.Tree(), Docs: f}
-		r := Document(d, o)
+		o := check.Options{Domains: f.Tree(), Docs: f}
+		r := check.Document(d, o)
 		got := strings.Fields(ruleList(r.Problems, "invariant"))
 		slices.Sort(got)
 		if strings.Join(got, " ") != c.want {
 			t.Errorf("guards %s: %v, want %s", c.guard, got, c.want)
 		}
 		if strings.HasSuffix(c.guard, "L1") {
-			rows := Matrix(d, r.Context, f)
+			rows := check.Matrix(d, r.Context, f)
 			if len(rows) != 2 || rows[0].Was != "A hold lasts seven days" || len(rows[0].GuardedBy) != 1 || strings.Join(rows[0].Also, " ") != "lib/library#L1 library#L1" {
 				t.Errorf("guards %s: rows %+v", c.guard, rows)
 			}
-			md := Context("plan.md", d, o, false).Markdown()
+			md := check.Context("plan.md", d, o, false).Markdown()
 			if !strings.Contains(md, "library#L1: A hold lasts seven days (B1 guards it; the document changes it, in a block for library)") {
 				t.Errorf("guards %s: %s", c.guard, md)
 			}
@@ -446,7 +448,7 @@ func TestDomainItemChangedTwice(t *testing.T) {
 			planDoc(t, dir, "story.md", storyID, epicID, "kalka_team: lib\n", "Desk", c.story)
 		})
 		d := docOf(t, p.dir, "story.md")
-		r := Document(d, Options{Domains: p.f.Tree(), Docs: p.f})
+		r := check.Document(d, check.Options{Domains: p.f.Tree(), Docs: p.f})
 		if got := ruleList(r.Problems, "plan invariant domain"); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
@@ -461,15 +463,15 @@ func TestDomainItemChangedTwice(t *testing.T) {
 		planDoc(t, dir, "story.md", storyID, epicID, "kalka_team: lib\n", "Desk", "```trace\nlane business\nstep B1: End it\n  guards library#L1\n```\n")
 	})
 	d := docOf(t, p.dir, "story.md")
-	o := Options{Domains: p.f.Tree(), Docs: p.f}
-	r := Document(d, o)
+	o := check.Options{Domains: p.f.Tree(), Docs: p.f}
+	r := check.Document(d, o)
 	if got := ruleList(r.Problems, "plan invariant domain"); got != "" {
 		t.Errorf("rules %q", got)
 	}
-	if row := Matrix(d, r.Context, p.f)[0]; row.Statement != "A hold lasts three days" || row.Was != "A hold lasts seven days" || row.By != "Shorter holds" {
+	if row := check.Matrix(d, r.Context, p.f)[0]; row.Statement != "A hold lasts three days" || row.Was != "A hold lasts seven days" || row.By != "Shorter holds" {
 		t.Errorf("row %+v", row)
 	}
-	if md := Context("story.md", d, o, false).Markdown(); strings.Contains(md, "seven days") || !strings.Contains(md, `library#L1: A hold lasts three days (B1 guards it; as "Shorter holds" changes it)`) {
+	if md := check.Context("story.md", d, o, false).Markdown(); strings.Contains(md, "seven days") || !strings.Contains(md, `library#L1: A hold lasts three days (B1 guards it; as "Shorter holds" changes it)`) {
 		t.Errorf("%s", md)
 	}
 }
@@ -510,10 +512,10 @@ func TestCycleMessages(t *testing.T) {
 		{loop, "lib-library.desk.till-domain@v1.md", "", outside, ""},
 		{loop, "", "lib/library.desk@v1", outside, ""},
 	} {
-		f := NewFolder(c.dir)
-		var r Result
+		f := docfolder.New(c.dir)
+		var r check.Result
 		if c.file != "" {
-			r = Document(docOf(t, c.dir, c.file), Options{Domains: f.Tree(), Docs: f})
+			r = check.Document(docOf(t, c.dir, c.file), check.Options{Domains: f.Tree(), Docs: f})
 		} else {
 			r = teamPlan(t, f, "kalka_parent: "+c.pin+"\n", "Text.\n")
 		}
@@ -549,7 +551,7 @@ func TestFoundingTeam(t *testing.T) {
 		if c.held != "" {
 			teamNode(t, dir, c.held, "library.renewals", "pf/library@v1", 1, "")
 		}
-		r := teamPlan(t, NewFolder(dir), "kalka_parent: pf/library@v1\n", invs("for "+c.ref+"\ninvariant N1: x\n"))
+		r := teamPlan(t, docfolder.New(dir), "kalka_parent: pf/library@v1\n", invs("for "+c.ref+"\ninvariant N1: x\n"))
 		var got string
 		for _, p := range r.Problems {
 			if p.Rule == "for-off-path" {
@@ -574,7 +576,7 @@ func TestAddsToATerm(t *testing.T) {
 		{"term loan: One copy lent\n  form lent\n", "term-redefined", "form lent here has no effect"},
 		{"term loan: Something else\n", "term-redefined", "already defined on the domain path"},
 	} {
-		r := teamPlan(t, NewFolder(dir), "kalka_parent: lib/library@v1\n", gloss(c.entry))
+		r := teamPlan(t, docfolder.New(dir), "kalka_parent: lib/library@v1\n", gloss(c.entry))
 		if got := ruleList(r.Problems, "domain"); got != c.rule || !strings.Contains(fmt.Sprint(r.Problems), c.says) {
 			t.Errorf("%q: %s %v", c.entry, got, r.Problems)
 		}
