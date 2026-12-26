@@ -1260,6 +1260,17 @@ Error kinds are not diagnostics (6.17): a diagnostic is about what a document sa
 
 A text line is `<file>:<line>[:<column>]: <severity>: <name> (<id>): <message>`, for example `plan.md:18: warning: goal-unclaimed (MODEL36): goal G3: nothing realizes it yet; …`. Unchecked rules are always printed; notes only with `--verbose`. After a file's diagnostics come its traces' divergences (6.10), one a line, `plan.md:15: divergence: step B2: dropped told: no step in code ensures it`, with `question:` in place of `divergence:` for partly-reached, in the app's words and on the step's line; below an unguarded-change, the invariant's text on an indented line, `  loans#I6: A member gets at most one notice a day about the same loan`: findings for a person to judge, so they are always printed and never change the exit code. An expanded record is no finding and is printed only with `--verbose`.
 
+The last line goes to standard error, so that what is read from standard output stays as it is, and says what was checked:
+
+| Case | Line |
+|---|---|
+| Nothing was printed | `1 file checked: no problems` |
+| Something was | `3 files checked: 1 error, 2 warnings, 1 divergence, 1 question` |
+| Nothing was, and no file has a `kalka_` key or a typed block | `2 files checked: none has a kalka key or block` |
+| The folders hold no Markdown files | `No Markdown files in docs/plan: nothing was checked` |
+
+It counts what was printed, in the order blocking, errors, warnings, unchecked, divergences, questions, notes. Where no named file exists, `file-unreadable` (DOC01) has said it, and there is no such line; nor with `--json`, `--hook` or `--explain`. It never changes the exit code: an empty folder exits with 0.
+
 A domain version is found as its snapshot (6.19), or as the live domain document when it holds that release's plan. A document with no release entries stands for the version its `kalka_version:` names (a repository that keeps only the live file).
 
 **Exit codes:** 0 when there are no problems (unchecked rules and notes are allowed), 1 when there is a blocking diagnostic or an error, 2 when there are warnings only (1 with `--strict`), 3 for a usage error, such as an unknown option or an option without its value. A file that cannot be read is a blocking diagnostic (`file-unreadable`, DOC01), not a usage error.

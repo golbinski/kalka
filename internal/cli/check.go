@@ -38,6 +38,8 @@ type checkFile struct {
 	File        string       `json:"file"`
 	Diagnostics []bp.Problem `json:"diagnostics"`
 	Traces      []traceInfo  `json:"traces,omitempty"`
+	missing     bool         // there is no such file
+	kalka       bool         // it has a kalka_ key or a typed block
 }
 
 // counts are the diagnostics by severity (spec 6.17).
@@ -74,6 +76,51 @@ func (c counts) exit(strict bool) int {
 		return checkWarnings
 	}
 	return checkClean
+}
+
+// closing is the last line of check, on standard error: what was checked,
+// and how much of what was printed is what (spec 12.4). It is empty where
+// no named file exists, which a diagnostic says already.
+func closing(paths []string, files []checkFile, said counts, divergences, questions int) string {
+	if len(files) == 0 {
+		return "No Markdown files in " + strings.Join(paths, ", ") + ": nothing was checked"
+	}
+	n, kalka := 0, false
+	for _, f := range files {
+		if !f.missing {
+			n++
+		}
+		kalka = kalka || f.kalka
+	}
+	if n == 0 {
+		return ""
+	}
+	var parts []string
+	add := func(n int, one string, countable bool) {
+		switch {
+		case n == 0:
+		case countable:
+			parts = append(parts, plural(n, one))
+		default:
+			parts = append(parts, fmt.Sprint(n, " ", one))
+		}
+	}
+	add(said.Blocking, "blocking", false)
+	add(said.Errors, "error", true)
+	add(said.Warnings, "warning", true)
+	add(said.Unchecked, "unchecked", false)
+	add(divergences, "divergence", true)
+	add(questions, "question", true)
+	add(said.Notes, "note", true)
+	what := strings.Join(parts, ", ")
+	switch {
+	case what != "":
+	case !kalka:
+		what = "none has a kalka key or block"
+	default:
+		what = "no problems"
+	}
+	return plural(n, "file") + " checked: " + what
 }
 
 // explainRule prints what a rule means, by its name or id, or a class of a
@@ -180,6 +227,8 @@ func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		opt.Plugins = &plugin.Host{Dir: filepath.Join(dir, "plugins"), ExeDir: exeDir(), Log: io.Discard}
 	}
 	out := checkOutput{Kalka: version, Files: []checkFile{}}
+	var said counts // the diagnostics printed
+	divergences, questions := 0, 0
 	for _, f := range files {
 		cf := checkPath(f, opt)
 		for _, p := range cf.Diagnostics {
@@ -187,6 +236,7 @@ func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			if *asJSON || (p.Severity == bp.Note && !*verbose && !(*base != "" && p.Rule == rules.DomainNewer)) {
 				continue
 			}
+			said.add(p)
 			printProblem(stdout, f, p)
 		}
 		if !*asJSON {
@@ -198,6 +248,9 @@ func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 					word := "divergence"
 					if d.Question() {
 						word = "question"
+						questions++
+					} else {
+						divergences++
 					}
 					fmt.Fprintf(stdout, "%s:%d: %s: step %s: %s\n", f, t.lines[d.Node], word, d.Node, d.Text())
 					if d.Statement != "" {
@@ -210,6 +263,8 @@ func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	if *asJSON {
 		writeJSON(stdout, out)
+	} else if line := closing(paths, out.Files, said, divergences, questions); line != "" {
+		fmt.Fprintln(stderr, line)
 	}
 	return out.Summary.exit(*strict)
 }
@@ -289,10 +344,11 @@ func checkPath(path string, opt check.Options) checkFile {
 	if err == nil {
 		doc, err = bp.Parse(raw)
 	}
+	cf.kalka = kalkaFile(raw)
 	if err != nil {
 		msg := err.Error()
 		if os.IsNotExist(err) {
-			msg = "no such file"
+			msg, cf.missing = "no such file", true
 		}
 		cf.Diagnostics = append(cf.Diagnostics, bp.NewProblem(rules.FileUnreadable, 0, msg))
 		return cf

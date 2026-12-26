@@ -289,3 +289,77 @@ func TestCheckExpandedAndQuestion(t *testing.T) {
 		t.Errorf("--json: %s", out)
 	}
 }
+
+// The last line, on standard error, says what was checked and counts what
+// was printed (spec 12.4). It is never on standard output.
+func TestCheckClosingLine(t *testing.T) {
+	dir := t.TempDir()
+	put := func(name, body string) string {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	goals := func(more string) string {
+		return "# Holds\n\n```goals\ngoal G1: The next member learns that a copy waits\n" + more + "```\n"
+	}
+	trace := func(more string) string {
+		return "\n```trace\nlane business\nstep B1: Return a copy\n  next B2: someone waits\n  next B3: nobody waits\nstep B2: Tell the queue head\n  realizes G1\n" +
+			"step B3: Shelve the copy\nlane code\nstep C1: Return it\n  realizes B1\n  next C2\nstep C2: Tell and shelve\n  realizes B2\n  realizes B3\n" + more + "```\n"
+	}
+	fine := put("fine/plan.md", goals(""))
+	put("plain/a.md", "# A\n")
+	put("plain/b.md", "# B\n\n````markdown\n```goals\ngoal G1: An example\n```\n````\n")
+	put("empty/notes.txt", "x")
+	put("all/a.md", goals(""))
+	put("all/b.md", goals("goal G2\n"))
+	put("all/c.md", goals("  colour red\n")+trace("step C3: Print a label\n"))
+	missing := filepath.Join(dir, "missing.md")
+	at := func(name string) string { return filepath.Join(dir, name) }
+	cases := []struct {
+		args []string
+		code int
+		want string
+	}{
+		{[]string{fine}, checkClean, "1 file checked: no problems\n"},
+		{[]string{at("plain")}, checkClean, "2 files checked: none has a kalka key or block\n"},
+		{[]string{at("plain"), fine}, checkClean, "3 files checked: no problems\n"},
+		{[]string{at("empty")}, checkClean, "No Markdown files in " + at("empty") + ": nothing was checked\n"},
+		{[]string{missing}, checkErrors, ""},
+		{[]string{fine, missing}, checkErrors, "1 file checked: 1 blocking\n"},
+		{[]string{"--json", fine}, checkClean, ""},
+		{[]string{"--explain", "dropped"}, checkClean, ""},
+	}
+	for _, c := range cases {
+		code, out, errs := runCLI(append([]string{"check"}, c.args...)...)
+		if code != c.code || errs != c.want || strings.Contains(out, " checked") {
+			t.Errorf("check %v: exit %d, %q, want %d, %q\n%s", c.args, code, errs, c.code, c.want, out)
+		}
+	}
+	// Each printed line is counted once, whatever is printed.
+	for _, args := range [][]string{{at("all")}, {"--verbose", at("all")}, {"--verbose", corpus}, {corpus}} {
+		_, out, errs := runCLI(append([]string{"check"}, args...)...)
+		total := 0
+		_, counted, _ := strings.Cut(errs, " checked: ")
+		for _, part := range strings.Split(strings.TrimSpace(counted), ", ") {
+			n, word := 0, ""
+			if _, err := fmt.Sscan(part, &n, &word); err != nil {
+				t.Fatalf("%v: %q: %v", args, errs, err)
+			}
+			total += n
+			if got := strings.Count(out, ": "+strings.TrimSuffix(word, "s")+": "); got != n {
+				t.Errorf("%v: %s, printed %d\n%s", args, part, got, out)
+			}
+		}
+		if total == 0 {
+			t.Errorf("%v: %q", args, errs)
+		}
+	}
+	if _, _, errs := runCLI("check", at("all")); errs != "3 files checked: 1 error, 3 warnings, 2 divergences, 1 question\n" {
+		t.Errorf("%q", errs)
+	}
+}

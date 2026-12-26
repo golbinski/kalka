@@ -62,13 +62,13 @@ func check1(t *testing.T, args ...string) (string, int) {
 // kalka: kalka.documents#pinned-reads, kalka.projects#history-is-git
 func TestCheckBase(t *testing.T) {
 	dir, commit := projectRepo(t)
-	if out, code := check1(t, "--domain", dir, "--base", "HEAD", dir); code != 0 || out != "" {
+	if out, code := check1(t, "--domain", dir, "--base", "HEAD", dir); code != 0 || out != "3 files checked: no problems\n" {
 		t.Fatalf("nothing changed: %d %s", code, out)
 	}
 	// A term nobody uses.
 	loans := filepath.Join(dir, "loans-domain.md")
 	writeFile(t, loans, strings.Replace(projLoans, "What a late copy costs", "The price of a late copy", 1))
-	if out, code := check1(t, "--domain", dir, "--base", "HEAD", dir); code != 0 || out != "" {
+	if out, code := check1(t, "--domain", dir, "--base", "HEAD", dir); code != 0 || out != "3 files checked: no problems\n" {
 		t.Fatalf("a word no plan uses: %d %s", code, out)
 	}
 	// A term the plan uses, and an invariant of the domain further up.
@@ -80,7 +80,7 @@ func TestCheckBase(t *testing.T) {
 		!strings.Contains(out, "since HEAD, library changes invariant L1") {
 		t.Fatalf("%d %s", code, out)
 	}
-	if out, _ := check1(t, "--domain", dir, filepath.Join(dir, "renew.md")); out != "" {
+	if out, _ := check1(t, "--domain", dir, filepath.Join(dir, "renew.md")); out != "1 file checked: no problems\n" {
 		t.Fatalf("without --base: %s", out)
 	}
 	commit()
@@ -116,7 +116,7 @@ func TestPinWithoutVersion(t *testing.T) {
 			plan := filepath.Join(dir, "plan.md")
 			writeFile(t, plan, "---\n"+c.plan+"\n---\n# Lend\n\n## Plan\n\nLend.\n")
 			out, _ := check1(t, "--domain", dir, plan)
-			if c.want == "" && out != "" || !strings.Contains(out, c.want) {
+			if c.want == "" && out != "1 file checked: no problems\n" || !strings.Contains(out, c.want) {
 				t.Errorf("want %q, got %s", c.want, out)
 			}
 		})
