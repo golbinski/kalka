@@ -236,7 +236,7 @@ export function Blueprints({
         <div className="empty">
           {project ? (
             <p>
-              <b>No kalka documents in this folder.</b> A document is one of kalka&apos;s when it has a <code>kalka_</code> key or a typed block; <code>kalka reference</code> tells an agent how to write one.
+              <b>No kalka documents in this folder.</b> A document is one of kalka&apos;s when it has a <code>kalka_</code> key or a typed block; <code>kalka agents guide</code> tells an agent how to write one.
             </p>
           ) : personal ? (
             <>
@@ -244,7 +244,7 @@ export function Blueprints({
                 <b>Nothing in Personal yet.</b> Personal is only on this computer: what you write here stays yours until you publish it to a team.
               </p>
               <p className="muted">
-                Put a Markdown file into <code>{status.folder}/personal</code>, or ask an agent to write one (<code>kalka reference</code> tells it how).
+                Put a Markdown file into <code>{status.folder}/personal</code>, or ask an agent to write one (<code>kalka agents guide</code> tells it how).
               </p>
               <div className="row center">
                 <OpenFolder rel="personal" />
