@@ -1,3 +1,4 @@
+import { shortRef } from './traceCard'
 import { describe, expect, it } from 'vitest'
 import type { Trace, TraceNode } from './api'
 import { chain } from './Trace'
@@ -174,7 +175,32 @@ describe('trace layout', () => {
       expect(l.edges).toHaveLength(links)
       expect(through(l)).toEqual([])
       for (const e of l.edges) expect(!!e.label).toBe(!!e.at)
+      for (const { at } of l.edges) if (at) expect([at.x + at.w <= l.width, at.y + at.h <= l.height]).toEqual([true, true])
     }
+  })
+
+  it('is wide enough for a label beside a line that runs far out', () => {
+    // Nine steps with a line back from the last, as in sleep-when-idle.md.
+    const ids = Array.from({ length: 9 }, (_, i) => 'C' + (i + 1))
+    const skip: Record<string, string> = { C1: 'C3', C3: 'C5', C5: 'C9' }
+    const l = layout({
+      ...spec,
+      lanes: ['code'],
+      nodes: ids.map((id, i) =>
+        n(id, 'code', { next: [ids[i + 1], skip[id]].filter(Boolean).map((to, k) => ({ to, label: k ? 'a longer way round' : 'yes' })), back: id === 'C9' ? [{ to: 'C1', label: 'always' }] : [] }),
+      ),
+    })
+    const at = l.edges.find((e) => e.kind === 'back')!.at!
+    expect(at.x + at.w).toBeLessThanOrEqual(l.width)
+  })
+
+  it('cuts a long reference at its start, at a /, and keeps the file and its lines', () => {
+    const long = 'hc/api/management/commands/sendalerts.py#L135-L156'
+    expect(shortRef(long)).toBe('…/management/commands/sendalerts.py#L135-L156')
+    expect(shortRef('src/core/reactor.cc#L1-L2')).toBe('src/core/reactor.cc#L1-L2')
+    // The file name stays whole, however long.
+    expect(shortRef('a/b/' + 'x'.repeat(60) + '.go#L1')).toBe('…/' + 'x'.repeat(60) + '.go#L1')
+    expect(shortRef('x'.repeat(60) + '.go')).toBe('x'.repeat(60) + '.go')
   })
 
   it('follows what a step realizes, and what it is realized by, all the way', () => {

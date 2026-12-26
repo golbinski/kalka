@@ -199,8 +199,9 @@ export function layout(t: Trace, need: (n: TraceNode) => number = () => CARD_H):
   const edges = draw([...placed.values()], placed, straight, (r) => tops[r] + heights[r] / 2)
   const last = at[at.length - 1]
   return {
-    width: Math.max(last ? last.x + last.w : 0, ...edges.flatMap((e) => e.points.map((p) => p[0] + 12))),
-    height: y - (ROW - CARD_H) + 24,
+    // A label may stand further out than its line.
+    width: Math.max(last ? last.x + last.w : 0, ...edges.flatMap((e) => [...e.points.map((p) => p[0] + 12), e.at ? e.at.x + e.at.w + 8 : 0])),
+    height: Math.max(y - (ROW - CARD_H) + 24, ...edges.map((e) => (e.at ? e.at.y + e.at.h + 8 : 0))),
     lanes: at,
     head,
     placed,

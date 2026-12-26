@@ -103,7 +103,9 @@ func (d *Node) pinnedTeams(doc *bp.Document) []string {
 			return
 		}
 		seenNode[k] = true
-		teams[team] = true
+		if team != "" { // a domain kept in a repository names no team
+			teams[team] = true
+		}
 		for _, in := range d.Store.FindDomain(team, domain) {
 			if in.Duplicate {
 				continue

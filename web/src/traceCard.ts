@@ -225,3 +225,18 @@ export function commentSteps(t: Trace): Map<string, string> {
   for (const n of t.nodes ?? []) at.set(n.id, n.id)
   return at
 }
+
+/** The most characters of a reference that fit on a card. */
+const REF_CHARS = 45
+
+/** shortRef is a reference cut to one line of a card: at the start, at a /,
+ * since the file and its lines say most. */
+export function shortRef(s: string, max = REF_CHARS): string {
+  if (s.length <= max) return s
+  let last = -1
+  for (let i = s.indexOf('/'); i >= 0; i = s.indexOf('/', i + 1)) {
+    last = i
+    if (s.length - i + 1 <= max) break
+  }
+  return last <= 0 ? s : '…' + s.slice(last)
+}

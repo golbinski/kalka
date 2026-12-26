@@ -18,6 +18,26 @@ func depTexts(v DepsView) string {
 	return strings.Join(out, "\n")
 }
 
+// A domain that names no team, as a repository keeps it, has no team to be
+// invited to: nothing is said of one.
+func TestNoGapForADomainWithoutTeam(t *testing.T) {
+	n := newWorld(t).node("ola@library.example")
+	n.write("personal/loans.md", "---\nkalka_kind: domain\nkalka_domain: loans\n---\n# Loans\n")
+	n.write("personal/desk.md", "---\nkalka_kind: domain\nkalka_domain: loans.desk\nkalka_parent: loans\n---\n# Desk\n")
+	n.write("personal/plan.md", "---\nkalka_parent: loans.desk\n---\n# Lend\n")
+	n.write("personal/lost.md", "---\nkalka_parent: lending/loans@v1\n---\n# Lend again\n")
+	waitIndexed(t, n, 4)
+	for file, want := range map[string]int{"personal/plan.md": 0, "personal/lost.md": 1} {
+		v, err := n.d.Document(context.Background(), file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(v.Gaps) != want || strings.Contains(strings.Join(v.Gaps, ""), "through ,") {
+			t.Errorf("%s: %q", file, v.Gaps)
+		}
+	}
+}
+
 func TestTeamDepsRoles(t *testing.T) {
 	x := twoTeams(t)
 	x.ewa.write("lockers-domain.md", lockersDomainDoc)

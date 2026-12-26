@@ -13,7 +13,7 @@ import { Composer, EntryCard } from './Review'
 import { inProject, readOnly } from './readonly'
 import { clampWidth, DEFAULT_PANEL, loadWidth, saveWidth, widePreset } from './panelWidth'
 import { RefBox, RefLayer } from './refs'
-import { cardFinding, cardNeed, cardsOf, changed, commentSteps, finding, findingRows, findingText, hasContracts, lineRows, loud, NEUTRAL, routeStory, routeText, stepComments, titleRows, toldBy, type Card, type Line } from './traceCard'
+import { cardFinding, cardNeed, cardsOf, changed, commentSteps, finding, findingRows, findingText, hasContracts, lineRows, loud, NEUTRAL, routeStory, routeText, stepComments, titleRows, toldBy, type Card, type Line, shortRef } from './traceCard'
 import { ASSUME_LINE, CARD_W, groupDivs, layout, type Edge, type Grouped, type Layout } from './traceLayout'
 import { ruleText } from './diag'
 import { termDef } from './markdown'
@@ -198,7 +198,7 @@ function NodeCard({
         </span>
         {n.ref && (
           <span className={'tref' + (ref?.ok ? '' : ' unresolved')} title={ref?.ok ? n.ref : `${n.ref}: ${ref?.error ?? 'not resolved'}`}>
-            {refLabel(n.ref, ref)}
+            {shortRef(refLabel(n.ref, ref))}
           </span>
         )}
         {(n.change || card.comments > 0) && (
