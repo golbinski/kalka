@@ -25,6 +25,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/golbinski/kalka/internal/name"
+	"github.com/golbinski/kalka/internal/refs"
 )
 
 // Protocol is the plugin protocol version (spec 10.3).
@@ -52,35 +53,14 @@ const (
 
 var schemeRe = regexp.MustCompile(`^[a-z][a-z0-9+.-]*$`)
 
-// Ref is one reference to resolve.
-type Ref struct {
-	Ref     string `json:"ref"`
-	Payload string `json:"payload"`
-}
-
-// Snippet is source text; it is shown as text, never as HTML.
-type Snippet struct {
-	Lang      string `json:"lang,omitempty"`
-	StartLine int    `json:"start_line,omitempty"`
-	Text      string `json:"text"`
-}
-
-// Warning is a note about a resolved reference, e.g. that it is stale.
-type Warning struct {
-	Text string `json:"text"`
-}
-
-// Result is a plugin's answer for one reference.
-type Result struct {
-	Ref      string    `json:"ref"`
-	OK       bool      `json:"ok"`
-	Error    string    `json:"error,omitempty"`
-	Title    string    `json:"title,omitempty"`
-	URL      string    `json:"url,omitempty"`
-	Status   string    `json:"status,omitempty"`
-	Snippet  *Snippet  `json:"snippet,omitempty"`
-	Warnings []Warning `json:"warnings,omitempty"`
-}
+// What a reference is and resolves to; they live in refs, for those who
+// need the types and not the plugins.
+type (
+	Ref     = refs.Ref
+	Snippet = refs.Snippet
+	Warning = refs.Warning
+	Result  = refs.Result
+)
 
 // Description is the answer to "describe".
 type Description struct {

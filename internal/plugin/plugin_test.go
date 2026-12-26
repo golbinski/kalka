@@ -156,7 +156,7 @@ func install(t *testing.T, dir string, modes ...string) {
 	}
 }
 
-func refs(payloads ...string) []Ref {
+func refsTo(payloads ...string) []Ref {
 	var out []Ref
 	for _, p := range payloads {
 		out = append(out, Ref{Ref: "x:" + p, Payload: p})
@@ -172,7 +172,7 @@ func TestResolve(t *testing.T) {
 	ctx := context.Background()
 	fm := map[string]any{"repo": "org/doc-service"}
 
-	got := h.Resolve(ctx, "ok", fm, refs("a.py", "evil.py"))
+	got := h.Resolve(ctx, "ok", fm, refsTo("a.py", "evil.py"))
 	if len(got) != 2 || !got[0].OK || got[0].Status != "org/doc-service" || got[0].URL != "https://example.com/a.py" || got[0].Snippet.Text != "<b>x</b>\n" {
 		t.Fatalf("ok: %+v", got)
 	}
@@ -192,7 +192,7 @@ func TestResolve(t *testing.T) {
 		"flood":   "more output than allowed",
 	} {
 		start := time.Now()
-		got := h.Resolve(ctx, mode, fm, refs("a.py", "b.py"))
+		got := h.Resolve(ctx, mode, fm, refsTo("a.py", "b.py"))
 		if len(got) != 2 || got[0].OK || got[1].OK || !strings.Contains(got[0].Error, want) || got[1].Ref != "x:b.py" {
 			t.Errorf("%s: %+v", mode, got)
 		}
@@ -204,7 +204,7 @@ func TestResolve(t *testing.T) {
 		t.Errorf("stderr not logged: %q", log.String())
 	}
 	// A ref the plugin skipped gets its own error; the others resolve.
-	got = h.Resolve(ctx, "partial", fm, refs("a.py", "b.py", "c.py"))
+	got = h.Resolve(ctx, "partial", fm, refsTo("a.py", "b.py", "c.py"))
 	if !got[0].OK || got[1].OK || !strings.Contains(got[1].Error, "no result") || !got[2].OK {
 		t.Fatalf("partial: %+v", got)
 	}

@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
-	"github.com/golbinski/kalka/internal/plugin"
+	"github.com/golbinski/kalka/internal/refs"
 	"github.com/golbinski/kalka/internal/rules"
 )
 
@@ -25,7 +25,7 @@ type Domains interface {
 
 // Plugins resolves references; *plugin.Host implements it.
 type Plugins interface {
-	Resolve(ctx context.Context, scheme string, frontmatter map[string]any, refs []plugin.Ref) []plugin.Result
+	Resolve(ctx context.Context, scheme string, frontmatter map[string]any, refs []refs.Ref) []refs.Result
 }
 
 // Options say what the checker may read. The zero value runs every rule
@@ -284,7 +284,7 @@ func refProblems(doc *bp.Document, o Options) []bp.Problem {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	byScheme := map[string][]plugin.Ref{}
+	byScheme := map[string][]refs.Ref{}
 	var schemes []string
 	seen := map[string]bool{}
 	for _, u := range uses {
@@ -296,10 +296,10 @@ func refProblems(doc *bp.Document, o Options) []bp.Problem {
 		if byScheme[scheme] == nil {
 			schemes = append(schemes, scheme)
 		}
-		byScheme[scheme] = append(byScheme[scheme], plugin.Ref{Ref: u.ref, Payload: payload})
+		byScheme[scheme] = append(byScheme[scheme], refs.Ref{Ref: u.ref, Payload: payload})
 	}
 	sort.Strings(schemes)
-	res := map[string]plugin.Result{}
+	res := map[string]refs.Result{}
 	fm := doc.Frontmatter().Map()
 	for _, s := range schemes {
 		for _, r := range o.Plugins.Resolve(ctx, s, fm, byScheme[s]) {
