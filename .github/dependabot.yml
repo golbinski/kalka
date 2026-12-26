@@ -1,4 +1,4 @@
-# Proposes updates to the pinned actions (ci.yml, cloud.yml) and the Go and
+# Proposes updates to the pinned actions (ci.yml, cloud.yml, site.yml) and the Go and
 # npm dependencies, weekly.
 version: 2
 updates:

@@ -11,7 +11,8 @@
 # A v* tag also builds the release archives (tools/release) into a draft
 # GitHub release once every check has passed, adds Kalka.app, then signs
 # SHA256SUMS with the release key, attests the build provenance of every
-# file and publishes the release (SECURITY.md). Actions are pinned to
+# file and publishes the release (SECURITY.md). The documentation site
+# follows it (site.yml). Actions are pinned to
 # commits; Dependabot proposes updates.
 name: CI
 
@@ -248,3 +249,17 @@ jobs:
           set -eu
           gh release upload "$GITHUB_REF_NAME" dist/SHA256SUMS.minisig
           gh release edit "$GITHUB_REF_NAME" --draft=false
+
+  # The site describes the released version. A release published with
+  # GITHUB_TOKEN starts no workflow, so it is called from here. A
+  # pre-release leaves the site as it is.
+  publish-site:
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/site.yml
+    with:
+      ref: ${{ github.ref_name }}

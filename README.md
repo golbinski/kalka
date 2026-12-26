@@ -9,6 +9,9 @@ from the business down to the code. From what the file says, kalka works out
 where the plan does not hold together. Your team reviews it before the work
 starts, and the agent that does the work gets the context it needs.
 
+**[Read the guide](https://golbinski.github.io/kalka/)**: what kalka finds, your first
+plan in a few minutes, and every page with examples you can edit.
+
 *Kalka* is Polish for tracing paper.
 
 > **Status:** pre-1.0. It runs on Windows, macOS and Linux. Until version 1
@@ -278,7 +281,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the web
 checks, `go vet` for every system, `govulncheck`, and the tests with the
 race detector on Linux, macOS and Windows. A `v*` tag builds the release
 as a draft, signs its checksums, attests its provenance and publishes it
-([SECURITY.md](SECURITY.md)).
+([SECURITY.md](SECURITY.md)), and then the documentation site for it.
 
 ### Layout
 
