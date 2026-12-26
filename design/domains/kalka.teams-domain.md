@@ -24,6 +24,8 @@ term invite: A code a team owner gives to let one person join the team
   form invites
   alias invite code
 
+term joiner: The person an invite was made for, from opening it until they are a member
+
 term replica: A member's copy of a team document
   form replicas
 
@@ -49,7 +51,7 @@ term transfer: A copy or move of a document into another team, accepted there by
 ```invariants
 invariant same-roster: Every member who replays the same team log gets the same roster
 
-invariant merge-keeps-entries: A merge never drops a valid entry either replica holds; an incoming entry that is damaged or not signed for the team is left out
+invariant merge-keeps-entries: A merge never drops a valid entry either replica holds, unless the document is deleted, when its tombstone keeps only the releases; an incoming entry that is damaged or not signed for the team is left out
   why entries are the review; replicas meet in any order
 
 invariant push-then-round: A push is always followed by a round that starts after it

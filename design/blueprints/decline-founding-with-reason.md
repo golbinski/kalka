@@ -1,14 +1,14 @@
 ---
 kalka_parent: kalka.documents
 repo: golbinski/kalka
-base_sha: df86ce2a2d59c9d24b0124adde8bd11d60840d7c
+base_sha: 17a843618cce9d6d6e741f6d093c511b10a90641
 ---
 
 # Decline a founding with a reason
 
 ## Context
 
-When a plan proposes a subdomain that does not exist yet, an owner of the target team answers the request: *Found it* or *Decline*. The CLI takes a reason, `kalka found <file> <request> --decline --reason <text>`, and the plan's checker shows it under `proposal-declined` (DOC31). The app's *Decline* sends none, so the planner reads "declined" and has to ask why.
+When a plan proposes a subdomain that does not exist yet, an owner of the target team answers the request: *Found it* or *Decline*. A decline may carry a reason, from the app as from `kalka found <file> <request> --decline --reason <text>`, and the plan's checker shows it under `proposal-declined` (DOC31). Without one, the planner reads "declined" and has to ask why.
 
 ## Goals
 
@@ -34,9 +34,10 @@ lane code
 
 step C1: Ask for the reason before sending the answer
   realizes B1
-  ref gh:web/src/Proposals.tsx#L196-L246
-  change modified
-  why the API helper already takes a reason; only the dialog never asks for one
+  ref gh:web/src/Proposals.tsx#L276-L305
+  guards kalka#app-and-cli
+  next C2
+step C2: Report the declined items with the reason, at the plan's block
+  realizes B2
+  ref gh:internal/check/fors.go#L379-L384
 ```
-
-The gap breaks kalka#app-and-cli.

@@ -1,14 +1,14 @@
 ---
 kalka_parent: kalka.documents
 repo: golbinski/kalka
-base_sha: df86ce2a2d59c9d24b0124adde8bd11d60840d7c
+base_sha: 17a843618cce9d6d6e741f6d093c511b10a90641
 ---
 
 # Adopt from a blueprint in the app
 
 ## Context
 
-A domain owner may take items from an approved blueprint that never proposed them: its approver was not in the domain's team, or the domain was not held when it was approved. The CLI has it, `kalka adopt <domain> --from <blueprint>`, which writes the proposal and the decision together. The app has no control for it, so an owner who works in the app cannot do it at all.
+A domain owner may take items from an approved blueprint that never proposed them: its approver was not in the domain's team, or the domain was not held when it was approved. `kalka adopt <domain> --from <blueprint>` writes the proposal and the decision together, and the domain's page in the app does the same.
 
 ## Goals
 
@@ -35,23 +35,21 @@ step B1: The domain owner opens Adopt from a blueprint… on the domain document
   next B2
 step B2: They pick an approved blueprint and decide each item
   realizes AC2
-  guards kalka.documents#decided-by-owner
 
 lane code
 
 step C1: List the approved blueprints with unproposed items for this domain
   realizes B1
-  change new
+  ref gh:internal/core/adoption.go#L573-L601
   next C2
-step C2: Reuse the decision dialog with the blueprint's items
+step C2: Show the decision form with the picked blueprint's items
   realizes B2
-  ref gh:web/src/Proposals.tsx#L91-L151
-  change modified
+  ref gh:web/src/Proposals.tsx#L175-L226
   next C3
-step C3: Send the decision with the blueprint instead of a proposal id
+step C3: Write the proposal, then decide it as any other
   realizes B2
-  ref gh:internal/cli/adopt.go#L95-L165
-  why the daemon already does it for kalka adopt --from; the app needs the same request
+  ref gh:internal/core/adoption.go#L603-L634
+  guards kalka.documents#decided-by-owner
+  guards kalka#app-and-cli
+  why the command and the page end in the same call, so neither can do more than the other
 ```
-
-The gap breaks kalka#app-and-cli.

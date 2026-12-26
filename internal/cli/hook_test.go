@@ -20,6 +20,8 @@ func runHook(t *testing.T, in string) string {
 }
 
 // kalka check --hook with the input of both tools (docs/agents.md).
+//
+// kalka: kalka.agents#hook-is-silent, kalka.agents#hook-tells-errors
 func TestCheckHook(t *testing.T) {
 	t.Setenv("KALKA_CONFIG_DIR", t.TempDir())
 	dir := t.TempDir()

@@ -23,9 +23,11 @@ goal G3: The review of a project folder's documents stays in pull requests
 
 goal G4: A plan in a project folder reads the domain words it was written against,
     as a team document reads the version it pins
+
+goal G5: Someone who is given a link reads a plan of a repository, with nothing installed
 ```
 
-`kalka-view.md` and `open-from-app.md` describe what is built; `versions-in-a-repository.md` is the open part.
+The stories below each say what is built for these goals.
 
 ## Invariants
 

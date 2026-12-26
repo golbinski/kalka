@@ -62,6 +62,7 @@ const (
 		"plugins/kalka/skills/kalka-review/SKILL.md plugins/kalka/skills/kalka/SKILL.md"
 )
 
+// kalka: kalka.agents#asked-first, kalka.agents#own-commands
 func TestConnectAndDisconnect(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "kalka")
 	a, f := agentstest.New(dir, "1.0.0", "claude", "copilot", "kalka")
@@ -144,6 +145,7 @@ func TestManifests(t *testing.T) {
 	}
 }
 
+// kalka: kalka.agents#newer-stays
 func TestRefresh(t *testing.T) {
 	dir := t.TempDir()
 	old, f := agentstest.New(dir, "1.0.0", "claude")

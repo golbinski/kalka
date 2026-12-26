@@ -13,6 +13,7 @@ The root of kalka's own domain tree: the words every part of kalka shares, and w
 | `kalka.documents` | What kalka records about a document: keys, releases, approvals, adoption |
 | `kalka.teams` | Who shares documents and how they travel between machines |
 | `kalka.projects` | Documents kept in a repository and read with kalka, never shared by it |
+| `kalka.agents` | What kalka sets up for the agents that write and implement plans |
 
 The specification ([specification.md](../../specification.md)) and the layer documents in [docs](../../docs) are the full description. This tree keeps the words and rules that plans about kalka are written against.
 
@@ -83,14 +84,14 @@ term agent: A program that writes or implements plans for a person, through the 
 invariant one-owner: Only the owner's release changes the plan other members see
   why a plan anyone could change would be two plans with one name
 
-invariant append-only: Entries are only ever appended; kalka never edits or removes one
+invariant append-only: Entries are only ever appended; kalka never edits one, and removes them only with the document, whose tombstone keeps its releases
   why the entries are the review; a lost one is a lost comment
 
 invariant content-never-blocks: No action is refused for what a document says; only a file with a blocking diagnostic, which cannot be signed or merged safely, is refused
   why kalka reports a problem and lets people decide; it is not a gate
 
 invariant no-prose: kalka never writes the prose of a document
-  why plans are written with each person's own tools and agents; kalka adds keys and entries only
+  why plans are written with each person's own tools and agents; kalka writes keys, entries and, in a domain, the items its owner adopts
 
 invariant plugins-stay-local: What a plugin tells is shown to the reader only, never written into a document or sent to a peer
   why the reader's credentials decide what they may see

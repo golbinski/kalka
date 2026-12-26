@@ -10,14 +10,23 @@ opens them in the browser, read only. `kalka check --domain design design` check
 
 ## What is here
 
-- `domains/`: the domain tree. `kalka` is the root; `kalka.language`, `kalka.documents`, `kalka.teams` and `kalka.projects` are below it.
-- `blueprints/`: plans. `project-folders/` is a plan node with three stories: all are built, two with traces down to the code. The other two plans closed gaps between the app and the CLI; both are built.
+- `domains/`: the domain tree. `kalka` is the root; `kalka.language`, `kalka.documents`, `kalka.teams`, `kalka.projects` and `kalka.agents` are below it.
+- `blueprints/`: plans. `project-folders/` is a plan node with its stories below it; the others stand alone. A plan without `change` lines describes what is built.
 
 This README is not listed by `kalka view`: it has no `kalka_` key and no typed block.
 
 ## Changing them
 
-Edit the files and open a pull request; run `kalka check --domain design design` first. A plan that describes code links to it with `gh:` references at a `base_sha`; move the `base_sha` when you move the lines.
+The folder is only worth reading while it is true, so it changes with the code: whoever changes kalka, a person or an agent, changes it in the same pull request. [AGENTS.md](../AGENTS.md) has the rule in full:
+
+1. A new feature, or a change to how something works, starts with its plan here: goals, a trace, and `guards` for the rules it must keep. `kalka check --domain design design` and `kalka what-if` ask about it before the code does.
+2. Before changing code that a plan points to, read the plan; before changing a step with `guards`, see who else guards that invariant.
+3. A new word or rule goes into its domain document in the commit that brings it, and one that is no longer true leaves it.
+4. Once built, a plan says what was built: no `change` lines, and `ref` at the code.
+5. A repair, a refactoring or a change to the documentation needs no plan, unless it moves code that a plan points to.
+6. A summary of the change names the documents here that changed.
+
+A plan links to code with `gh:` references at a `base_sha`, the commit whose lines it names. A commit cannot name itself, so a plan for code that is new gets its `base_sha` in the commit after. Move the `base_sha` when you move the lines.
 
 ## Tests name the rules they check
 

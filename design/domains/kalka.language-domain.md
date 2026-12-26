@@ -44,6 +44,16 @@ term condition: A named fact in a trace that one step ensures and another requir
   form conditions
   see step
 
+term contract: What a step says it needs, makes true, makes untrue and modifies: its requires, ensures, ends and changes lines
+  form contracts
+  see condition
+
+term divergence: A place where the levels of a trace, or its steps and their contracts, do not line up, computed from the block and never declared in it
+  form divergences
+  see trace
+
+term what-if: Four fixed questions kalka asks of the steps of a trace, for a person or an agent to answer; no check
+
 term reference: A name of an item, bare in its own document or qualified with parent# or a domain
   form references
 
@@ -72,8 +82,9 @@ term unclaimed: Said of a goal nothing realizes
 
 term diagnostic: One problem or fact the checker reports, at a line of a document, under a rule
   form diagnostics
+  see divergence
 
-term rule: One check of the checker, with an id that never changes meaning, a title and a severity
+term rule: One check of the checker, known by its name, with an id that never changes meaning and a severity
   form rules
 
 term severity: How much a diagnostic asks of you: blocking, error, warning, unchecked or note
@@ -91,7 +102,7 @@ invariant one-name: A name means one thing in a document: goals, invariants, ste
 invariant computed-states: Claimed, unclaimed and every other state of an item are computed from what is written, never written down
   why a written state goes stale the day after it is written
 
-invariant fix-named: Every diagnostic names its rule with its id and title, and says what to write instead
+invariant fix-named: Every diagnostic names its rule, with the id behind it, and says what to write instead
 
 invariant grows-by-adding: A keyword a reader does not know is skipped with a warning, so a newer document still reads
   why plans outlive the kalka they were written with
