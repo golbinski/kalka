@@ -81,7 +81,7 @@ func (c counts) exit(strict bool) int {
 // closing is the last line of check, on standard error: what was checked,
 // and how much of what was printed is what (spec 12.4). It is empty where
 // no named file exists, which a diagnostic says already.
-func closing(paths []string, files []checkFile, said counts, divergences, questions int) string {
+func closing(paths []string, files []checkFile, said check.Printed) string {
 	if len(files) == 0 {
 		return "No Markdown files in " + strings.Join(paths, ", ") + ": nothing was checked"
 	}
@@ -95,24 +95,7 @@ func closing(paths []string, files []checkFile, said counts, divergences, questi
 	if n == 0 {
 		return ""
 	}
-	var parts []string
-	add := func(n int, one string, countable bool) {
-		switch {
-		case n == 0:
-		case countable:
-			parts = append(parts, plural(n, one))
-		default:
-			parts = append(parts, fmt.Sprint(n, " ", one))
-		}
-	}
-	add(said.Blocking, "blocking", false)
-	add(said.Errors, "error", true)
-	add(said.Warnings, "warning", true)
-	add(said.Unchecked, "unchecked", false)
-	add(divergences, "divergence", true)
-	add(questions, "question", true)
-	add(said.Notes, "note", true)
-	what := strings.Join(parts, ", ")
+	what := said.Counts()
 	switch {
 	case what != "":
 	case !kalka:
@@ -155,12 +138,6 @@ func explainRule(name string, asJSON bool, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stderr, "check: --explain knows no %s; %s\n", name, hint)
 	return checkUsage
-}
-
-// printProblem writes one diagnostic as a line: where, the severity, the
-// rule's name and id, and the message.
-func printProblem(w io.Writer, file string, p bp.Problem) {
-	fmt.Fprintf(w, "%s: %s: %s: %s\n", location(file, p), p.Severity, p.RuleText(), p.Message)
 }
 
 // traceInfo is a trace block for agents: where it is, whether it is
@@ -227,8 +204,7 @@ func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		opt.Plugins = &plugin.Host{Dir: filepath.Join(dir, "plugins"), ExeDir: exeDir(), Log: io.Discard}
 	}
 	out := checkOutput{Kalka: version, Files: []checkFile{}}
-	var said counts // the diagnostics printed
-	divergences, questions := 0, 0
+	var said check.Printed
 	for _, f := range files {
 		cf := checkPath(f, opt)
 		for _, p := range cf.Diagnostics {
@@ -236,8 +212,7 @@ func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			if *asJSON || (p.Severity == bp.Note && !*verbose && !(*base != "" && p.Rule == rules.DomainNewer)) {
 				continue
 			}
-			said.add(p)
-			printProblem(stdout, f, p)
+			said.Problem(stdout, f, p)
 		}
 		if !*asJSON {
 			for _, t := range cf.Traces {
@@ -245,17 +220,7 @@ func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 					if d.Quiet() && !*verbose {
 						continue
 					}
-					word := "divergence"
-					if d.Question() {
-						word = "question"
-						questions++
-					} else {
-						divergences++
-					}
-					fmt.Fprintf(stdout, "%s:%d: %s: step %s: %s\n", f, t.lines[d.Node], word, d.Node, d.Text())
-					if d.Statement != "" {
-						fmt.Fprintf(stdout, "  %s: %s\n", d.Names[0], d.Statement)
-					}
+					said.Divergence(stdout, f, t.lines[d.Node], d)
 				}
 			}
 		}
@@ -263,20 +228,10 @@ func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	if *asJSON {
 		writeJSON(stdout, out)
-	} else if line := closing(paths, out.Files, said, divergences, questions); line != "" {
+	} else if line := closing(paths, out.Files, said); line != "" {
 		fmt.Fprintln(stderr, line)
 	}
 	return out.Summary.exit(*strict)
-}
-
-func location(f string, p bp.Problem) string {
-	switch {
-	case p.Line > 0 && p.Column > 0:
-		return fmt.Sprintf("%s:%d:%d", f, p.Line, p.Column)
-	case p.Line > 0:
-		return fmt.Sprintf("%s:%d", f, p.Line)
-	}
-	return f
 }
 
 // checkFolder is where domain versions and plan nodes are read: the files

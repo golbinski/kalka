@@ -95,7 +95,7 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		for _, p := range out.Diagnostics {
-			printProblem(stdout, paths[0], p)
+			check.PrintProblem(stdout, paths[0], p)
 		}
 	}
 	return n.exit(false)

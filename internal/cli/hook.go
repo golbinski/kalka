@@ -111,7 +111,7 @@ func hookSays(paths []string) string {
 		for _, p := range checkPath(path, check.Options{Domains: folder.Tree(), Docs: folder}).Diagnostics {
 			if p.Severity == bp.Blocking || p.Severity == bp.Error {
 				var b strings.Builder
-				printProblem(&b, path, p)
+				check.PrintProblem(&b, path, p)
 				lines = append(lines, b.String())
 			}
 		}
