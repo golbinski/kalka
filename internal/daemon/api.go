@@ -55,6 +55,10 @@ func (d *Daemon) removeDaemonFile() {
 
 // Handler is the local API with its guards.
 func (d *Daemon) Handler() http.Handler {
+	return gate{token: d.token, port: d.port, noUI: d.opts.NoUI, readOnly: d.ProjectInfo() != nil}.wrap(d.routes())
+}
+
+func (d *Daemon) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/status", d.apiStatus)
 	mux.HandleFunc("GET /api/blueprints", d.apiBlueprints)
@@ -198,7 +202,7 @@ func (d *Daemon) Handler() http.Handler {
 	if d.ProjectInfo() == nil {
 		d.mountProjects(mux)
 	}
-	return gate{token: d.token, port: d.port, noUI: d.opts.NoUI, readOnly: d.ProjectInfo() != nil}.wrap(mux)
+	return mux
 }
 
 func (d *Daemon) port() string {
