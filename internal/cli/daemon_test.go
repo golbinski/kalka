@@ -18,6 +18,7 @@ import (
 
 	"github.com/golbinski/kalka/internal/core"
 	"github.com/golbinski/kalka/internal/daemon"
+	_ "github.com/golbinski/kalka/internal/daemon/apitest" // no null lists
 	"github.com/golbinski/kalka/internal/plugin"
 	"github.com/golbinski/kalka/internal/rendezvous"
 )

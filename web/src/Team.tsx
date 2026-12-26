@@ -289,11 +289,11 @@ function TeamCard({ t, self, reload, reloadKey, list }: { t: Team; self: string;
             </li>
           ))}
         </ul>
-        {(t.not_shared?.length ?? 0) > 0 && (
+        {t.not_shared.length > 0 && (
           <>
             <h3>Not shared</h3>
             <ul className="plain small">
-              {t.not_shared!.map((d) => (
+              {t.not_shared.map((d) => (
                 <li key={d.rel}>
                   <code>{d.rel}</code> · {d.reason}
                 </li>
@@ -301,11 +301,11 @@ function TeamCard({ t, self, reload, reloadKey, list }: { t: Team; self: string;
             </ul>
           </>
         )}
-        {(t.deleted?.length ?? 0) > 0 && (
+        {t.deleted.length > 0 && (
           <>
             <h3>Deleted for the team</h3>
             <ul className="plain small">
-              {t.deleted!.map((d) => (
+              {t.deleted.map((d) => (
                 <li key={d.kalka_id}>
                   {d.title || d.kalka_id} · deleted by {d.by === self ? 'you' : d.by} at version {d.version}
                 </li>

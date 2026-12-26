@@ -1310,6 +1310,7 @@ Exit code 0 when all are `ok` (or `skip`), 2 when some only warn, 1 when one fai
 
 One local API, used by the web UI (in the desktop window or a browser tab), the desktop shell's tray, and the CLI. There is no second transport.
 
+- A list or map in an answer is empty when there is nothing in it, never `null`.
 - Bind to `127.0.0.1` only, on `ui_port` (default 7717). The port is fixed so that the page's per-origin storage survives restarts.
 - Validate the `Host` header against the loopback address and port (defeats DNS rebinding).
 - Require the per-start random token on every `/api/` request. The page gets it in the URL that `kalka open` or the shell loads, which the daemon exchanges for an HTTP-only, same-site cookie; the CLI sends it as a bearer header.

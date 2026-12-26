@@ -1,5 +1,7 @@
 // Client for the daemon's local API (spec 13). The browser holds the token
 // as an HttpOnly cookie, so requests only need same-origin credentials.
+// The interfaces repeat Go types by hand; internal/daemon/api_types_test.go
+// names the type of each and compares the fields. Keep one field a line.
 
 export interface Status {
   setup?: boolean
@@ -990,10 +992,10 @@ export interface Refusal {
 }
 export interface ReplicationStatus {
   last_round?: string
-  reached: string[] | null
+  reached: string[]
   tried: number
   error?: string
-  refused: Refusal[] | null
+  refused: Refusal[]
   received: number
 }
 
@@ -1121,9 +1123,9 @@ export interface Team {
   pending?: number
   replication?: ReplicationStatus
   published: number
-  deleted: { kalka_id: string; title: string; version: number; by: string }[] | null
+  deleted: { kalka_id: string; title: string; version: number; by: string }[]
   /** Files whose location and team: disagree: listed, never replicated (spec 14). */
-  not_shared: { rel: string; title: string; kalka_id?: string; reason: string }[] | null
+  not_shared: { rel: string; title: string; kalka_id?: string; reason: string }[]
 }
 export interface InviteResult {
   token: string
@@ -1182,9 +1184,9 @@ export const api = {
   checkUpdate: () => call<UpdateStatus>('POST', '/api/update/check', {}),
   installUpdate: () => call<object>('POST', '/api/update/install', {}),
   setPaused: (paused: boolean) => call<Settings>('POST', paused ? '/api/pause' : '/api/resume', {}),
-  teams: () => call<Team[] | null>('GET', '/api/teams').then((l) => l ?? []),
+  teams: () => call<Team[]>('GET', '/api/teams'),
   waiting: (team = '') =>
-    call<WaitingItem[] | null>('GET', '/api/waiting' + scope(team)).then((l) => l ?? []),
+    call<WaitingItem[]>('GET', '/api/waiting' + scope(team)),
   markSeen: (path: string) => call<{ cleared: boolean }>('POST', '/api/waiting/seen', { path }),
   createTeam: (name: string) => call<Team>('POST', '/api/teams', { name }),
   /** A team's dependencies on other teams, for the reader (spec 19.8). */
@@ -1192,7 +1194,7 @@ export const api = {
   invite: (team: string, email: string, expires: string) => call<InviteResult>('POST', `/api/teams/${enc(team)}/invites`, { email, expires }),
   cancelInvite: (id: string) => call<object>('DELETE', '/api/invites/' + enc(id)),
   removalPreview: (team: string, email: string) =>
-    call<Reassigned[] | null>('GET', `/api/teams/${enc(team)}/removal?email=${enc(email)}`).then((l) => l ?? []),
+    call<Reassigned[]>('GET', `/api/teams/${enc(team)}/removal?email=${enc(email)}`),
   removeMember: (team: string, email: string) => call<Team>('POST', `/api/teams/${enc(team)}/remove`, { email }),
   setOwner: (team: string, email: string, owner: boolean) => call<Team>('POST', `/api/teams/${enc(team)}/owners`, { email, owner }),
   publish: (path: string, note = '', team = '', as: PublishAs = {}) => call<PublishResult>('POST', '/api/publish', { path, team, note, as }),
@@ -1204,12 +1206,12 @@ export const api = {
     call<PublishResult>('POST', '/api/release', { path, note, incorporates, take_over: takeOver }),
   handoff: (path: string, email: string) => call<PublishResult>('POST', '/api/handoff', { path, email }),
   reassign: (path: string, email: string) => call<ReassignResult>('POST', '/api/reassign', { path, email }),
-  domains: (team = '') => call<DomainRow[] | null>('GET', '/api/domains' + scope(team)).then((l) => l ?? []),
+  domains: (team = '') => call<DomainRow[]>('GET', '/api/domains' + scope(team)),
   deleteForTeam: (path: string, takeOver = false) => call<object>('POST', '/api/delete', { path, take_over: takeOver }),
   replicate: (team: string) => call<ReplicationStatus>('POST', `/api/teams/${enc(team)}/replicate`, {}),
-  joins: () => call<Join[] | null>('GET', '/api/joins').then((l) => l ?? []),
+  joins: () => call<Join[]>('GET', '/api/joins'),
   forgetJoin: (id: string) => call<object>('DELETE', '/api/joins/' + enc(id)),
-  unread: () => call<Unread[] | null>('GET', '/api/unread').then((l) => l ?? []),
+  unread: () => call<Unread[]>('GET', '/api/unread'),
   markRead: (path: string) => call<object>('POST', '/api/read', { path }),
   /** The system's folder dialog; '' when canceled. */
   pickFolder: (start: string) => call<{ folder: string }>('POST', '/api/pick-folder', { start }).then((r) => r.folder),
@@ -1219,7 +1221,7 @@ export const api = {
   openFolder: (rel: string) => call<unknown>('POST', '/api/open-folder', { path: rel }),
   join: (token: string) => call<Join>('POST', '/api/joins', { token }),
   joinPreview: (token: string) => call<JoinPreview>('POST', '/api/joins/preview', { token }),
-  seeds: (team = '') => call<SeedRow[] | null>('GET', '/api/seeds' + scope(team)).then((l) => l ?? []),
+  seeds: (team = '') => call<SeedRow[]>('GET', '/api/seeds' + scope(team)),
   bud: (r: { path: string; from?: string; title: string; problem?: string; why?: string }) => call<BudResult>('POST', '/api/seeds', r),
   backlink: (seed: string, parent: string, from?: string) => call<{ entry: string }>('POST', '/api/backlink', { seed, parent, from }),
   promote: (path: string) => call<{ ok: boolean }>('POST', '/api/promote', { path }),
@@ -1248,10 +1250,10 @@ export const api = {
   whatIf: (path: string) => call<{ markdown: string }>('GET', '/api/what-if?path=' + encodeURIComponent(path)),
   agentContext: (path: string, full = false) =>
     call<AgentContextResult>('GET', '/api/context?path=' + encodeURIComponent(path) + (full ? '&full=1' : '')),
-  issues: (team = '') => call<IssuesView>('GET', '/api/issues' + scope(team)).then((v) => ({ caps: v.caps, issues: v.issues ?? {} })),
+  issues: (team = '') => call<IssuesView>('GET', '/api/issues' + scope(team)),
   exportDoc: (path: string) => call<ExportResult>('POST', '/api/export', { path }),
   archive: (path: string, archived: boolean, takeOver = false) => call<{ archived: boolean }>('POST', '/api/archive', { path, archived, take_over: takeOver }),
-  transfers: (team = '') => call<TransferView[] | null>('GET', '/api/transfers' + scope(team)).then((l) => l ?? []),
+  transfers: (team = '') => call<TransferView[]>('GET', '/api/transfers' + scope(team)),
   startTransfer: (path: string, team: string, mode: 'copy' | 'move', takeOver = false) =>
     call<{ id: string; team: string }>('POST', '/api/transfers', { path, team, mode, take_over: takeOver }),
   decideTransfer: (id: string, action: 'accept' | 'decline' | 'withdraw', owner = '') =>
@@ -1281,15 +1283,9 @@ export const api = {
   status: () => call<Status>('GET', '/api/status'),
   setRendezvous: (rendezvous: string, force = false) => call<Status>('POST', '/api/rendezvous', { rendezvous, force }),
   setup: (c: { email: string; rendezvous: string; folder: string }) => call<{ saved: boolean }>('POST', '/api/setup', c),
-  blueprints: (team = '') => call<BlueprintInfo[] | null>('GET', '/api/blueprints' + scope(team)).then((l) => l ?? []),
+  blueprints: (team = '') => call<BlueprintInfo[]>('GET', '/api/blueprints' + scope(team)),
   doc: (path: string, version?: number) =>
-    call<Doc>('GET', '/api/doc?path=' + enc(path) + (version ? '&v=' + version : '')).then((d) => ({
-      ...d,
-      traces: d.traces ?? [],
-      refs: d.refs ?? {},
-      invariants: d.invariants ?? [],
-      glossary: d.glossary ?? { state: 'none', terms: [] },
-    })),
+    call<Doc>('GET', '/api/doc?path=' + enc(path) + (version ? '&v=' + version : '')),
   addEntry: (e: { path: string; kind: string; anchor: string; re?: string; quote?: string; body: string }) =>
     call<{ id: string }>('POST', '/api/entries', e),
 }

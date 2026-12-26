@@ -17,7 +17,7 @@ import {
 import { parseRoute, scopeHref } from './util'
 
 const team = (name: string, hash: string, waiting = 0): Team =>
-  ({ team: hash, name, dir: name, log: '', me: 'member', waiting, members: [], owners: [], invites: [], history: [], published: 0, deleted: null, not_shared: null }) as Team
+  ({ team: hash, name, dir: name, log: '', me: 'member', waiting, members: [], owners: [], invites: [], history: [], published: 0, deleted: [], not_shared: [] }) as Team
 
 describe('routes with a scope', () => {
   it('parses a team and its views', () => {
