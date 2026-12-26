@@ -111,10 +111,7 @@ func (d *Node) unseen(doc *bp.Document) map[string]bool {
 	if id == "" {
 		return nil
 	}
-	d.readMu.Lock()
-	m := d.loadRead()
-	d.readMu.Unlock()
-	seen, opened := m.Docs[id]
+	seen, opened := d.read.All()[id]
 	if !opened {
 		return nil // never opened here: Needs you says so, not each item
 	}

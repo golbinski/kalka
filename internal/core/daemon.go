@@ -100,11 +100,11 @@ type Node struct {
 	// issues caches what trackers say about the issues blueprints name
 	// (spec 10.5), in the configuration folder.
 	issues *resolve.Issues
+	read   *readMarks
 	teams  *teams
 	repl   *replication
 
 	mu        sync.Mutex
-	readMu    sync.Mutex          // read.json
 	ep        *transport.Endpoint // on the key id
 	online    bool
 	sigErr    string
@@ -186,7 +186,7 @@ func newNodeOn(opts Options, key ed25519.PrivateKey, st *store.Store) (*Node, er
 	if log == nil {
 		log = io.Discard
 	}
-	return &Node{
+	d := &Node{
 		cfg: cfg, dir: opts.ConfigDir, now: now, log: log, opts: opts,
 		self:  transport.Identity{Email: cfg.Email, Key: key},
 		pub:   key.Public().(ed25519.PublicKey),
@@ -200,7 +200,9 @@ func newNodeOn(opts Options, key ed25519.PrivateKey, st *store.Store) (*Node, er
 		readyCh:  make(chan struct{}),
 		paused:   opts.Paused,
 		pauseCh:  make(chan struct{}),
-	}, nil
+	}
+	d.read = newReadMarks(opts.ConfigDir, d.heldNotes)
+	return d, nil
 }
 
 // Validate checks the three required settings (spec 5).
@@ -250,9 +252,7 @@ func (d *Node) Run(ctx context.Context) error {
 	d.refs.SetContext(ctx) // plugin calls end with the daemon
 	d.issues.SetContext(ctx)
 	d.seedNotices()
-	d.readMu.Lock()
-	d.loadRead() // the first start reads what is held as read
-	d.readMu.Unlock()
+	d.read.All() // the first start reads what is held as read
 	d.background(func() {
 		// What a log asks for and a stop left undone (spec 7.3, 20.7).
 		for _, t := range d.teamDirs() {

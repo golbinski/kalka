@@ -59,6 +59,7 @@ func OpenProject(dir string, opts Options) (*Node, error) {
 		return nil, err
 	}
 	n.project = &Project{Name: filepath.Base(st.Dir()), Dir: st.Dir()}
+	n.read.readOnly = true
 	return n, nil
 }
 

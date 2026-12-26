@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"sync"
 	"time"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
@@ -21,9 +22,88 @@ import (
 // ReadFile holds the read marks.
 const ReadFile = "read.json"
 
-// readMarks is read.json: kalka_id -> the entry ids seen.
+// readMarks is read.json: the entry ids seen, by kalka_id.
 type readMarks struct {
+	mu   sync.Mutex
+	path string
+	// held is everything held now: what the first start counts as seen.
+	held func() map[string][]string
+	// readOnly keeps no marks: a project page writes nothing, here or in
+	// the folder (spec 14.1).
+	readOnly bool
+}
+
+// readMarksFile is what read.json holds.
+type readMarksFile struct {
 	Docs map[string][]string `json:"docs"`
+}
+
+func newReadMarks(dir string, held func() map[string][]string) *readMarks {
+	return &readMarks{path: filepath.Join(dir, ReadFile), held: held}
+}
+
+// All are the marks. A missing file is made from everything held (Run asks
+// at start), so a first start lists nothing as new.
+func (r *readMarks) All() map[string][]string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.load()
+}
+
+// Add records ids as seen of the document, and says whether one was new.
+// What was seen before is kept: a merge can drop and bring back.
+func (r *readMarks) Add(id string, ids []string) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	docs := r.load()
+	old := docs[id]
+	seen := map[string]bool{}
+	for _, x := range old {
+		seen[x] = true
+	}
+	changed := len(old) != len(ids)
+	for _, x := range ids {
+		changed = changed || !seen[x]
+	}
+	if !changed {
+		return false, nil
+	}
+	now := map[string]bool{}
+	for _, x := range ids {
+		now[x] = true
+	}
+	for _, x := range old {
+		if !now[x] {
+			ids = append(ids, x)
+		}
+	}
+	docs[id] = ids
+	return true, r.save(docs)
+}
+
+func (r *readMarks) load() map[string][]string {
+	var f readMarksFile
+	raw, err := os.ReadFile(r.path)
+	if err == nil && json.Unmarshal(raw, &f) == nil && f.Docs != nil {
+		return f.Docs
+	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return map[string][]string{}
+	}
+	docs := r.held()
+	_ = r.save(docs)
+	return docs
+}
+
+func (r *readMarks) save(docs map[string][]string) error {
+	if r.readOnly {
+		return nil
+	}
+	raw, err := json.Marshal(readMarksFile{docs})
+	if err != nil {
+		return err
+	}
+	return fsutil.WritePrivate(r.path, raw)
 }
 
 // Unread is a team document with entries the user has not seen.
@@ -49,38 +129,15 @@ type Unread struct {
 // newKinds are the entries that count as new to read.
 var newKinds = map[string]bool{bp.KindComment: true, bp.KindDeviation: true, bp.KindApproved: true}
 
-func (d *Node) readPath() string { return filepath.Join(d.dir, ReadFile) }
-
-// loadRead reads read.json. A missing file is made from everything held
-// (Run does so at start), so a first start lists nothing as new.
-func (d *Node) loadRead() readMarks {
-	m := readMarks{Docs: map[string][]string{}}
-	raw, err := os.ReadFile(d.readPath())
-	if err == nil && json.Unmarshal(raw, &m) == nil && m.Docs != nil {
-		return m
-	}
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return m
-	}
-	m.Docs = map[string][]string{}
+// heldNotes are the entry ids of every document held, by kalka_id.
+func (d *Node) heldNotes() map[string][]string {
+	out := map[string][]string{}
 	for _, in := range d.Store.List() {
 		if in.KalkaID != "" {
-			m.Docs[in.KalkaID] = noteIDs(in.Notes)
+			out[in.KalkaID] = noteIDs(in.Notes)
 		}
 	}
-	_ = d.saveRead(m)
-	return m
-}
-
-func (d *Node) saveRead(m readMarks) error {
-	if d.project != nil {
-		return nil // a project page keeps no marks, here or in the folder (spec 14.1)
-	}
-	raw, err := json.Marshal(m)
-	if err != nil {
-		return err
-	}
-	return fsutil.WritePrivate(d.readPath(), raw)
+	return out
 }
 
 func noteIDs(ns []store.Note) []string {
@@ -97,49 +154,17 @@ func (d *Node) MarkRead(path string) error {
 	if !ok || in.KalkaID == "" {
 		return nil
 	}
-	d.readMu.Lock()
-	m := d.loadRead()
-	ids := noteIDs(in.Notes)
-	old := m.Docs[in.KalkaID]
-	changed := len(old) != len(ids)
-	if !changed {
-		seen := map[string]bool{}
-		for _, id := range old {
-			seen[id] = true
-		}
-		for _, id := range ids {
-			if !seen[id] {
-				changed = true
-			}
-		}
-	}
+	changed, err := d.read.Add(in.KalkaID, noteIDs(in.Notes))
 	if changed {
-		// Keep what was seen before: a merge can drop and bring back.
-		seen := map[string]bool{}
-		for _, id := range ids {
-			seen[id] = true
-		}
-		for _, id := range old {
-			if !seen[id] {
-				ids = append(ids, id)
-			}
-		}
-		m.Docs[in.KalkaID] = ids
-		err := d.saveRead(m)
-		d.readMu.Unlock()
 		d.bus.Publish(BusEvent{Type: "waiting"})
-		return err
 	}
-	d.readMu.Unlock()
-	return nil
+	return err
 }
 
 // Unread lists the team documents with comments or deviations by others
 // that the user has not seen here, oldest news first.
 func (d *Node) Unread() []Unread {
-	d.readMu.Lock()
-	m := d.loadRead()
-	d.readMu.Unlock()
+	marks := d.read.All()
 	teams := map[string]string{}
 	for _, t := range d.teamDirs() {
 		teams[filepath.Base(t.Dir)] = t.Name
@@ -150,7 +175,7 @@ func (d *Node) Unread() []Unread {
 		if !ok || in.KalkaID == "" || in.ParseError != "" {
 			continue
 		}
-		seen, opened := m.Docs[in.KalkaID]
+		seen, opened := marks[in.KalkaID]
 		known := map[string]bool{}
 		for _, id := range seen {
 			known[id] = true
