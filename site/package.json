@@ -1,0 +1,20 @@
+{
+  "name": "kalka-site",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "content": "cd .. && go run ./tools/site",
+    "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "check": "cd .. && go run ./tools/site -check site/dist",
+    "test": "node test/browser.mjs"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.4",
+    "astro": "7.5.3"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

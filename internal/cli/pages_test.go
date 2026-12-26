@@ -164,3 +164,52 @@ func TestPagesRepeatNothing(t *testing.T) {
 		}
 	}
 }
+
+// What stands below a live example is what kalka check prints.
+func TestExamplesPrintWhatCheckPrints(t *testing.T) {
+	n := 0
+	for _, p := range site.Walked() {
+		raw, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(p.File)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var live []site.Block
+		for _, b := range site.Blocks(strings.ReplaceAll(string(raw), "\r\n", "\n")) {
+			if b.Live() {
+				live = append(live, b)
+			}
+		}
+		t.Run(p.Label, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			for _, b := range live {
+				putFile(t, b.Name(), b.Body)
+			}
+			var names []string
+			var lines string
+			var says []string
+			for _, b := range live {
+				n++
+				names = append(names, b.Name())
+				var beside []string
+				for _, o := range live {
+					if o.Name() != b.Name() {
+						beside = append(beside, o.Body)
+					}
+				}
+				got := site.Check(b.Name(), b.Body, beside)
+				lines += got.Lines
+				says = append(says, got.Says)
+			}
+			if len(names) == 0 {
+				return
+			}
+			_, out, errs := runCLI(append([]string{"check"}, names...)...)
+			if lines != out || len(says) == 1 && !strings.HasSuffix(errs, "checked: "+says[0]+"\n") {
+				t.Errorf("the site says\n%s%s\nand kalka check\n%s%s", lines, strings.Join(says, "; "), out, errs)
+			}
+		})
+	}
+	if n < 5 {
+		t.Errorf("only %d examples", n)
+	}
+}

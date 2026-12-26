@@ -1,0 +1,12 @@
+/* Room for a plan beside its drawing; text keeps lines that read well. */
+:root {
+  --sl-content-width: 74rem;
+  --sl-sidebar-width: 16.5rem;
+}
+.sl-markdown-content > :is(p, ul, ol, blockquote, h2, h3, h4) {
+  max-width: 45rem;
+}
+kalka-example {
+  display: block;
+  margin-block: 1.5rem;
+}

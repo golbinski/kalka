@@ -1,6 +1,6 @@
 # Installing kalka
 
-Choose what you want to do:
+kalka runs on Windows, macOS and Linux. Choose what you want to do:
 
 1. **[Check plans in a repository](#to-check-plans-in-a-repository)**: the command line only. No setup, no account.
 2. **[Work with a team](#to-work-with-a-team)**: the desktop app.

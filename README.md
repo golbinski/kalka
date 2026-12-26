@@ -264,6 +264,7 @@ make build        # kalka and the plugins (kalka-plugin-gh, kalka-plugin-jira)
 make desktop      # kalka-desktop, the desktop shell, for this system
 make rendezvous   # kalka-rendezvous
 make test         # web tests, then go test -race ./...
+make site         # the documentation site, into site/dist; make site-test tries it in a browser
 make release VERSION=x.y.z   # every artifact this system can build, into dist/
 ```
 
@@ -299,6 +300,8 @@ as a draft, signs its checksums, attests its provenance and publishes it
 | `internal/daemon`, `internal/cli` | The local HTTP API and the commands |
 | `internal/transport`, `internal/peerjs`, `internal/rendezvous` | WebRTC, signaling and the server side |
 | `web` | The web UI (React, TypeScript), served by the daemon |
+| `docs/start`, `docs/guide`, `site` | The guide's pages; the documentation site around them (Starlight) |
+| `internal/site`, `tools/site` | The site's list of pages and its live examples; the program that writes its content from `docs` |
 | `tools/release`, `tools/sign`, `tools/winicon` | The reproducible release build; signing `SHA256SUMS` with the release key; the Windows icon resources of the desktop app |
 | `samples`, `testdata` | Sample blueprints, and golden files for the format |
 

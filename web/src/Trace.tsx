@@ -442,8 +442,9 @@ function Following({ t, name }: { t: Trace; name: string }) {
 }
 
 // TraceInline is the block in the document, as wide as the page. A step
-// under the pointer lights up its lines.
-export function TraceInline({ t, doc }: { t: Trace; doc: Doc }) {
+// under the pointer lights up its lines. alone: there is no trace view to
+// open, as on the documentation site, so a step that is chosen opens none.
+export function TraceInline({ t, doc, alone }: { t: Trace; doc: Doc; alone?: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   // Never so small that a step cannot be read: a wide trace scrolls.
   const [scale, setScale] = useState(0.75)
@@ -478,7 +479,7 @@ export function TraceInline({ t, doc }: { t: Trace; doc: Doc }) {
           </span>
         )}
         {questions > 0 && <span className="muted">{attentionText(0, questions)}</span>}
-        <a href={href}>Open trace view</a>
+        {!alone && <a href={href}>Open trace view</a>}
       </figcaption>
       <div
         className="tinline-scroll"
@@ -486,7 +487,7 @@ export function TraceInline({ t, doc }: { t: Trace; doc: Doc }) {
         onPointerOver={(e) => setActive((e.target as HTMLElement).closest<HTMLElement>('[data-node]')?.dataset.node)}
         onPointerLeave={() => setActive(undefined)}
       >
-        <TraceDiagram t={t} doc={doc} drawing={drawing} scale={scale} active={active} lit={lit} onSelect={(id) => (location.hash = href + '?node=' + encodeURIComponent(id))} />
+        <TraceDiagram t={t} doc={doc} drawing={drawing} scale={scale} active={active} lit={lit} onSelect={(id) => void (alone || (location.hash = href + '?node=' + encodeURIComponent(id)))} />
       </div>
       {follow.name && (
         <div className="small muted tfollow">

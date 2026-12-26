@@ -1,7 +1,7 @@
 # The web UI is built into internal/ui/dist and embedded by `go build`.
 # Without `make web` the binary works but serves a "UI not built" page.
 
-.PHONY: all web build rendezvous desktop test test-web formal release clean
+.PHONY: all web build rendezvous desktop test test-web site site-test formal release clean
 
 all: web build
 
@@ -30,6 +30,20 @@ test: test-web
 
 test-web:
 	cd web && npm test
+
+# The documentation site, in site/dist, and every link in it followed.
+# SITE_REF is the tag or branch it describes.
+SITE_REF ?= main
+site:
+	cd web && npm ci
+	cd site && npm ci
+	go run ./tools/site -ref "$(SITE_REF)"
+	cd site && npm run build
+	go run ./tools/site -check site/dist
+
+# The built site in a browser: Google Chrome, or the program CHROME names.
+site-test:
+	cd site && npm test
 
 # The Alloy checks of docs/core-model.md: needs Java and the Alloy jar
 # (formal/README.md), so it is no part of make test.

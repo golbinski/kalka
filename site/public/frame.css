@@ -1,0 +1,94 @@
+/* The frame of a live example, inside its shadow root. The rest of its
+   styles are the app's (example.css, made by tools/site). */
+:host {
+  container-type: inline-size;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+[hidden] {
+  display: none !important;
+}
+.ex-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.ex-edit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* Without JavaScript there is nothing to edit with. */
+:host(:not(:defined)) .ex-edit {
+  display: none;
+}
+.ex-both {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ex-plan {
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+.ex-text {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 0;
+  overflow: auto;
+  background: var(--card);
+  color: var(--text);
+  font: 12.5px/18px var(--mono);
+  white-space: pre;
+}
+textarea.ex-text {
+  resize: vertical;
+}
+.ex-text code {
+  font: inherit;
+  background: none;
+  padding: 0;
+}
+.ex-text:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ex-drawing {
+  min-width: 0;
+  padding: 12px;
+}
+.ex-drawing > * {
+  margin-inline: 0;
+  max-width: 100%;
+}
+.ex-lines {
+  margin: 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  font: 12.5px/18px var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ex-text-only .ex-plan {
+  border-bottom: 0;
+}
+@container (min-width: 58rem) {
+  .ex-both:not(.ex-text-only) {
+    grid-template-columns: minmax(0, 9fr) minmax(0, 17fr);
+  }
+  .ex-both:not(.ex-text-only) .ex-plan {
+    border-bottom: 0;
+    border-right: 1px solid var(--line);
+  }
+}

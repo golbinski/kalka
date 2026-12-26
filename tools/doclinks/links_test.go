@@ -158,6 +158,9 @@ func documents(t *testing.T) []string {
 		if err != nil {
 			return err
 		}
+		if d.IsDir() && path == filepath.Join(root, "site", "src", "content") {
+			return filepath.SkipDir // written by tools/site, which follows its links
+		}
 		if d.IsDir() && path != root && (strings.HasPrefix(d.Name(), ".") || slices.Contains([]string{"node_modules", "testdata", "dist", "build"}, d.Name())) {
 			return filepath.SkipDir
 		}

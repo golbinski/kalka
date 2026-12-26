@@ -13,3 +13,11 @@
 /kalka-desktop.exe
 /kalka-rendezvous
 /kalka-rendezvous.exe
+/site/node_modules/
+/site/dist/
+/site/.astro/
+/site/src/content/docs/
+/site/src/generated/
+/site/public/checker/
+/site/public/example.css
+/site/test-results/

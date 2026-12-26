@@ -69,12 +69,33 @@ jobs:
             echo "== GOOS=$os"
             GOOS=$os go vet ./...
           done
+          GOOS=js GOARCH=wasm go vet ./tools/site/wasm
       - name: go vet, the Windows desktop shell (pure Go)
         run: GOOS=windows go vet -tags desktop ./cmd/kalka-desktop ./internal/desktop
       # Known vulnerabilities in the code kalka calls, the standard library's
       # included, fail the build.
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  # The documentation site builds, its links work, and it is used once in a
+  # browser. No release waits for it.
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            site/package-lock.json
+      - run: make site
+      - run: make site-test
 
   test:
     needs: web
