@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/golbinski/kalka/internal/plugin"
+	"github.com/golbinski/kalka/internal/resolve"
 )
 
 const tracePlan = "# Import pipeline refactor\n\n## Plan\n\n```trace\n" + `lane business
@@ -119,7 +120,7 @@ func TestTraceViewReferences(t *testing.T) {
 	// With a plugin: the first look shows the refs resolving, in the
 	// background; the UI hears about it, and the next look has results.
 	fp := &fakePlugins{t: t}
-	alice.d.refs = newRefCache(fp, w.now)
+	alice.d.refs = resolve.NewRefs(fp, w.now)
 	events, stop := alice.d.bus.Subscribe()
 	defer stop()
 	v, _ = alice.d.Document(ctx, "plan.md")

@@ -79,8 +79,8 @@ func (d *Node) RunProject(ctx context.Context) error {
 		return errors.New("not a project folder")
 	}
 	d.work, d.stopping = ctx, ctx
-	d.refs.ctx = ctx
-	d.issues.ctx = ctx
+	d.refs.SetContext(ctx)
+	d.issues.SetContext(ctx)
 	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() { defer wg.Done(); d.forward(ctx) }()

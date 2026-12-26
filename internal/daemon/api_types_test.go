@@ -17,6 +17,7 @@ import (
 	_ "github.com/golbinski/kalka/internal/daemon/apitest" // no null lists
 	"github.com/golbinski/kalka/internal/doctor"
 	"github.com/golbinski/kalka/internal/plugin"
+	"github.com/golbinski/kalka/internal/resolve"
 	"github.com/golbinski/kalka/internal/rules"
 	"github.com/golbinski/kalka/internal/store"
 )
@@ -45,7 +46,7 @@ var apiTypes = map[string]apiType{
 	"BlueprintInfo":     {of: store.Info{}, unused: []string{"domain_version", "scope", "team"}},
 	"IssueMeta":         {of: plugin.IssueMeta{}},
 	"IssueCaps":         {of: plugin.IssueCaps{}},
-	"IssueView":         {of: core.IssueView{}},
+	"IssueView":         {of: resolve.IssueView{}},
 	"IssuesView":        {of: core.IssuesView{}},
 	"Exported":          {of: bp.Exported{}},
 	"Approval":          {of: bp.Approval{}, unused: []string{"ignored"}},
@@ -72,7 +73,7 @@ var apiTypes = map[string]apiType{
 	"Assumption":        {of: bp.Assumption{}},
 	"TraceProblem":      {of: bp.TraceError{}, unused: []string{"fix"}},
 	"Trace":             {of: core.TraceView{}},
-	"RefView":           {of: core.RefView{}},
+	"RefView":           {of: resolve.RefView{}},
 	"Doc":               {of: core.DocView{}},
 	"Crumb":             {of: core.Crumb{}},
 	"GoalNode":          {of: check.GoalNode{}},

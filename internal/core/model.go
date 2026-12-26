@@ -12,6 +12,7 @@ import (
 	"github.com/golbinski/kalka/internal/check"
 	"github.com/golbinski/kalka/internal/fsutil"
 	"github.com/golbinski/kalka/internal/merge"
+	"github.com/golbinski/kalka/internal/resolve"
 )
 
 // Roles of the local user for one blueprint (spec 11.1).
@@ -62,8 +63,8 @@ type DocView struct {
 	KeyEdits []string          `json:"key_edits,omitempty"`
 	// Traces are the body's trace blocks; Refs the references in them, as
 	// the reader's plugins resolved them.
-	Traces []TraceView        `json:"traces"`
-	Refs   map[string]RefView `json:"refs"`
+	Traces []TraceView                `json:"traces"`
+	Refs   map[string]resolve.RefView `json:"refs"`
 	// Seed is set for a document with status: seed (spec 6.11).
 	Seed *SeedInfo `json:"seed,omitempty"`
 	// Team is set for a document published to a team (spec 20).
@@ -77,8 +78,8 @@ type DocView struct {
 	Transfer *TransferInfo `json:"transfer,omitempty"`
 	// Issue is the issue kalka_issue names, as the reader's plugin knows
 	// it, and Export whether the reader can export to it (spec 10.5).
-	Issue  *IssueView   `json:"issue,omitempty"`
-	Export *ExportState `json:"export,omitempty"`
+	Issue  *resolve.IssueView `json:"issue,omitempty"`
+	Export *ExportState       `json:"export,omitempty"`
 	// Archived is when the document was archived (kalka_archived).
 	Archived string `json:"archived,omitempty"`
 	// Approval is a team document's approval state (spec 6.18), computed

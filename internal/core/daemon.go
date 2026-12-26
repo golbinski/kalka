@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/golbinski/kalka/internal/addr"
+	"github.com/golbinski/kalka/internal/resolve"
 	"io"
 	"net/url"
 	"os"
@@ -56,7 +57,7 @@ type Options struct {
 	// (tests on one machine).
 	Loopback bool
 	// Plugins resolves references (spec 10); nil means none installed.
-	Plugins Plugins
+	Plugins resolve.Plugins
 
 	// manualReplication, set by tests, runs replication rounds only when
 	// asked (ReplicateNow), so scenarios are deterministic.
@@ -95,10 +96,10 @@ type Node struct {
 
 	Store *store.Store
 	bus   *Bus
-	refs  *refCache
+	refs  *resolve.Refs
 	// issues caches what trackers say about the issues blueprints name
 	// (spec 10.5), in the configuration folder.
-	issues *issueCache
+	issues *resolve.Issues
 	teams  *teams
 	repl   *replication
 
@@ -191,8 +192,8 @@ func newNodeOn(opts Options, key ed25519.PrivateKey, st *store.Store) (*Node, er
 		pub:   key.Public().(ed25519.PublicKey),
 		keyID: transport.KeyPeerID(key.Public().(ed25519.PublicKey)),
 		rdv:   cfg.Rendezvous, srv: srv, cloud: cfg.Rendezvous == config.PeerJSCloud,
-		Store: st, bus: newBus(), refs: newRefCache(opts.Plugins, now),
-		issues:   newIssueCache(opts.Plugins, now, opts.ConfigDir, func(f string, a ...any) { fmt.Fprintf(log, f+"\n", a...) }),
+		Store: st, bus: newBus(), refs: resolve.NewRefs(opts.Plugins, now),
+		issues:   resolve.NewIssues(opts.Plugins, now, opts.ConfigDir, func(f string, a ...any) { fmt.Fprintf(log, f+"\n", a...) }),
 		teams:    newTeams(opts.ConfigDir),
 		repl:     newReplication(),
 		presence: map[string]presence{},
@@ -246,8 +247,8 @@ func (d *Node) Run(ctx context.Context) error {
 	work, abort := context.WithCancel(context.WithoutCancel(ctx))
 	defer abort()
 	d.work, d.stopping = work, ctx
-	d.refs.ctx = ctx // plugin calls end with the daemon
-	d.issues.ctx = ctx
+	d.refs.SetContext(ctx) // plugin calls end with the daemon
+	d.issues.SetContext(ctx)
 	d.seedNotices()
 	d.readMu.Lock()
 	d.loadRead() // the first start reads what is held as read

@@ -350,6 +350,7 @@ as a draft, signs its checksums, attests its provenance and publishes it
 | `internal/core` | The node: teams, replication, ownership, transfers, seeds, domains |
 | `internal/check`, `internal/rules` | `kalka check`, `context` and `graph`; the rule registry |
 | `internal/docfolder` | Documents and released versions read from folders, for the checker |
+| `internal/resolve` | What the reader's plugins said about references and issues |
 | `internal/agents`, `skills` | The connection to Claude Code and Copilot CLI; the agent guide and the review skill |
 | `internal/update` | Updates from GitHub releases, verified against the signed checksums |
 | `internal/daemon`, `internal/cli` | The local HTTP API and the commands |

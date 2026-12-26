@@ -13,6 +13,7 @@ import (
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/plugin"
+	"github.com/golbinski/kalka/internal/resolve"
 )
 
 // fakeTracker is an issue tracker plugin for jira: issues, with the
@@ -109,10 +110,10 @@ func (f *fakeTracker) Export(_ context.Context, _ string, req plugin.ExportReque
 }
 
 // usePlugins gives a running test node plugins.
-func (n *node) usePlugins(p Plugins) {
+func (n *node) usePlugins(p resolve.Plugins) {
 	n.d.opts.Plugins = p
-	n.d.refs.plugins = p
-	n.d.issues = newIssueCache(p, n.d.now, n.cfgDir, nil)
+	n.d.refs = resolve.NewRefs(p, n.d.now)
+	n.d.issues = resolve.NewIssues(p, n.d.now, n.cfgDir, nil)
 }
 
 // issueOf opens the document until its issue view is no longer pending.
@@ -161,9 +162,9 @@ func TestIssueMetaCacheAndOffline(t *testing.T) {
 	}
 
 	// Offline after the TTL: the last answer is shown, with its time.
-	old := IssueTTL
-	IssueTTL = time.Nanosecond
-	t.Cleanup(func() { IssueTTL = old })
+	old := resolve.IssueTTL
+	resolve.IssueTTL = time.Nanosecond
+	t.Cleanup(func() { resolve.IssueTTL = old })
 	tr.mu.Lock()
 	tr.offline = true
 	tr.mu.Unlock()
@@ -172,8 +173,8 @@ func TestIssueMetaCacheAndOffline(t *testing.T) {
 		t.Fatalf("offline: %+v", v.Issue)
 	}
 	// It survives a restart, from the configuration folder.
-	c := newIssueCache(tr, n.d.now, n.cfgDir, nil)
-	got := c.lookup([]bp.IssueRef{{Scheme: "jira", Payload: "DEV-123"}}, nil)["jira:DEV-123"]
+	c := resolve.NewIssues(tr, n.d.now, n.cfgDir, nil)
+	got := c.Lookup([]bp.IssueRef{{Scheme: "jira", Payload: "DEV-123"}}, nil)["jira:DEV-123"]
 	if got.Meta == nil || got.Meta.Title != m.Title {
 		t.Fatalf("after restart: %+v", got)
 	}

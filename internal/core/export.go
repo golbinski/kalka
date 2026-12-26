@@ -19,6 +19,7 @@ import (
 	"github.com/golbinski/kalka/internal/merge"
 	"github.com/golbinski/kalka/internal/name"
 	"github.com/golbinski/kalka/internal/plugin"
+	"github.com/golbinski/kalka/internal/resolve"
 )
 
 // ExportState says whether the local user can export the open document
@@ -101,7 +102,7 @@ func (d *Node) exportPlan(path string, doc *bp.Document, caps *plugin.Capabiliti
 }
 
 // exportState is the document view's export state.
-func (d *Node) exportState(path string, doc *bp.Document, iv *IssueView) *ExportState {
+func (d *Node) exportState(path string, doc *bp.Document, iv *resolve.IssueView) *ExportState {
 	if iv == nil {
 		return nil
 	}

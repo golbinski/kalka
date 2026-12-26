@@ -17,7 +17,7 @@ import (
 )
 
 // PluginSettings is what the daemon needs of the plugin host beyond
-// core.Plugins; *plugin.Host has it.
+// resolve.Plugins; *plugin.Host has it.
 type PluginSettings interface {
 	List(ctx context.Context) plugin.List
 	Settings(ctx context.Context, scheme string, check bool) (*plugin.Answer, error)

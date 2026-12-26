@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/golbinski/kalka/internal/core"
+	"github.com/golbinski/kalka/internal/resolve"
 )
 
 // ProjectOptions configure the page over a project folder.
@@ -30,7 +31,7 @@ type ProjectOptions struct {
 	// is never written.
 	ConfigDir string
 	// Plugins resolve trace references; nil means none.
-	Plugins core.Plugins
+	Plugins resolve.Plugins
 	// Token is the API token; empty makes a random one.
 	Token string
 	// Home is the address of the kalka the project was opened from, for
