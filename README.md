@@ -260,6 +260,7 @@ The specification holds the principles, the architecture, the app, the CLI and t
 | [docs/writing-blueprints.md](docs/writing-blueprints.md) | What a useful blueprint contains, part by part, and why |
 | [docs/what-if.md](docs/what-if.md) | The questions to ask of each step of a trace, and what kalka says beside them |
 | [docs/errors.md](docs/errors.md) | Diagnostics, their severities, command error kinds and exit codes |
+| [docs/decisions.md](docs/decisions.md) | What was decided, and why |
 | [docs/teamlog.md](docs/teamlog.md) | The team log's encoding and replay rules |
 | [docs/peerjs.md](docs/peerjs.md) | How the PeerJS servers behave where kalka depends on it |
 | [samples/README.md](samples/README.md) | Sample blueprints for trying kalka |

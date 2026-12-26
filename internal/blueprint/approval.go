@@ -201,7 +201,7 @@ func (d *Document) HasApproval() bool {
 // that read files with no team log (check, context, graph): entries a
 // transfer brought from another team are history, a version with two
 // different releases counts for nothing, and nothing above a deletion
-// counts. Signatures are not checked (spec 18.2, decision 3). The state is
+// counts. Signatures are not checked (docs/decisions.md, decision 3). The state is
 // empty for a document that has none (HasApproval).
 func (d *Document) FileApproval() Approval {
 	if !d.HasApproval() {

@@ -16,7 +16,7 @@ import (
 
 // Folder is a check.Domains read from files and folders: a version of a domain
 // is its snapshot under the team folder's .kalka/snapshots/ (spec 6.19),
-// or the live document when its plan is that version's (spec 12.4, 18.2).
+// or the live document when its plan is that version's (spec 12.4).
 // A version counts only as the file's releases say (FileReleases), and a
 // snapshot only when its plan is that release's. A document without
 // kalka_team serves any team, so a repository's copy can be named with

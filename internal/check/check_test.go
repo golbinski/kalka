@@ -58,7 +58,7 @@ func released(t *testing.T, teamDir, path string, doc *bp.Document, v int64) {
 
 // A version is the team's snapshot of it, or the live document when it
 // holds that release's plan; unreleased edits stand for no version, and a
-// document naming no team serves any team (spec 6.19, 12.4, 18.2).
+// document naming no team serves any team (spec 6.19, 12.4).
 //
 // kalka: kalka.documents#pinned-reads
 func TestFolderVersions(t *testing.T) {
