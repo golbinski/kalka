@@ -9,21 +9,9 @@ import (
 
 // mountDomains serves domains, issues and exports.
 func (d *Daemon) mountDomains(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/domains", func(w http.ResponseWriter, r *http.Request) {
-		sc, ok := d.scope(w, r)
-		if !ok {
-			return
-		}
-		writeJSON(w, http.StatusOK, d.DomainsIn(sc))
-	})
+	mux.HandleFunc("GET /api/domains", d.listCall(func(sc core.Scope) any { return d.DomainsIn(sc) }))
 	// Issues, export and archive (spec 10.5).
-	mux.HandleFunc("GET /api/issues", func(w http.ResponseWriter, r *http.Request) {
-		sc, ok := d.scope(w, r)
-		if !ok {
-			return
-		}
-		writeJSON(w, http.StatusOK, d.IssuesIn(sc))
-	})
+	mux.HandleFunc("GET /api/issues", d.listCall(func(sc core.Scope) any { return d.IssuesIn(sc) }))
 	mux.HandleFunc("POST /api/export", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
 			Path string `json:"path"`

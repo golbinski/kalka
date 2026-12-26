@@ -2,10 +2,11 @@ package daemon
 
 import (
 	"context"
-	"github.com/golbinski/kalka/internal/core"
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/golbinski/kalka/internal/core"
 )
 
 // TeamRequest is the body of the roster endpoints. Team is a name or a
@@ -29,14 +30,7 @@ func teamRef(r *http.Request) string {
 func (d *Daemon) mountTeams(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/teams", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, d.Teams()) })
 	mux.HandleFunc("POST /api/teams", d.teamCall(func(_ *http.Request, q TeamRequest) (any, error) { return d.CreateTeam(q.Name) }))
-	mux.HandleFunc("GET /api/teams/{team}", func(w http.ResponseWriter, r *http.Request) {
-		v, err := d.Team(teamRef(r))
-		if err != nil {
-			fail(w, http.StatusNotFound, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, v)
-	})
+	mux.HandleFunc("GET /api/teams/{team}", getCall(http.StatusNotFound, func(r *http.Request) (any, error) { return d.Team(teamRef(r)) }))
 	mux.HandleFunc("POST /api/teams/{team}/invites", d.teamCall(func(r *http.Request, q TeamRequest) (any, error) {
 		var ttl time.Duration
 		if q.Expires != "" {
@@ -54,22 +48,8 @@ func (d *Daemon) mountTeams(mux *http.ServeMux) {
 		}
 		writeJSON(w, http.StatusOK, struct{}{})
 	})
-	mux.HandleFunc("GET /api/teams/{team}/deps", func(w http.ResponseWriter, r *http.Request) {
-		v, err := d.TeamDeps(teamRef(r))
-		if err != nil {
-			fail(w, http.StatusBadRequest, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, v)
-	})
-	mux.HandleFunc("GET /api/teams/{team}/removal", func(w http.ResponseWriter, r *http.Request) {
-		docs, err := d.RemovalPreview(teamRef(r), r.URL.Query().Get("email"))
-		if err != nil {
-			fail(w, http.StatusBadRequest, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, docs)
-	})
+	mux.HandleFunc("GET /api/teams/{team}/deps", getCall(http.StatusBadRequest, func(r *http.Request) (any, error) { return d.TeamDeps(teamRef(r)) }))
+	mux.HandleFunc("GET /api/teams/{team}/removal", getCall(http.StatusBadRequest, func(r *http.Request) (any, error) { return d.RemovalPreview(teamRef(r), r.URL.Query().Get("email")) }))
 	mux.HandleFunc("POST /api/teams/{team}/remove", d.teamCall(func(r *http.Request, q TeamRequest) (any, error) { return d.Remove(teamRef(r), q.Email) }))
 	mux.HandleFunc("POST /api/teams/{team}/owners", d.teamCall(func(r *http.Request, q TeamRequest) (any, error) {
 		return d.SetOwner(teamRef(r), q.Email, q.Owner == nil || *q.Owner)

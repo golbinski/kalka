@@ -35,12 +35,12 @@ func (c *Client) JoinPreview(ctx context.Context, token string) (core.JoinPrevie
 	return v, c.do(ctx, http.MethodPost, "/api/joins/preview", TeamRequest{Token: token}, &v)
 }
 
-// Joins lists joins.
 // ForgetJoin drops a join by its id or its invite.
 func (c *Client) ForgetJoin(ctx context.Context, id string) error {
 	return c.do(ctx, http.MethodDelete, "/api/joins/"+url.PathEscape(id), nil, nil)
 }
 
+// Joins lists joins.
 func (c *Client) Joins(ctx context.Context) ([]core.JoinView, error) {
 	var v []core.JoinView
 	return v, c.do(ctx, http.MethodGet, "/api/joins", nil, &v)

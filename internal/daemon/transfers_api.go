@@ -66,13 +66,7 @@ func (d *Daemon) mountTransfers(mux *http.ServeMux) {
 		}
 		writeJSON(w, http.StatusOK, res)
 	})
-	mux.HandleFunc("GET /api/transfers", func(w http.ResponseWriter, r *http.Request) {
-		sc, ok := d.scope(w, r)
-		if !ok {
-			return
-		}
-		writeJSON(w, http.StatusOK, d.TransfersIn(sc))
-	})
+	mux.HandleFunc("GET /api/transfers", d.listCall(func(sc core.Scope) any { return d.TransfersIn(sc) }))
 	mux.HandleFunc("POST /api/transfers/{id}/{action}", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
 			Owner string `json:"owner"`

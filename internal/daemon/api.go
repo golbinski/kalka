@@ -61,24 +61,11 @@ func (d *Daemon) Handler() http.Handler {
 func (d *Daemon) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/status", d.apiStatus)
-	mux.HandleFunc("GET /api/blueprints", d.apiBlueprints)
+	mux.HandleFunc("GET /api/blueprints", d.listCall(func(sc core.Scope) any { return d.BlueprintsIn(sc) }))
 	mux.HandleFunc("GET /api/doc", d.apiDoc)
 	mux.HandleFunc("POST /api/entries", d.apiEntry)
-	mux.HandleFunc("GET /api/seeds", func(w http.ResponseWriter, r *http.Request) {
-		sc, ok := d.scope(w, r)
-		if !ok {
-			return
-		}
-		writeJSON(w, http.StatusOK, d.SeedsIn(sc))
-	})
-	mux.HandleFunc("GET /api/waiting", func(w http.ResponseWriter, r *http.Request) {
-		items, err := d.Waiting(r.URL.Query().Get("team"))
-		if err != nil {
-			fail(w, http.StatusBadRequest, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, items)
-	})
+	mux.HandleFunc("GET /api/seeds", d.listCall(func(sc core.Scope) any { return d.SeedsIn(sc) }))
+	mux.HandleFunc("GET /api/waiting", getCall(http.StatusBadRequest, func(r *http.Request) (any, error) { return d.Waiting(r.URL.Query().Get("team")) }))
 	mux.HandleFunc("POST /api/waiting/seen", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
 			Path string `json:"path"`
@@ -166,14 +153,7 @@ func (d *Daemon) routes() *http.ServeMux {
 	})
 	// What releasing a domain document's current text would mean for the
 	// held blueprints referencing it (spec 11.1).
-	mux.HandleFunc("GET /api/domain-impact", func(w http.ResponseWriter, r *http.Request) {
-		out, err := d.DomainImpact(r.URL.Query().Get("path"))
-		if err != nil {
-			fail(w, http.StatusNotFound, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, out)
-	})
+	mux.HandleFunc("GET /api/domain-impact", getCall(http.StatusNotFound, func(r *http.Request) (any, error) { return d.DomainImpact(r.URL.Query().Get("path")) }))
 	// kalka samples (spec 12.1): the sample blueprints into Personal.
 	mux.HandleFunc("POST /api/samples", func(w http.ResponseWriter, r *http.Request) {
 		written, err := samples.Seed(d.opts.Config.Folder)
@@ -243,22 +223,28 @@ func (d *Daemon) apiStatus(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, d.State())
 }
 
-func (d *Daemon) apiBlueprints(w http.ResponseWriter, r *http.Request) {
-	sc, ok := d.scope(w, r)
-	if !ok {
-		return
+// getCall answers a GET with what f returns; an error has the status code.
+func getCall(code int, f func(*http.Request) (any, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		v, err := f(r)
+		if err != nil {
+			fail(w, code, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, v)
 	}
-	writeJSON(w, http.StatusOK, d.BlueprintsIn(sc))
 }
 
-// scope reads ?team= (spec 13); on a bad one it has answered.
-func (d *Daemon) scope(w http.ResponseWriter, r *http.Request) (core.Scope, bool) {
-	sc, err := d.ResolveScope(r.URL.Query().Get("team"))
-	if err != nil {
-		fail(w, http.StatusBadRequest, err)
-		return sc, false
-	}
-	return sc, true
+// listCall answers a GET with the list of a scope, read from ?team= (spec
+// 13).
+func (d *Daemon) listCall(f func(core.Scope) any) http.HandlerFunc {
+	return getCall(http.StatusBadRequest, func(r *http.Request) (any, error) {
+		sc, err := d.ResolveScope(r.URL.Query().Get("team"))
+		if err != nil {
+			return nil, err
+		}
+		return f(sc), nil
+	})
 }
 
 func readBody(r *http.Request, v any) error {
@@ -369,8 +355,9 @@ func (d *Daemon) apiWhatIf(w http.ResponseWriter, r *http.Request) {
 func (d *Daemon) apiGraph(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Query().Get("path")
 	if id := r.URL.Query().Get("id"); id != "" {
-		sc, ok := d.scope(w, r)
-		if !ok {
+		sc, err := d.ResolveScope(r.URL.Query().Get("team"))
+		if err != nil {
+			fail(w, http.StatusBadRequest, err)
 			return
 		}
 		rel, err := d.Locate(sc, id)

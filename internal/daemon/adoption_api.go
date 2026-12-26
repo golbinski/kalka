@@ -41,14 +41,7 @@ func (d *Daemon) mountAdoption(mux *http.ServeMux) {
 		}
 		writeJSON(w, http.StatusOK, res)
 	})
-	mux.HandleFunc("GET /api/adopt/sources", func(w http.ResponseWriter, r *http.Request) {
-		res, err := d.AdoptSources(r.URL.Query().Get("path"))
-		if err != nil {
-			fail(w, http.StatusBadRequest, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, res)
-	})
+	mux.HandleFunc("GET /api/adopt/sources", getCall(http.StatusBadRequest, func(r *http.Request) (any, error) { return d.AdoptSources(r.URL.Query().Get("path")) }))
 	mux.HandleFunc("POST /api/adopt", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
 			core.AdoptRequest
