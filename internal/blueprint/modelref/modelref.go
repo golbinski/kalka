@@ -638,15 +638,16 @@ func (m *model) best(lane int, shows, mark func([]int) bool) []RouteStep {
 	return out
 }
 
-// assumed says whether the live steps of lane l require c and none of them
-// ensures it.
+// assumed says whether a live step of lane l requires c and no step of it,
+// removed or not, ensures it.
 func (m *model) assumed(l int, c string) bool {
-	in := func(names func(Step) []string) bool {
+	in := func(s set, names func(Step) []string) bool {
 		return m.set(func(i int) bool {
-			return m.live[i] && m.lane(i) == l && slices.Contains(names(m.t.Steps[i]), c)
+			return s[i] && m.lane(i) == l && slices.Contains(names(m.t.Steps[i]), c)
 		}).some()
 	}
-	return in(func(s Step) []string { return s.Requires }) && !in(func(s Step) []string { return s.Ensures })
+	all := m.set(func(int) bool { return true })
+	return in(m.live, func(s Step) []string { return s.Requires }) && !in(all, func(s Step) []string { return s.Ensures })
 }
 
 func not(s set) set {

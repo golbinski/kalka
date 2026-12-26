@@ -37,7 +37,7 @@ func cmdGraph(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return failWith(*asJSON, stdout, stderr, err)
 	}
-	folder := checkFolder(*domain, pos)
+	folder, _ := checkFolder(*domain, pos, pos, true)
 	g := check.BuildGraph(pos[0], doc, check.GraphOptions{Options: check.Options{Domains: folder.Tree(), Docs: folder}})
 	if *asJSON {
 		writeJSON(stdout, g)

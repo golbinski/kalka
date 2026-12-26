@@ -282,7 +282,7 @@ func planProblems(doc *bp.Document, c DomainContext, docs Docs) []bp.Problem {
 	case cycle:
 		out = append(out, bp.NewProblem(rules.ParentCycle, parentLine, cycleMessage(doc, path)))
 	case missing != "" && !searched:
-		out = append(out, bp.NewProblem(rules.PlansNotHere, parentLine, "the plan nodes above were not looked up, only the files checked, so the rules that need them were not run; check with --domain <folder>"+unread))
+		out = append(out, bp.NewProblem(rules.PlansNotHere, parentLine, "the plan nodes above are not among the files read, so the rules that need them were not run; check with --domain <folder>"+unread))
 	case missing != "" && len(path) == 0:
 		out = append(out, bp.NewProblem(rules.ParentNotFound, parentLine, fmt.Sprintf("kalka_parent names %s, which is not here; check the document together with its parent, or fix the id%s", missing, unread)))
 	case missing != "":
@@ -362,7 +362,7 @@ func planProblems(doc *bp.Document, c DomainContext, docs Docs) []bp.Problem {
 	if !searched && doc.KalkaID() != "" && !goalsBelow(doc, docs) {
 		if len(doc.Traces()) == 0 {
 			if hasGoal(doc) && !hasParent {
-				out = append(out, bp.NewProblem(rules.PlansNotHere, 1, "the plan nodes below were not looked up, only the files checked, so whether anything realizes the goals was not checked; check with --domain <folder>"))
+				out = append(out, bp.NewProblem(rules.PlansNotHere, 1, "the plan nodes below may be elsewhere, as only the files checked and those beside them were read, so whether anything realizes the goals was not checked; check with --domain <folder>"))
 			}
 			return out
 		}

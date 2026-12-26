@@ -76,10 +76,24 @@ func TestCheckExitCodesByFile(t *testing.T) {
 	}
 }
 
-// Without --domain and with no folder set up, the domain rules say they
-// could not check.
+// alone is a copy of the file in a folder of its own.
+func alone(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	to := filepath.Join(t.TempDir(), filepath.Base(path))
+	if err := os.WriteFile(to, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return to
+}
+
+// Without --domain, with no folder set up and nothing beside the file, the
+// domain rules say they could not check.
 func TestCheckWithoutDomain(t *testing.T) {
-	_, out, _ := runCLI("check", "--verbose", filepath.Join(corpus, "typed.md"))
+	_, out, _ := runCLI("check", "--verbose", alone(t, filepath.Join(corpus, "typed.md")))
 	if !strings.Contains(out, ": domain-not-here (") || !strings.Contains(out, "no document of domain lending/loans") {
 		t.Fatalf("%s", out)
 	}
@@ -165,7 +179,7 @@ func TestInvariantsCommand(t *testing.T) {
 		t.Errorf("rows %s, domain %q", got, res.Domain)
 	}
 	// Without the domain version the references cannot resolve: domain-not-here.
-	code, out, _ = runCLI("invariants", filepath.Join(lending, "online-renewals.md"))
+	code, out, _ = runCLI("invariants", alone(t, filepath.Join(lending, "online-renewals.md")))
 	if code != checkWarnings || !strings.Contains(out, ": domain-not-here (") || !strings.Contains(out, "not found") {
 		t.Errorf("without domain: %d\n%s", code, out)
 	}

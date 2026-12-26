@@ -97,7 +97,7 @@ kalka view docs/systems
 
 Open the plan and choose *Walkthrough*. *Next* goes on, *Show me how* opens the code of the step, and *The picture so far* shows the steps you know already.
 
-The last stop takes C2 away. Below it stands what kalka then finds: no step keeps the promise N1 any more, that a member gets at most one email a day.
+The last stop takes C2 away. Below it stands what goes wrong then: no step keeps the promise N1 any more, that a member gets at most one email a day.
 
 ## 3. Correct what it says
 

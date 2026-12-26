@@ -35,7 +35,7 @@ import { DocBar, DocRail, SectionsNav } from './DocNav'
 import type { DocView } from './rail'
 import { activeSection } from './section'
 import { scopeHref, useRoute } from './util'
-import { About, Source, type Viewer } from './Viewer'
+import { About, ProjectNote, type Viewer } from './Viewer'
 
 type Toast = { id: number; text: string; href: string }
 
@@ -333,10 +333,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
 
       <div className="banners" role="status" aria-live="polite">
         {project && (
-          <div className="banner notice">
-            A project folder, read only: kalka shows what its documents say and checks them. Change them in the repository and review them in pull requests.
-            {project.source && <Source source={project.source} viewer={viewer} />}
-          </div>
+          <ProjectNote source={project.source} viewer={viewer} />
         )}
         {status.notice && <div className="banner notice">{status.notice}</div>}
         {!project && status.paused && (

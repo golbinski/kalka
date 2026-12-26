@@ -9,13 +9,15 @@ A walkthrough tells one way through a trace as a story. A person reads one stop 
 
 ## 1. Have the trace first
 
-Look for the plan that describes what the user asks about. If there is none, write it from the code first: goals, invariants and a trace, as in *Describing a system that exists* in the `kalka` skill. Put it beside the project's other plans; if there are none, ask where. Run `kalka check <file>` before you go on. Never tell a story that no trace holds.
+Look for the plan that describes what the user asks about. If there is none, write it from the code first: goals, invariants and a trace, as in *Describing a system that exists* in the `kalka` skill. Put it beside the project's other plans; if there are none, ask where. A lane in the words of the business goes above the code. Give every code step its `ref`, also when you cannot tell the `repo`: without it the reader never sees the code. Run `kalka check <file>` before you go on. Never tell a story that no trace holds.
 
 Then open every `ref` you will use. You explain what the code does, not what its names suggest.
 
+Does a step say something else than its code? Correct that step, and tell the user which one and why. Add only the steps your story needs, and leave the rest of the plan as it is. Does an invariant hold only sometimes? If it is the plan's, correct it. If it is a domain's, leave it, and tell the user.
+
 ## 2. Write the block
 
-It goes at the end of the plan, under a heading that says what the story is about.
+It goes at the end of the plan, under a new heading of its own. That heading is the title of the story, so it says what the story is about.
 
 ````markdown
 ## How a member is reminded
@@ -43,15 +45,17 @@ stop W1: Some members already have their email
 - **One idea in each stop.** About ten stops at most. For more, write a second walkthrough.
 - **The problem before its solution.** First the message that gets lost, then the step that prevents it.
 - **The normal case first.** Every "what if" is a walkthrough of its own, under its own heading, of two to four stops.
-- **Short sentences and everyday words.** Two to four in `says`. One picture for one thing, kept through the whole story.
+- **Short sentences and everyday words.** Two to four in `says`. Explain a word of the trade the first time, or do without it. One picture for one thing, kept through the whole story.
+  - Not: "The worker marks the check down in one guarded update."
+  - But: "Now the job counts as down. If another worker did this a moment ago, this one leaves it alone."
 - **Say what it costs, and who pays,** where that is the reason for doing it this way.
 - **Say only what the steps and the code say.** If the reason is not written anywhere, leave it out or ask.
 - **Leave out what the story does not need.** `kalka check --verbose` names the steps you left out. Decide about each.
 
 ## 4. Check it
 
-1. `kalka check --verbose <file>`, with `--domain <path>` if the domain documents lie elsewhere. What a `without` finds is shown at its stop in the app, not here. Here kalka warns only when it finds nothing: a `without` that changes nothing means that the step is not needed, or that the trace does not say what it is for (`requires`, `ensures`, `guards`). Correct the trace, not the story.
+1. `kalka check --verbose <file>`. A `without` that finds nothing: the trace does not say what the step is for. Add that to the trace if it is true (`ensures` here and `requires` where it is needed, or `guards`). If nothing true can be added, take the `without` out. Never invent an invariant for it. What a `without` finds is shown at its stop in the app.
 2. Read only the stop texts and `says`, from first to last. Somebody who never saw the code must be able to follow.
-3. Compare every sentence with the code once more. kalka cannot tell whether the story is true.
+3. Compare every sentence with the code once more. Does one say that something cannot happen, or who wins? Then find the line that makes it so, and think the case through. kalka cannot tell whether the story is true.
 
-Then tell the user how to open it: `kalka view <folder>`, the plan, *Walkthrough*. If you left something out or were not sure of something, say so.
+Then answer in a few lines, and do not tell the story again: what it is about, how to open it (`kalka view <folder>`, the plan, *Walkthrough*), what you corrected in the plan, and what you left out or were not sure of.

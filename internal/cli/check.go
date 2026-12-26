@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/golbinski/kalka/internal/check"
 	"github.com/golbinski/kalka/internal/config"
 	"github.com/golbinski/kalka/internal/docfolder"
+	"github.com/golbinski/kalka/internal/fsutil"
 	"github.com/golbinski/kalka/internal/plugin"
 	"github.com/golbinski/kalka/internal/rules"
 )
@@ -186,13 +188,13 @@ func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "check:", err)
 		return checkUsage
 	}
-	folder := checkFolder(*domain, files)
+	folder, near := checkFolder(*domain, paths, files, true)
 	opt := check.Options{Domains: folder.Tree(), Docs: folder}
 	was := func(string) *bp.Document { return nil }
 	if *base != "" {
-		roots := paths
+		roots := slices.Concat(paths, near)
 		if *domain != "" {
-			roots = append([]string{*domain}, paths...)
+			roots = append([]string{*domain}, roots...)
 		}
 		dir, at, err := baseTree(*base, roots)
 		if err != nil {
@@ -241,22 +243,60 @@ func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 }
 
 // checkFolder is where domain versions and plan nodes are read: the files
-// checked, and --domain, else the local folder when one is set up (spec
-// 12.4).
-func checkFolder(flagged string, files []string) *docfolder.Folder {
-	roots := []string{}
-	if flagged != "" {
-		roots = append(roots, flagged)
-	} else if cfg, err := config.Load(); err == nil && cfg.Folder != "" {
-		if st, err := os.Stat(cfg.Folder); err == nil && st.IsDir() {
-			roots = append(roots, cfg.Folder)
+// checked, and --domain, else the local folder when one is set up, and for a
+// file named that is not in it the file's own folder (spec 12.4). With up,
+// that goes on to the folders above while a domain or a parent the file names
+// is not there. near are the folders read for that.
+func checkFolder(flagged string, named, files []string, up bool) (f *docfolder.Folder, near []string) {
+	local := ""
+	if flagged == "" {
+		if cfg, err := config.Load(); err == nil && cfg.Folder != "" {
+			if st, err := os.Stat(cfg.Folder); err == nil && st.IsDir() {
+				local = cfg.Folder
+			}
 		}
 	}
-	f := docfolder.New(roots...)
+	switch {
+	case flagged != "":
+		f = docfolder.New(flagged)
+	case local != "":
+		f = docfolder.New(local)
+	default:
+		f = docfolder.New()
+	}
 	for _, p := range files {
 		f.Add(p)
 	}
-	return f
+	if flagged != "" {
+		return f, nil
+	}
+	for _, p := range named {
+		if st, err := os.Stat(p); err != nil || st.IsDir() || local != "" && fsutil.Inside(local, p) {
+			continue
+		}
+		var missing func() bool
+		if up {
+			doc, err := readDocument(p)
+			if err != nil {
+				continue
+			}
+			missing = func() bool { return namesWhatIsNotHere(doc, f) }
+		}
+		if dir := f.Near(p, missing); dir != "" {
+			near = append(near, dir)
+		}
+	}
+	return f, near
+}
+
+// namesWhatIsNotHere says whether a domain or a parent that the document
+// names, or that is needed above those, was not read.
+func namesWhatIsNotHere(doc *bp.Document, f *docfolder.Folder) bool {
+	if _, missing, _ := check.PlanPath(doc, f); missing != "" {
+		return true
+	}
+	return slices.ContainsFunc(check.Document(doc, check.Options{Domains: f.Tree(), Docs: f}).Problems,
+		func(p bp.Problem) bool { return p.Rule == rules.DomainNotHere })
 }
 
 // expandPaths turns folders into the *.md files under them, leaving out

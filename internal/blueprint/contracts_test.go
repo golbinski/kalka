@@ -185,13 +185,18 @@ func TestContractDivergences(t *testing.T) {
 	}
 }
 
+// What only a removed step ensures is no assumption: without it, there is a
+// gap.
 func TestAssumptions(t *testing.T) {
 	_, tr := parsed(t, ty("business, code",
 		"B1 business a | requires: [queued, open] | ensures: open | next: [B2]", "B2 business b | requires: known",
 		"C1 code x | realizes: [B1] | requires: queued | ensures: open | change: removed | next: [C2]", "C2 code y | realizes: [B2] | requires: open"))
-	want := []Assumption{{"business", []string{"queued", "known"}}, {"code", []string{"open"}}}
+	want := []Assumption{{"business", []string{"queued", "known"}}}
 	if !reflect.DeepEqual(tr.Assumes, want) {
 		t.Fatalf("assumes %+v", tr.Assumes)
+	}
+	if got := contractDivs(tr); !slices.Contains(got, "unestablished:C2[C1]=open") {
+		t.Errorf("%q", got)
 	}
 }
 

@@ -13,12 +13,13 @@ import { NoWebAssembly, inPage, kalka } from './kalka'
 
 const version = import.meta.env.VITE_KALKA_VERSION ?? ''
 
-/** The real projects among kalka's samples. */
+/** The real projects among kalka's samples, in the order and the words of
+ * samples/README.md. */
 const samples = [
-  ['seastar', 'Seastar: when a shard may sleep'],
-  ['healthchecks', 'Healthchecks: a ping that is late'],
-  ['certmagic', 'CertMagic: renewing a certificate'],
-  ['agnesse', 'Agnesse: running tests in parallel'],
+  ['healthchecks', 'Healthchecks: alerts that must not be sent twice'],
+  ['certmagic', 'CertMagic: saving a certificate and its key'],
+  ['seastar', 'Seastar: threads that sleep without missing a message'],
+  ['agnesse', 'Agnesse: test runs that wait for something that never comes'],
 ]
 
 /** onGitHub is the folder an address of this page names, to look at when

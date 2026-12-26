@@ -128,6 +128,10 @@ func Read(ctx context.Context, c Client, a Address, dir string) (*Folder, error)
 	if err != nil {
 		return nil, err
 	}
+	// The folder is there to open also when nothing is written into it.
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
 	if err := r.files(ctx, f.Address, names, dir); err != nil {
 		return nil, err
 	}

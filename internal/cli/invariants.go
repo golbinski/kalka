@@ -23,6 +23,9 @@ type invariantsOutput struct {
 	// PlansRead is false when no folder was read that would hold other
 	// plans: guarded_by then lists only this document's own steps.
 	PlansRead bool `json:"plans_read"`
+	// PlansIn is the folder the other plans were read from when nobody named
+	// one: there may be more elsewhere.
+	PlansIn string `json:"plans_in,omitempty"`
 	// Diagnostics are check's invariant rules (I…) and domain-not-here when the
 	// domain version is not here.
 	Diagnostics []bp.Problem `json:"diagnostics"`
@@ -53,10 +56,10 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "invariants: %s: %v\n", paths[0], err)
 		return checkErrors
 	}
-	folder := checkFolder(*domain, paths)
+	folder, _ := checkFolder(*domain, paths, paths, true)
 	res := check.Document(doc, check.Options{Domains: folder.Tree(), Docs: folder})
 	guards := check.FindGuards(folder.Tree(), folder)
-	out := invariantsOutput{File: paths[0], Invariants: check.Matrix(doc, res.Context, folder), PlansRead: guards.Read(), Diagnostics: []bp.Problem{}}
+	out := invariantsOutput{File: paths[0], Invariants: check.Matrix(doc, res.Context, folder), PlansRead: guards.Read(), PlansIn: folder.Part(), Diagnostics: []bp.Problem{}}
 	guards.AddGuards(out.Invariants, doc)
 	if res.Context.Nodes() > 0 {
 		out.Domain = res.Glossary.Ref
@@ -72,6 +75,10 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 	if *asJSON {
 		writeJSON(stdout, out)
 	} else {
+		part := out.PlansIn
+		if !check.Guardable(doc) {
+			part = ""
+		}
 		if len(out.Invariants) == 0 {
 			fmt.Fprintf(stdout, "%s: no invariants\n", paths[0])
 		}
@@ -88,7 +95,7 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 			if r.Was != "" {
 				fmt.Fprintf(stdout, "    the domain says: %s\n", r.Was)
 			}
-			printGuards(stdout, r, *domain, out.PlansRead || !check.Guardable(doc))
+			printGuards(stdout, r, *domain, out.PlansRead || !check.Guardable(doc), part)
 			if len(r.Gaps) > 0 {
 				fmt.Fprintf(stdout, "    gaps: %s: no step of this plan guards it\n", strings.Join(r.Gaps, ", "))
 			}
@@ -102,8 +109,8 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 
 // printGuards lists the steps that guard an invariant: on one line when the
 // document's own are all there are, else by plan. read says that the plans
-// that could guard it were read.
-func printGuards(w io.Writer, r check.Row, folder string, read bool) {
+// that could guard it were read, and part which folder when only that was.
+func printGuards(w io.Writer, r check.Row, folder string, read bool, part string) {
 	mark := func(g check.Guard) string {
 		if g.Removed {
 			return g.Node + " (removed)"
@@ -123,6 +130,9 @@ func printGuards(w io.Writer, r check.Row, folder string, read bool) {
 		return
 	case !read:
 		fmt.Fprintln(w, "    guarded by: no step here; other plans were not read, name their folder with --domain")
+		return
+	case part != "":
+		fmt.Fprintf(w, "    guarded by: no step in %s; plans elsewhere were not read, name their folder with --domain\n", part)
 		return
 	default:
 		fmt.Fprintln(w, "    guarded by: none")

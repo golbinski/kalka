@@ -393,15 +393,16 @@ func TestRoutesShowTheProblem(t *testing.T) {
 				fail("it does not begin at a start")
 			}
 			lane := step(first.Step).Lane
-			// What the lane requires and never ensures holds at its start.
+			// What a live step of the lane requires and no step of it ensures
+			// holds at its start.
 			var cond string
 			if r.Class == "unestablished" {
 				cond = r.Names[0]
 			}
 			var requires, ensures bool
 			for _, s := range tr.Steps {
-				if s.Lane == lane && s.Change != "removed" {
-					requires = requires || slices.Contains(s.Requires, cond)
+				if s.Lane == lane {
+					requires = requires || s.Change != "removed" && slices.Contains(s.Requires, cond)
 					ensures = ensures || slices.Contains(s.Ensures, cond)
 				}
 			}

@@ -188,14 +188,29 @@ function OpenStop({ doc, w, s, heading, reload }: { doc: Doc; w: Walkthrough; s:
       {s.shows.map((x) => (
         <Card key={x.ref} doc={doc} x={x} />
       ))}
-      {(s.finds ?? []).map((f, i) => (
-        <div key={i} className="walk-find">
-          <b className="mono">
-            {f.item}: {f.text}
-          </b>
-          <Words text={f.meaning} />
+      {s.finds && s.finds.length > 0 && (
+        <div className="walk-find">
+          {s.finds.map((f, i) => (
+            <p key={i}>
+              <Words text={f.says} />
+              {f.about ? (
+                <>
+                  : <b>{f.about}</b>
+                </>
+              ) : (
+                '.'
+              )}
+            </p>
+          ))}
+          <div className="walk-check mono">
+            {s.finds.map((f, i) => (
+              <div key={i}>
+                {f.item}: {f.text}
+              </div>
+            ))}
+          </div>
         </div>
-      ))}
+      )}
       {(s.how || code.length > 0) && (
         <>
           {how && (

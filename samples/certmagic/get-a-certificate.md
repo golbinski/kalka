@@ -25,7 +25,7 @@ step C2: Serve the site with them
   realizes G1
 step C3: Obtain a certificate, unless all its files are in storage
   ref gh:config.go#L700-L708
-  ensures issued: there is a new certificate with a new private key
+  ensures issued: there is a new certificate and the private key that belongs to it
   next C4
 step C4: Save the private key, then the certificate, then the metadata
   changes certificate

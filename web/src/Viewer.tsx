@@ -47,6 +47,23 @@ function CopyLink({ source }: { source: ProjectSource }) {
   )
 }
 
+/** ProjectNote says that a project folder is read only, and where it was read
+ * from. On a phone it is one row, and the rest is a tap away. */
+export function ProjectNote({ source, viewer }: { source?: ProjectSource; viewer?: Viewer }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className={'banner notice project-note' + (open ? ' open' : '')}>
+      <div className={source ? 'project-says' : undefined}>
+        A project folder, read only<span className="project-more">: kalka shows what its documents say and checks them. Change them in the repository and review them in pull requests.</span>
+      </div>
+      {source && <Source source={source} viewer={viewer} />}
+      <button type="button" className="link project-tap" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? 'Less' : 'More'}
+      </button>
+    </div>
+  )
+}
+
 /** Source says where a project folder was read from, and what of it is not
  * here. */
 export function Source({ source: s, viewer }: { source: ProjectSource; viewer?: Viewer }) {
@@ -55,9 +72,11 @@ export function Source({ source: s, viewer }: { source: ProjectSource; viewer?: 
       Read from{' '}
       <a href={s.url} target="_blank" rel="noopener noreferrer">
         {s.repo}
-        {s.path && ', ' + s.path}
+        {s.path && <span className="project-more">, {s.path}</span>}
       </a>{' '}
-      at <span className="mono">{s.commit.slice(0, 7)}</span>
+      <span className="project-more">
+        at <span className="mono">{s.commit.slice(0, 7)}</span>
+      </span>
       {viewer && (
         <>
           {' · '}

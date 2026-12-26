@@ -34,7 +34,7 @@ type Condition struct {
 }
 
 // Assumption is what one lane takes from outside: the conditions its live
-// steps require and none of them ensures, in the order the block names
+// steps require and no step of it ensures, in the order the block names
 // them.
 type Assumption struct {
 	Lane       string   `json:"lane"`
@@ -150,16 +150,17 @@ func assumptions(t *Trace) []Assumption {
 }
 
 // assumed is assumed(L): the conditions some live step of the lane
-// requires and no live step of it ensures.
+// requires and no step of it ensures. A removed step counts here: what it
+// made true does not come from outside, so without it there is a gap.
 func assumed(t *Trace, lane string) []string {
 	required, ensured := map[string]bool{}, map[string]bool{}
 	for i := range t.Nodes {
 		n := &t.Nodes[i]
-		if n.Lane != lane || !n.Live() {
+		if n.Lane != lane {
 			continue
 		}
 		for _, c := range n.Requires {
-			required[c] = true
+			required[c] = required[c] || n.Live()
 		}
 		for _, c := range n.Ensures {
 			ensured[c] = true

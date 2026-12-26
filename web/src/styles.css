@@ -3871,12 +3871,58 @@ ul.goal-claimants {
     padding-left: 16px;
     padding-right: 16px;
   }
-  /* The page scrolls, so that the drawing and a step's panel have room. */
+  /* A low window scrolls, so that the drawing and a step's panel have room. */
   .graph-page {
-    min-height: 720px;
+    min-height: 480px;
   }
+  /* The step that is open stays in sight above its panel. */
   .gpanel.trace-side {
-    max-height: 70%;
+    max-height: 50%;
+  }
+  /* The title and the buttons in one row, which scrolls. */
+  .trace-head {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 8px 16px;
+  }
+  .trace-head > * {
+    flex: none;
+  }
+  .trace-title {
+    max-width: 50vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 16px;
+  }
+  .trace-counts {
+    display: none;
+  }
+  /* Where a project folder was read from, in one row until it is opened. */
+  .project-note:not(.open) {
+    display: flex;
+    gap: 12px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .project-note:not(.open) .project-says,
+  .project-note:not(.open) .project-more {
+    display: none;
+  }
+  .project-note:not(.open) > :first-child,
+  .project-note:not(.open) > .source {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 701px) {
+  .project-tap {
+    display: none;
   }
 }
 
@@ -4095,11 +4141,15 @@ a.walk-item:hover {
   background: var(--div-soft);
   font-size: 15px;
 }
+.walk-find p {
+  margin: 0 0 8px;
+}
 .walk-find b {
-  display: block;
-  margin-bottom: 4px;
   color: var(--div-ink);
-  font-size: 13.5px;
+}
+.walk-check {
+  color: var(--muted);
+  font-size: 12.5px;
   overflow-wrap: anywhere;
 }
 button.walk-show {

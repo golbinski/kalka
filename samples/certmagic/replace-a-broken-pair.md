@@ -37,7 +37,7 @@ step C3: Look again whether storage has a certificate and a private key that bel
   next C4: it has not
   change modified
 step C4: Obtain a certificate
-  ensures issued: there is a new certificate with a new private key
+  ensures issued: there is a new certificate and the private key that belongs to it
   realizes G1
   next C5
 step C5: Save the private key, then the certificate, then the metadata

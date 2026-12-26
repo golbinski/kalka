@@ -107,7 +107,7 @@ func hookSays(paths []string) string {
 		if err != nil || !kalkaFile(raw) {
 			continue
 		}
-		folder := checkFolder("", []string{path})
+		folder, _ := checkFolder("", []string{path}, []string{path}, false)
 		for _, p := range checkPath(path, check.Options{Domains: folder.Tree(), Docs: folder}).Diagnostics {
 			if p.Severity == bp.Blocking || p.Severity == bp.Error {
 				var b strings.Builder

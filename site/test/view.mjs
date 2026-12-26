@@ -26,6 +26,7 @@ async function github(context, asked) {
     const [, repo, what, rest] = url.match(/^([^/]+\/[^/]+)\/(commits|git\/trees)\/(.*)$/) ?? []
     if (repo === 'busy/repo') return answer(route, 403, '{}', { 'x-ratelimit-reset': String(Math.floor(Date.now() / 1000) + 900) })
     if (repo === 'empty/repo') return what === 'commits' ? answer(route, 200, commit) : answer(route, 200, '{"tree":[{"path":"README.md","mode":"100644","type":"blob","size":9}]}')
+    if (repo === 'code/repo') return what === 'commits' ? answer(route, 200, commit) : answer(route, 200, '{"tree":[{"path":"main.go","mode":"100644","type":"blob","size":9}]}')
     if (repo === 'huge/repo') return what === 'commits' ? answer(route, 200, commit) : answer(route, 200, '{"truncated":true,"tree":[{"path":"plan.md","mode":"100644","type":"blob","size":90},{"path":"big.md","mode":"100644","type":"blob","size":9000000}]}')
     if (!folders[repo]) return answer(route, 404, '{}')
     if (what === 'commits') return ['HEAD', 'main', 'fix/a-branch'].includes(rest) ? answer(route, 200, commit) : answer(route, 422, '{}')
@@ -134,6 +135,7 @@ export async function view({ browser, at, test, trouble }) {
     // The last look, taken away.
     const last = await open(seastar + '#/walkthrough/sleep-when-idle.md/2/V3')
     await last.locator('.walk-find').getByText('unestablished empty').waitFor()
+    await last.locator('.walk-find p').first().getByText('A shard never sleeps while a message is waiting for it').waitFor()
     assert.equal(await last.locator('.walk-item.gone').innerText().then((t) => t.replace(/\s+/g, ' ')), 'C6 Taken away: Look for messages once more')
     await page.goBack()
     await page.locator('.walk-block').first().waitFor()
@@ -166,6 +168,7 @@ export async function view({ browser, at, test, trouble }) {
     await says('?repo=busy/repo', 'limit for visitors who are not signed in', 'Try again after')
     const none = await says('?repo=empty/repo&path=docs', 'no plans', 'docs')
     assert.equal(await none.getByRole('link', { name: 'Look at it on GitHub' }).getAttribute('href'), 'https://github.com/empty/repo/tree/HEAD/docs')
+    await says('?repo=code/repo&path=cmd', 'no plans', 'cmd')
     await says('?repo=../../etc&path=x', 'owner/name')
     // No network: to GitHub, and to the site itself.
     for (const lost of ['https://api.github.com/**', '**/kalka.wasm.gz']) {

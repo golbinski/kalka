@@ -52,16 +52,16 @@ func finds(s check.Stop) string {
 // the step, and it belongs to the stop.
 func TestWithout(t *testing.T) {
 	const (
-		loop = "C1 → C3 → C4 → C5 → C9 → back C1 → C3 → C4 → C5"
-		c8   = loop + " → C6 → C7 → C8"
+		c5 = "C1 → C3 → C4 → C5"
+		c8 = c5 + " → C6 → C7 → C8"
 	)
 	for step, want := range map[string]string{
 		"C1": "", "C3": "", "C8": "", "C9": "",
 		"C2": "B2 unrealized: no step below realizes it",
-		"C4": "C5 unestablished marked: not true on " + loop,
-		"C5": "C6 unestablished seen: not true on " + loop + " → C6; C8 unestablished seen: not true on " + c8,
-		"C6": "C8 unestablished empty: not true on " + c8,
-		"C7": "C8 unestablished agreed: not true on " + c8,
+		"C4": "C5 unestablished marked: not true on " + c5,
+		"C5": "C6 unestablished seen: not true on " + c5 + " → C6; C8 unestablished seen: not true on " + c8,
+		"C6": "shards#S1 no step of this plan guards it any more; C8 unestablished empty: not true on " + c8,
+		"C7": "shards.disk#D1 no step of this plan guards it any more; C8 unestablished agreed: not true on " + c8,
 	} {
 		r := seastarWith(t, func(s string) string { return strings.Replace(s, "without C6", "without "+step, 1) })
 		v3 := r.Walkthroughs[1].Stops[2]
@@ -116,7 +116,7 @@ func TestWithoutGuard(t *testing.T) {
 		fenced("trace", "lane business\nstep B1: The member gets an email\nlane code\nstep C1: Leave out those reminded\n  guards N1\n  why the job runs again\n  next C2\nstep C2: Send\n  realizes B1\n")
 	d := parsed(t, "", plan+fenced("walkthrough", "stop V1: Everybody gets it again\n  says The job starts over.\n  shows N1\n  without C1\n"))
 	r := check.Document(d, check.Options{})
-	if got := finds(r.Walkthroughs[0].Stops[0]); got != "N1 invariant-unguarded: no trace step guards it" {
+	if got := finds(r.Walkthroughs[0].Stops[0]); got != "N1 no step of this plan guards it any more" {
 		t.Error(got)
 	}
 	if got := rulesOf(r, rules.InvariantUnguarded); len(got) != 0 {

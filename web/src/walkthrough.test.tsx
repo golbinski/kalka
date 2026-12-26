@@ -33,7 +33,7 @@ const walks: Walkthrough[] = [
     stops: [
       {
         id: 'V1', text: 'Without the mark', line: 31, shows: [show('C1', 'Find loans')], without: [show('C3', 'Mark the loan')],
-        finds: [{ name: 'unestablished', item: 'C1', text: 'unestablished marked: not true on C1', meaning: 'A step `requires` a condition.' }],
+        finds: [{ name: 'unestablished', item: 'C1', text: 'unestablished marked: not true on C1', says: 'C1 `requires` this, and nothing makes sure of it any more', about: 'the loan is marked' }, { name: 'partly-reached', item: 'C2', text: 'partly-reached: C1 → C2 ends without a goal', says: 'One way through now ends without a goal' }],
       },
     ],
   },
@@ -166,7 +166,7 @@ describe('a walkthrough', () => {
       [true, '#/trace/plans%2Fa%20b.md/1?node=C3'],
       [false, '#/trace/plans%2Fa%20b.md/1?node=C1'],
     ])
-    expect(host.querySelector('.walk-find')!.textContent).toBe('C1: unestablished marked: not true on C1A step requires a condition.')
+    expect(host.querySelector('.walk-find')!.textContent).toBe('C1 requires this, and nothing makes sure of it any more: the loan is markedOne way through now ends without a goal.C1: unestablished marked: not true on C1C2: partly-reached: C1 → C2 ends without a goal')
     expect(host.querySelector('.walk-picture li.gone')!.textContent).toContain('Mark the loan')
   })
 

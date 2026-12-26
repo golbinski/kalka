@@ -133,7 +133,7 @@ With loops, several sets can satisfy these lines, and the greatest are meant. Be
 
 So a condition is in IN[S] exactly when on every route from a start to S it is made true, by a live step that ensures it or because the lane assumes it, and no live step after that ends it, however often the route goes round a loop. A step's own `ensures` never meets its own `requires` (`condition-required-and-ensured`, MODEL30). A step may require a condition and end it, as one that uses up what an earlier step prepared; one that ends and ensures the same condition leaves it true (`condition-ended-and-ensured`, MODEL31). Only what a step says counts: kalka does not guess that a condition ends.
 
-**Assumptions.** assumed(L) is the set of conditions that some live step of lane L requires and no live step of L ensures: what the lane takes from outside. It holds where the lane starts, until a step ends it. An assumption is not a divergence. It is shown with the trace, per lane, under "Assumes", and in `kalka context`.
+**Assumptions.** assumed(L) is the set of conditions that some live step of lane L requires and no step of L ensures, removed or not: what the lane takes from outside. What only a removed step made true does not come from outside, so without that step it is `unestablished`. It holds where the lane starts, until a step ends it. An assumption is not a divergence. It is shown with the trace, per lane, under "Assumes", and in `kalka context`.
 
 **`changes`.** Names a term of the glossary on the document's knowledge path, by the term, a form or an alias (language.md, 7.4), qualified as `<domain>#<term>` where two domains define the word. A value that names no term is warning `changes-unknown-term` (MODEL08). `changes` says which things a step modifies; `change` says what the plan does to the step.
 
@@ -309,7 +309,7 @@ With at most 40 nodes every step is small; no optimisation is needed. The record
 The contract classes, after these:
 
 ```text
-assumed[L] = requires of live nodes of L - ensures of live nodes of L
+assumed[L] = requires of live nodes of L - ensures of all nodes of L, removed ones too
 IN[s] = assumed[lane(s)] if s is a start, else all conditions of the block
 repeat until no IN changes:
     for s in every lane:

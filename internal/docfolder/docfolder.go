@@ -41,7 +41,8 @@ type Folder struct {
 	live  map[string]bool
 	moved map[string]move
 	// logs are the live documents of the domains, for their review logs.
-	logs map[string]*bp.Document
+	logs  map[string]*bp.Document
+	logAt map[string]int // the level each was read at
 	// searched: a folder or document was read beyond the files checked,
 	// so a plan node missing here is missing, not merely not given.
 	searched bool
@@ -49,12 +50,19 @@ type Folder struct {
 	// says that a folder was read, where they would be.
 	plans  []check.Held
 	walked bool
+	// dirs are the folders read whole. level counts the steps up from a file
+	// named alone (Near): of two documents that say the same of themselves,
+	// the one read at a lower level counts.
+	dirs  map[string]bool
+	level int
+	part  string // Part
 }
 
 // found is one version: a live file, or a snapshot's bytes.
 type found struct {
-	path string
-	raw  []byte
+	path  string
+	raw   []byte
+	level int
 }
 
 func (x found) snapshot() bool { return x.raw != nil }
@@ -63,7 +71,7 @@ func (x found) snapshot() bool { return x.raw != nil }
 // Unreadable files are skipped.
 func New(paths ...string) *Folder {
 	f := &Folder{byKey: map[string]map[int64]found{}, byID: map[string]*bp.Document{}, children: map[string][]*bp.Document{}, seen: map[string]bool{}, files: map[*bp.Document]string{}, snapDirs: map[string]string{},
-		live: map[string]bool{}, moved: map[string]move{}, logs: map[string]*bp.Document{}}
+		live: map[string]bool{}, moved: map[string]move{}, logs: map[string]*bp.Document{}, dirs: map[string]bool{}, logAt: map[string]int{}}
 	for _, p := range paths {
 		st, err := os.Stat(p)
 		if err != nil {
@@ -74,27 +82,43 @@ func New(paths ...string) *Folder {
 			f.add(p)
 			continue
 		}
-		f.walked = true
-		_ = filepath.WalkDir(p, func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return nil
-			}
-			if d.IsDir() {
-				if d.Name() == ".kalka" {
-					f.tombstones(filepath.Join(path, "tombstones"))
-				}
-				if path != p && strings.HasPrefix(d.Name(), ".") {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			if strings.EqualFold(filepath.Ext(path), ".md") {
-				f.add(path)
-			}
-			return nil
-		})
+		f.read(p, nil)
 	}
 	return f
+}
+
+// read reads the documents of a folder and those below it, as far as the
+// limit lets it, nil for none. A folder read before is not read again.
+func (f *Folder) read(dir string, left *limit) {
+	f.walked = true
+	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if left.reached() {
+			return filepath.SkipAll
+		}
+		if left != nil {
+			left.entries--
+		}
+		if d.IsDir() {
+			if d.Name() == ".kalka" {
+				f.tombstones(filepath.Join(path, "tombstones"))
+			}
+			if path != dir && (strings.HasPrefix(d.Name(), ".") || f.dirs[path] || left != nil && d.Name() == "node_modules") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.EqualFold(filepath.Ext(path), ".md") {
+			if left != nil {
+				left.files--
+			}
+			f.add(path)
+		}
+		return nil
+	})
+	f.dirs[dir] = true
 }
 
 // move is where a domain went: its new team, and the version its first
@@ -236,15 +260,19 @@ func (f *Folder) add(path string) {
 	k := doc.Team() + "/" + doc.DomainName()
 	if doc.MovedTo() == "" {
 		f.live[k] = true
-		if old, ok := f.logs[k]; !ok || doc.DomainVersion() > old.DomainVersion() {
-			f.logs[k] = doc
+		if old, ok := f.logs[k]; !ok || f.logAt[k] == f.level && doc.DomainVersion() > old.DomainVersion() {
+			f.logs[k], f.logAt[k] = doc, f.level
 		}
 	}
 	put := func(v int64, x found) {
+		x.level = f.level
 		if f.byKey[k] == nil {
 			f.byKey[k] = map[int64]found{}
 		}
 		if old, ok := f.byKey[k][v]; ok {
+			if old.level < x.level {
+				return
+			}
 			// A snapshot wins over a live file; between equals, the first path.
 			if old.snapshot() != x.snapshot() {
 				if old.snapshot() {
@@ -348,7 +376,10 @@ func (f *Folder) Plans() ([]check.Held, bool) {
 }
 
 func fromHere(path string) string {
-	if wd, err := os.Getwd(); err == nil && path != "" {
+	if path == "" {
+		return ""
+	}
+	if wd, err := os.Getwd(); err == nil {
 		if rel, err := filepath.Rel(wd, path); err == nil {
 			path = rel
 		}

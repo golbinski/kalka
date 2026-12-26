@@ -76,9 +76,12 @@ type StopFind struct {
 	// the invariant it is about.
 	Name string `json:"name"`
 	Item string `json:"item"`
-	// Text is what kalka check says of it, Meaning what the name means.
-	Text    string `json:"text"`
-	Meaning string `json:"meaning"`
+	// Text is what kalka check says of it. Says and About are the same for a
+	// reader who never saw a trace: a sentence with keywords in backticks, and
+	// the text of the invariant, condition or step it is about, "" for none.
+	Text  string `json:"text"`
+	Says  string `json:"says"`
+	About string `json:"about,omitempty"`
 }
 
 // PictureGroup is a step of the first lane with the told steps that realize
@@ -312,13 +315,14 @@ func (x *story) resolve(ref string) Shown {
 }
 
 // finds is what the traces have without the stop's steps and do not have
-// with them: divergences, told apart by class, step and names, and own
-// invariants that no step guards.
+// with them: first the invariants that only those steps guard, then
+// divergences, told apart by class, step and names.
 func (x *story) finds(s bp.Stop) []StopFind {
 	if len(s.Without) == 0 || x.doc.HasBrokenTrace() || slices.ContainsFunc(s.Without, func(id string) bool { _, n := x.doc.Step(id); return n == nil }) {
 		return nil
 	}
 	without := x.doc.Without(s.Without)
+	out := x.noLongerGuarded(s.Without, without)
 	key := func(d bp.Divergence) string { return d.Class + " " + d.Node + " " + strings.Join(d.Names, " ") }
 	had := map[string]bool{}
 	for _, ds := range x.divs {
@@ -326,27 +330,14 @@ func (x *story) finds(s bp.Stop) []StopFind {
 			had[key(d)] = true
 		}
 	}
-	for _, v := range x.doc.Unguarded() {
-		had[v.ID] = true
-	}
-	var out []StopFind
-	for _, ds := range x.again(without) {
+	for i, ds := range x.again(without) {
 		for _, d := range ds {
 			if d.Quiet() || had[key(d)] {
 				continue
 			}
 			f := StopFind{Name: d.Class, Item: d.Node, Text: d.Text()}
-			for _, c := range bp.Classes {
-				if c.Name == d.Class {
-					f.Meaning = c.Meaning
-				}
-			}
+			f.Says, f.About = plainly(&without.Traces()[i], d)
 			out = append(out, f)
-		}
-	}
-	for _, v := range without.Unguarded() {
-		if !had[v.ID] {
-			out = append(out, StopFind{Name: rules.InvariantUnguarded, Item: v.ID, Text: rules.InvariantUnguarded + ": no trace step guards it", Meaning: "No step names the invariant in `guards`, so the trace does not show where it is kept true."})
 		}
 	}
 	if len(out) == 0 {
@@ -355,6 +346,68 @@ func (x *story) finds(s bp.Stop) []StopFind {
 		x.problems = append(x.problems, p)
 	}
 	return out
+}
+
+// noLongerGuarded are the invariants that a live step of these guards and
+// no live step of the document without them, whoever has the invariant: the
+// document, a plan node above or a domain. It is asked for a stop only. That
+// a plan leaves a domain's invariant to others is no fault of the plan.
+func (x *story) noLongerGuarded(steps []string, without *bp.Document) []StopFind {
+	var out []StopFind
+	seen := map[string]bool{}
+	for _, id := range steps {
+		_, n := x.doc.Step(id)
+		if !n.Live() {
+			continue
+		}
+		for _, g := range n.Guards {
+			by := without.GuardedBy(g)
+			if slices.ContainsFunc(by, func(n bp.TraceRefNode) bool { return !n.Removed }) || seen[g] {
+				continue
+			}
+			seen[g] = true
+			f := StopFind{Name: rules.InvariantUnguarded, Item: g, Text: "no step of this plan guards it any more", Says: "No step of this plan `guards` this any more", About: x.resolve(g).Text}
+			if f.About == "" {
+				f.About = g
+			}
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// plainly says a divergence that came with a stop's without to somebody who
+// never saw a trace, in the text of the plan: a sentence, and the condition
+// or the step it is about. A class that needs no such words has its meaning.
+func plainly(t *bp.Trace, d bp.Divergence) (says, about string) {
+	switch d.Class {
+	case bp.DivUnestablished:
+		return d.Node + " `requires` this, and nothing makes sure of it any more", conditionTexts(t, d.Names)
+	case bp.DivDropped:
+		return d.Node + " promises this, and no step below `ensures` it any more", conditionTexts(t, d.Names)
+	case bp.DivUnrealized:
+		return "No step below does this any more", t.Node(d.Node).Text
+	case bp.DivPartlyReached:
+		return "One way through now ends without a goal", ""
+	}
+	for _, c := range bp.Classes {
+		if c.Name == d.Class {
+			return strings.TrimSuffix(c.Meaning, "."), ""
+		}
+	}
+	return d.Text(), ""
+}
+
+// conditionTexts are what the conditions say, by name where one says nothing.
+func conditionTexts(t *bp.Trace, names []string) string {
+	var out []string
+	for _, n := range names {
+		if c := t.Condition(n); c != nil && c.Text != "" {
+			n = c.Text
+		}
+		out = append(out, n)
+	}
+	return strings.Join(out, "; ")
 }
 
 // olderThanSteps are the stops that did not change since the base, though a

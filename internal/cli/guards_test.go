@@ -40,12 +40,17 @@ func TestInvariantsGuardedBy(t *testing.T) {
 L2  A loan ends
     guarded by: none
 `},
-		// Nobody looked: no folder, or one file only.
+		// No folder was named: the file's own was read, and there may be more.
 		{[]string{"loans.md"}, `L1  One loan at a time
-    guarded by: no step here; other plans were not read, name their folder with --domain
+    guarded by:
+      plans/lend.md, trace 1 (Lend)
+        C1  Lend it
+      plans/lend.md, trace 2 (Lend)
+        C2 (removed)  Take it back
 L2  A loan ends
-    guarded by: no step here; other plans were not read, name their folder with --domain
+    guarded by: no step in .; plans elsewhere were not read, name their folder with --domain
 `},
+		// Nobody looked: one file only.
 		{[]string{"loans.md", "--domain", "loans.md"}, `L1  One loan at a time
     guarded by: no step here; other plans were not read, name their folder with --domain
 L2  A loan ends

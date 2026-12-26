@@ -624,8 +624,11 @@ export interface Shown {
 export interface StopFind {
   name: string
   item: string
+  /** As `kalka check` says it. */
   text: string
-  meaning: string
+  /** For a reader who never saw a trace: a sentence, and the text of what it is about. */
+  says: string
+  about?: string
 }
 
 export interface PictureGroup {

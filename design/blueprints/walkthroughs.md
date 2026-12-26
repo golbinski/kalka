@@ -54,28 +54,28 @@ step C2: Find what shows and without name
   guards kalka.language#fix-named
   guards broken-trace-is-silent
   next C3
-step C3: Read the trace without the steps a stop takes away, and keep what is found only then
+step C3: Read the trace without the steps a stop takes away, and say what goes wrong only then
   realizes B2
-  ref gh:internal/check/walkthrough.go#L317-L358
+  ref gh:internal/check/walkthrough.go#L320-L411
   guards findings-stay-in-stop
   guards kalka.language#story-claims-nothing
   next C4
 step C4: Say which steps no walkthrough tells
   realizes B2
-  ref gh:internal/check/walkthrough.go#L219-L229
+  ref gh:internal/check/walkthrough.go#L222-L232
   next C5: with a commit to compare with
   next C6: without one
 step C5: Name the stops whose step changed since the commit and that did not change themselves
   realizes B4
-  ref gh:internal/check/walkthrough.go#L362-L388
+  ref gh:internal/check/walkthrough.go#L415-L441
 step C6: Resolve what the stops name, for the page to show
   realizes B3
-  ref gh:internal/check/walkthrough.go#L114-L155
+  ref gh:internal/check/walkthrough.go#L117-L158
   guards findings-stay-in-stop
   next C7
 step C7: List the stops in the document, and open one with those before it
   realizes B3
-  ref gh:web/src/Walkthrough.tsx#L323-L455
+  ref gh:web/src/Walkthrough.tsx#L338-L470
   next C8
 step C8: Show the code of the step when the reader asks
   realizes B3

@@ -35,7 +35,7 @@ func cmdContext(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return failWith(*asJSON, stdout, stderr, err)
 	}
-	folder := checkFolder(*domain, pos)
+	folder, _ := checkFolder(*domain, pos, pos, true)
 	o := check.Options{Domains: folder.Tree(), Docs: folder}
 	if *term != "" {
 		t, err := check.TermContext(doc, o, *term)
@@ -89,7 +89,7 @@ func cmdWhatIf(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return failWith(*asJSON, stdout, stderr, err)
 	}
-	folder := checkFolder(*domain, pos)
+	folder, _ := checkFolder(*domain, pos, pos, true)
 	l, err := check.WhatIf(doc, check.Options{Domains: folder.Tree(), Docs: folder}, *step)
 	if err != nil {
 		return failWith(*asJSON, stdout, stderr, err)

@@ -130,7 +130,7 @@ Does what the plan **says** hold together: its names and words, the flow, the li
 | `for-off-path` | `MODEL39` | error | A `for` block names a domain node that is neither on the blueprint's domain path nor a new child of a node on it; or it names a child that exists here already, off the path, which it would found a second time. A bare new child is in the blueprint's own team; one of that name in its parent's team is reported too. |
 | `for-item-effect` | `MODEL40` | note | Each item of a `for` block, labelled by what it does to the node at the pinned version: new (a name the node does not have), changes (a name it has, with the text it has now), or retires (with the text it removes). |
 | `stop-incomplete` | `MODEL41` | warning | A stop of a walkthrough has no `says`, or shows nothing. |
-| `without-finds-nothing` | `MODEL42` | warning | `without` of a stop takes steps away, and the trace then has no divergence and no unguarded invariant that it does not have with them. Not run while a trace of the document has an error. |
+| `without-finds-nothing` | `MODEL42` | warning | `without` of a stop takes steps away, and nothing goes wrong that does not go wrong with them: no other divergence, and no invariant that only those steps guard. Not run while a trace of the document has an error. |
 | `steps-not-told` | `MODEL43` | note | No walkthrough of the document tells these steps. It looks at the lowest lane from which a stop shows a step; a step is told when a stop shows it, or shows a step that it realizes, directly or through others. A step with `change removed` does not count, and a trace that no walkthrough shows a step of gets no note. |
 | `stop-older-than-step` | `MODEL44` | note | Only with `kalka check --base <commit>`: a step that a stop names in `shows` or `without` changed since that commit, in its text or a line other than `ref`, and the stop did not. |
 
@@ -174,7 +174,7 @@ Is the **document** in order: its frontmatter, parents, versions, proposals and 
 
 | Rule | Id | Severity | What it means |
 |---|---|---|---|
-| `plans-not-here` | `DOC23` | unchecked | Only the files checked were read, with no folder to look plan nodes up in, and a parent, an ancestor or the children the rules need are not among them, so those rules were not run. Or a document below has a trace with an error, so whether its steps realize a goal is not known. |
+| `plans-not-here` | `DOC23` | unchecked | A parent, an ancestor or the children the rules need are not among the files read, and no folder was named to look them up in, so those rules were not run. Or a document below has a trace with an error, so whether its steps realize a goal is not known. |
 | `domain-not-here` | `DOC24` | unchecked | A domain version the document rests on is not available: one that its `kalka_parent:`, or its epic's, names, or one further up on the path to the root. The rules that need it were not run. |
 | `parent-domain-newer` | `DOC25` | note | A domain node pins an older version of its parent than the newest held. |
 | `domain-newer` | `DOC26` | note | A newer version of the referenced domain node is available, and it changes a term or an invariant the document uses. A newer version that changes nothing the document uses is not reported. For a domain without a version, in a project folder, `kalka check --base <commit>` reports what changed since that commit. |

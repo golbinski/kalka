@@ -297,7 +297,7 @@ sig Step { …, requires, ensures, ends: set Cond, changes: set Term }
 fun provides[c: Cond] = { s: live | c in s.ensures }
 fun start             = { s: Step | no next.s }
 fun end               = { s: Step | no s.next }
-assumed[l: Lane]      = (live & lane.l).requires - (live & lane.l).ensures
+assumed[l: Lane]      = (live & lane.l).requires - (lane.l).ensures
 fun without[c: Cond]  = { s: start | c not in assumed[s.lane] }
 fun ended[c: Cond]    = { s: live | c in s.ends - s.ensures }
 fun open[c: Cond]     = (Step - provides[c]) <: (next + back)
@@ -305,7 +305,7 @@ fun open[c: Cond]     = (Step - provides[c]) <: (next + back)
 established           = { s: Step, c: Cond | no without[c] & s.*~(open[c]) and no ended[c] & s.^~(open[c]) }
 ```
 
-*In words:* a lane assumes what it requires and never ensures; that holds where the lane starts. `c` is established at `s` when on every route to `s` it is true at the start or made true on the way, and not ended after that. The formula says it by its opposite: going back from `s` along `next` and `back` edges that leave steps not providing `c`, one reaches no start that is without `c`, and no step before `s` that ends it. A step that both ends and ensures `c` leaves it true. `s` itself is before `s` where a loop leads from it back to it. This is the definition by routes; a route may go round a loop. trace.md, section 3, computes the same as the greatest solution of its equations for `IN` and `OUT`; that the two agree is property K11.
+*In words:* a lane assumes what a live step of it requires and no step of it ensures, removed or not; that holds where the lane starts. What only a removed step made true is a gap, not an assumption. `c` is established at `s` when on every route to `s` it is true at the start or made true on the way, and not ended after that. The formula says it by its opposite: going back from `s` along `next` and `back` edges that leave steps not providing `c`, one reaches no start that is without `c`, and no step before `s` that ends it. A step that both ends and ensures `c` leaves it true. `s` itself is before `s` where a loop leads from it back to it. This is the definition by routes; a route may go round a loop. trace.md, section 3, computes the same as the greatest solution of its equations for `IN` and `OUT`; that the two agree is property K11.
 
 ```text
 unestablished     = { s: live, c: s.requires - s.established }

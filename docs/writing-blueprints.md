@@ -427,7 +427,7 @@ Each diagnostic has the name of its rule and its id, a severity, a line and a me
 
 `kalka check --explain <name or id>` says what a rule or a class of divergence means and why it exists. kalka never rewrites the file for you.
 
-The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or errors, 2 for warnings only. kalka check reads the domain versions and plan nodes it needs from the files it is given and from the local kalka folder; when they are elsewhere, point `--domain` at a document or a folder. A domain version that is not there is reported once (`domain-not-here`, DOC24), and the rules that need it are not run.
+The exit code is 0 when there is nothing to fix, 1 for blocking diagnostics or errors, 2 for warnings only. kalka check reads the domain versions and plan nodes it needs from the files it is given and from the local kalka folder. For one file outside that folder it also reads the folder the file is in, those below it and, while something the file names is missing, those above it up to the root of the repository. When they are elsewhere, point `--domain` at a document or a folder. A domain version that is not there is reported once (`domain-not-here`, DOC24), and the rules that need it are not run.
 
 Every rule is listed in [rules.md](rules.md).
 

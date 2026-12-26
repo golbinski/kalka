@@ -14,7 +14,7 @@ What kalka sets up on a computer so that a coding agent knows the language and t
 term agent guide: What an agent needs to know to write, check and implement a plan, kept in kalka and changing with it
   form agent guides
 
-term skill: A text an agent sees the description of and reads when it needs it; kalka has one for writing plans and one for reviewing them
+term skill: A text an agent sees the description of and reads when it needs it; kalka has one for writing plans, one for reviewing them and one for telling them as a walkthrough
   form skills
   see agent guide
 

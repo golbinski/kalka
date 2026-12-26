@@ -31,8 +31,8 @@ fun end: set Step { { s: Step | no s.next } }
 -- the loops add, so what reads routes takes the edges as `e`.
 fun openEdges[e: Step -> Step, c: Cond]: Step -> Step { (Step - provides[c]) <: e }  -- the document's open[c]
 
-fun ofLane[s: Step]: set Step { live & block.(s.block) & lane.(s.lane) }
-fun assumed[s: Step]: set Cond { ofLane[s].requires - ofLane[s].ensures }  -- by the lane of s
+fun ofLane[s: Step]: set Step { block.(s.block) & lane.(s.lane) }
+fun assumed[s: Step]: set Cond { (live & ofLane[s]).requires - ofLane[s].ensures }  -- by the lane of s
 fun without[c: Cond]: set Step { { s: start | c not in assumed[s] } }
 fun ended[c: Cond]: set Step { { s: live | c in s.ends - s.ensures } }
 fun establishedBy[e: Step -> Step]: Step -> Cond {

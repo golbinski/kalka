@@ -1176,7 +1176,7 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
                 </span>
               )}
             </div>
-            <div className="muted small">{l ? <Words text={counts(t, doc)} /> : 'not a valid trace'}</div>
+            <div className="muted small trace-counts">{l ? <Words text={counts(t, doc)} /> : 'not a valid trace'}</div>
           </div>
           <span className="grow" />
           {drawn && (
