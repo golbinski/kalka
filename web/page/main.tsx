@@ -21,6 +21,7 @@ const samples = [
   ['seastar', 'Seastar: threads that sleep without missing a message'],
   ['agnesse', 'Agnesse: test runs that wait for something that never comes'],
   ['hermes-agent', 'Hermes Agent: scheduled jobs that must run once, not twice and not never'],
+  ['beads', 'Beads: agents that take work, hand it over, and sometimes die'],
 ]
 
 /** onGitHub is the folder an address of this page names, to look at when

@@ -20,7 +20,7 @@ func TestSeed(t *testing.T) {
 			t.Errorf("%s is copied", n)
 		}
 	}
-	if !maps.Equal(dirs, map[string]int{"agnesse/": 2, "certmagic/": 3, "healthchecks/": 4, "hermes-agent/": 2, "lending/": 5, "library/": 5, "seastar/": 5}) {
+	if !maps.Equal(dirs, map[string]int{"agnesse/": 2, "beads/": 2, "certmagic/": 3, "healthchecks/": 4, "hermes-agent/": 2, "lending/": 5, "library/": 5, "seastar/": 5}) {
 		t.Fatalf("samples %v", dirs)
 	}
 	written, err := Seed(folder)

@@ -1,6 +1,6 @@
 # Learn from real projects
 
-Five small sets of plans about code that people use. Each opens in your browser, with the lines of code beside its steps.
+Six small sets of plans about code that people use. Each opens in your browser, with the lines of code beside its steps.
 
 | Open | What it shows |
 |---|---|
@@ -9,8 +9,9 @@ Five small sets of plans about code that people use. Each opens in your browser,
 | [Seastar](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/seastar) | A complex system, where several plans keep one rule together. It has a walkthrough. |
 | [AgNesse](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/agnesse) | Two gaps in code as it is today. |
 | [Hermes Agent](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/hermes-agent) | Rules taken from a project's documentation, and two places where its code does not keep them. |
+| [Beads](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/beads) | A plan written before the code was opened. kalka asks three questions, and one of them led to a bug. |
 
-They were written from the projects' public code. The projects' authors did not write or review them.
+They were written from the projects' public code and documentation. The projects' authors did not write or review them.
 
 ## Let one explain itself
 

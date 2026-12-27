@@ -2,7 +2,7 @@
 
 ## Real projects
 
-Five projects that people use, each written down for kalka: what plans look like for real code, and what kalka says about them.
+Six projects that people use, each written down for kalka: what plans look like for real code, and what kalka says about them.
 
 | Sample | What it is about | Look at it for |
 |---|---|---|
@@ -11,6 +11,7 @@ Five projects that people use, each written down for kalka: what plans look like
 | [seastar](seastar/README.md) | Threads that sleep without missing a message | a complex system: several plans that keep one rule together, and a walkthrough that explains the hard part stop by stop |
 | [agnesse](agnesse/README.md) | Test runs that wait for something that never comes | two gaps found in current code, not in its history |
 | [hermes-agent](hermes-agent/README.md) | Scheduled jobs that must run once, not twice and not never | rules taken from a project's documentation, and two places where its code does not keep them |
+| [beads](beads/README.md) | Agents that take work, hand it over, and sometimes die | a plan written before the code was opened: three questions from kalka, and the answers |
 
 Start with healthchecks. It is small.
 
@@ -19,7 +20,8 @@ Open one in the browser, with nothing to install:
 [certmagic](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/certmagic),
 [seastar](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/seastar),
 [agnesse](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/agnesse),
-[hermes-agent](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/hermes-agent).
+[hermes-agent](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/hermes-agent),
+[beads](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/beads).
 
 Or start with a story: [how a shard falls asleep](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/seastar#/walkthrough/sleep-when-idle.md/1), the walkthrough of seastar.
 
@@ -50,6 +52,6 @@ kalka check samples/seastar
 
 ## Where the real ones come from
 
-They were written from the projects' public code and commit messages. In healthchecks and certmagic the outcome was known. The gaps in agnesse and hermes-agent were found while their plans were written. They contain no code of the projects. The projects' authors did not write or review them. Every `ref` line points to the code at the commit in `base_sha`, so it stays right when the project moves on.
+They were written from the projects' public code, documentation and commit messages. In healthchecks and certmagic the outcome was known. The gaps in agnesse and hermes-agent were found while their plans were written. The one in beads was found by asking kalka's question to the code. They contain no code of the projects. The projects' authors did not write or review them. Every `ref` line points to the code at the commit in `base_sha`, so it stays right when the project moves on.
 
 kalka's own design is not here. It is in [design](../design/README.md), and grows with kalka.
