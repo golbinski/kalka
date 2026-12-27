@@ -22,6 +22,7 @@ const samples = [
   ['agnesse', 'Agnesse: test runs that wait for something that never comes'],
   ['hermes-agent', 'Hermes Agent: scheduled jobs that must run once, not twice and not never'],
   ['beads', 'Beads: agents that take work, hand it over, and sometimes die'],
+  ['codex-rewind', 'Codex: going back to an earlier prompt, with the files (a plan for a new feature)'],
 ]
 
 /** onGitHub is the folder an address of this page names, to look at when

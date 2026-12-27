@@ -1,6 +1,6 @@
 # Learn from real projects
 
-Six small sets of plans about code that people use. Each opens in your browser, with the lines of code beside its steps.
+Seven small sets of plans about code that people use. Each opens in your browser, with the lines of code beside its steps.
 
 | Open | What it shows |
 |---|---|
@@ -10,6 +10,7 @@ Six small sets of plans about code that people use. Each opens in your browser, 
 | [AgNesse](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/agnesse) | Two gaps in code as it is today. |
 | [Hermes Agent](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/hermes-agent) | Rules taken from a project's documentation, and two places where its code does not keep them. |
 | [Beads](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/beads) | A plan written before the code was opened. kalka asks three questions, and one of them led to a bug. |
+| [Rewind in Codex](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/codex-rewind) | A plan for a feature that does not exist yet, and an order of steps that kalka helped to find. |
 
 They were written from the projects' public code and documentation. The projects' authors did not write or review them.
 
