@@ -139,6 +139,8 @@ func TestRealSamples(t *testing.T) {
 			"run-on-another-shard.md:43: divergence: step C4: implementation-only: realizes no step above",
 		"agnesse": "run-a-parallel-suite.md:42: divergence: step C6: unestablished quiet: not true on C1 → C2 → C4 → C5 → C6\n" +
 			"run-a-parallel-suite.md:66: divergence: step S4: unestablished settled: not true on S1 → S3 → S4",
+		"hermes-agent": "scheduled-run.md:40: divergence: step T5: unestablished sole: not true on T1 → T2 → T3 → T4 → T5\n" +
+			"scheduled-run.md:96: divergence: step H3: unestablished scheduled: not true on H1 → H2 → H3",
 	} {
 		if got := said(filepath.Join(root, dir), checkClean); got != want {
 			t.Errorf("%s:\n%s\nwant\n%s", dir, got, want)
