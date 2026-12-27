@@ -189,6 +189,13 @@ func folderIsAway(dir string, set *copies.Set) bool {
 	return !slices.ContainsFunc(ents, func(e os.DirEntry) bool { return !strings.HasPrefix(e.Name(), ".") })
 }
 
+// FolderGone is folderIsAway for who runs no kalka, with the number of
+// documents that the copies in copiesDir can bring back.
+func FolderGone(copiesDir, folder string) (gone bool, docs int) {
+	set := copies.Open(copiesDir, folder, time.Now())
+	return folderIsAway(folder, set), documentsIn(set)
+}
+
 // ownWrites tells the copies what kalka itself does.
 type ownWrites struct{ d *Node }
 

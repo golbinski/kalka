@@ -72,14 +72,18 @@ step C6: Resolve what the stops name, for the page to show
   realizes B3
   ref gh:internal/check/walkthrough.go#L117-L158
   guards findings-stay-in-stop
-  next C7
+  next C7: in the app and in kalka view
+  next C9: in an example of the documentation site
 step C7: List the stops in the document, and open one with those before it
   realizes B3
-  ref gh:web/src/Walkthrough.tsx#L338-L470
+  ref gh:web/src/Walkthrough.tsx#L250-L382
   next C8
 step C8: Show the code of the step when the reader asks
   realizes B3
-  ref gh:web/src/Walkthrough.tsx#L118-L159
+  ref gh:web/src/Walkthrough.tsx#L57-L101
+step C9: Tell the same stops below the trace of the example, also while its text is edited
+  realizes B3
+  ref gh:web/src/Example.tsx#L37-L74
 ```
 
 ## Invariants
@@ -97,6 +101,7 @@ invariant broken-trace-is-silent: While a trace has an error, no stop is said to
 - An address with a stop that is no longer there opens the walkthrough at its first stop.
 - A step whose code cannot be read says why, as the step's own panel does. The story goes on without it.
 - The commit to compare with does not have the plan, the stop or the step: nothing is said, as there is nothing to compare.
+- An example of the documentation site has no app around it and no code: its cards lead nowhere, and `how` is left out. Without JavaScript all its stops stand one below the other.
 - A step is changed and its stop is changed too: somebody has read the stop again, so nothing is said.
 
 ## Out of scope
@@ -141,7 +146,10 @@ stop W5: One stop at a time
   says The reader sees one stop, and the two before it. The next ones are not
     listed, because they would give the story away.
   shows C7
-  how `folded` counts the stops that are out of sight.
+  shows C9
+  how `folded` counts the stops that are out of sight. An example of the
+    documentation site lays its stops on each other, so its buttons stay
+    where they are.
 
 stop W6: The code is there for those who ask
   says Nobody has to look at code to follow the story. Whoever wants to see it

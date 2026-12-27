@@ -801,7 +801,7 @@ key_id = "kalka-k" + hex(SHA-256("kalka-key-v1|" + pubkey))[0:32]
 
 - **Dialing.** A member is dialed at the key ID of the key the team log binds; a joiner dials the key ID of the inviter's key from the token. A failed handshake is never retried at another ID.
 - **What a key ID gives.** A squatter on someone's key ID fails channel binding (8.3). On `kalka-rendezvous` a key ID cannot be claimed without the key (9.6). On other servers anyone holding the public key, which every team member does, can occupy the ID and keep its owner offline; impersonation is still prevented by channel binding and the team log.
-- No directory is needed: to reach a member, derive the ID and connect. The server refuses a second connection with an ID already in use (`ID-TAKEN`); the UI reports this as "this identity is already online on another machine".
+- No directory is needed: to reach a member, derive the ID and connect. The server refuses a second connection with an ID already in use (`ID-TAKEN`); the UI reports this as "this identity is already online on another machine". The client asks again after a second, then with growing pauses of up to 30 s: after a restart the server may still hold the registration of before.
 - `hello` still carries the email: it is the name the log binds to the key.
 
 ### 9.3 Presence
@@ -1062,7 +1062,7 @@ What each view shows, and what a person can do there. How it looks is for the ap
 - **Accessibility.** The keyboard reaches actions, cards and items in reading order, and what it reaches is brought into sight. Regions have names. A dialog keeps the focus, Escape closes a dialog or a menu, and focus returns to what opened it. Banners and the count of open items are announced.
 - **Live.** The page updates from the daemon's event stream. It is light or dark as the system is. A notice (22.4) links to its subject.
 
-**Needs you** (`#/needs`), over every team. The waiting items (11.3) are grouped as *Decide* (transfers, disputes, documents without an owner, open proposals, requests to found a subdomain, a team whose folder is gone) and *Yours now*, each with who is involved and its buttons (*Accept*, *Decline*, *Choose owner…*, *Open*). Then what is new since you last looked (11.4), what is in progress with nothing to do (your joins, your offers with *Withdraw*), and the last notices. The count is of waiting items and documents with something new.
+**Needs you** (`#/needs`), over every team. The waiting items (11.3) are grouped as *Decide* (transfers, disputes, documents without an owner, open proposals, requests to found a subdomain, a team whose folder is gone) and *Yours now*, each with who is involved and its buttons (*Accept*, *Decline*, *Choose owner…*, *Open*). Then what is new since you last looked (11.4), what is in progress with nothing to do (your joins, your offers with *Withdraw*), and the last notices, with *Restore* for a text that is still in the Trash. The count is of waiting items and documents with something new.
 
 **Trash** (`#/t/<team>/trash`, `personal` for Personal) lists what was deleted or replaced in the scope and can be brought back (14.2): the title, what happened, when, and until when it is kept, with *Restore* and *Delete for good…*, which asks. A row opens its text, read only. A link below the documents of the scope leads there when there is something in it.
 
@@ -1193,7 +1193,7 @@ Team commands take `--team <name or hash>`; with exactly one team it may be omit
 | `kalka setup --email … --rendezvous … --folder …` | file | Write the three settings and create `personal/`. | Setup |
 | `kalka setup --key <file>`, `--new-key` | file | Give a computer whose key is gone its key from a backup, or a new one (8.1). | *This computer's key is gone* |
 | `kalka status` | view | Online state, members reached, last round, waiting count, paused. | Header line, tray |
-| `kalka teams` | view | The teams held, with role and waiting count. | Team switcher |
+| `kalka teams` | view | The teams held, with role and waiting count. While the blueprint folder is not there (14.2), this, and the waiting items of `kalka waiting`, say so in place of a list, with `folder_away` in the JSON. | Team switcher |
 | `kalka team create <name>` | daemon | Create a team; you are its first owner. | Switcher *Create team…* |
 | `kalka team invite <email> [--expires <dur>]` | daemon | Print an invite link and token (19.7). Team owners only. | Team *Invite* |
 | `kalka team uninvite <id>` | daemon | Cancel an open invite. | Team, open invites, *Cancel* |
@@ -1334,7 +1334,7 @@ A domain version is found as its snapshot (6.19), or as the live domain document
 | `rendezvous` | The rendezvous server does not answer within 5 seconds (fail). A kalka rendezvous is asked for `/kalka/ice`; a stock PeerJS server answers 404, which counts as an answer. |
 | `turn` | The rendezvous lists no TURN server (warn: peers behind strict networks will not connect). The PeerJS cloud has its own. |
 | `clock` | The local clock differs from the rendezvous server's by more than 2 minutes (warn) or 10 (fail): invites and TURN credentials are time-bound. |
-| `folder` | The folder is missing or not writable (fail). |
+| `folder` | The folder is not there or not writable (fail). An empty folder is not there either, while there are copies of what was in it (14.2). |
 | `copies` | The copies of 14.2 cannot be written (warn). `ok` when they are switched off. |
 | `webview2` | Windows only: the WebView2 runtime is missing (fail: the window cannot open). |
 | `autostart` | The start-at-login entry cannot be read, or runs a program that no longer exists (warn: turn it off and on in Settings). The system's entry is the setting (22.2), so an entry that is off is `ok`. |

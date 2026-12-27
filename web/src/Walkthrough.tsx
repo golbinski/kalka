@@ -2,42 +2,18 @@
 // stop, with the code of a step one click away and the picture growing
 // beside it. The daemon resolved what the stops name and what they find;
 // nothing is saved.
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { CodeWithNote, invariantOf, invElementId, LinkContext, linkerOf, notesOn } from './Aids'
-import type { Doc, Entry, InvariantRow, Shown, Stop, TraceNode, Walkthrough } from './api'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { CodeWithNote, invariantOf, LinkContext, linkerOf, notesOn } from './Aids'
+import type { Doc, Entry, Shown, Stop, TraceNode, Walkthrough } from './api'
 import { highlightLines, languageOf } from './highlight'
-import { allowedLink, linkPlain } from './markdown'
+import { allowedLink } from './markdown'
 import { Composer, EntryCard } from './Review'
 import { inProject, readOnly } from './readonly'
 import { RefBox } from './refs'
 import { atHref, moveTo, plural, traceHref, walkthroughHref } from './util'
-import { Words } from './Kw'
+import { rowHref, Story, Telling, walkTitle } from './Stop'
 
-export const walkTitle = (w: Walkthrough) => w.title || `Walkthrough ${w.index + 1}`
 const stopAnchor = (w: Walkthrough, s: Stop) => (w.section ? `${w.section}#${s.id}` : '')
-
-/** Story is a text of the story: terms linked, and what stands between
- * backticks as code. */
-function Story({ texts, className }: { texts: string[]; className: string }) {
-  const link = useContext(LinkContext)
-  const html = useMemo(() => {
-    const seen = new Set<number>()
-    return texts.map((t) =>
-      t
-        .split(/(`[^`]+`)/)
-        .map((p) => (/^`[^`]+`$/.test(p) ? `<code>${linkPlain(p.slice(1, -1))}</code>` : linkPlain(p, link, seen)))
-        .join(''),
-    )
-  }, [texts, link])
-  // linkPlain escapes the text and what it inserts.
-  return (
-    <>
-      {html.map((h, i) => (
-        <p key={i} className={className} dangerouslySetInnerHTML={{ __html: h }} />
-      ))}
-    </>
-  )
-}
 
 /** WalkthroughBlock draws the block in the document: its stops as a list,
  * each opening the walkthrough there. */
@@ -66,17 +42,6 @@ export function WalkthroughBlock({ doc, line, source }: { doc: Doc; line: number
 
 const stepOf = (doc: Doc, id: string): TraceNode | undefined => doc.traces.flatMap((t) => t.nodes ?? []).find((n) => n.id === id)
 
-/** shownHref is where a card leads: the trace with the step selected, or the
- * item in its document. */
-function shownHref(doc: Doc, x: Shown, linked: ReturnType<typeof linkerOf>): string | undefined {
-  if (x.kind === 'step') return traceHref(doc.rel, x.trace ?? 0) + '?node=' + encodeURIComponent(x.id)
-  if (x.kind === 'goal') return linked.items?.get(x.ref)?.href ?? (x.section ? atHref(doc.rel, 'goal-' + x.id) : undefined)
-  const row = x.kind === 'invariant' ? invariantOf(doc, x.ref) : undefined
-  return row && rowHref(doc, row)
-}
-
-const rowHref = (doc: Doc, r: InvariantRow) => atHref(doc.rel, (r.domain || r.ref.startsWith('parent#') ? 'row-' : '') + invElementId(r.ref))
-
 /** followItem goes to the item that a link in the story names: this page has
  * no cards of its own to scroll to. */
 function followItem(doc: Doc, linked: ReturnType<typeof linkerOf>, e: React.MouseEvent | React.KeyboardEvent) {
@@ -87,29 +52,6 @@ function followItem(doc: Doc, linked: ReturnType<typeof linkerOf>, e: React.Mous
   const row = item?.kind === 'invariant' ? invariantOf(doc, ref) : undefined
   const href = item?.href ?? (row ? rowHref(doc, row) : item?.kind === 'goal' ? atHref(doc.rel, 'goal-' + ref) : undefined)
   if (href) location.hash = href
-}
-
-function Card({ doc, x, gone }: { doc: Doc; x: Shown; gone?: boolean }) {
-  const linked = useContext(LinkContext) ?? {}
-  const href = shownHref(doc, x, linked)
-  const inside = (
-    <>
-      <span className="mono walk-id">{x.id}</span>
-      <span>
-        {gone && <span className="sr-only">Taken away: </span>}
-        {x.text ?? <span className="muted">not found</span>}
-        {x.from && <small>{x.from}</small>}
-      </span>
-    </>
-  )
-  const cls = 'walk-item ' + (x.kind ?? '') + (gone ? ' gone' : '')
-  return href ? (
-    <a className={cls} href={href}>
-      {inside}
-    </a>
-  ) : (
-    <div className={cls}>{inside}</div>
-  )
 }
 
 /** Code is a step's code in its place: the lines of its ref marked, with a
@@ -174,43 +116,13 @@ function codeSteps(doc: Doc, s: Stop): { step: TraceNode; shown: boolean }[] {
 function OpenStop({ doc, w, s, heading, reload }: { doc: Doc; w: Walkthrough; s: Stop; heading: React.Ref<HTMLHeadingElement>; reload: () => void }) {
   const [how, setHow] = useState(false)
   const code = codeSteps(doc, s)
-  const says = useMemo(() => (s.says ? [s.says] : []), [s.says])
   const hows = useMemo(() => (s.how ? [s.how] : []), [s.how])
   return (
     <div className="walk-tell">
-      <h1 ref={heading} tabIndex={-1}>
+      <h1 ref={heading} tabIndex={-1} className="walk-name">
         {s.text} <span className="mono walk-sid">{s.id}</span>
       </h1>
-      <Story texts={says} className="walk-says" />
-      {(s.without ?? []).map((x) => (
-        <Card key={'-' + x.ref} doc={doc} x={x} gone />
-      ))}
-      {s.shows.map((x) => (
-        <Card key={x.ref} doc={doc} x={x} />
-      ))}
-      {s.finds && s.finds.length > 0 && (
-        <div className="walk-find">
-          {s.finds.map((f, i) => (
-            <p key={i}>
-              <Words text={f.says} />
-              {f.about ? (
-                <>
-                  : <b>{f.about}</b>
-                </>
-              ) : (
-                '.'
-              )}
-            </p>
-          ))}
-          <div className="walk-check mono">
-            {s.finds.map((f, i) => (
-              <div key={i}>
-                {f.item}: {f.text}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <Telling doc={doc} s={s} />
       {(s.how || code.length > 0) && (
         <>
           {how && (

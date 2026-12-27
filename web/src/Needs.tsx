@@ -9,11 +9,25 @@ import { api, type Join, type Notice, type TransferView, type Unread, type Waiti
 import { MemberSelect, useMembers } from './Members'
 import { shortName, waitingRows, type WaitingRow } from './scope'
 import { AcceptButton, DeclineButton } from './Transfer'
-import { GoneButtons } from './Trash'
+import { GoneButtons, useTrash } from './Trash'
 import { docHref, localTime, plural, warningOf } from './util'
 import { noticeHref } from './notify'
 
-export function NeedsPage({ reloadKey, notices }: { reloadKey: number; notices: (Notice & { at: string })[] }) {
+export function NeedsPage({
+  reloadKey,
+  trashTick = 0,
+  notices,
+  onRestore,
+}: {
+  reloadKey: number
+  trashTick?: number
+  notices: (Notice & { at: string })[]
+  /** Brings the rows of the Trash with these ids back. */
+  onRestore: (ids: string[], href: string) => void
+}) {
+  // Only what is still in the Trash can come back.
+  const trash = useTrash('', trashTick, notices.some((n) => n.kind === 'trashed'))
+  const back = (n: Notice) => (n.kind === 'trashed' ? (n.trash ?? []).filter((id) => trash.items?.some((x) => x.id === id && x.can_restore)) : [])
   const [items, setItems] = useState<WaitingItem[] | null>(null)
   const [unread, setUnread] = useState<Unread[]>([])
   const [joins, setJoins] = useState<Join[]>([])
@@ -120,9 +134,18 @@ export function NeedsPage({ reloadKey, notices }: { reloadKey: number; notices: 
           <ul className="plain small">
             {notices.map((n, i) => {
               const href = noticeHref(n)
+              const ids = back(n)
               return (
                 <li key={i}>
                   <span className="muted">{localTime(n.at)}</span> {href ? <a href={href}>{n.message}</a> : n.message}
+                  {ids.length > 0 && (
+                    <>
+                      {' '}
+                      <button type="button" {...act('trash.restore')} onClick={() => onRestore(ids, href)}>
+                        Restore
+                      </button>
+                    </>
+                  )}
                 </li>
               )
             })}

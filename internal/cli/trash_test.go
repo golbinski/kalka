@@ -111,6 +111,38 @@ func TestTrashCommands(t *testing.T) {
 	if out := ok("settings", "--keep-copies", "90"); !strings.Contains(out, "90 days") {
 		t.Fatal(out)
 	}
+	// The blueprint folder is gone: no list says that there is nothing.
+	ok("stop")
+	away := w.folder + "-elsewhere"
+	if err := os.Rename(w.folder, away); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range [][]string{{"teams"}, {"waiting"}, {"waiting", "--team", "lib"}, {"status"}} {
+		if out := ok(c...); !strings.Contains(out, "is not there, and nothing is written") || !strings.Contains(out, "trash restore folder") {
+			t.Errorf("kalka %s: %s", strings.Join(c, " "), out)
+		}
+	}
+	if out := ok("teams", "--json"); !strings.Contains(out, `"folder_away": true`) {
+		t.Error(out)
+	}
+	fix := func() string { _, out, _ := w.kalka("doctor"); return out }
+	if out := fix(); !strings.Contains(out, "kalka trash restore folder") {
+		t.Error(out)
+	}
+	// An empty folder in its place is not the folder.
+	if err := os.Mkdir(w.folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out := fix(); !strings.Contains(out, "kalka trash restore folder") {
+		t.Error(out)
+	}
+	if err := os.Remove(w.folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(away, w.folder); err != nil {
+		t.Fatal(err)
+	}
+
 	refused("needs-yes", "settings", "--keep-copies", "off")
 	if out := ok("settings", "--keep-copies", "off", "--yes"); !strings.Contains(out, "keep copies    off") {
 		t.Fatal(out)

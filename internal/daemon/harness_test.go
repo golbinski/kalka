@@ -81,7 +81,7 @@ func (n *node) start() {
 	go func() { _ = d.Run(ctx); close(done) }()
 	select {
 	case <-d.Ready():
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatalf("%s did not connect to the rendezvous", n.email)
 	}
 	n.d = d

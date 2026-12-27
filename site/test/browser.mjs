@@ -83,6 +83,37 @@ try {
     assert.equal(await box.inputValue(), text)
   })
 
+  await test('a walkthrough is told below the trace, with the keyboard, and while it is edited', async () => {
+    const plain = await open('guide/walkthrough/', { javaScriptEnabled: false })
+    const all = plain.locator('kalka-example .ex-stop')
+    assert.equal(await all.count(), 4)
+    for (const s of await all.all()) assert(await s.isVisible())
+    assert.equal(await plain.locator('kalka-example .ex-nav:visible').count(), 0)
+
+    const page = await open('guide/walkthrough/')
+    const ex = page.locator('kalka-example').first()
+    const walk = ex.locator('.ex-drawn .ex-walk').first()
+    const now = async (w) => (await w.locator('.ex-stop:visible h4').allInnerTexts()).join('|')
+    assert.equal(await now(walk), 'A loan ends tomorrow W1')
+    const next = walk.getByRole('button', { name: 'Next' })
+    await next.focus()
+    const top = (await next.boundingBox()).y
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Enter')
+    assert.equal(await now(walk), 'The others get their email W3')
+    assert.equal((await next.boundingBox()).y, top, 'the buttons moved')
+    assert(await next.evaluate((b) => b.getRootNode().activeElement === b), 'the keyboard lost its place')
+    assert.match(await ex.locator('.ex-drawn .ex-walk').nth(1).innerText(), /any more: A member gets at most one email a day/)
+
+    await ex.locator('[data-edit]').click()
+    const box = ex.locator('textarea')
+    await box.waitFor()
+    const live = ex.locator('.ex-live .ex-walk').first()
+    await live.getByRole('button', { name: 'Next' }).click()
+    await box.fill((await box.inputValue()).replace('Some members already have their email', 'Some know already'))
+    await live.getByText('Some know already').waitFor()
+    assert.equal(await now(live), 'Some know already W2')
+  })
+
   await test('a step that is chosen opens nothing', async () => {
     const page = await open('')
     const ex = page.locator('kalka-example').first()

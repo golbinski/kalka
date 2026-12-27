@@ -102,6 +102,7 @@ func TestEachProblem(t *testing.T) {
 			p.Rendezvous = func(context.Context, string) (Rendezvous, error) { return Rendezvous{TURN: true}, nil }
 		}, "clock=skip", 0},
 		{"folder", func(p *Probes) { p.Folder = func(string) error { return errors.New("not writable") } }, "folder=fail", 1},
+		{"folder away", func(p *Probes) { p.Folder = func(string) error { return &Away{Docs: 2} } }, "folder=fail", 1},
 		{"no webview2", func(p *Probes) { p.WebView2 = func() (string, bool) { return "", false } }, "webview2=fail", 1},
 		{"stale autostart", func(p *Probes) { p.Autostart = func() (bool, bool, error) { return true, true, nil } }, "autostart=warn", 2},
 		{"autostart off", func(p *Probes) { p.Autostart = func() (bool, bool, error) { return false, false, nil } }, "", 0},

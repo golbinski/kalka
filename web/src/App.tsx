@@ -23,7 +23,7 @@ import { Review } from './Review'
 import { Blueprints, PreBacklog, Setup } from './Views'
 import { JoinScreen } from './Join'
 import { WalkthroughPage } from './Walkthrough'
-import { GoneTeam, TrashLink, TrashPage } from './Trash'
+import { GoneTeam, TrashLink, TrashPage, useTrash } from './Trash'
 import { FolderBanner } from './Folder'
 import { KeyGone } from './KeyGone'
 import { TracePage } from './Trace'
@@ -56,6 +56,9 @@ export function App({ viewer }: { viewer?: Viewer }) {
   const [live, setLive] = useState(true)
   const [teamTick, setTeamTick] = useState(0)
   const [trashTick, setTrashTick] = useState(0)
+  // A text restored elsewhere, or deleted for good, takes its message along.
+  const inTrash = useTrash('', trashTick, toasts.some((t) => t.restore)).items
+  const shownToasts = toasts.filter((t) => !t.restore || !inTrash || t.restore.some((id) => inTrash.some((x) => x.id === id)))
   const [teams, setTeams] = useState<Team[] | null>(null)
   const [joins, setJoins] = useState<Join[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
@@ -110,14 +113,15 @@ export function App({ viewer }: { viewer?: Viewer }) {
   const toast = (text: string, href = '', restore?: string[]) => {
     const id = Date.now() + Math.random()
     setToasts((t) => [...t, { id, text, href, restore }])
+    if (restore) setTrashTick((n) => n + 1)
     // One with a button stays long enough to reach it.
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), restore ? 30000 : 8000)
   }
-  const restoreAll = async (t: Toast) => {
-    setToasts((l) => l.filter((x) => x.id !== t.id))
+  const restoreAll = async (ids: string[], href: string) => {
+    setToasts((l) => l.filter((x) => !x.restore?.some((id) => ids.includes(id))))
     let done = 0
     let failed = ''
-    for (const id of t.restore!) {
+    for (const id of ids) {
       try {
         await api.trashRestore(id)
         done++
@@ -125,7 +129,8 @@ export function App({ viewer }: { viewer?: Viewer }) {
         failed = (e as Error).message
       }
     }
-    toast(failed || (done === 1 ? 'Restored.' : `Restored ${done} documents.`), t.href)
+    toast(failed || (done === 1 ? 'Restored.' : `Restored ${done} documents.`), href)
+    setTrashTick((n) => n + 1)
   }
 
   const loadStatus = useCallback(async () => {
@@ -471,7 +476,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
           </div>
         )}
         {route.view === 'team' && !personal && scope && <TeamPage self={status.email} team={scope} reloadKey={teamTick} list={list ?? []} />}
-        {route.view === 'needs' && !project && <NeedsPage reloadKey={teamTick} notices={notices} />}
+        {route.view === 'needs' && !project && <NeedsPage reloadKey={teamTick} trashTick={trashTick} notices={notices} onRestore={restoreAll} />}
         {(route.view === 'team' || route.view === 'domains') && personal && !project && (
           <div className="page">
             <div className="empty">Personal is only on this computer: it has no team or domains. Choose a team in the switcher.</div>
@@ -511,13 +516,13 @@ export function App({ viewer }: { viewer?: Viewer }) {
         />
       )}
       <div className="toasts" aria-live="polite">
-        {toasts.map((t) =>
+        {shownToasts.map((t) =>
           t.restore ? (
             <div className="toast with-button" key={t.id}>
               <a href={t.href} onClick={() => setToasts((l) => l.filter((x) => x.id !== t.id))}>
                 {t.text}
               </a>
-              <button type="button" {...act('trash.restore')} onClick={() => restoreAll(t)}>
+              <button type="button" {...act('trash.restore')} onClick={() => restoreAll(t.restore!, t.href)}>
                 Restore
               </button>
             </div>

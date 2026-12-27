@@ -26,13 +26,18 @@ func (k *keeper) status() (away bool, docs int, fault string) {
 	set, away, fault := k.set, k.away, k.fault
 	k.mu.Unlock()
 	if away && set != nil {
-		for rel := range set.Files() {
-			if copies.IsDocument(rel) {
-				docs++
-			}
-		}
+		docs = documentsIn(set)
 	}
 	return away, docs, fault
+}
+
+func documentsIn(set *copies.Set) (n int) {
+	for rel := range set.Files() {
+		if copies.IsDocument(rel) {
+			n++
+		}
+	}
+	return n
 }
 
 // What mend did.

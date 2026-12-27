@@ -39,6 +39,9 @@ func cmdTeams(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
+	if done, code := vs.folderAway(ctx, "teams", *asJSON, stdout, stderr); done {
+		return code
+	}
 	ts, err := vs.teams(ctx)
 	if err != nil {
 		return failWith(*asJSON, stdout, stderr, err)
@@ -113,6 +116,9 @@ func cmdWaiting(args []string, stdout, stderr io.Writer) int {
 	}
 	vs, code := openViews(*asJSON, stdout, stderr)
 	if vs == nil {
+		return code
+	}
+	if done, code := vs.folderAway(ctx, "items", *asJSON, stdout, stderr); done {
 		return code
 	}
 	items, err := vs.waiting(ctx, *team)

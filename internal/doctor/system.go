@@ -58,8 +58,15 @@ func System(configDir string) Probes {
 			return core.OtherKey(c.Folder, c.Email, key.Public().(ed25519.PublicKey))
 		},
 		Rendezvous: AskRendezvous,
-		Folder:     Writable,
-		WebView2:   webview2.Has,
+		Folder: func(folder string) error {
+			if dir, err := config.CopiesDir(); err == nil {
+				if gone, docs := core.FolderGone(dir, folder); gone {
+					return &Away{Docs: docs}
+				}
+			}
+			return Writable(folder)
+		},
+		WebView2: webview2.Has,
 		Autostart: func() (bool, bool, error) {
 			st, err := autostart.Get()
 			return st.Enabled, st.Stale, err
@@ -108,6 +115,12 @@ func AskRendezvous(ctx context.Context, server string) (Rendezvous, error) {
 	}
 	return rv, nil
 }
+
+// Away: the blueprint folder is not there, or is empty where it should not
+// be. Docs is how many documents kalka has copies of.
+type Away struct{ Docs int }
+
+func (*Away) Error() string { return "the folder is not there" }
 
 // Writable checks that dir is a folder kalka can write to.
 func Writable(dir string) error {

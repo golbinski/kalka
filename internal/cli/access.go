@@ -222,6 +222,34 @@ func (v *views) transfers(ctx context.Context, team string) ([]core.TransferView
 	return v.n.TransfersIn(sc), nil
 }
 
+// sayFolderAway says that the blueprint folder is gone, and what to do.
+func sayFolderAway(w io.Writer, st core.Status) {
+	fmt.Fprintf(w, "The folder %s is not there, and nothing is written until it is.\n", st.Folder)
+	fmt.Fprintln(w, "If it is on a drive that is not connected, connect it: kalka goes on by itself.")
+	if st.Copies > 0 {
+		fmt.Fprintf(w, "`%s trash restore folder` makes it again with the %s kalka has copies of.\n", name.Binary, plural(st.Copies, "document"))
+	}
+	fmt.Fprintf(w, "`%s setup --folder <dir>` chooses another folder (stop kalka first).\n", name.Binary)
+}
+
+// folderAway answers for a list of what is in the folder while the folder is
+// gone: the list would be empty, which does not mean that there is nothing.
+// done reports whether it did.
+func (v *views) folderAway(ctx context.Context, list string, asJSON bool, stdout, stderr io.Writer) (done bool, code int) {
+	st, err := v.status(ctx)
+	switch {
+	case err != nil:
+		return true, failWith(asJSON, stdout, stderr, err)
+	case !st.FolderAway:
+		return false, exitOK
+	case asJSON:
+		writeJSON(stdout, map[string]any{"daemon": v.live(), "folder_away": true, list: []any{}})
+	default:
+		sayFolderAway(stdout, st)
+	}
+	return true, exitOK
+}
+
 // notRunningNote ends a text view read from files.
 func notRunningNote(w io.Writer) {
 	fmt.Fprintf(w, "(%s is not running: read from the local files; presence unknown)\n", name.Product)
@@ -332,12 +360,8 @@ func cmdStatus(args []string, stdout, stderr io.Writer) int {
 	}
 	tw.Flush()
 	if st.FolderAway {
-		fmt.Fprintf(stdout, "\nThe folder %s is not there, and nothing is written until it is.\n", st.Folder)
-		fmt.Fprintln(stdout, "If it is on a drive that is not connected, connect it: kalka goes on by itself.")
-		if st.Copies > 0 {
-			fmt.Fprintf(stdout, "`%s trash restore folder` makes it again with the %d documents kalka has copies of.\n", name.Binary, st.Copies)
-		}
-		fmt.Fprintf(stdout, "`%s setup --folder <dir>` chooses another folder (stop kalka first).\n", name.Binary)
+		fmt.Fprintln(stdout)
+		sayFolderAway(stdout, st)
 	}
 	if st.CopiesError != "" {
 		fmt.Fprintln(stdout, "kalka cannot keep copies of your texts: "+st.CopiesError)

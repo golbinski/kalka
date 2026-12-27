@@ -8,11 +8,13 @@ import (
 )
 
 // Checked is what kalka says of an example: the lines kalka check prints,
-// without notes, how much that is, and the traces to draw.
+// without notes, how much that is, the traces to draw, and the walkthroughs
+// with what their stops show and find.
 type Checked struct {
-	Lines  string  `json:"lines"`
-	Says   string  `json:"says"`
-	Traces []Trace `json:"traces"`
+	Lines        string              `json:"lines"`
+	Says         string              `json:"says"`
+	Traces       []Trace             `json:"traces"`
+	Walkthroughs []check.Walkthrough `json:"walkthroughs"`
 }
 
 // Trace is a trace as the app gets it from its API.
@@ -25,7 +27,7 @@ type Trace struct {
 // Check checks a document as kalka check does in a folder that also holds
 // the documents beside.
 func Check(name, text string, beside []string) Checked {
-	out := Checked{Traces: []Trace{}}
+	out := Checked{Traces: []Trace{}, Walkthroughs: []check.Walkthrough{}}
 	var b strings.Builder
 	var said check.Printed
 	doc, err := bp.Parse([]byte(text))
@@ -35,6 +37,7 @@ func Check(name, text string, beside []string) Checked {
 		return out
 	}
 	res := check.Document(doc, check.Options{Domains: folderOf(beside)})
+	out.Walkthroughs = append(out.Walkthroughs, res.Walkthroughs...)
 	for _, p := range res.Problems {
 		if p.Severity != bp.Note {
 			said.Problem(&b, name, p)

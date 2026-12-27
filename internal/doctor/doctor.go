@@ -224,8 +224,13 @@ func Run(ctx context.Context, p Probes) Report {
 		case cfg.Folder == "":
 			add("folder", Fail, "no folder is set", "run `kalka setup --folder <dir>`")
 		default:
-			if err := p.Folder(cfg.Folder); err != nil {
-				add("folder", Fail, cfg.Folder+": "+err.Error(), "create the folder or give yourself write access to it")
+			var away *Away
+			if err := p.Folder(cfg.Folder); errors.As(err, &away) && away.Docs > 0 {
+				add("folder", Fail, cfg.Folder+": "+err.Error(), "connect the drive it is on, or run `kalka trash restore folder`: it makes the folder again from kalka's copies")
+			} else if away != nil {
+				add("folder", Fail, cfg.Folder+": "+err.Error(), "connect the drive it is on, or create the folder")
+			} else if err != nil {
+				add("folder", Fail, cfg.Folder+": "+err.Error(), "give yourself write access to it")
 			} else {
 				add("folder", OK, cfg.Folder+" is writable", "")
 			}

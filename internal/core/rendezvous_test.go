@@ -2,8 +2,14 @@ package core
 
 import (
 	"context"
+	"errors"
+	"net/url"
 	"testing"
 	"time"
+
+	"github.com/golbinski/kalka/internal/peerid"
+	"github.com/golbinski/kalka/internal/peerjs"
+	"github.com/golbinski/kalka/internal/rtc"
 )
 
 // reaches reports whether n can open a replication session to m now.
@@ -89,4 +95,31 @@ func TestSetRendezvousNotice(t *testing.T) {
 	if n.d.State().Notice != "" {
 		t.Fatal("the cloud notice stayed")
 	}
+}
+
+// After a restart the server may still hold the registration of before. The
+// node asks again soon, not half a minute later.
+func TestRestartWhileIDIsHeld(t *testing.T) {
+	w := newWorld(t)
+	n := w.node("ewa@library.example")
+	key := n.d.self.Key
+	n.stop()
+	srv, err := peerjs.ParseRendezvous(w.url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var held *rtc.Client
+	for range 100 {
+		id, proof := peerid.Proof(key, time.Now())
+		held, err = rtc.DialQuery(context.Background(), srv, id, url.Values{peerid.ProofParam: {proof}})
+		if !errors.Is(err, peerjs.ErrIDTaken) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(500*time.Millisecond, func() { held.Close() })
+	n.start() // fails when the node is not registered in time
 }

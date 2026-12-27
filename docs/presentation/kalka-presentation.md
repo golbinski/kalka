@@ -1,6 +1,6 @@
 # kalka — a pull request for implementation plans
 
-The text and speaker notes of the team presentation about kalka, one section per slide. The rendered slides are in [kalka-presentation.pdf](kalka-presentation.pdf). The `kalka check` output on slide 17 is real, with one message shortened; see [rules.md](../rules.md).
+The text and speaker notes of the team presentation about kalka, one section per slide. The rendered slides are in [kalka-presentation.pdf](kalka-presentation.pdf). They are written in [slides.html](slides.html); after a change there, `node docs/presentation/print.mjs` makes the PDF again. The `kalka check` output on slide 17 is real, with one message shortened; see [rules.md](../rules.md).
 
 ---
 
@@ -59,10 +59,10 @@ kalka_issue: jira:PARCEL-412
 ~~~
 
 - **Frontmatter:** identity, owner and team; the domain versions it rests on, or the plan above it; and the issue it addresses.
-- **The plan:** free Markdown by the owner, plus typed blocks kalka understands: goals, trace, invariants, glossary.
+- **The plan:** free Markdown by the owner, plus typed blocks kalka understands: goals, trace, invariants, glossary, walkthrough.
 - **Review log:** signed entries that are only ever added: comments, deviations, replies, releases.
 
-**Speaker notes:** It stays an ordinary Markdown file: any editor or agent can write it, and it's readable without kalka. kalka writes only a few frontmatter keys and the review log. The typed blocks share one small line-oriented language, the kalka language v2; they are where structure helps review, and everything else is free text. `kalka_parent` places the plan in a plan tree, `kalka_issue` links it to a Jira issue.
+**Speaker notes:** It stays an ordinary Markdown file: any editor or agent can write it, and it's readable without kalka. kalka writes only a few frontmatter keys and the review log. The typed blocks share one small line-oriented language, the kalka language; they are where structure helps review, and everything else is free text. `kalka_parent` places the plan in a plan tree, `kalka_issue` links it to a Jira issue.
 
 ## 5. Ownership: only the owner changes the plan
 
@@ -246,7 +246,7 @@ exit 2 · same result on every machine
 
 `kalka context` → agent writes → `kalka check` → agent fixes → people review what's flagged.
 
-**Speaker notes:** kalka reads meaning only from frontmatter and typed blocks: goals, trace, glossary, invariants. Never from prose. That keeps the check deterministic: no network, no daemon, same output everywhere. `kalka context` flattens what an agent needs from the plans and domains above the document. The point: by the time a person opens a plan, the mechanical problems are already fixed.
+**Speaker notes:** kalka reads meaning only from frontmatter and typed blocks: goals, trace, glossary, invariants, walkthrough. Never from prose. That keeps the check deterministic: no network, no daemon, same output everywhere. `kalka context` flattens what an agent needs from the plans and domains above the document. The point: by the time a person opens a plan, the mechanical problems are already fixed.
 
 ## 18. In short
 

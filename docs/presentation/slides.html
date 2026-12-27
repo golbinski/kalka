@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>kalka: a pull request for implementation plans</title>
+<!-- The slides of kalka-presentation.md, printed to kalka-presentation.pdf with
+     node docs/presentation/print.mjs -->
+<style>
+@page { size: 1280px 720px; margin: 0; }
+:root { --ink: #1a2233; --soft: #4a5468; --blue: #2b6cb8; --sky: #6cbbdc; --night: #12233b; --paper: #f4f3ee; --sand: #ebe7dc; --card: #fcfbf7; --edge: #d8d3c4; --warm: #f5e1d2; --rust: #bd5a24; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); font: 20px/28px "Helvetica Neue", Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+section { position: relative; width: 1280px; height: 720px; padding: 84px 84px 0 86px; overflow: hidden; background: var(--paper); break-after: page; }
+section:last-of-type { break-after: auto; }
+.sand { background: var(--sand); }
+.night { background-color: var(--night); color: #f4f3ee; background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px); background-size: 40px 40px; }
+h1, h2, h3 { margin: 0; font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif; font-weight: 600; }
+h1 { font-size: 118px; line-height: 120px; letter-spacing: -3px; }
+h2 { font-size: 42px; line-height: 50px; letter-spacing: -0.5px; }
+h3 { margin-bottom: 8px; font-size: 22px; line-height: 27px; }
+p { margin: 0 0 10px; }
+.k { margin-bottom: 8px; color: var(--blue); font: 15px/20px Menlo, monospace; letter-spacing: 1.5px; text-transform: uppercase; }
+.night .k, .hi { color: var(--sky); }
+.lead { margin-top: 14px; color: var(--soft); }
+.row { display: flex; gap: 22px; margin-top: 28px; align-items: stretch; }
+.row > * { flex: 1; min-width: 0; }
+.card { padding: 24px 26px; border: 1px solid var(--edge); border-radius: 10px; background: var(--card); color: var(--soft); }
+.card h3 { color: var(--ink); }
+.card ul, .card ol { margin: 0; padding-left: 24px; }
+.flow { gap: 0; }
+.flow > .arrow { flex: 0 0 42px; align-self: center; color: var(--blue); font-size: 26px; text-align: center; }
+.flow .card { padding: 20px; font-size: 18px; line-height: 25px; }
+.notes { font-size: 18px; line-height: 25px; }
+.notes > div { padding-top: 14px; border-top: 3px solid var(--blue); }
+.end { margin-top: 26px; font-size: 18px; }
+code, pre { font-family: Menlo, monospace; font-size: 0.88em; }
+pre { margin: 0; padding: 24px 26px; border-radius: 10px; background: var(--night); color: #b9c4d6; font-size: 15.5px; line-height: 24px; white-space: pre-wrap; }
+pre b { color: var(--sky); font-weight: 400; }
+pre i { color: #ecab80; font-style: normal; }
+.side > div { margin-bottom: 26px; padding-left: 20px; border-left: 3px solid #a9b9cf; color: var(--soft); font-size: 18px; line-height: 25px; }
+.side h3 { color: var(--ink); }
+.side .b { border-color: var(--blue); } .side .r { border-color: var(--rust); }
+table { width: 100%; border-collapse: collapse; font-size: 17px; }
+th, td { padding: 7px 10px; border: 1px solid var(--edge); text-align: left; }
+th { background: var(--sand); color: var(--ink); }
+.warm { border-color: var(--rust); background: var(--warm); }
+.pills { display: flex; align-items: center; gap: 12px; margin-top: 26px; font-size: 18px; }
+.pills span { padding: 8px 18px; border: 1px solid var(--edge); border-radius: 22px; background: var(--card); }
+.pills .last { border-color: var(--night); background: var(--night); color: #fff; }
+.pills i { color: var(--blue); font-style: normal; }
+svg { display: block; } svg text { font: 16px "Helvetica Neue", Arial, sans-serif; fill: var(--ink); }
+svg .t { font: 15px Menlo, monospace; letter-spacing: 1.5px; fill: var(--blue); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#7d8494"/></marker>
+  <marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#2b6cb8"/></marker>
+  <marker id="c" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#1a2233"/></marker>
+</defs></svg>
+
+<section class="night" id="s1" style="padding-top:380px">
+  <div class="k">Team-local · serverless · built for agents</div>
+  <h1>kalka</h1>
+  <p style="margin-top:14px;font-size:34px;line-height:42px">A pull request for implementation plans</p>
+  <p class="hi" style="font:16px Menlo,monospace">Gracjan Olbiński</p>
+</section>
+
+<section class="night" id="s2" style="padding-top:184px">
+  <div class="k">Why</div>
+  <h2 style="width:940px;margin-top:20px;font-size:60px;line-height:68px">AI made writing code cheap. <span class="hi">The plan is now the cheapest place to review.</span></h2>
+  <p style="width:930px;margin-top:28px;font-size:27px;line-height:36px">A wrong turn caught in a plan costs a comment. Caught in a pull request, it costs a rewrite.</p>
+</section>
+
+<section id="s3">
+  <div class="k">What it is</div><h2>Team-local, serverless, for short-lived plans</h2>
+  <div class="row">
+    <div class="card"><div class="k">kalka is</div><h3>A working layer for plans</h3><ul><li>It runs on each member's machine; there is no central server</li><li>Nothing to host or maintain: the optional rendezvous server stores nothing</li><li>Made for plans that live while they're discussed</li></ul></div>
+    <div class="card"><div class="k">kalka is not</div><h3>A place to keep things</h3><ul><li>Not a wiki: Confluence stays</li><li>Not a tracker: Jira stays</li><li>Not code review: pull requests stay</li></ul></div>
+  </div>
+  <p class="end">Once a plan is approved, it stays: the reference agents implement against, and the context later plans are read in.</p>
+</section>
+
+<section id="s4">
+  <div class="k">Blueprint</div><h2>One Markdown file, three parts</h2>
+  <div class="row">
+    <pre style="flex:1.45">---
+kalka_id: 5b0e7c1d-…
+kalka_owner: ewa@example.org
+kalka_team: parcel-ops
+kalka_parent:
+  - parcel-ops/delivery@v3
+  - parcel-ops/addresses@v1
+kalka_issue: jira:PARCEL-412
+---
+<b># Redelivery after a failed attempt
+## Plan
+```goals …```   ```trace …```</b>
+<i>## Review log
+### comment · marek · §plan
+### release · ewa · v2 · sig:…</i></pre>
+    <div class="side">
+      <div><h3>Frontmatter</h3>Identity, owner and team; the domain versions it rests on, or the plan above it; and the issue it addresses.</div>
+      <div class="b"><h3>The plan</h3>Free Markdown by the owner, plus typed blocks kalka understands: goals, trace, invariants, glossary, walkthrough.</div>
+      <div class="r"><h3>Review log</h3>Signed entries that are only ever added: comments, deviations, replies, releases.</div>
+    </div>
+  </div>
+</section>
+
+<section id="s5">
+  <div class="k">Ownership</div><h2>Only the owner changes the plan</h2>
+  <p class="lead">Everyone else adds entries. A release is what makes a version official.</p>
+  <div class="row flow">
+    <div class="card"><div class="k">1</div><h3>Write</h3>The owner writes the plan in any editor, often with an agent.</div><div class="arrow">→</div>
+    <div class="card"><div class="k">2</div><h3>Publish</h3>It becomes v1 and reaches every team member.</div><div class="arrow">→</div>
+    <div class="card"><div class="k">3</div><h3>Review</h3>Teammates add comments and deviations to sections.</div><div class="arrow">→</div>
+    <div class="card"><div class="k">4</div><h3>Release</h3>The owner releases v2, listing the comments it includes.</div>
+  </div>
+  <div class="row notes"><div>Unreleased edits stay on the owner's machine.</div><div>Ownership moves by handoff; team owners can reassign.</div><div>Every entry and release is signed.</div></div>
+</section>
+
+<section class="sand" id="s6">
+  <div class="k">Teams</div><h2>Every plan belongs to a team</h2>
+  <div class="row">
+    <div class="card"><div class="k">Getting in</div><ol><li>A team owner creates the team and shares an invite link in your team's chat</li><li>You click it; kalka joins once the inviter is online</li><li>Join as many teams as you need and switch at the top of the window</li></ol><p style="margin-top:14px">Drafts stay in <b>Personal</b>, on your machine, until you publish.</p></div>
+    <div class="card" style="flex:1.2"><div class="k">Two roles</div><table><tr><th>Action</th><th>Owner</th><th>Member</th></tr><tr><td>Publish, comment, split seeds</td><td>Yes</td><td>Yes</td></tr><tr><td>Invite and remove members</td><td>Yes</td><td>No</td></tr><tr><td>Add co-owners</td><td>Yes</td><td>No</td></tr><tr><td>Reassign any plan</td><td>Yes</td><td>No</td></tr><tr><td>Accept plans from other teams</td><td>Yes</td><td>No</td></tr></table></div>
+  </div>
+</section>
+
+<section id="s7">
+  <div class="k">Seeds</div><h2>Scope creep becomes a seed, not a bigger plan</h2>
+  <div class="row flow">
+    <div class="card"><div class="k">Review</div><h3>Deviation</h3>Review finds work beyond the plan's scope.</div><div class="arrow">→</div>
+    <div class="card"><div class="k">One click</div><h3>Split off</h3>A small seed that links back to its plan.</div><div class="arrow">→</div>
+    <div class="card"><div class="k">Team-wide</div><h3>Seeds list</h3>A pre-backlog with owner, parent and age.</div><div class="arrow">→</div>
+    <div class="card"><div class="k">Later</div><h3>Promote</h3>When someone picks it up, the seed becomes a draft.</div>
+  </div>
+  <p class="end">Plans stay small enough to review in one sitting, and good ideas found along the way aren't lost.</p>
+</section>
+
+<section id="s8">
+  <div class="k">Domains</div><h2>The team's shared language, versioned</h2>
+  <p class="lead">Each domain is a versioned document holding the ubiquitous language from DDD. Domains form a tree, and every plan pins the versions it rests on.</p>
+  <div class="row">
+    <div class="card"><div class="k">Glossary</div><h3>Terms</h3><p>Terms in a plan show their definition on hover.</p>A retired name is flagged: “consignment” is now “parcel”.</div>
+    <div class="card"><div class="k">Invariants</div><h3>Rules that hold</h3><p>I1: a parcel is delivered at most once.</p>Flagged: one that no step of the plan guards.</div>
+    <div class="card"><div class="k">Domain tree</div><h3>Subdomains</h3><p><code>delivery.redelivery</code> pins <code>delivery@v3</code>: it adds terms and never redefines them.</p>A newer parent version shows as “newer parent”.</div>
+  </div>
+</section>
+
+<section class="sand" id="s9">
+  <div class="k">Plan trees</div><h2>From an epic's goal down to code, in one chain</h2>
+  <div class="row flow">
+    <div class="card"><div class="k">Epic</div><h3>Goal G1</h3>The recipient learns a parcel is waiting.</div><div class="arrow">→</div>
+    <div class="card"><div class="k">Story</div><h3>Goal AC1</h3>Realizes <code>parent#G1</code>: the outcome of one case.</div><div class="arrow">→</div>
+    <div class="card"><div class="k">Trace</div><h3>Business step</h3>Realizes AC1, and is realized by code steps.</div><div class="arrow">→</div>
+    <div class="card"><div class="k">Code</div><h3>ref gh:…</h3>The lines that do it, shown beside the plan.</div>
+  </div>
+  <div class="row notes"><div>States are computed: a goal is unclaimed or claimed.</div><div>Review ends when the owner approves a version: draft, approved vN, changed since approved vN.</div><div>An epic's invariants hold in every plan below it.</div></div>
+</section>
+
+<section id="s10">
+  <div class="k">Trace blocks</div><h2>The same process at two levels, checked</h2>
+  <div class="row" style="gap:22px">
+    <svg style="flex:0 0 720px" width="720" height="376">
+      <rect width="333" height="374" rx="10" fill="#ebe7dc"/><rect x="387" width="333" height="374" rx="10" fill="#ebe7dc"/>
+      <text class="t" x="27" y="31">BUSINESS</text><text class="t" x="414" y="31">CODE</text>
+      <g fill="#fcfbf7" stroke="#d8d3c4"><rect x="27" y="54" width="279" height="40" rx="8"/><rect x="27" y="154" width="279" height="40" rx="8"/><rect x="27" y="254" width="279" height="40" rx="8"/><rect x="414" y="54" width="279" height="40" rx="8"/><rect x="414" y="154" width="279" height="40" rx="8" style="fill:#f5e1d2;stroke:#bd5a24"/><rect x="414" y="254" width="279" height="60" rx="8"/></g>
+      <text x="41" y="80">B1 · Parcel arrives at the depot</text><text x="41" y="180">B2 · Attempt delivery</text><text x="41" y="280">B3 · Notify the recipient</text>
+      <text x="428" y="80">C1 · Scan handler</text><text x="428" y="180">C2 · Retry scheduler</text><text x="428" y="279">C3 · Deliver, then notify in</text><text x="428" y="300">one call</text>
+      <g stroke="#7d8494" stroke-width="2" marker-end="url(#a)"><path d="M166 98V150" marker-end="url(#a)"/><path d="M166 198V250" marker-end="url(#a)"/><path d="M553 98V150" marker-end="url(#a)"/><path d="M553 198V250" marker-end="url(#a)"/></g>
+      <g stroke="#2b6cb8" stroke-width="2" stroke-dasharray="7 4"><path d="M414 74H309" marker-end="url(#b)"/><path d="M414 270L309 184" marker-end="url(#b)"/><path d="M414 290H309" marker-end="url(#b)"/></g>
+    </svg>
+    <div><div class="k">kalka computes</div>
+      <div class="card warm" style="margin-bottom:16px"><h3>Code only</h3>C2 has no business step. Intended?</div>
+      <div class="card warm" style="margin-bottom:16px"><h3>Merged</h3>C3 does B2 and B3 together.</div>
+      <p style="color:var(--soft)">Solid arrows: next step.<br>Dashed: realizes.</p></div>
+  </div>
+</section>
+
+<section id="s11">
+  <div class="k">Graph canvas</div><h2>One document's whole context, as one graph</h2>
+  <div class="row" style="gap:44px">
+    <svg style="flex:0 0 640px" width="640" height="370">
+      <text class="t" y="14">DOMAIN PATH</text><text class="t" x="340" y="14">PLAN PATH</text>
+      <g fill="#fcfbf7" stroke="#d8d3c4"><rect x="1" y="36" width="270" height="42" rx="8"/><rect x="1" y="156" width="270" height="42" rx="8"/><rect x="340" y="36" width="298" height="42" rx="8"/><rect x="340" y="156" width="298" height="42" rx="8" style="stroke:#2b6cb8;stroke-width:2"/><rect x="340" y="276" width="298" height="42" rx="8" style="fill:#f5e1d2;stroke:#bd5a24"/></g>
+      <text x="15" y="63">library · v2</text><text x="15" y="183">library.reservations · v1</text><text x="354" y="63">Epic · Holds on return</text><text x="354" y="183">Story · Return creates a hold</text><text x="354" y="303">G3 · nothing realizes it yet</text>
+      <g stroke="#7d8494" stroke-width="2"><path d="M136 156V82" marker-end="url(#a)"/><path d="M489 156V82" marker-end="url(#a)"/><path d="M489 276V202"/></g>
+      <path d="M340 177H275" stroke="#2b6cb8" stroke-width="2" stroke-dasharray="7 4" marker-end="url(#b)"/>
+    </svg>
+    <div class="side">
+      <div class="b"><h3>Zoom by level</h3>Cards open into goals, invariants and terms, then into trace steps and code.</div>
+      <div class="r"><h3>What needs attention</h3>Unclaimed goals, unguarded invariants, divergences, a newer parent domain.</div>
+      <div><h3>The same every time</h3>Laid out alike for everyone, never saved. <code>kalka graph</code> prints it for agents.</div>
+    </div>
+  </div>
+</section>
+
+<section class="sand" id="s12">
+  <div class="k">Network</div><h2>Two layers: meet, then talk directly</h2>
+  <div class="row" style="gap:44px">
+    <svg style="flex:0 0 668px" width="668" height="440">
+      <rect x="200" width="267" height="100" rx="10" fill="#12233b"/><text x="220" y="36" style="fill:#fff;font-size:21px;font-weight:600">Rendezvous</text><text x="220" y="62" style="fill:#b9c4d6">signaling + relay</text><text x="220" y="84" style="fill:#b9c4d6">stores nothing</text>
+      <g stroke="#2b6cb8" stroke-width="2" stroke-dasharray="7 4"><path d="M330 104L94 292" marker-start="url(#b)" marker-end="url(#b)"/><path d="M334 104V292" marker-start="url(#b)" marker-end="url(#b)"/><path d="M338 104L573 292" marker-start="url(#b)" marker-end="url(#b)"/></g>
+      <text y="160">1 · signaling only</text>
+      <g fill="#fcfbf7" stroke="#1a2233" stroke-width="1.5"><rect x="1" y="296" width="185" height="72" rx="10"/><rect x="241" y="296" width="185" height="72" rx="10"/><rect x="481" y="296" width="185" height="72" rx="10"/></g>
+      <g style="font-weight:700"><text x="18" y="327" style="font-weight:700">Ewa's kalka</text><text x="258" y="327" style="font-weight:700">Marek's kalka</text><text x="498" y="327" style="font-weight:700">Ola's kalka</text></g><text x="18" y="350">full team copy</text><text x="258" y="350">full team copy</text><text x="498" y="350">full team copy</text>
+      <g stroke="#1a2233" stroke-width="2.5" fill="none"><path d="M189 332H238" marker-start="url(#c)" marker-end="url(#c)"/><path d="M429 332H478" marker-start="url(#c)" marker-end="url(#c)"/><path d="M94 372V402H573V372" marker-start="url(#c)" marker-end="url(#c)"/></g>
+      <text x="190" y="428">2 · documents flow peer to peer</text>
+    </svg>
+    <div>
+      <div class="card" style="margin-bottom:20px"><h3>Layer 1 · Rendezvous</h3>Introduces peers and relays traffic when UDP is blocked. Keeps nothing. Self-host it, or try the public PeerJS cloud.</div>
+      <div class="card"><h3>Layer 2 · Peer to peer</h3>An encrypted WebRTC channel between two members. Plans, comments and team changes travel only here.</div>
+    </div>
+  </div>
+</section>
+
+<section id="s13">
+  <div class="k">Trust</div><h2>No accounts, no server to trust</h2>
+  <div class="row">
+    <div class="card"><div class="k">Keys</div><h3>One key per install</h3>Each installation creates an ed25519 key on first run. Nobody ever handles it.</div>
+    <div class="card"><div class="k">Team log</div><h3>Membership is signed</h3>Members and roles live in a signed log that only grows. Every peer replays it to the same result, with no coordinator.</div>
+    <div class="card"><div class="k">Channel binding</div><h3>No one in the middle</h3>Both sides sign the connection with their keys, so even a compromised rendezvous can't sit between them.</div>
+  </div>
+  <p class="end">Only people who share a team can connect at all. The invite link carries the inviter's key; that's where trust starts.</p>
+</section>
+
+<section class="sand" id="s14">
+  <div class="k">Replication</div><h2>Whoever is online passes it on</h2>
+  <p class="lead">Every member holds a full copy of the team's plans. The author doesn't need to be online.</p>
+  <div class="row flow">
+    <div class="card"><div class="k">09:00</div><h3>Ewa releases v2</h3>Then closes her laptop.</div><div class="arrow">→</div>
+    <div class="card"><div class="k">09:01</div><h3>Marek receives it</h3>His kalka was running in the tray.</div><div class="arrow">→</div>
+    <div class="card"><div class="k">14:00</div><h3>Ola comes online</h3>She gets v2 from Marek, not Ewa.</div>
+  </div>
+  <div class="row notes"><div>Syncs at start, when someone comes online, after a change, and every 10 minutes.</div><div>Releases are signed, so it doesn't matter who relays them.</div><div>Starts at login and keeps running in the tray.</div></div>
+</section>
+
+<section id="s15">
+  <div class="k">Updates</div><h2>Updates itself, from releases you can check</h2>
+  <div class="row">
+    <div class="card"><div class="k">Built by CI</div><h3>From the tag, after the tests</h3>Every release is built by the project's workflow from its tagged commit, once the tests pass on three systems. Nobody uploads by hand.</div>
+    <div class="card"><div class="k">Signed checksums</div><h3>Checked before install</h3><code>SHA256SUMS</code> is signed with the kalka release key. The updater installs nothing it does not list, for that release.</div>
+    <div class="card"><div class="k">Provenance</div><h3>Who built each file</h3>Every file carries a GitHub attestation naming the workflow and the commit: <code>gh attestation verify</code>.</div>
+  </div>
+  <p class="end">Updates download in the background; nothing restarts until you click <b>Restart to update</b>.</p>
+</section>
+
+<section class="sand" id="s16">
+  <div class="k">Trackers</div><h2>Jira: linked, read locally, attached when approved</h2>
+  <div class="row flow">
+    <div class="card"><div class="k">Link</div><h3>Name the issue</h3><code>kalka_issue: jira:DEV-123</code> in the frontmatter.</div><div class="arrow">→</div>
+    <div class="card"><div class="k">Read</div><h3>Title, status, parents</h3>With your own login, cached on your machine.</div><div class="arrow">→</div>
+    <div class="card"><div class="k">Export</div><h3>The approved version</h3>Attached to the issue, with a comment.</div><div class="arrow">→</div>
+    <div class="card"><div class="k">Archive</div><h3>Out of the lists</h3>It still replicates and opens from links.</div>
+  </div>
+  <div class="row notes"><div>Nothing from Jira is written into the file or sent to peers.</div><div>Blueprints group by approval state, parent issue or status.</div><div>A plugin does the talking; the core never knows it is Jira.</div></div>
+</section>
+
+<section id="s17">
+  <div class="k">Agents</div><h2>Built for plans that agents write</h2>
+  <div class="row">
+    <div class="card"><div class="k">Skill</div><h3>The agent guide</h3>Shipped with kalka as an agent skill: what a useful plan contains, and the kalka language. Agents read <code>kalka context</code> first and run <code>kalka check</code> before handing over.</div>
+    <pre style="flex:1.6"><b>$ kalka context plan.md</b>
+goals, invariants and terms from above
+<b>$ kalka check plan.md</b>
+<i>plan.md:14:5: warning: alias-used (MODEL16): "consignment" is an alias in the parcel-ops/delivery@v3 glossary; write "parcel"
+plan.md:17: warning: invariant-unguarded (MODEL37): invariant I2: no trace step guards it; add guards I2 …</i>
+exit 2 · same result on every machine</pre>
+  </div>
+  <div class="pills"><span>kalka context</span><i>→</i><span>Agent writes</span><i>→</i><span>kalka check</span><i>→</i><span>Agent fixes</span><i>→</i><span class="last">People review what's flagged</span></div>
+</section>
+
+<section class="night" id="s18" style="padding-top:210px;font-size:32px;line-height:56px">
+  <div class="k">In short</div>
+  <p style="margin-top:24px">A pull request for <span class="hi">plans</span>, before the code exists.</p>
+  <p>Team-local and serverless: <span class="hi">nothing to host</span> or maintain.</p>
+  <p>Structure where it helps review: <span class="hi">plan trees, domains, traces</span>.</p>
+  <p style="margin-top:30px">Questions?</p>
+</section>
+</body>
+</html>

@@ -4056,7 +4056,7 @@ button.walk-past:hover {
     transform: translateY(8px);
   }
 }
-.walk-tell h1 {
+.walk-name {
   margin: 0 0 10px;
   padding-top: 2px;
   font-size: clamp(23px, 5.4cqi, 28px);
@@ -4065,7 +4065,7 @@ button.walk-past:hover {
   overflow-wrap: anywhere;
   scroll-margin-top: calc(var(--bars-h) + 96px);
 }
-.walk-tell h1:focus {
+.walk-name:focus {
   outline: none;
 }
 .walk-sid {
@@ -4310,7 +4310,8 @@ button.walk-picture-link {
 .walk-nav button.primary {
   padding: 0 28px;
 }
-.walk-nav button:disabled {
+.walk-nav button:disabled,
+.walk-nav button[aria-disabled='true'] {
   opacity: 0.4;
 }
 .walk-dots {

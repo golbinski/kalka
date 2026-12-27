@@ -83,3 +83,22 @@ func TestFollow(t *testing.T) {
 		t.Errorf("%s", strings.Join(bad, "\n"))
 	}
 }
+
+// The page about walkthroughs shows them: with what the stops name and find.
+func TestExampleWalkthroughs(t *testing.T) {
+	w, err := Write(os.DirFS("../.."), "main", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range w.Examples {
+		if len(e.Walkthroughs) == 0 {
+			continue
+		}
+		last := e.Walkthroughs[len(e.Walkthroughs)-1].Stops
+		if s := last[len(last)-1]; len(e.Walkthroughs) != 2 || len(s.Without) != 1 || len(s.Finds) == 0 || s.Finds[0].About == "" {
+			t.Errorf("%s: %+v", e.Name, e.Walkthroughs)
+		}
+		return
+	}
+	t.Error("no example has a walkthrough")
+}

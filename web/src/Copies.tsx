@@ -9,13 +9,15 @@ import { PERSONAL } from './scope'
 
 const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+const seconds = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
-// A day stands alone unless it has several copies.
-function label(c: EarlierCopy, all: EarlierCopy[]): string {
-  const at = new Date(c.at)
-  if (isNaN(at.getTime())) return c.date
-  const twice = all.filter((o) => new Date(o.at).toDateString() === at.toDateString()).length > 1
-  return day.format(at) + (twice ? ', ' + time.format(at) : '')
+/** copyLabel names a copy by its day, with the time only when another copy
+ * would have the same name, and with the seconds only when it still would. */
+export function copyLabel(c: EarlierCopy, all: EarlierCopy[]): string {
+  if (isNaN(new Date(c.at).getTime())) return c.date
+  const names = [(at: Date) => day.format(at), (at: Date) => day.format(at) + ', ' + time.format(at), (at: Date) => day.format(at) + ', ' + seconds.format(at)]
+  const alone = names.find((name) => all.filter((o) => !isNaN(new Date(o.at).getTime()) && name(new Date(o.at)) === name(new Date(c.at))).length < 2)
+  return (alone ?? names[2])(new Date(c.at))
 }
 
 const MARK = { same: ' ', earlier: '+', now: '−' }
@@ -63,7 +65,7 @@ export function EarlierCopiesDialog({ doc, onClose, onRestored }: { doc: Doc; on
         <div className="row">
           {list.copies.map((c) => (
             <button key={c.date} type="button" className={'earlier-day' + (c.date === date ? ' primary' : '')} aria-pressed={c.date === date} onClick={() => setDate(c.date)}>
-              {label(c, list.copies)}
+              {copyLabel(c, list.copies)}
             </button>
           ))}
         </div>

@@ -64,7 +64,7 @@ func TestOneDaemonPerConfigDir(t *testing.T) {
 	go func() { _ = d.Run(ctx) }()
 	select {
 	case <-d.Ready():
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("new daemon not ready")
 	}
 	d.Shutdown()

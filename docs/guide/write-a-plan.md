@@ -167,6 +167,8 @@ $ kalka check docs/plans
 
 Without the line `guards N1`, kalka would warn that no step keeps the invariant.
 
+When somebody new has to understand the process, the plan can also tell it as a story, stop by stop: [Explain it step by step](walkthrough.md).
+
 What else a plan can hold, such as how to roll it back, is in [Writing blueprints](../writing-blueprints.md#the-sections).
 
 Next: [read a trace](read-a-trace.md).

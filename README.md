@@ -83,6 +83,7 @@ them.
 | `trace` | the process, in lanes from the business to the code | a step missing below, steps in another order, a promise that no step keeps |
 | `invariants` | what must always hold | an invariant that no step guards |
 | `glossary` | what the words mean | a word used in place of the agreed term |
+| `walkthrough` | how it works, told stop by stop for people | a step taken away that nothing needs |
 
 Plain Markdown without any block is a blueprint too: use as much of the
 language as helps. Terms and invariants that several plans share live in
@@ -202,7 +203,7 @@ The specification holds the principles, the architecture, the app, the CLI and t
 | [docs/protocol-rendezvous.md](docs/protocol-rendezvous.md) | The rendezvous protocol: peer IDs, the handshake, invite tokens, the trust boundary |
 | [docs/peer-protocol.md](docs/peer-protocol.md) | The peer-to-peer protocol: sessions, inventories, merging, refusals |
 | [docs/documents.md](docs/documents.md) | Documents: keys, kinds, lifecycle, review log entries, files on disk |
-| [docs/language.md](docs/language.md) | The kalka language: the syntax of goals, invariants, glossary and trace blocks |
+| [docs/language.md](docs/language.md) | The kalka language: the syntax of goals, invariants, glossary, trace and walkthrough blocks |
 | [docs/jira.md](docs/jira.md) | Linking blueprints to Jira issues, and exporting released versions |
 | [docs/trace.md](docs/trace.md) | Trace blocks in full: semantics, validation, divergences |
 | [docs/rules.md](docs/rules.md) | Every rule of `kalka check` |

@@ -4,10 +4,11 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError, type Doc, type Status, type Team, type TrashItem, type WaitingItem } from './api'
-import { EarlierCopiesDialog } from './Copies'
+import { copyLabel, EarlierCopiesDialog } from './Copies'
 import { FolderBanner } from './Folder'
 import { KeyGone } from './KeyGone'
 import { lineDiff } from './linediff'
+import { NeedsPage } from './Needs'
 import { resolveScope, switcherRows, waitingRows } from './scope'
 import { SettingsPage } from './Settings'
 import { keptText, TrashLink, TrashPage } from './Trash'
@@ -217,5 +218,27 @@ describe('the key is gone', () => {
     await click(inDialog('Make a new key'))
     expect(make).toHaveBeenCalled()
     expect(host.textContent).toContain('no room')
+  })
+})
+
+describe('Recent notices', () => {
+  it('restores what is still in the Trash', async () => {
+    for (const f of ['waiting', 'unread', 'joins', 'transfers'] as const) vi.spyOn(api, f).mockResolvedValue([])
+    vi.spyOn(api, 'trash').mockResolvedValue([item(), item({ id: 'c3', can_restore: false })])
+    const notice = (id: string) => ({ kind: 'trashed', title: '', message: `${id} was deleted`, trash: [id], at: '2026-12-20T10:00:00Z' })
+    const restore = vi.fn()
+    await show(<NeedsPage reloadKey={0} notices={[notice('a1'), notice('b2'), notice('c3')]} onRestore={restore} />)
+    expect(buttons('Restore')).toHaveLength(1)
+    await click(buttons('Restore')[0])
+    expect(restore).toHaveBeenCalledWith(['a1'], '#/t/personal/trash')
+  })
+})
+
+describe('copyLabel', () => {
+  it('has the time, and the seconds, only where two would be the same', () => {
+    const copies = ['2026-12-20T09:15:10', '2026-12-20T09:15:40', '2026-12-20T11:00:00', '2026-12-21T09:15:10'].map((at) => ({ date: at, at }))
+    const names = copies.map((c) => copyLabel(c, copies))
+    expect(new Set(names).size).toBe(4)
+    expect(names.map((n) => (n.match(/:/g) ?? []).length)).toEqual([2, 2, 1, 0])
   })
 })

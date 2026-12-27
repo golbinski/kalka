@@ -2,7 +2,7 @@
 
 A *blueprint* is one Markdown file describing an implementation plan. People and agents write it with their own tools; kalka passes it between teammates for review and collects their comments in a `## Review log` at the end of the file.
 
-This page describes what a blueprint useful to people and agents usually contains, and why. An agent gets the same in short from the agent guide ([agents.md](agents.md)). It is advice, not a template you must fill: a short plan for a small change may need two of these parts, and kalka accepts any Markdown. kalka takes meaning only from the frontmatter and from typed blocks (`goals`, `invariants`, `glossary`, `trace`), all written in one line-oriented language. Prose is for people: kalka renders it and links the words and references in it, and never reads it as a claim that something is covered or done. The examples come from an invented lending library.
+This page describes what a blueprint useful to people and agents usually contains, and why. An agent gets the same in short from the agent guide ([agents.md](agents.md)). It is advice, not a template you must fill: a short plan for a small change may need two of these parts, and kalka accepts any Markdown. kalka takes meaning only from the frontmatter and from typed blocks (`goals`, `invariants`, `glossary`, `trace`, `walkthrough`), all written in one line-oriented language. Prose is for people: kalka renders it and links the words and references in it, and never reads it as a claim that something is covered or done. The examples come from an invented lending library.
 
 ## Rules for agents working on a blueprint
 
@@ -234,6 +234,15 @@ Reviewers' comments are attached to step names. When you change an existing trac
 Run `kalka check <file> --json` after writing. Fix every error (the block is shown as plain code until you do) and read every warning. Then read the divergence list: each item should be something true about the code. If one is an artefact of how you wrote the trace, fix the trace; if it is real, leave it, and make sure the step's `why` explains it.
 
 Renaming the heading above a block detaches the comments on its steps, as it does for comments on a section.
+
+## Walkthroughs
+
+A `walkthrough` block tells one way through a trace as a story, stop by stop, in the words of the people who use the system. It claims nothing: kalka checks that the steps it names exist, and no other finding changes.
+
+- **Write one** when somebody new has to understand the process: a colleague who joins, a reviewer from another team, whoever is on call.
+- **Leave it out** for a small change, for a process that is read in a minute, and while the trace still changes every day. A story has to be read again whenever a step it tells has changed.
+
+[Explain it step by step](guide/walkthrough.md) shows how to write one, and [the language](language.md#76-walkthrough) lists every line of it.
 
 ## Describing a system that exists
 

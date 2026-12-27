@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"maps"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -101,6 +102,35 @@ func TestFindingText(t *testing.T) {
 	for _, c := range cases {
 		if got := c.Divergence.Text(); got != c.Text {
 			t.Errorf("%s, want %s", got, c.Text)
+		}
+	}
+}
+
+// Every page that lists the kinds of block has all of them.
+func TestPagesListEveryBlock(t *testing.T) {
+	for _, c := range []struct{ file, from, to string }{
+		{"README.md", "## What you can write", "\n## "},
+		{"docs/language.md", "in typed blocks", "\n"},
+		{"docs/writing-blueprints.md", "from typed blocks", "\n"},
+		{"skills/kalka/SKILL.md", "kinds of fenced block", "\n"},
+		{"docs/presentation/kalka-presentation.md", "typed blocks kalka understands", "\n"},
+		{"docs/presentation/kalka-presentation.md", "frontmatter and typed blocks", "Never"},
+		{"docs/presentation/slides.html", "typed blocks kalka understands", "\n"},
+	} {
+		raw, err := os.ReadFile("../../" + c.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, list, ok := strings.Cut(string(raw), c.from)
+		if !ok {
+			t.Errorf("%s has no %q: where is its list of blocks now?", c.file, c.from)
+			continue
+		}
+		list, _, _ = strings.Cut(list, c.to)
+		for _, k := range Kinds {
+			if !regexp.MustCompile(`\b` + k + `\b`).MatchString(list) {
+				t.Errorf("%s, after %q: %s is missing", c.file, c.from, k)
+			}
 		}
 	}
 }

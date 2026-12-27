@@ -34,11 +34,26 @@ async function loadChecker(): Promise<Answer> {
   return globalThis.kalkaCheck
 }
 
+/** step goes a stop back or on in a drawn walkthrough: only the stop with
+ * the class now is in sight. */
+function step(target: Element) {
+  const button = target.closest<HTMLElement>('[data-by]')
+  const walk = button?.closest('[data-walk]')
+  if (!button || !walk) return
+  const stops = [...walk.querySelectorAll('.ex-stop')]
+  const at = stops.findIndex((s) => s.classList.contains('now')) + Number(button.dataset.by)
+  if (!stops[at]) return
+  stops.forEach((s, i) => s.classList.toggle('now', i === at))
+  walk.querySelector('[data-by="-1"]')!.setAttribute('aria-disabled', String(at === 0))
+  walk.querySelector('[data-by="1"]')!.setAttribute('aria-disabled', String(at === stops.length - 1))
+}
+
 class KalkaExample extends HTMLElement {
   connectedCallback() {
     const root = this.shadowRoot
     const button = root?.querySelector<HTMLButtonElement>('[data-edit]')
     if (!root || !button) return
+    root.querySelector('.ex-drawn')?.addEventListener('click', (e) => step(e.target as Element))
     button.addEventListener('click', () => void this.edit(root, button))
   }
 

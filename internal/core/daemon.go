@@ -467,16 +467,14 @@ func (d *Node) signalLoop(ctx context.Context) {
 		ep, err := d.opts.Network.Register(ctx, transport.Registration{Server: srv, Cloud: cloud, ID: id, Proof: proof,
 			ICEServers: d.cfg.ICEServers, RelayOnly: d.cfg.RelayOnly, Loopback: d.opts.Loopback})
 		if err != nil {
+			// An id that is taken is no exception: after a restart the server
+			// may hold the old registration for a moment longer.
 			d.setOnline(nil, err)
-			wait := backoff
-			if errors.Is(err, peerjs.ErrIDTaken) {
-				wait = 30 * time.Second
-			}
-			backoff = min(backoff*2, 30*time.Second)
 			select {
 			case <-ctx.Done():
-			case <-time.After(wait):
+			case <-time.After(backoff):
 			}
+			backoff = min(backoff*2, 30*time.Second)
 			continue
 		}
 		backoff = time.Second
