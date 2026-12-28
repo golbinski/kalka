@@ -326,6 +326,7 @@ header.top {
 .page {
   padding: 28px 32px;
   max-width: 1200px;
+  margin: 0 auto;
 }
 .page.narrow {
   max-width: 560px;
@@ -430,27 +431,40 @@ header.top {
 }
 
 /* The document page (spec 11.1): the header, the text in a column that reads
-   well, and the notes beside it. A trace is as wide as the page and passes
-   over the notes. */
+   well, and the notes beside it; in a wide pane also the contents, at the
+   left. What the columns leave is split between both sides. */
 .review {
   padding: 28px clamp(16px, 3.2vw, 44px) 80px;
 }
 .doc-page {
   display: grid;
-  grid-template-columns: minmax(0, 68ch) minmax(230px, 300px);
+  grid-template-columns: minmax(0, 68ch) minmax(230px, 420px);
   column-gap: clamp(28px, 4vw, 64px);
-  max-width: 1240px;
+  justify-content: center;
+}
+.doc-page.three {
+  grid-template-columns: minmax(180px, 260px) minmax(0, 68ch) minmax(300px, 420px);
 }
 .doc-top {
   grid-column: 1 / -1;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--line);
 }
+.doc-left {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 14px;
+}
 .doc-side {
   grid-column: 2;
   grid-row: 2;
   font-size: 14px;
 }
+/* A name of a rule or a term that breaks stays at the left. */
+.doc-side button.link {
+  text-align: left;
+}
+.doc-left > div,
 .doc-side > div {
   position: sticky;
   top: var(--bars-h);
@@ -463,6 +477,42 @@ header.top {
   grid-row: 2;
   min-width: 0;
   padding-top: 14px;
+}
+.three .doc-text {
+  grid-column: 2;
+}
+.three .doc-side {
+  grid-column: 3;
+}
+/* A trace, a table, code or a diagram that is wider than the text (wide.ts):
+   its box is the pane, and lets the pointer through beside it. It passes
+   over the columns, which stay in place while the text scrolls. */
+.doc-text :is(.md > .wide, .sec-body > .wide) {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: var(--page-w);
+  margin-left: calc(-1 * var(--text-x, 0px));
+  pointer-events: none;
+}
+.doc-text :is(.md > .wide, .sec-body > .wide)::before {
+  content: '';
+  flex: 0 1 var(--text-x, 0px);
+}
+.doc-text :is(.md > .wide, .sec-body > .wide) > * {
+  flex: none;
+  max-width: 100%;
+  background-color: var(--ground);
+  pointer-events: auto;
+}
+.doc-text .md > .wide > pre {
+  min-width: min(100%, var(--text-w, 100%));
+  margin: 0 0 14px;
+  background-color: var(--card);
+}
+.table-box {
+  overflow-x: auto;
+  margin: 0 0 14px;
 }
 .doc-page.narrow {
   display: block;
@@ -1247,9 +1297,6 @@ dialog.modal::backdrop {
 
 /* As wide as the page: it passes over the notes beside the text. */
 .tinline {
-  position: relative;
-  z-index: 1;
-  width: var(--page-w);
   margin: 8px 0 16px;
   border: 1px solid var(--line);
   border-radius: 14px;

@@ -21,6 +21,12 @@ const md = new MarkdownIt({
   highlight: (code, info) => (drawn(info.trim().split(/\s+/)[0]) ? '' : highlightFence(code, info)),
 })
 
+// A table and code may be wider than the text (wide.ts).
+const fence = md.renderer.rules.fence!
+md.renderer.rules.fence = (...a) => '<div class="wide">' + fence(...a) + '</div>\n'
+md.renderer.rules.table_open = () => '<div class="wide"><div class="table-box"><table>\n'
+md.renderer.rules.table_close = () => '</table></div></div>\n'
+
 const safeLink = /^(https?:\/\/|#)/i
 
 export function allowedLink(url: string): boolean {

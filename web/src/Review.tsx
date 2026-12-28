@@ -549,6 +549,8 @@ function SectionBody({ s, doc, title, onComment }: { s: Section; doc: Doc; title
 
 // Below this width the notes go under the header, folded.
 const NOTES_BESIDE = 780
+// From this width the contents have a column of their own, at the left.
+const CONTENTS_BESIDE = 1400
 
 // useWidth is an element's width, 0 until it is known.
 function useWidth(el: React.RefObject<HTMLElement | null>): number {
@@ -591,6 +593,15 @@ export function Review({
   const page = useRef<HTMLDivElement>(null)
   const width = useWidth(page)
   const narrow = width > 0 && width < NOTES_BESIDE
+  const three = width >= CONTENTS_BESIDE
+  // Where the text lies in the page, for what is wider than it.
+  const text = useRef<HTMLDivElement>(null)
+  const [column, setColumn] = useState({ x: 0, w: 0 })
+  useLayoutEffect(() => {
+    if (!page.current || !text.current) return
+    const r = text.current.getBoundingClientRect()
+    setColumn({ x: r.left - page.current.getBoundingClientRect().left, w: r.width })
+  }, [width, three, narrow])
   const titled = doc.sections.findIndex((s) => s.heading?.level === 1)
   // A linked reference goes to its item, by click or keyboard.
   const followItem = (e: React.MouseEvent | React.KeyboardEvent) => {
@@ -681,27 +692,33 @@ export function Review({
     )
   }
 
+  const contents = <Contents doc={doc} bySlug={bySlug} replies={replies} general={general.filter((e) => e.kind === 'comment' || e.kind === 'deviation').length} orphaned={orphaned.length} />
   return (
     <LinkContext.Provider value={link}>
     <div className="review-wrap" onClick={followItem} onKeyDown={followItem}>
     <RefLayer doc={doc} className="review">
-      <div ref={page} className={'doc-page' + (narrow ? ' narrow' : '')} style={{ '--page-w': width ? width + 'px' : '100%' } as CSSProperties}>
+      <div ref={page} className={'doc-page' + (narrow ? ' narrow' : three ? ' three' : '')} style={(column.w ? { '--page-w': width + 'px', '--text-x': column.x + 'px', '--text-w': column.w + 'px' } : {}) as CSSProperties}>
       <div className="doc-top">
         <DocHeader doc={doc} activity={activity} reload={reload} onSeed={onSeed && (() => onSeed())} onPublish={onPublish} />
         <SeedStrip doc={doc} reload={reload} />
       </div>
+      {three && (
+        <aside className="doc-left">
+          <div>{contents}</div>
+        </aside>
+      )}
       <aside className="doc-side" aria-label="Notes on this document">
         {/* Folded and unfolded anew when the notes change their place. */}
         <div key={String(narrow)}>
           {doc.domain_refs?.map((r) => <DomainRefStrip key={r.ref} doc={doc} r={r} />)}
-          {!narrow && <Contents doc={doc} bySlug={bySlug} replies={replies} general={general.filter((e) => e.kind === 'comment' || e.kind === 'deviation').length} orphaned={orphaned.length} />}
+          {!narrow && !three && contents}
           <DiagnosticsPanel doc={doc} open={!narrow} />
           <InvariantsPanel doc={doc} open={!narrow} />
           <TermsPanel doc={doc} open={!narrow} />
           <UsedByPanel doc={doc} open={!narrow} />
         </div>
       </aside>
-      <div className="doc-text">
+      <div className="doc-text" ref={text}>
       {doc.sections.length === 0 && <p className="muted">This blueprint has no text yet.</p>}
       {selection && !readOnly && !draft && (
         <button

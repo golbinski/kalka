@@ -3,6 +3,7 @@
 // those differences or the details of a step. Layout is computed in
 // traceLayout.ts; nothing is saved.
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { wideStyle } from './wide'
 import { GuardsList, invariantOf, Linked, LinkContext, linkerOf, showItem, termFor, useLink } from './Aids'
 import { useCanvas, ZoomButtons } from './Canvas'
 import { arrowHead, wirePath, type Box } from './graphLayout'
@@ -441,7 +442,7 @@ function Following({ t, name }: { t: Trace; name: string }) {
   )
 }
 
-// TraceInline is the block in the document, as wide as the page. A step
+// TraceInline is the block in the document, as wide as it needs. A step
 // under the pointer lights up its lines. alone: there is no trace view to
 // open, as on the documentation site, so a step that is chosen opens none.
 export function TraceInline({ t, doc, alone }: { t: Trace; doc: Doc; alone?: boolean }) {
@@ -467,7 +468,8 @@ export function TraceInline({ t, doc, alone }: { t: Trace; doc: Doc; alone?: boo
   const { places, questions } = tally(findingsOf(t).map((d) => d.class))
   return (
     <FollowContext.Provider value={follow}>
-    <figure className="tinline" onKeyDown={(e) => e.key === 'Escape' && clear()}>
+    <div className="wide">
+    <figure className="tinline" style={{ width: wideStyle(w! + 26) }} onKeyDown={(e) => e.key === 'Escape' && clear()}>
       <figcaption>
         <b>Trace</b>
         <span className="muted">
@@ -497,6 +499,7 @@ export function TraceInline({ t, doc, alone }: { t: Trace; doc: Doc; alone?: boo
       <TraceWarnings t={t} />
       <TraceNotes t={t} />
     </figure>
+    </div>
     </FollowContext.Provider>
   )
 }
