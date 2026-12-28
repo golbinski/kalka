@@ -313,7 +313,7 @@ func (d *Daemon) updateNotice(version string) {
 		return
 	}
 	d.Bus().Publish(core.BusEvent{Type: "notice", Data: core.Notice{Kind: core.NoticeUpdate, Title: "kalka " + version + " is ready",
-		Message: "Restart to update, in Settings or from the tray menu"}})
+		Message: "Restart to update, in Settings, General, or from the tray menu"}})
 }
 
 func (d *Daemon) mountUpdates(mux *http.ServeMux) {

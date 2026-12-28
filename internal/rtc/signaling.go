@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -39,6 +40,9 @@ func Dial(ctx context.Context, srv peerjs.Server, id string) (*Client, error) {
 // DialQuery is Dial with extra query parameters, such as the key-id proof
 // of `kalka rendezvous` (spec 9.6). PeerJS servers ignore parameters they
 // do not know.
+//
+// An error never carries the query: the proof and the token are in it, and
+// errors end in the status, the log and screenshots.
 func DialQuery(ctx context.Context, srv peerjs.Server, id string, extra url.Values) (*Client, error) {
 	if !peerjs.ValidID(id) {
 		return nil, fmt.Errorf("peer id %q is not valid for PeerJS", id)
@@ -58,7 +62,7 @@ func DialQuery(ctx context.Context, srv peerjs.Server, id string, extra url.Valu
 	hdr.Set("User-Agent", "kalka")
 	conn, _, err := websocket.Dial(ctx, u, &websocket.DialOptions{HTTPHeader: hdr})
 	if err != nil {
-		return nil, fmt.Errorf("rendezvous %s: %w", srv.URL, err)
+		return nil, fmt.Errorf("rendezvous %s: %w", srv.URL, cause(err))
 	}
 	conn.SetReadLimit(1 << 20)
 
@@ -85,6 +89,18 @@ func DialQuery(ctx context.Context, srv peerjs.Server, id string, extra url.Valu
 	go c.readLoop(loop)
 	go c.heartbeat(loop)
 	return c, nil
+}
+
+// cause is what went wrong, without the address the HTTP client puts before
+// it.
+func cause(err error) error {
+	for {
+		var at *url.Error
+		if !errors.As(err, &at) {
+			return err
+		}
+		err = at.Err
+	}
 }
 
 func payloadMsg(p json.RawMessage) string {

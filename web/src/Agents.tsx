@@ -47,7 +47,7 @@ export function AgentsSection({ tick }: { tick: number }) {
       {a && (
         <>
           {a.tools.map((t) => (
-            <section key={t.id} className="agent-tool" aria-label={t.name}>
+            <section key={t.id} className="agent-tool" data-setting={t.name} aria-label={t.name}>
               <div className="row center">
                 <b>{t.name}</b>
                 <span className="muted small">
@@ -88,7 +88,7 @@ export function AgentsSection({ tick }: { tick: number }) {
               {a.problem.replaceAll("`", "")}. To fix it, {a.fix?.replaceAll("`", "")}.
             </p>
           )}
-          <label className="setting">
+          <label className="setting" data-setting="Check files after each edit">
             <input
               type="checkbox"
               checked={a.check_after_edit}
@@ -106,7 +106,7 @@ export function AgentsSection({ tick }: { tick: number }) {
           </label>
         </>
       )}
-      <p className="small">
+      <p className="small" data-setting="Agent guide">
         For agents elsewhere, the agent guide as a file:{" "}
         <a href={guideURL} download {...act("agents.guide")}>
           Save a copy

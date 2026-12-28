@@ -222,7 +222,7 @@ func NoticeHash(n core.Notice) string {
 	case n.Path != "":
 		return DocHash(n.Path)
 	case n.Kind == core.NoticeUpdate:
-		return "#/settings"
+		return "#/settings/general"
 	case n.Kind == core.NoticeJoinFail:
 		return "#/join"
 	case n.Kind == core.NoticeTrashed:

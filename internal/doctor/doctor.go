@@ -261,9 +261,9 @@ func Run(ctx context.Context, p Probes) Report {
 		enabled, stale, err := p.Autostart()
 		switch {
 		case err != nil:
-			add("autostart", Warn, "the start-at-login entry cannot be read: "+err.Error(), "turn start at login off and on again in Settings")
+			add("autostart", Warn, "the start-at-login entry cannot be read: "+err.Error(), "turn start at login off and on again in Settings, General")
 		case stale:
-			add("autostart", Warn, "start at login runs a program that no longer exists", "turn start at login off and on again in Settings")
+			add("autostart", Warn, "start at login runs a program that no longer exists", "turn start at login off and on again in Settings, General")
 		case enabled:
 			add("autostart", OK, "kalka starts at login", "")
 		default:

@@ -144,8 +144,8 @@ describe('Keep copies for', () => {
       .spyOn(api, 'applySettings')
       .mockRejectedValueOnce(new ApiError('Keeping copies for 7 days removes 4 copies that cannot be brought back then', 409, 'needs-yes'))
       .mockResolvedValue({ keep_copies: '7' })
-    await show(<SettingsPage tick={0} status={{ email: 'ola@library.example', folder: '/f', rendezvous: 'peerjs-cloud' } as Status} />)
-    const select = [...host.querySelectorAll('select')].find((s) => s.closest('label')?.textContent?.startsWith('Keep copies for'))!
+    await show(<SettingsPage tick={0} section="storage" back="#/needs" status={{ email: 'ola@library.example', folder: '/f', rendezvous: 'peerjs-cloud' } as Status} />)
+    const select = [...host.querySelectorAll('select')].find((s) => s.getAttribute('aria-label') === 'Keep copies for')!
     expect([...select.options].map((o) => o.value)).toEqual(['45', '7', '30', '90', '365', 'forever', 'off'])
     await act(async () => {
       select.value = '7'

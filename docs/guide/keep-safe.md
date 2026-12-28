@@ -2,7 +2,7 @@
 
 At the end you have your text again, and you know what kalka cannot do for you.
 
-kalka keeps copies of the documents in your blueprint folder, on your computer and outside that folder. What you or an agent deletes or overwrites can be brought back for 30 days. Choose another time in *Settings*, under *Keep copies for*.
+kalka keeps copies of the documents in your blueprint folder, on your computer and outside that folder. What you or an agent deletes or overwrites can be brought back for 30 days. Choose another time in *Settings > Storage*, under *Keep copies for*.
 
 ## I deleted a draft
 
@@ -55,7 +55,7 @@ The copies are on the same disk as your folder. When the disk breaks, both are g
   | Windows | `%APPDATA%\kalka` |
   | macOS, Linux | `~/.config/kalka` |
 
-  *Settings* and `kalka status` show where your blueprint folder is. Keep the backup of the key where only you can read it. `kalka setup --key <file>` takes it back.
+  *Settings > General* and `kalka status` show where your blueprint folder is. Keep the backup of the key where only you can read it. `kalka setup --key <file>` takes it back.
 
 - **Give each team two owners.** An owner who loses their key needs another owner to remove them and invite them again. On the *Team* page, open the ⋯ menu of a teammate and choose *Make team owner…*.
 

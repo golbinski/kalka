@@ -1,32 +1,128 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { act } from "./actions";
 import { ApiError, api, type About, type DoctorReport, type Settings, type Status, type Summary, type UpdateStatus } from "./api";
-import { localTime } from "./util";
+import { localTime, plural, settingsHref, settingsSections, type SettingsSection } from "./util";
 import { OpenFolder } from "./Views";
 import { inDesktopWindow } from "./shell";
 import { PluginsSection } from "./Plugins";
 import { AgentsSection } from "./Agents";
 import { Modal } from "./Modal";
+import { Unreachable } from "./Sync";
+import { useWide } from "./Tree";
 
-// SettingsPage is the Settings view (spec 11, 22.2): the daemon keeps the
-// values in state.yaml; start at login is the system's own entry.
-export function SettingsPage({ tick, status }: { tick: number; status: Status }) {
+const SECTIONS: Record<SettingsSection, string> = { general: "General", sync: "Team sync", storage: "Storage", plugins: "Plugins", agents: "Agents" };
+
+// Hit is a setting the search found.
+interface Hit {
+  section: SettingsSection;
+  name: string;
+}
+
+// Row is one setting: its name, one sentence, its control, and behind More
+// what only a special case needs. The search finds it by data-setting.
+function Row({ name, says, more, children }: { name: string; says?: ReactNode; more?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="set-row" data-setting={name}>
+      <div className="set-text">
+        <b>{name}</b>
+        {says && <div className="muted small">{says}</div>}
+        {more && <More>{more}</More>}
+      </div>
+      {children && <div className="set-control">{children}</div>}
+    </div>
+  );
+}
+
+function More({ children }: { children: ReactNode }) {
+  return (
+    <details className="small set-more">
+      <summary>More</summary>
+      <div className="muted">{children}</div>
+    </details>
+  );
+}
+
+// Switch is a setting that is on or off.
+function Switch({
+  name,
+  says,
+  more,
+  checked,
+  disabled,
+  action = act("settings.save"),
+  onChange,
+}: {
+  name: string;
+  says: ReactNode;
+  more?: ReactNode;
+  checked: boolean;
+  disabled: boolean;
+  action?: ReturnType<typeof act>;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <div className="set-row" data-setting={name}>
+      <div className="set-text">
+        <label className="setting">
+          <input type="checkbox" checked={checked} {...action} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+          <span>
+            <b>{name}</b>
+            <span className="muted small">{says}</span>
+          </span>
+        </label>
+        {more && <More>{more}</More>}
+      </div>
+    </div>
+  );
+}
+
+// search finds the settings whose name and text have every word that was
+// typed. It reads the page itself, so it knows every setting there is.
+function search(root: HTMLElement, text: string): Hit[] {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  return [...root.querySelectorAll<HTMLElement>("[data-setting]")].flatMap((el) => {
+    const name = el.dataset.setting!;
+    const all = (name + "\n" + el.textContent).toLowerCase();
+    const section = el.closest<HTMLElement>("[data-section]")!.dataset.section as SettingsSection;
+    return words.every((w) => all.includes(w)) ? [{ section, name }] : [];
+  });
+}
+
+const typing = (el: Element | null) => !!el?.closest("textarea, select, input:not([type=checkbox]):not([type=radio])");
+
+// SettingsPage is the Settings view (spec 11.1, 22.2): a menu of sections,
+// and one of them. The daemon keeps the values in state.yaml; start at login
+// is the system's own entry. back is the address that was open before.
+export function SettingsPage({ tick, status, section, back }: { tick: number; status: Status; section?: SettingsSection; back: string }) {
   const [s, setS] = useState<Settings | null>(null);
   const [sum, setSum] = useState<Summary | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [about, setAbout] = useState<About | null>(null);
+  const [update, setUpdate] = useState<UpdateStatus | null>(null);
+  const [failing, setFailing] = useState<ReadonlySet<string>>(new Set());
   // A change the daemon wants confirmed, with its sentence.
   const [confirm, setConfirm] = useState<{ patch: Settings; text: string } | null>(null);
   const load = useCallback(() => {
     api.settings().then(setS, (e: Error) => setErr(e.message));
     api.summary().then(setSum, () => {});
     api.about().then(setAbout, () => {});
+    api.update().then(setUpdate, () => {});
   }, []);
   useEffect(() => {
     load();
   }, [load, tick]);
+  // A control is off while its change is on its way; then it has the focus
+  // back, for whoever uses the keyboard.
+  const used = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (busy || !used.current) return;
+    if (document.activeElement === document.body) used.current.focus({ preventScroll: true });
+    used.current = null;
+  }, [busy]);
   const change = async (patch: Settings) => {
+    used.current = document.activeElement as HTMLElement | null;
     setBusy(true);
     setErr("");
     try {
@@ -42,151 +138,249 @@ export function SettingsPage({ tick, status }: { tick: number; status: Status })
     }
     setBusy(false);
   };
-  if (!s) return <div className="page muted">{err || "Loading…"}</div>;
-  return (
-    <div className="page narrow">
-      <h1>Settings</h1>
-      {sum && (
-        <p className="small">
-          {sum.paused
-            ? "Paused"
-            : sum.online
-              ? "Online"
-              : "Offline" + (sum.error ? `: ${sum.error}` : "")}
-          {" · "}
-          {sum.peers_online} of {sum.peers_known} members reachable
-          {" · "}
-          last sync{" "}
-          {sum.last_sync ? localTime(sum.last_sync) : "none since start"}
-          {sum.waiting.total > 0 && <> · {sum.waiting.total} waiting for you</>}
-          {sum.pushes > 0 && (
-            <>
-              {" "}
-              · {sum.pushes} team push{sum.pushes > 1 ? "es" : ""} queued
-            </>
-          )}
-        </p>
+  const onFailing = useCallback(
+    (scheme: string, failed: boolean) =>
+      setFailing((l) => {
+        if (l.has(scheme) === failed) return l;
+        const next = new Set(l);
+        if (failed) next.add(scheme);
+        else next.delete(scheme);
+        return next;
+      }),
+    [],
+  );
+
+  // The sections: one is shown, and the search reads them all.
+  const wide = useWide();
+  const shown = section ?? (wide ? "general" : undefined);
+  const page = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const [text, setText] = useState("");
+  const [hits, setHits] = useState<Hit[]>([]);
+  useEffect(() => {
+    const el = body.current;
+    if (!el || !text.trim()) return setHits([]);
+    const look = () => setHits(search(el, text));
+    look();
+    // What a plugin or a tool says comes later.
+    const o = new MutationObserver(look);
+    o.observe(el, { childList: true, subtree: true, characterData: true });
+    return () => o.disconnect();
+  }, [text]);
+
+  // A hit that was chosen: brought into sight, marked for a moment, and its
+  // control has the focus.
+  const [target, setTarget] = useState<Hit | null>(null);
+  useEffect(() => {
+    if (!target || shown !== target.section) return;
+    const el = [...(body.current?.querySelectorAll<HTMLElement>("[data-setting]") ?? [])].find((x) => x.dataset.setting === target.name && x.closest(`[data-section="${target.section}"]`));
+    setTarget(null);
+    if (!el) return;
+    const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+    el.querySelectorAll<HTMLDetailsElement>("details.set-more").forEach((d) => {
+      const more = d.textContent!.toLowerCase();
+      if (words.some((w) => more.includes(w) && !target.name.toLowerCase().includes(w))) d.open = true;
+    });
+    el.scrollIntoView?.({ block: "center" });
+    el.querySelector<HTMLElement>("input:enabled, select:enabled, button:enabled, a[href], summary")?.focus({ preventScroll: true });
+    el.classList.add("found");
+    setTimeout(() => el.classList.remove("found"), 2000);
+  }, [target, shown, text]);
+
+  // Escape goes back when no field and no dialog has the focus.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const at = document.activeElement;
+      if (e.key !== "Escape" || e.defaultPrevented || typing(at) || document.querySelector("dialog[open]")) return;
+      if (at && at !== document.body && !page.current?.contains(at)) return;
+      location.hash = back;
+    };
+    document.addEventListener("keydown", on);
+    return () => document.removeEventListener("keydown", on);
+  }, [back]);
+
+  const down = !status.online && !status.paused && !!status.error;
+  const needs: Partial<Record<SettingsSection, string>> = {
+    general: update?.state === "ready" ? "an update is ready" : undefined,
+    sync: down ? "the server cannot be reached" : undefined,
+    plugins: failing.size > 0 ? "a plugin has a problem" : undefined,
+  };
+  const link = (x: SettingsSection) => (
+    <a key={x} href={settingsHref(x)} aria-current={shown === x ? "page" : undefined}>
+      {SECTIONS[x]}
+      {needs[x] && (
+        <span className="set-dot">
+          <span className="sr-only">: {needs[x]}</span>
+        </span>
       )}
-      {err && <div className="error-box">{err}</div>}
-      <h2>You</h2>
-      <dl className="facts">
-        <dt>Email</dt>
-        <dd>
-          {status.email}{" "}
-          <span className="muted small">how teammates find you; not an account</span>
-        </dd>
-        <dt>Folder</dt>
-        <dd>
-          <span className="small">{status.folder}</span> <OpenFolder />
-        </dd>
-        <dt>Server</dt>
-        <dd className="small">
-          {status.rendezvous === "peerjs-cloud"
-            ? "The public demo server"
-            : status.rendezvous}{" "}
-          <span className="muted">(rendezvous)</span>
-          <ChangeServer current={status.rendezvous} />
-        </dd>
-      </dl>
-      <p className="muted small">
-        The email and the folder are changed with <code>kalka setup</code> in a
-        terminal. A new email means teammates have to invite you again.
-      </p>
-      <CheckSetup />
-      <h2>Sync and notifications</h2>
-      <div className="settings">
-        <label className="setting">
-          <input
-            type="checkbox"
-            checked={!!s.paused}
-            {...act("sync.pause")}
-            disabled={busy}
-            onChange={(e) => change({ paused: e.target.checked })}
-          />
-          <span>
-            <b>Pause sync</b>
-            <span className="muted small">
-              kalka goes offline: no syncs and no joins. Your
-              own comments, seeds and releases are kept and sent after you
-              resume. The pause lasts across restarts.
-            </span>
-          </span>
-        </label>
-        <label className="setting">
-          <input
-            type="checkbox"
-            checked={!!s.notifications}
-            {...act("settings.save")}
-            disabled={busy}
-            onChange={(e) => change({ notifications: e.target.checked })}
-          />
-          <span>
-            <b>Notifications</b>
-            <span className="muted small">
-              New comments on your blueprints, joins, newer domain versions.
-              Everything also stays listed under Needs you, where kalka starts.
-            </span>
-          </span>
-        </label>
-        <label className="setting">
-          <input
-            type="checkbox"
-            checked={!!s.start_at_login}
-            {...act("settings.autostart")}
-            disabled={busy || !s.start_at_login_available}
-            onChange={(e) => change({ start_at_login: e.target.checked })}
-          />
-          <span>
-            <b>Start at login</b>
-            <span className="muted small">
-              {s.start_at_login_available
-                ? "kalka syncs only while teammates are online at the same time, so it runs in the background from login."
-                : "This kalka cannot change its login entry; use `kalka autostart on` in a terminal."}
-              {s.start_at_login_error && <> ({s.start_at_login_error})</>}
-            </span>
-          </span>
-        </label>
-        {inDesktopWindow() && (
-          <label className="setting">
-            <input
-              type="checkbox"
-              checked={!!s.keep_running_on_close}
-              {...act("settings.save")}
-              disabled={busy}
-              onChange={(e) =>
-                change({ keep_running_on_close: e.target.checked })
-              }
-            />
-            <span>
-              <b>Keep running when the window is closed</b>
-              <span className="muted small">
-                Closing this window hides it, and kalka keeps syncing. Off:
-                closing the window quits kalka.
-              </span>
-            </span>
-          </label>
+    </a>
+  );
+  const searching = text.trim() !== "";
+  const part = (x: SettingsSection, children: ReactNode) => (
+    <section data-section={x} hidden={shown !== x} aria-labelledby={"set-" + x}>
+      <h2 id={"set-" + x}>{SECTIONS[x]}</h2>
+      {children}
+    </section>
+  );
+  return (
+    <div className={"settings-page" + (wide ? "" : " narrow")} ref={page}>
+      <div className="set-menu" hidden={!wide && !!shown}>
+        <div className="row center">
+          <h1 className="grow">Settings</h1>
+          {!wide && <Close back={back} />}
+        </div>
+        <input
+          type="search"
+          value={text}
+          placeholder="Find a setting"
+          aria-label="Find a setting"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            e.preventDefault();
+            setText("");
+          }}
+        />
+        <nav aria-label="Sections of Settings" hidden={searching}>
+          {settingsSections.map(link)}
+        </nav>
+        {searching && (
+          <div className="set-hits" role="region" aria-label="Settings found">
+            {settingsSections
+              .filter((x) => hits.some((h) => h.section === x))
+              .map((x) => (
+                <div key={x}>
+                  <div className="muted small">{SECTIONS[x]}</div>
+                  {hits
+                    .filter((h) => h.section === x)
+                    .map((h) => (
+                      <a key={h.name} href={settingsHref(x)} onClick={() => setTarget({ ...h })}>
+                        {h.name}
+                      </a>
+                    ))}
+                </div>
+              ))}
+            <p className={"small muted" + (hits.length > 0 ? " sr-only" : "")} role="status">
+              {hits.length > 0 ? plural(hits.length, "setting") : "No setting has this in its name or its text."}
+            </p>
+          </div>
         )}
-        <label className="setting">
-          <input
-            type="checkbox"
-            checked={s.snapshot_zip !== false}
-            {...act("settings.save")}
-            disabled={busy}
-            onChange={(e) => change({ snapshot_zip: e.target.checked })}
-          />
-          <span>
-            <b>Keep released versions in one archive per document</b>
-            <span className="muted small">
-              Every released version of every team document is kept under the
-              team folder's hidden .kalka/snapshots. On: one zip per document.
-              Off: one plain file per version. Only how this computer stores
-              them; kalka reads both.
-            </span>
-          </span>
-        </label>
       </div>
-      <h2>Copies</h2>
-      <KeepCopies value={s.keep_copies ?? "30"} busy={busy} onChange={(v) => change({ keep_copies: v })} />
+      <div className="set-body" ref={body} hidden={!shown}>
+        <div className="row center set-top">
+          {!wide && <a href={settingsHref()}>Back to Settings</a>}
+          <span className="grow" />
+          <Close back={back} />
+        </div>
+        {err && <div className="error-box">{err}</div>}
+        {!s ? (
+          !err && <p className="muted">Loading…</p>
+        ) : (
+          <>
+            {part(
+              "general",
+              <>
+                <Row name="Email" says={<>How teammates find you. It is changed with <code>kalka setup</code>, and then they have to invite you again.</>}>
+                  <span className="small">{status.email}</span>
+                </Row>
+                <Row name="Folder" says={<>Where your blueprints are. It is changed with <code>kalka setup</code>.</>}>
+                  <span className="small set-path">{status.folder}</span> <OpenFolder />
+                </Row>
+                <div className="set-row" data-setting="Check setup">
+                  <CheckSetup />
+                </div>
+                <Switch
+                  name="Notifications"
+                  says="New comments on your blueprints, joins, newer domain versions."
+                  checked={!!s.notifications}
+                  disabled={busy}
+                  onChange={(on) => change({ notifications: on })}
+                />
+                <Switch
+                  name="Start at login"
+                  says={
+                    <>
+                      {s.start_at_login_available
+                        ? "kalka syncs only while teammates are online at the same time, so it runs in the background from login."
+                        : "This kalka cannot change its login entry; use kalka autostart on in a terminal."}
+                      {s.start_at_login_error && <> ({s.start_at_login_error})</>}
+                    </>
+                  }
+                  action={act("settings.autostart")}
+                  checked={!!s.start_at_login}
+                  disabled={busy || !s.start_at_login_available}
+                  onChange={(on) => change({ start_at_login: on })}
+                />
+                {inDesktopWindow() && (
+                  <Switch
+                    name="Keep running when the window is closed"
+                    says="Closing this window hides it, and kalka keeps syncing. Off, closing it quits kalka."
+                    checked={!!s.keep_running_on_close}
+                    disabled={busy}
+                    onChange={(on) => change({ keep_running_on_close: on })}
+                  />
+                )}
+                <Updates s={s} u={update} setU={setUpdate} busy={busy} change={change} />
+                {about && (
+                  <Row
+                    name="Version"
+                    says={"kalka " + about.version}
+                    more={
+                      <>
+                        Wire protocol {about.wire_protocol} · plugin protocol {about.plugin_protocol}
+                        {status.fingerprint && <> · your key {status.fingerprint}</>}
+                      </>
+                    }
+                  />
+                )}
+              </>,
+            )}
+            {part(
+              "sync",
+              <>
+                <div className="set-row">
+                  <SyncState sum={sum} status={status} down={down} />
+                </div>
+                <Switch
+                  name="Pause sync"
+                  says="kalka goes offline: no syncs and no joins."
+                  more="Your own comments, seeds and releases are kept and sent after you resume. The pause lasts across restarts."
+                  action={act("sync.pause")}
+                  checked={!!s.paused}
+                  disabled={busy}
+                  onChange={(on) => change({ paused: on })}
+                />
+                <div className="set-row" data-setting="Server">
+                  <div className="set-text">
+                    <b>Server</b>
+                    <div className="muted small">Introduces your team&apos;s computers to each other. The whole team uses the same one.</div>
+                    <div className="small">
+                      {status.rendezvous === "peerjs-cloud" ? "The public demo server" : status.rendezvous}
+                      <ChangeServer current={status.rendezvous} />
+                    </div>
+                  </div>
+                </div>
+              </>,
+            )}
+            {part(
+              "storage",
+              <>
+                <KeepCopies value={s.keep_copies ?? "30"} busy={busy} onChange={(v) => change({ keep_copies: v })} />
+                <Switch
+                  name="Keep released versions in one archive per document"
+                  says="kalka keeps every released version of your teams' documents on this computer, in one zip file per document."
+                  more="They are in .kalka/snapshots, a hidden folder in the team's. Off, each version is a plain file. kalka reads both."
+                  checked={s.snapshot_zip !== false}
+                  disabled={busy}
+                  onChange={(on) => change({ snapshot_zip: on })}
+                />
+              </>,
+            )}
+          </>
+        )}
+        {part("plugins", <PluginsSection tick={tick} onFailing={onFailing} />)}
+        {part("agents", <AgentsSection tick={tick} />)}
+      </div>
       {confirm && (
         <Modal title="Remove copies?" busy={busy} onClose={() => setConfirm(null)}>
           <p>{confirm.text}.</p>
@@ -200,21 +394,33 @@ export function SettingsPage({ tick, status }: { tick: number; status: Status })
           </div>
         </Modal>
       )}
-      <h2>Updates</h2>
-      <UpdatesSection s={s} busy={busy} change={change} tick={tick} />
-      <h2>Plugins</h2>
-      <PluginsSection tick={tick} />
-      <h2>Agents</h2>
-      <AgentsSection tick={tick} />
-      {about && (
-        <details className="small">
-          <summary>kalka {about.version}</summary>
-          <p className="muted">
-            Wire protocol {about.wire_protocol} · plugin protocol{" "}
-            {about.plugin_protocol}
-            {status.fingerprint && <> · your key {status.fingerprint}</>}
-          </p>
-        </details>
+    </div>
+  );
+}
+
+function Close({ back }: { back: string }) {
+  return (
+    <a className="set-close" href={back} aria-label="Close Settings" title="Close Settings">
+      ×
+    </a>
+  );
+}
+
+// SyncState says how the sync is, in one sentence and what it counts.
+function SyncState({ sum, status, down }: { sum: Summary | null; status: Status; down: boolean }) {
+  return (
+    <div className="set-text">
+      {down ? (
+        <Unreachable server={status.rendezvous} error={status.error} />
+      ) : (
+        <p>{status.paused ? "Paused: nothing is sent or received until you resume." : status.online ? "Online." : "Connecting to the server…"}</p>
+      )}
+      {sum && (
+        <p className="muted small">
+          {sum.peers_online} of {sum.peers_known} members reachable · last sync {sum.last_sync ? localTime(sum.last_sync) : "none since start"}
+          {sum.waiting.total > 0 && <> · {sum.waiting.total} waiting for you</>}
+          {sum.pushes > 0 && <> · {plural(sum.pushes, "team push", "team pushes")} queued</>}
+        </p>
       )}
     </div>
   );
@@ -226,19 +432,15 @@ const KEEP = ["7", "30", "90", "365", "forever", "off"];
 function KeepCopies({ value, busy, onChange }: { value: string; busy: boolean; onChange: (v: string) => void }) {
   const options = KEEP.includes(value) ? KEEP : [value, ...KEEP];
   return (
-    <div>
-      <label className="row">
-        <b>Keep copies for</b>
-        <select value={value} {...act("settings.save")} disabled={busy} onChange={(e) => onChange(e.target.value)}>
-          {options.map((v) => (
-            <option key={v} value={v}>
-              {v === "forever" || v === "off" ? v : `${v} days`}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="muted small">Earlier copies and the Trash are on this computer only.</p>
-    </div>
+    <Row name="Keep copies for" says="Earlier copies and the Trash are on this computer only.">
+      <select value={value} aria-label="Keep copies for" {...act("settings.save")} disabled={busy} onChange={(e) => onChange(e.target.value)}>
+        {options.map((v) => (
+          <option key={v} value={v}>
+            {v === "forever" || v === "off" ? v : `${v} days`}
+          </option>
+        ))}
+      </select>
+    </Row>
   );
 }
 
@@ -377,16 +579,12 @@ function CheckSetup() {
   );
 }
 
-// UpdatesSection is the update check and install (spec 24): the checkbox
+// Updates is the update check and install (spec 24): the checkbox
 // picks whether a compatible update downloads on its own; nothing restarts
 // without a click.
-function UpdatesSection({ s, busy, change, tick }: { s: Settings; busy: boolean; change: (p: Settings) => void; tick: number }) {
-  const [u, setU] = useState<UpdateStatus | null>(null);
+function Updates({ s, u, setU, busy, change }: { s: Settings; u: UpdateStatus | null; setU: (u: UpdateStatus) => void; busy: boolean; change: (p: Settings) => void }) {
   const [working, setWorking] = useState(false);
   const [err, setErr] = useState("");
-  useEffect(() => {
-    api.update().then(setU, () => {});
-  }, [tick]);
   const run = async (f: () => Promise<unknown>) => {
     setWorking(true);
     setErr("");
@@ -421,26 +619,15 @@ function UpdatesSection({ s, busy, change, tick }: { s: Settings; busy: boolean;
   else if (u.state === "error") line = <>The last check failed: {u.error}</>;
   else line = <>kalka {u.current} is up to date.</>;
   return (
-    <div className="settings">
-      <label className="setting">
-        <input
-          type="checkbox"
-          checked={!!s.auto_update}
-          {...act("settings.save")}
-          disabled={busy}
-          onChange={(e) => change({ auto_update: e.target.checked })}
-        />
-        <span>
-          <b>Install updates automatically</b>
-          <span className="muted small">
-            A compatible update (same major version; before 1.0, the same minor
-            version) is downloaded and verified in the background. kalka restarts
-            only when you click Restart to update. Off, or for a new major
-            version, it shows that an update is available and downloads it when
-            you ask.
-          </span>
-        </span>
-      </label>
+    <div className="set-update">
+      <Switch
+        name="Install updates automatically"
+        says="An update that is compatible is downloaded and verified in the background; kalka restarts only when you click Restart to update."
+        more="Compatible is the same major version, before 1.0 the same minor version. For any other, and with this off, kalka shows that there is an update and downloads it when you ask."
+        checked={!!s.auto_update}
+        disabled={busy}
+        onChange={(on) => change({ auto_update: on })}
+      />
       <p className="small">{line}</p>
       {err && <div className="error-box">{err}</div>}
       <p className="row center">

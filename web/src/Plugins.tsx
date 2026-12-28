@@ -6,7 +6,9 @@ import { ApiError, api, type PluginField, type PluginList, type PluginListed, ty
 // where each was found, what it does, its state, and its settings form.
 // kalka keeps none of the values: each plugin stores its own, and a stored
 // secret never comes back to the page.
-export function PluginsSection({ tick }: { tick: number }) {
+type OnFailing = (scheme: string, failed: boolean) => void;
+
+export function PluginsSection({ tick, onFailing }: { tick: number; onFailing?: OnFailing }) {
   const [list, setList] = useState<PluginList | null>(null);
   const [err, setErr] = useState("");
   // One form is open at a time.
@@ -33,7 +35,7 @@ export function PluginsSection({ tick }: { tick: number }) {
   return (
     <div className="plugins">
       {list.plugins.map((p) => (
-        <PluginBlock key={p.scheme} p={p} tick={tick} open={open === p.scheme} setOpen={(o) => setOpen(o ? p.scheme : null)} />
+        <PluginBlock key={p.scheme} p={p} tick={tick} onFailing={onFailing} open={open === p.scheme} setOpen={(o) => setOpen(o ? p.scheme : null)} />
       ))}
     </div>
   );
@@ -65,7 +67,7 @@ function stateWord(s: PluginStatus): string {
   return STATE[s.state] ?? "Problem";
 }
 
-function PluginBlock({ p, tick, open, setOpen }: { p: PluginListed; tick: number; open: boolean; setOpen: (o: boolean) => void }) {
+function PluginBlock({ p, tick, onFailing, open, setOpen }: { p: PluginListed; tick: number; onFailing?: OnFailing; open: boolean; setOpen: (o: boolean) => void }) {
   const headId = useId();
   const [ps, setPs] = useState<PluginSettings | null>(null);
   const [err, setErr] = useState("");
@@ -92,6 +94,11 @@ function PluginBlock({ p, tick, open, setOpen }: { p: PluginListed; tick: number
     if (hasSettings) load(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.scheme, hasSettings, tick]);
+  const failed = !!p.problem || !!err || ps?.status.state === "error";
+  useEffect(() => {
+    onFailing?.(p.scheme, failed);
+    return () => onFailing?.(p.scheme, false);
+  }, [p.scheme, failed, onFailing]);
   // Closing the form returns focus to the button that opened it, once
   // that is shown again.
   const wasOpen = useRef(false);
@@ -113,7 +120,7 @@ function PluginBlock({ p, tick, open, setOpen }: { p: PluginListed; tick: number
   };
   const title = p.name ? `${p.name} ${p.version ?? ""}`.trim() : "";
   return (
-    <section className="plugin" aria-labelledby={headId}>
+    <section className="plugin" data-setting={p.name || p.scheme} aria-labelledby={headId}>
       <h3 id={headId} className="plugin-head">
         <code>{p.scheme}:</code> {title}
         {title && " · "}

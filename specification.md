@@ -861,7 +861,7 @@ A separate binary for a team or organisation to host, with no client code, no co
 - Embedded TURN relay (`pion/turn`) with time-limited credentials exposed at `/kalka/ice`.
 - `--allow-origin` / reverse-proxy friendly, so SSO or network policy can sit in front. No built-in user database.
 - TLS via flags or behind a proxy.
-- **Key-ID proof.** A client registering a key ID (9.2) adds the query parameter `kproof = base64url(pubkey) "." unix-seconds "." base64url(sig)`, where `sig` signs `"kalka-keyid-v1\n" + id + "\n" + unix-seconds`. The server checks that the ID matches the key, the signature verifies and the timestamp is within a few minutes, and refuses the registration otherwise. Other servers ignore the parameter.
+- **Key-ID proof.** A client registering a key ID (9.2) adds the query parameter `kproof = base64url(pubkey) "." unix-seconds "." base64url(sig)`, where `sig` signs `"kalka-keyid-v1\n" + id + "\n" + unix-seconds`. The server checks that the ID matches the key, the signature verifies and the timestamp is within a few minutes, and refuses the registration otherwise. Other servers ignore the parameter. The proof and the token are in no error, log or page: an error names the server and the cause, never the query.
 
 ### 9.7 Public cloud mode
 
@@ -1046,7 +1046,7 @@ Served from the binary (`embed.FS`). The frontend is prebuilt; end users need no
 
 ### 11.1 Views
 
-What each view shows and what a person can do there; how it looks is for the app and its tests.
+What each view shows and what a person can do there, not how it looks.
 
 **Common to all views**
 
@@ -1061,10 +1061,10 @@ What each view shows and what a person can do there; how it looks is for the app
   - *Finding.* The filter looks at title, file, issue key and owner. A menu sorts by title or last activity, and has *Show archived (N)* and, in a team, *Start a domain…*.
   - *Groups*, if asked for: domain, except in Personal; approval state, in a team; parent issue and issue status, where a plugin has them. By domain, a plan and those below it stand under the first domain its `kalka_parent` names; *No domain* is last.
   - *Actions* of a row: *Publish to team…* in Personal, *Turn into a blueprint* for a seed.
-- **A narrow window** has the tree below the start pane, and behind *Documents* on any other page.
+- **A narrow window** has the tree below the start pane, elsewhere behind *Documents*.
 - **An open document** has its place shown: the plan nodes above it (6.18), "parent not here" for one not held, and its issue with the parent issues (10.5), "as of <time>" when the tracker cannot be reached, and the raw key alone without a plugin or access. Its views are *Document*, *Trace* (off without a trace block), *Graph* and, where it has one, *Walkthrough*. *Export…*, where the plugin can, is refused with the reason for a version not released, unreleased edits or someone who is not the owner. It confirms what will be sent.
-- **What the page remembers** (scope, sorting, groupings, what is closed) is kept in its own storage on this computer.
-- **Accessibility.** The keyboard reaches everything a person can act on, in reading order and in sight. A dialog keeps the focus, Escape closes a dialog or a menu, and focus returns to what opened it. Banners and the count of open items are announced.
+- **What the page remembers** stays on this computer.
+- **Accessibility.** The keyboard reaches everything a person can act on, in reading order and in sight. A dialog keeps the focus, Escape closes a dialog or a menu, and focus returns to what opened it. Banners and counts are announced.
 - **Live.** The page follows the event stream of the daemon. A notice (22.4) links to its subject.
 
 **The start pane** (`#/needs`, `#/t/<team>/`, `#/p/<id>/`) is what kalka starts with, in the scope that was open last. With nothing to list it says how to go on; an empty Personal has *Open samples* (12.1). It shows *Needs you*, over every team. The waiting items (11.3) are grouped as *Decide* (transfers, disputes, documents without an owner, open proposals, foundings, a team whose folder is gone) and *Yours now*, each with who is involved and its buttons. Then what is new (11.4), your joins and offers in progress and the last notices, with *Restore* for a text still in the Trash. The count of both beside the switcher leads here.
@@ -1073,14 +1073,14 @@ What each view shows and what a person can do there; how it looks is for the app
 
 **Setup** asks for email, rendezvous and folder. From a join link it takes the first two from the token, and saving joins too.
 
-**Join** (`#/join/<token>`) shows the team, the inviter, the invited email and the expiry, with *Join*. Opening it never joins. Instead of *Join* it says when the invite is for another email, has expired, is for a team you are in, or for another kalka server. A waiting join shows its attempts, goes on with the window closed, and offers *Copy a message for <inviter>* and *Cancel this join*. A failed one shows its reason and takes a new invite, until dismissed. `#/join` lists both.
+**Join** (`#/join/<token>`) shows the team, the inviter, the invited email and the expiry, with *Join*. Opening it never joins. Instead of *Join* it says when the invite is for another email, has expired, is for a team you are in, or for another kalka server. A waiting join shows its attempts, goes on with the window closed, and offers *Copy a message for <inviter>* and *Cancel this join*. A failed one says why and takes a new invite, until dismissed. `#/join` lists both.
 
 **Document** shows the text with its notes and entries:
 
 - **Width.** The text keeps a width that reads well; a trace, a table, code or a diagram may use the whole pane.
 - **The header** has the title, the owner, the version with its approval state, the last activity, the goals and the plans under it, and "Edits not released yet" when teammates cannot see your edits. It also says two owners, no owner (7.4), a move to another team ("comments added now will not travel") and a pending change of owner.
-- **Actions.** At most one is primary: *Release vN…* (with an optional note), *Publish to team…*, *Choose owner…*, or, when there is no other, *Approve vN…*, which the owner has while there are unreleased edits or the state is not *approved*. Under *More*: *Context for an agent*, *What if* ([docs/what-if.md](docs/what-if.md)), *Earlier copies…* (14.2), *Change owner…* (a hand-off by the owner, 7.2; a reassignment by a team owner, 7.3), *Split off a seed…*, *Copy to another team…*, *Move to another team…*, *Archive* or *Unarchive*, and *Delete for the team…*. On someone else's blueprint a team owner also has *Take over and* release, approve or delete (7.4). A destructive action is confirmed. *Publish* and *Release* show the errors first and ask whether to go on (6.17).
-- **Entries.** Comments stand under their section, or the section that holds their goal, invariant or step; general entries and releases at the end, those on removed sections last. An entry says when it is outdated ("on vN"), orphaned ("section removed"), "damaged", "not signed", "signature invalid: ignored", "only in your copy", "carried over" (attested, 20.7), "incorporated in vN" (6.12), or by a "former member". An approval that does not count says "ignored" and why.
+- **Actions.** At most one is primary: *Release vN…* (with an optional note), *Publish to team…*, *Choose owner…*, or, when there is no other, *Approve vN…*, which the owner has while there are unreleased edits or the state is not *approved*. Under *More*: *Context for an agent*, *What if* ([docs/what-if.md](docs/what-if.md)), *Earlier copies…* (14.2), *Change owner…* (a hand-off by the owner, 7.2; a reassignment by a team owner, 7.3), *Split off a seed…*, *Copy to another team…*, *Move to another team…*, *Archive* or *Unarchive*, and *Delete for the team…*. On someone else's blueprint a team owner also has *Take over and* release, approve or delete (7.4). A destructive action is confirmed. *Publish* and *Release* first show the errors and ask (6.17).
+- **Entries.** Comments stand under their section, or the section that holds their goal, invariant or step; general entries and releases at the end, those on removed sections last. An entry says if it is outdated ("on vN"), orphaned ("section removed"), "damaged", "not signed", "signature invalid: ignored", "only in your copy", "carried over" (attested, 20.7), "incorporated in vN" (6.12), or by a "former member". An approval that does not count says "ignored" and why.
 - **Commenting.** A comment or a deviation goes on a section, a goal, an invariant, a step, a condition, selected text or the whole document.
 - **References** show their snippet and warnings (10), and a trace block is drawn in place.
 - **Goals.** Each goal has its text, the goals it `realizes`, and the trace steps and goals of other documents that realize it, as a tree. "Nothing realizes it yet" stands only where `goal-unclaimed` (MODEL36) says so. The header counts the unclaimed goals and the plans moved to a team not held here (from their tombstones).
@@ -1118,16 +1118,15 @@ What each view shows and what a person can do there; how it looks is for the app
 - **At the end** are the steps no walkthrough of the document tells, and the next walkthrough or the trace.
 - **Comments** stand at their stop, as for a step.
 
-**Team** shows the last sync with who was reached, each blueprint it refused and why, and *Sync now*. *Invite a teammate* (email, validity) gives a message, a link and a code to copy, and lists the open invites with *Show* and *Cancel*. Each member has a role, when they were last seen online (9.3) and how many blueprints they own. A team owner can change the role, give their blueprints to someone, and remove them from the team; each is confirmed, the last with the blueprints that become yours. Below are the transfers in and out (20.7) and the team's history with discarded operations and their reasons. A person is picked, never typed.
+**Team** shows the last sync with who was reached, each blueprint it refused and why, and *Sync now*. *Invite a teammate* (email, validity) gives a message, a link and a code to copy, and lists the open invites with *Show* and *Cancel*. Each member has a role, when they were last seen online (9.3) and how many blueprints they own. A team owner can change the role, give their blueprints to someone, and remove them from the team; each is confirmed, the last with the blueprints that become yours. Below are the transfers (20.7) and the team's history, with discarded operations and why. A person is picked, never typed.
 
-**Settings**:
+**Settings** (`#/settings/<section>`) shows one of five sections, *General* unless the address names another. *Find a setting* searches the names and texts of all. The menu marks a section with an update that is ready, a server that cannot be reached or a plugin that failed. × and Escape go back to the page before. On a narrow window the menu is its own page.
 
-- Your email, your folder, and your server with *Change…*, which says what that means for the team, and asks again when the new server did not answer (9.1).
-- *Check setup*, the results of `kalka doctor` (12.5).
-- Start at login and keep running when the window is closed (both only in the desktop window), notifications, pause and *Keep copies for* (22), and updates (24).
-- *Plugins*: each with where it was found and what it is used instead of, its state, its form, *Check* and *Log out…*, which is confirmed (10.6). A stored secret is never shown, only that there is one.
-- *Agents*: each tool with its state, *Connect*, which first shows what kalka runs, or *Disconnect*; *Check files after each edit*; the agent guide to save or copy (6.13).
-- The versions of kalka and its protocols, and your key.
+- *General*: your email, folder and key, *Check setup* (12.5), notifications, start at login, keep running (22), updates (24) and the versions.
+- *Team sync*: its state, *Pause sync* (22.3), and the server with *Change…*, which asks again when the new one did not answer (9.1).
+- *Storage*: *Keep copies for* (14.2) and how released versions are stored (6.19).
+- *Plugins*: each with its origin, state and form, *Check* and *Log out…*, which is confirmed (10.6). Of a stored secret it only says that there is one.
+- *Agents*: *Connect*, which first shows what kalka runs, or *Disconnect* for each tool; *Check files after each edit*; the agent guide (6.13).
 
 ### 11.2 Rendering untrusted content
 
@@ -1235,24 +1234,24 @@ Team commands take `--team <name or hash>`; with exactly one team it may be omit
 | `kalka domains [--team <t>]` | view | Domain documents and versions. | The tree, *Domains* |
 | `kalka check <files or folders…> [--json] [--explain <name or id>] [--strict] [--with-plugins] [--domain <path>] [--base <commit>]` | file | Run the rules of 6.17 (12.4). `--hook` is for a tool to run after an agent's edit (6.13). | Diagnostics in Blueprints and Review; the confirmation before Publish and Release |
 | `kalka invariants <file> [--json] [--domain <path>]` | file | The invariants matrix: who guards each invariant, in every plan held (12.4). | Review *Invariants* |
-| `kalka doctor [--json]` | view | Check this installation (12.5). | Settings *Check setup* |
+| `kalka doctor [--json]` | view | Check this installation (12.5). | Settings, *General*, *Check setup* |
 | `kalka plugins [--check] [--json]` | view | The installed plugins: where each was found, what it declares, its state (10.2, 10.6). | Settings, *Plugins* |
 | `kalka plugin settings <scheme> [--check] [--json]` | view | A plugin's state, form (a secret as "stored" or "not stored") and hint. | Settings, *Plugins*, a plugin's block; *Check* |
 | `kalka plugin set <scheme> [<field>=<value>…] [--secret-stdin <field>] [--json]` | file | Change a plugin's settings; a secret only from stdin, never as an argument; with nothing given, on a terminal, it asks for each field. Then tells a running daemon. | Settings, *Plugins*, *Set up…*, *Change…*, *Save* |
 | `kalka plugin clear <scheme> [--json]` | file | Remove a plugin's stored settings. Then tells a running daemon. | Settings, *Plugins*, *Log out…* |
 | `kalka samples` | file | Unpack the samples, built into kalka, into `<config>/samples/` and say where they are. With kalka running they open there as a project folder (14.1); otherwise it names the `kalka view` that shows them. `--view` shows them at once, as `kalka view` does, and `--print` with it prints the address. It needs no setup | The start pane of an empty Personal, and the switcher, *Open samples* |
 | `kalka waiting [--team <t>] [--seen <file>]` | view (daemon with `--seen`) | Waiting items (11.3); `--seen` clears a handed-to-you item. | Switcher badges, Needs you, tray |
-| `kalka pause` / `kalka resume` | daemon | Go offline and back (22.3). | Settings, tray |
+| `kalka pause` / `kalka resume` | daemon | Go offline and back (22.3). | Settings, *Team sync*; tray |
 | `kalka settings [--notifications on\|off] [--keep-running on\|off] [--auto-update on\|off] [--snapshot-zip on\|off] [--keep-copies <days>\|forever\|off [--yes]]` | daemon (a view with no option) | The settings of 22.2; with no option it shows them. | Settings |
-| `kalka update [--check] [--json]` | daemon | Look for a new release and, unless `--check`, install it when this kalka can (24), which restarts it. | Settings, *Updates* |
-| `kalka settings --rendezvous <url\|peerjs-cloud> [--force]` | daemon, or `config.yaml` when none runs | Switch the rendezvous server (9.1). Unless `--force`, the server must answer; an invalid value exits 2, a server that does not answer exits 1 with kind `rendezvous-silent`. | Settings, *Change…* |
-| `kalka autostart on [--headless]\|off\|status` | file | Start kalka at login (22.2). | Settings *Start at login* |
+| `kalka update [--check] [--json]` | daemon | Look for a new release and, unless `--check`, install it when this kalka can (24), which restarts it. | Settings, *General* |
+| `kalka settings --rendezvous <url\|peerjs-cloud> [--force]` | daemon, or `config.yaml` when none runs | Switch the rendezvous server (9.1). Unless `--force`, the server must answer; an invalid value exits 2, a server that does not answer exits 1 with kind `rendezvous-silent`. | Settings, *Team sync*, *Change…* |
+| `kalka autostart on [--headless]\|off\|status` | file | Start kalka at login (22.2). | Settings, *General*, *Start at login* |
 | `kalka path add\|remove [<folder>]` | control | Add kalka's folder, or `<folder>`, to the user's `PATH`, or take it out (23.1). Windows only. | The Windows installer and uninstaller |
 | `kalka agents [--json]` | view | Whether Claude Code and Copilot CLI are here and connected, the agent folder with its version, and whether files are checked after each edit (6.13). | Settings, *Agents* |
 | `kalka agents connect\|disconnect <claude\|copilot> [--json]` | file | Write the agent folder and have the tool use it, with the tool's own commands; or take it out again (6.13). | Settings, *Agents*, *Connect*, *Disconnect* |
 | `kalka agents --check-after-edit on\|off [--json]` | file | Whether a connected tool runs `kalka check --hook` after an agent's edit (6.13). | Settings, *Agents*, *Check files after each edit* |
 | `kalka agents guide [-o <file>] [--force]` | file | Print the agent guide (6.13), or write it to a file, never over an existing one without `--force`. | Settings, *Agents* |
-| `kalka version` | file | Version and protocol numbers. | Settings, version details |
+| `kalka version` | file | Version and protocol numbers. | Settings, *General*, *Version* |
 
 All commands support `--json` for agents. The review log is plain Markdown, so any downstream tool can read it directly without `kalka`. `kalka comment` signs with the identity key from the config directory (6.5); it still needs no daemon.
 
@@ -1337,7 +1336,7 @@ A domain version is found as its snapshot (6.19), or as the live domain document
 | `plugin:<scheme>` | One row per installed plugin, checked against its service: the plugin cannot be described, its settings op failed, or its state is `error` (warn: open Settings, Plugins, or run `kalka plugin settings <scheme> --check`). A plugin with nothing to set, `ready` or `needs-setup` is `ok`: plugins are optional, and someone who does not use one must not get a warning for ever. Never `fail`. The CLI asks the running daemon, whose plugins resolve references, and runs them itself when none answers. |
 | `agents` | A tool is connected and the agent folder is missing or older than this `kalka`, `kalka` is not on the `PATH`, or the tool does not answer (warn). `ok` when no tool is connected. Never `fail` (6.13). |
 
-Exit code 0 when all are `ok` (or `skip`), 2 when some only warn, 1 when one fails. The app shows the same results in Settings under *Check setup* (`GET /api/doctor`), run by the daemon: there `daemon` and `local-api` are `ok`, since it answers.
+Exit code 0 when all are `ok` (or `skip`), 2 when some only warn, 1 when one fails. The app shows the same results in Settings, *General*, *Check setup* (`GET /api/doctor`), run by the daemon: there `daemon` and `local-api` are `ok`, since it answers.
 
 ---
 

@@ -23,7 +23,7 @@ func TestTrayUpdateItem(t *testing.T) {
 			t.Errorf("%+v: %q, want %q", c.st, got, c.want)
 		}
 	}
-	if h := NoticeHash(core.Notice{Kind: core.NoticeUpdate}); h != "#/settings" {
+	if h := NoticeHash(core.Notice{Kind: core.NoticeUpdate}); h != "#/settings/general" {
 		t.Errorf("update notice opens %q", h)
 	}
 }

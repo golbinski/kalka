@@ -278,7 +278,7 @@ func (s *Shell) connected(c *daemon.Client) {
 	}
 	s.refresh()
 	if sum := s.summary(); sum.Paused {
-		s.notify("paused", name.Product+" is paused", "It is not syncing with your team until you resume.", "#/settings")
+		s.notify("paused", name.Product+" is paused", "It is not syncing with your team until you resume.", "#/settings/sync")
 	}
 	go s.events(c)
 	go s.refresher()
@@ -449,7 +449,7 @@ func (s *Shell) UpdateClicked() {
 	}
 	st, err := c.UpdateStatus(s.ctx, false)
 	if err != nil || !st.CanInstall || st.State == daemon.UpdateDownloading {
-		s.UI.ShowWindow("#/settings")
+		s.UI.ShowWindow("#/settings/general")
 		return
 	}
 	if err := c.InstallUpdate(s.ctx); err != nil {

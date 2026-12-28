@@ -60,6 +60,9 @@ invariant push-then-round: A push is always followed by a round that starts afte
 invariant server-sees-nothing: The rendezvous stores nothing and sees no document
   why the server is not trusted
 
+invariant proof-stays-here: The proof and the token of a connection to the rendezvous are in no error, log or page
+  why people send screenshots and logs to somebody who helps them
+
 invariant teams-apart: Nothing crosses from one team to another except a transfer the receiving team accepts
 
 invariant gone-team-is-named: A team whose folder is gone is still named, and its name is not free, until the person restores it or lets it go

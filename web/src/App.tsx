@@ -41,7 +41,7 @@ import { DocBar, DocumentsButton } from './DocNav'
 import { Begin, Quiet, Start } from './Start'
 import type { DocView } from './treeModel'
 import { Tree, TreeBeside, TreeOver, useWide, type TreeProps } from './Tree'
-import { folderID, folderScope, scopeHref, setOpenPlace, useRoute } from './util'
+import { folderID, folderScope, scopeHref, setOpenPlace, parseRoute, useRoute } from './util'
 import { About, ProjectNote, type Viewer } from './Viewer'
 
 type Toast = { id: number; text: string; href: string; restore?: string[] }
@@ -350,6 +350,20 @@ export function App({ viewer }: { viewer?: Viewer }) {
     if (ready && docKey) loadDoc()
   }, [docKey, ready, away, loadDoc])
 
+  // Where Settings goes back to: the address before it, a chosen step too.
+  const before = useRef('#/needs')
+  useEffect(() => {
+    if (route.view !== 'settings') before.current = location.hash || '#/needs'
+  }, [route])
+  useEffect(() => {
+    const on = (e: HashChangeEvent) => {
+      const old = e.oldURL && new URL(e.oldURL).hash
+      if (old && parseRoute(old).view !== 'settings') before.current = old
+    }
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+
   useEffect(() => {
     const view: Record<string, string> = {
       team: 'Team',
@@ -431,7 +445,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
             </a>
           )}
           <span className="grow" />
-          {!alone && <SyncChip summary={summary} teams={teams ?? []} onChange={loadTeams} />}
+          {!alone && <SyncChip summary={summary} server={status.rendezvous} teams={teams ?? []} onChange={loadTeams} />}
           {!alone && (
             <a href="#/settings" className={'settings-link' + (route.view === 'settings' ? ' active' : '')} aria-current={route.view === 'settings' ? 'page' : undefined}>
               Settings
@@ -522,7 +536,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
       </div>
 
       <main className={whole ? undefined : 'scope-layout' + (bar ? ' in-doc' : '')}>
-        {route.view === 'settings' && whole && <SettingsPage tick={teamTick} status={status} />}
+        {route.view === 'settings' && whole && <SettingsPage tick={teamTick} status={status} section={route.section} back={before.current} />}
         {route.view === 'join' && whole && (
           <JoinScreen
             token={route.token}

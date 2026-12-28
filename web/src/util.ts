@@ -35,6 +35,11 @@ export function setOpenPlace(id: string) {
 /** root starts an address in a place. */
 const root = (at: string) => (at ? '#/p/' + encodeURIComponent(at) + '/' : '#/')
 
+/** The sections of Settings, in the order of its menu (spec 11.1). */
+export const settingsSections = ['general', 'sync', 'storage', 'plugins', 'agents'] as const
+export type SettingsSection = (typeof settingsSections)[number]
+export const settingsHref = (s?: SettingsSection) => '#/settings' + (s ? '/' + s : '')
+
 export type Route =
   /** scope is the route's `#/t/<scope>/`; '' when the route names none. */
   | { view: ScopedView; scope: string }
@@ -44,7 +49,8 @@ export type Route =
   | ({ view: 'trace'; path: string; index: number; node?: string } & Placed)
   /** index counts from 0, the address from 1. */
   | ({ view: 'walkthrough'; path: string; index: number; stop?: string } & Placed)
-  | { view: 'settings' }
+  /** section is undefined where the address names none. */
+  | { view: 'settings'; section?: SettingsSection }
   /** Needs you: every team at once (spec 11.3). */
   | { view: 'needs' }
   | { view: 'join'; token: string }
@@ -94,6 +100,7 @@ export function parseRoute(hash: string): Route {
   }
   if ((scopedViews as string[]).includes(h)) return { view: h as ScopedView, scope: '' }
   if (h === 'settings') return { view: 'settings' }
+  if (h.startsWith('settings/')) return { view: 'settings', section: settingsSections.find((s) => s === h.slice(9)) ?? 'general' }
   if (h === 'needs' || h === 'waiting') return { view: 'needs' }
   if (h === 'join' || h.startsWith('join/')) {
     return { view: 'join', token: decode(h.slice(5)) ?? '' }

@@ -150,7 +150,7 @@ func (d *Node) joinProblem(iv teamlog.Invite) *Error {
 	}
 	rdv, _, _ := d.rendezvous()
 	if !peerjs.SameServer(iv.Rendezvous, rdv) {
-		return &Error{Kind: KindRendezvousMismatch, Msg: fmt.Sprintf("this invite is for a team on another kalka server (%s). This kalka is set up for %s, so it cannot reach %s: change the server in Settings (`kalka settings --rendezvous`) to theirs, or ask %s for an invite on yours",
+		return &Error{Kind: KindRendezvousMismatch, Msg: fmt.Sprintf("this invite is for a team on another kalka server (%s). This kalka is set up for %s, so it cannot reach %s: change the server in Settings, Team sync (`kalka settings --rendezvous`) to theirs, or ask %s for an invite on yours",
 			serverName(iv.Rendezvous), serverName(rdv), iv.Inviter, iv.Inviter)}
 	}
 	return nil

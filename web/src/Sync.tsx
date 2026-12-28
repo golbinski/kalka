@@ -6,6 +6,21 @@ import { act } from './actions'
 import { api, type Summary, type Team } from './api'
 import { shortTime } from './util'
 
+/** Unreachable says that the server does not answer, and why behind Details. */
+export function Unreachable({ server, error }: { server: string; error?: string }) {
+  return (
+    <div>
+      Cannot reach {server === 'peerjs-cloud' ? 'the public demo server' : `the server at ${server}`}. kalka keeps trying.
+      {error && (
+        <details className="small">
+          <summary>Details</summary>
+          {error}
+        </details>
+      )}
+    </div>
+  )
+}
+
 export type ChipState = 'paused' | 'offline' | 'starting' | 'synced' | 'never'
 
 /** chipText is what the chip says, and its colour. */
@@ -18,7 +33,7 @@ export function chipText(s: Summary | null): { state: ChipState; text: string } 
   return { state: 'synced', text: `Synced ${shortTime(s.last_sync)}` + peers }
 }
 
-export function SyncChip({ summary, teams, onChange }: { summary: Summary | null; teams: Team[]; onChange: () => void }) {
+export function SyncChip({ summary, server, teams, onChange }: { summary: Summary | null; server: string; teams: Team[]; onChange: () => void }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
@@ -60,7 +75,7 @@ export function SyncChip({ summary, teams, onChange }: { summary: Summary | null
       </button>
       {open && (
         <div className="sync-panel">
-          {state === 'offline' && <p className="small">Cannot reach your team's server. kalka keeps trying.{summary?.error && <span className="muted"> ({summary.error})</span>}</p>}
+          {state === 'offline' && <Unreachable server={server} error={summary?.error} />}
           {state === 'paused' && <p className="small">Sync is paused. Nothing is sent or received until you resume it.</p>}
           {mine.length === 0 && <p className="muted small">You are in no team yet.</p>}
           {mine.map((t) => {
