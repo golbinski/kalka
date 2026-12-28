@@ -1,13 +1,14 @@
 ---
 kalka_parent: [kalka.projects, kalka.documents]
 repo: golbinski/kalka
+base_sha: 93dbd41442b31d24bfc84b0b904bf6421f9750e6
 ---
 
 # One window, with a tree that is always there
 
 ## Context
 
-Project folders had pages on ports of their own. In the desktop window a link to another port opens in the system browser, so there was no way back to the teams. The documents were listed twice, on pages of their own and in a rail beside an open document, and much of a wide window stayed empty.
+Project folders had pages on ports of their own. In the desktop window a link to another port opens in the system browser, so there was no way back to the teams. A click on a notification brought the window up and led nowhere. The documents were listed twice, on pages of their own and in a rail beside an open document, and much of a wide window stayed empty.
 
 ## Goals
 
@@ -15,7 +16,7 @@ Project folders had pages on ports of their own. In the desktop window a link to
 goal G1: A project folder, a team and Personal are scopes of one window,
     and changing between them leaves the page where it is
 
-goal G2: The documents of the scope are always in sight in one place, the tree,
+goal G2: The documents of the scope are always in sight in one place, the document tree,
     with what needs the reader marked
 
 goal G3: kalka starts with what needs the reader, whatever scope is open
@@ -44,12 +45,12 @@ step B4: They read it across the width of the window
 lane code
 
 step C1: Remember the folder, and name it by an id that stays the same
-  change new
+  ref gh:internal/daemon/project.go#L103-L108
   realizes B1
   ensures known: the id is of a folder somebody opened here
   next C2
 step C2: Refuse a path that is not plain, an id that is not known and every change
-  change new
+  ref gh:internal/daemon/project.go#L121-L146
   requires known
   realizes B1
   ensures inside: the request reads this one folder and nothing else
@@ -58,35 +59,35 @@ step C2: Refuse a path that is not plain, an id that is not known and every chan
   guards kalka.projects#own-place
   next C3
 step C3: Answer from the folder's node, opened when it is first asked
-  change new
+  ref gh:internal/daemon/project.go#L148-L211
   requires inside
   realizes B1
   guards kalka.projects#no-identity
   next C4
 step C4: Read the folder from the address, and send every request about a document there
-  change new
+  ref gh:web/src/util.ts#L21-L110
   realizes B1
   guards kalka.projects#own-place
   next C5
 step C5: Put blueprints, seeds and domains in one tree, in the order of their titles
-  change new
+  ref gh:web/src/treeModel.ts#L64-L136
   realizes B2
   next C6
 step C6: Keep what is closed for each scope, and open the way to the open document
-  change new
+  ref gh:web/src/Tree.tsx#L168-L188
   realizes B2
   next C7
 step C7: List what needs the reader over all teams, or say that nothing does
-  change new
+  ref gh:web/src/Needs.tsx#L16-L158
   realizes B2
   next C8
 step C8: Move in the tree with the keyboard, filter it, and act on a row
-  change new
+  ref gh:web/src/Tree.tsx#L213-L257
   realizes B3
   guards kalka#app-and-cli
   next C9
 step C9: Put the contents, the text and the notes side by side as the pane allows
-  change new
+  ref gh:web/src/wide.ts#L1-L10
   realizes B4
 ```
 
@@ -95,9 +96,17 @@ step C9: Put the contents, the text and the notes side by side as the pane allow
 - A folder that is gone: the page says so in its place, with *Forget this folder*. When the folder is back, it is read again.
 - An address with an id kalka does not know shows the start pane and one sentence.
 - A notification while a folder is open: its address names no folder, so it leads to the teams' document or to the start pane.
+- The desktop window keeps what it wants a page to do until the page says that it runs (`tellShellReady` in `web/src/shell.ts`). Without that a notification, the tray and a `kalka://` link only bring the window up.
+- A narrow window has no room beside the page: the tree is below the start pane, and opens over any other page.
 - A person changes the scope while an answer is on its way: the answer is dropped, because it names the document and the place it was asked for.
 - Many tabs with a folder open: the page has one event stream, the daemon's, because a browser allows six connections to one address.
 - `kalka view` on its own and kalka view in the browser serve one folder. They have the tree and the start pane, and no switcher.
+
+## Tests
+
+- `internal/daemon/project_test.go`: a folder's path reaches nothing else, in both directions and with `..`.
+- `web/src/folders.test.tsx`: changing scopes, a notification while a folder is open, a folder that is gone, old addresses, a narrow window. `web/src/nav.test.tsx`: the tree, its marks, filter, actions and keys.
+- The desktop window was tried on macOS with a temporary build that clicks in it: a folder opened, a notification's address and the tray while it was open, and back to a team, all without loading the page anew. The system's own notification was not clicked, and Windows and Linux were not tried.
 
 ## Out of scope
 

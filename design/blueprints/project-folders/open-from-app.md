@@ -1,7 +1,7 @@
 ---
 kalka_parent: 09372c02-7e40-4ee1-bf21-e3f062af904f
 repo: golbinski/kalka
-base_sha: 8aa89f216e7315b05292204b8bc7f9c9d6429af2
+base_sha: 93dbd41442b31d24bfc84b0b904bf6421f9750e6
 ---
 
 # Open project folder… in the app
@@ -43,17 +43,18 @@ lane code
 
 step C1: List, open and forget project folders over the local API
   realizes B1
-  ref gh:internal/daemon/project.go#L200-L228
+  ref gh:internal/daemon/project.go#L252-L288
   next C2
 step C2: Answer for each folder under its own path, behind the daemon's token
   realizes B2
-  ref gh:internal/daemon/project.go#L135-L171
+  ref gh:internal/daemon/project.go#L121-L146
   guards kalka.projects#own-place
   next C3
 step C3: Tell the pages what changed in a folder, and that it is gone
   realizes B3
+  ref gh:internal/daemon/project.go#L180-L232
   next C4
 step C4: List the folders in the switcher, and say in its place that one is gone
   realizes B3
-  ref gh:web/src/Projects.tsx#L9-L103
+  ref gh:web/src/Projects.tsx#L21-L119
 ```

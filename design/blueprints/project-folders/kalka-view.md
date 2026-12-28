@@ -1,7 +1,7 @@
 ---
 kalka_parent: 09372c02-7e40-4ee1-bf21-e3f062af904f
 repo: golbinski/kalka
-base_sha: 8aa89f216e7315b05292204b8bc7f9c9d6429af2
+base_sha: 93dbd41442b31d24bfc84b0b904bf6421f9750e6
 ---
 
 # kalka view: a project folder in the browser
@@ -47,11 +47,11 @@ lane code
 
 step C1: Serve the folder on its own, or in the app when kalka runs
   realizes B1
-  ref gh:internal/cli/view.go#L27-L78
+  ref gh:internal/cli/view.go#L27-L81
   next C2
 step C2: Open a node with a key held in memory, no teams and no network
   realizes B2
-  ref gh:internal/core/project.go#L63-L82
+  ref gh:internal/core/project.go#L61-L80
   guards kalka.projects#no-identity
   next C3
 step C3: List only the files with a kalka key or a typed block
