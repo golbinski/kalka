@@ -130,14 +130,15 @@ describe('groupRows', () => {
 
 describe('capabilities', () => {
   it('offers only what an installed plugin declares', () => {
-    expect(groupOptions(undefined)).toEqual(['none', 'approval'])
-    expect(groupOptions(undefined, true)).toEqual(['none'])
-    expect(groupOptions({ meta: true, hierarchy: false, export: false })).toEqual(['none', 'approval', 'status'])
-    expect(groupOptions(issues.caps)).toEqual(['none', 'approval', 'parent', 'status'])
+    expect(groupOptions(undefined)).toEqual(['none', 'domain', 'approval'])
+    expect(groupOptions(undefined, 'personal')).toEqual(['none'])
+    expect(groupOptions(undefined, 'folder')).toEqual(['none', 'domain'])
+    expect(groupOptions({ meta: true, hierarchy: false, export: false })).toEqual(['none', 'domain', 'approval', 'status'])
+    expect(groupOptions(issues.caps)).toEqual(['none', 'domain', 'approval', 'parent', 'status'])
     // A remembered choice the plugins no longer allow falls back to
     // no groups.
     expect(usable({ by: 'parent', level: 2 }, { meta: true, hierarchy: false, export: false }).by).toBe('none')
-    expect(usable({ by: 'approval', level: 1 }, undefined, true).by).toBe('none')
+    expect(usable({ by: 'approval', level: 1 }, undefined, 'personal').by).toBe('none')
   })
 })
 
@@ -146,18 +147,21 @@ describe('the remembered choices', () => {
     saveGroupBy(TEAM, { by: 'parent', level: 2 })
     saveShowArchived(TEAM, true)
     expect(loadGroupBy(TEAM)).toEqual({ by: 'parent', level: 2 })
-    expect(loadGroupBy('personal').by).toBe('none')
+    expect(loadGroupBy('personal')).toBeUndefined()
     expect(loadShowArchived(TEAM)).toBe(true)
     expect(loadShowArchived('personal')).toBe(false)
     localStorage.setItem('kalka.group-by.' + TEAM, '{"by":"rm -rf","level":-1}')
-    expect(loadGroupBy(TEAM).by).toBe('none')
+    expect(loadGroupBy(TEAM)).toBeUndefined()
     saveGroupBy(TEAM, { by: 'approval', level: 1 })
-    expect(loadGroupBy(TEAM).by).toBe('approval')
+    expect(loadGroupBy(TEAM)?.by).toBe('approval')
+    // Asked for no groups, where the default may be another.
+    saveGroupBy(TEAM, { by: 'none', level: 1 })
+    expect(loadGroupBy(TEAM)?.by).toBe('none')
   })
   it('fall back to defaults when storage throws', () => {
     expect(() => saveGroupBy(TEAM, { by: 'status', level: 1 }, throwing)).not.toThrow()
     expect(() => saveShowArchived(TEAM, true, throwing)).not.toThrow()
-    expect(loadGroupBy(TEAM, throwing).by).toBe('none')
+    expect(loadGroupBy(TEAM, throwing)).toBeUndefined()
     expect(loadShowArchived(TEAM, throwing)).toBe(false)
   })
 })
@@ -179,7 +183,7 @@ describe('the tree', () => {
     await render(tree())
     expect(rows()).toEqual(['# Blueprints', 'address', 'gone', 'lockers', 'notes', 'redelivery'])
     const labels = async () => (await offered()).map((b) => b.textContent)
-    expect(await labels()).toEqual(['Title', 'Last activity', 'Nothing', 'Approval state', 'Show archived (1)', 'Start a domain…the words and rules your team shares'])
+    expect(await labels()).toEqual(['Title', 'Last activity', 'Nothing', 'Domain', 'Approval state', 'Show archived (1)', 'Start a domain…the words and rules your team shares'])
     await render(tree({ issues }))
     expect(await labels()).toEqual(expect.arrayContaining(['Epic', 'Initiative', 'Issue status']))
     expect((await offered()).filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent)).toEqual(['Title', 'Nothing'])

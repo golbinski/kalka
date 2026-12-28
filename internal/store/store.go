@@ -89,6 +89,9 @@ type Info struct {
 	Seed bool `json:"seed,omitempty"`
 	// Parent is the kalka_id of the parent plan node (kalka_parent).
 	Parent string `json:"parent,omitempty"`
+	// Domains are the domains a top-level blueprint names in kalka_parent,
+	// <team>/<domain> or <domain>, in its order.
+	Domains []string `json:"domains,omitempty"`
 	// Budded are the kalka_ids of the seeds split off this document, from
 	// its budded entries: a seed's only link to its parent (spec 6.11).
 	Budded []string `json:"-"`
@@ -357,6 +360,9 @@ func (s *Store) refresh(p string) (changed, external bool) {
 		info.Seed, info.Traces = d.IsSeed(), len(d.Traces())
 		info.Kalka = len(d.Frontmatter().KalkaKeys()) > 0 || len(d.Traces()) > 0 || len(d.Goals()) > 0 || len(d.Invariants()) > 0 || len(d.Glossary()) > 0
 		info.Parent = d.PlanParent()
+		for _, r := range d.DomainRefsNamed() {
+			info.Domains = append(info.Domains, bp.NodeName(r.Team, r.Domain))
+		}
 		if r, ok := d.Issue(); ok {
 			info.Issue = r.String()
 		}

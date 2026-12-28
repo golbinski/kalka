@@ -25,6 +25,7 @@ import (
 	"github.com/golbinski/kalka/internal/api"
 	"github.com/golbinski/kalka/internal/core"
 	"github.com/golbinski/kalka/internal/resolve"
+	"github.com/golbinski/kalka/samples"
 )
 
 // ProjectOptions configure the page over a project folder.
@@ -60,6 +61,9 @@ func NewProject(o ProjectOptions) (*Daemon, error) {
 			return nil, ErrNoPlans
 		}
 		n.SetProjectSource(*o.Source)
+	}
+	if isSamples(o.ConfigDir, o.Dir) {
+		n.SetSamples()
 	}
 	tok := make([]byte, 32)
 	_, _ = rand.Read(tok)
@@ -170,6 +174,9 @@ func (d *Daemon) projectFolder(id string) (*openFolder, error) {
 	if err != nil {
 		return nil, err
 	}
+	if isSamples(d.dir, dir) {
+		n.SetSamples()
+	}
 	f := &openFolder{api: api.ReadOnly(api.Reads{Node: n, About: d.opts.About})}
 	f.ctx, f.stop = context.WithCancel(d.work)
 	if d.projects == nil {
@@ -230,6 +237,19 @@ func (d *Daemon) closeProject(id string) {
 		delete(d.projects, id)
 		d.tellProject(id, core.BusEvent{Type: "gone"})
 	}
+}
+
+// isSamples: dir is where kalka unpacks its samples (spec 12.1).
+func isSamples(configDir, dir string) bool {
+	if configDir == "" {
+		return false
+	}
+	a, err := os.Stat(samples.Folder(configDir))
+	if err != nil {
+		return false
+	}
+	b, err := os.Stat(dir)
+	return err == nil && os.SameFile(a, b)
 }
 
 func isDir(dir string) bool {

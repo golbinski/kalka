@@ -449,7 +449,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
 
       <div className="banners" role="status" aria-live="polite">
         {project && (
-          <ProjectNote source={project.source} viewer={viewer} />
+          <ProjectNote source={project.source} samples={project.samples} viewer={viewer} />
         )}
         {!alone && status.folder_away && <FolderBanner status={status} reload={loadStatus} />}
         {!alone && status.copies_error && <div className="banner warn">kalka cannot keep copies of your texts: {status.copies_error}</div>}

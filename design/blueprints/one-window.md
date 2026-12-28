@@ -23,6 +23,8 @@ goal G3: kalka starts with what needs the reader, whatever scope is open
 
 goal G4: A document uses the width of the window, and its text stays readable
 
+goal G6: Where a scope holds the plans of several domains, the tree says which plan belongs to which
+
 goal G5: Whoever installed kalka can look at the samples as a project folder,
     before setup too, and Personal holds only what the person put there
 ```
@@ -38,6 +40,7 @@ step B1: A person chooses a team or a project folder in the switcher
 step B2: The tree shows its documents, and the start pane what needs them
   realizes G2
   realizes G3
+  realizes G6
   next B3
 step B3: They find a document in the tree, and open it or act on it
   realizes G2
@@ -72,7 +75,7 @@ step C4: Read the folder from the address, and send every request about a docume
   realizes B1
   guards kalka.projects#own-place
   next C5
-step C5: Put blueprints, seeds and domains in one tree, in the order of their titles
+step C5: Put blueprints, seeds and domains in one tree by title, or the plans by domain
   ref gh:web/src/treeModel.ts#L64-L136
   realizes B2
   next C6
@@ -135,6 +138,8 @@ step K3: Serve it as kalka view does, or say how to
 - The desktop window keeps what it wants a page to do until the page says that it runs (`tellShellReady` in `web/src/shell.ts`). Without that a notification, the tray and a `kalka://` link only bring the window up.
 - A narrow window has no room beside the page: the tree is below the start pane, and opens over any other page.
 - A person changes the scope while an answer is on its way: the answer is dropped, because it names the document and the place it was asked for.
+- A plan that names several domains stands under the first. One whose domain is not in the scope stands under that domain's name, and one that names none under *No domain*, last.
+- A person asks for no groups where the domains are the default: that is remembered too.
 - Somebody changes a file in the samples' folder: the change is gone when the samples are opened again or kalka starts. The guide says to copy a file into Personal instead.
 - kalka is updated while the samples are in the switcher: the daemon brings the folder up to date when it starts. A folder nobody asked for is not made.
 - Files in `personal/samples/`, where kalka once copied the samples, are the person's. Nothing touches them.

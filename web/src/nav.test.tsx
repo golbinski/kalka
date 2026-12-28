@@ -8,7 +8,7 @@ import { api, type BlueprintInfo, type Doc, type DomainRow, type SeedRow, type T
 import { DocBar } from './DocNav'
 import { sectionOf, sectionOfRow } from './section'
 import { TreeBeside, TreeOver, type TreeProps } from './Tree'
-import { loadClosed, loadHidden, matching, pathTo, rowHref, rowsOf, saveClosed, saveHidden, treeOf, type TreeInput, type TreeNode } from './treeModel'
+import { loadClosed, loadHidden, matching, pathTo, rowHref, rowsOf, saveClosed, saveHidden, severalDomains, treeOf, type TreeInput, type TreeNode } from './treeModel'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -74,6 +74,26 @@ describe('the rows of the tree', () => {
     const l = [b('epic', undefined, { approval: 'approved' }), b('kid', 'epic', { approval: 'draft' })]
     expect(shape(l, { group: { by: 'approval', level: 1 } })).toEqual(['Blueprints(Draft(kid) Approved(epic))'])
     expect(shape(l)).toEqual(['Blueprints(epic(kid))'])
+  })
+  it('puts the plans under their domains, in the order of the domains', () => {
+    const by = { group: { by: 'domain' as const, level: 1 }, domains }
+    const l = [
+      b('alone'), b('early', undefined, { domains: ['parcel-ops/delivery.night'] }), b('late', undefined, { domains: ['parcel-ops/delivery', 'parcel-ops/delivery.night'] }),
+      b('kid', 'late'), b('lost', undefined, { domains: ['depot/racks'] }),
+    ]
+    // The plans below a plan stay there, a domain that is not here has its
+    // name, and the plans without one are last.
+    expect(shape([...l, ...domainFiles], by)).toEqual(['Blueprints(Delivery(late(kid)) Night(early) depot/racks(lost) No domain(alone))', 'Domains(Delivery(Night))'])
+  })
+  it('knows a folder with the plans of several projects', () => {
+    const of = (...names: string[]) => names.map((n, i) => b('p' + i, undefined, { domains: [n] }))
+    const bare = domains.map((d) => ({ ...d, team: '' }))
+    // A subdomain counts as its domain at the top.
+    expect(severalDomains(of('delivery', 'delivery.night', 'parcel-ops/delivery'), bare)).toBe(false)
+    expect(severalDomains([...of('delivery'), b('alone')], bare)).toBe(false)
+    expect(severalDomains(of('delivery.night', 'racks'), bare)).toBe(true)
+    const loop = [{ ...bare[0], extends: 'delivery.night' }, bare[1]]
+    expect(severalDomains(of('delivery', 'delivery'), loop)).toBe(false)
   })
   it('keeps the rows above a match, and drops the rest', () => {
     const t = treeOf({ scope: TEAM, list: [b('epic'), b('kid', 'epic', { issue: 'jira:DEV-7', owner: 'ewa@parcels.example' }), b('other')] })

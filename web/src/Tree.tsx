@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { approvalText } from './approval'
 import { api, type BlueprintInfo, type DomainRow, type IssuesView, type SeedRow, type Team, type WaitingItem } from './api'
 import { PublishDialog } from './Dialogs'
-import { groupOptions, levels, loadGroupBy, loadShowArchived, saveGroupBy, saveShowArchived, STATUS_LABEL, usable, type GroupChoice } from './groups'
+import { groupOptions, levels, loadGroupBy, loadShowArchived, NO_GROUPS, saveGroupBy, saveShowArchived, STATUS_LABEL, usable, type GroupChoice } from './groups'
 import { KindIcon } from './icons'
 import { Menu, MenuList, type MenuItem } from './Menu'
 import { Modal } from './Modal'
@@ -24,6 +24,7 @@ import {
   saveClosed,
   saveHidden,
   saveSort,
+  severalDomains,
   titleOf,
   treeOf,
   type DocView,
@@ -121,26 +122,28 @@ export function TreeOver({ onClose, ...props }: TreeProps & { onClose: () => voi
   )
 }
 
-export function Tree({ scope, where, list, team, open, view, page, trash = 0, issues, reloadKey, undated, self, reload, onChosen }: TreeProps) {
+export function Tree({ scope, where, list: listed, team, open, view, page, trash = 0, issues, reloadKey, undated, self, reload, onChosen }: TreeProps) {
   const personal = scope === PERSONAL
   const folder = isFolder(scope)
   const [seeds, setSeeds] = useState<SeedRow[]>([])
-  const [domains, setDomains] = useState<DomainRow[]>([])
+  const [domains, setDomains] = useState<DomainRow[]>()
   const [waiting, setWaiting] = useState<WaitingItem[]>([])
+  // How a folder is grouped at first depends on its domains.
+  const list = folder && !domains ? null : listed
   useEffect(() => {
     let live = true
     const none = () => {}
-    if (!scope || !list) return
+    if (!scope || !listed) return
     api.seeds(scope).then((l) => live && setSeeds(l), none)
     if (personal) setDomains([])
-    else api.domains(scope).then((l) => live && setDomains(l), none)
+    else api.domains(scope).then((l) => live && setDomains(l), () => live && setDomains((l) => l ?? []))
     // Nothing waits in a project folder.
     if (folder) setWaiting([])
     else api.waiting(scope).then((l) => live && setWaiting(l), none)
     return () => {
       live = false
     }
-  }, [scope, personal, folder, reloadKey, list])
+  }, [scope, personal, folder, reloadKey, listed])
 
   // What the person chose for this scope. App gives each scope its own tree.
   const [closed, setClosedState] = useState(() => loadClosed(scope))
@@ -158,7 +161,9 @@ export function Tree({ scope, where, list, team, open, view, page, trash = 0, is
   const [archived, setArchived] = useState(() => loadShowArchived(scope))
   const [filter, setFilter] = useState('')
 
-  const choice = usable(group, issues?.caps, personal || folder)
+  const kind = folder ? 'folder' : personal ? 'personal' : 'team'
+  const mixed = useMemo(() => folder && !!list && !!domains && severalDomains(list, domains), [folder, list, domains])
+  const choice = usable(group ?? (mixed ? { by: 'domain', level: 1 } : NO_GROUPS), issues?.caps, kind)
   const tree = useMemo(
     () => treeOf({ scope, list: list ?? [], seeds, domains, waiting, notShared: team?.not_shared, open, archived, sort: undated ? 'title' : sort, group: choice, issues }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -274,7 +279,7 @@ export function Tree({ scope, where, list, team, open, view, page, trash = 0, is
 
   // The menu of the tree.
   const archivedCount = (list ?? []).filter((b) => b.archived).length
-  const options = groupOptions(issues?.caps, personal || folder)
+  const options = groupOptions(issues?.caps, kind)
   const lv = levels(issues?.issues ?? {})
   const pick = (c: GroupChoice) => {
     setGroup(c)
@@ -293,6 +298,7 @@ export function Tree({ scope, where, list, team, open, view, page, trash = 0, is
   if (options.length > 1) {
     const g = (c: GroupChoice, label: string, head?: string): MenuItem => ({ label, head, checked: choice.by === c.by && (c.by !== 'parent' || choice.level === c.level), onSelect: () => pick(c) })
     menu.push(g({ by: 'none', level: 1 }, 'Nothing', 'Group by'))
+    if (options.includes('domain')) menu.push(g({ by: 'domain', level: 1 }, 'Domain'))
     if (options.includes('approval')) menu.push(g({ by: 'approval', level: 1 }, 'Approval state'))
     if (options.includes('parent')) menu.push(...(lv.length > 0 ? lv : [{ level: 1, label: 'Parent issue' }]).map((l) => g({ by: 'parent', level: l.level }, l.label)))
     if (options.includes('status')) menu.push(g({ by: 'status', level: 1 }, 'Issue status'))

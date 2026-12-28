@@ -1,11 +1,12 @@
-// Grouping blueprints (spec 11.1): by approval state in a team (spec
+// Grouping blueprints (spec 11.1): by the domain they belong to (which the
+// tree knows: treeModel.ts), by approval state in a team (spec
 // 6.18), or by what their issue tracker says (10.5): a parent
 // issue at a chosen level, or a status category. The page offers the
 // tracker groupings only where an installed plugin declares them; the
 // choice and "show archived" are kept per scope in the page's storage.
 import type { BlueprintInfo, IssuesView, IssueView } from './api'
 
-export type GroupBy = 'none' | 'approval' | 'parent' | 'status'
+export type GroupBy = 'none' | 'domain' | 'approval' | 'parent' | 'status'
 
 export interface GroupChoice {
   by: GroupBy
@@ -41,19 +42,20 @@ export const STATUS_LABEL: Record<string, string> = { todo: 'To do', in_progress
 const APPROVAL_ORDER = ['changed', 'draft', 'approved'] as const
 export const APPROVAL_LABEL: Record<string, string> = { changed: 'Changed since approved', draft: 'Draft', approved: 'Approved' }
 
-/** groupOptions are the choices: approval state in a team (Personal has
- * no approval), and what the installed plugins make possible. */
-export function groupOptions(caps: IssuesView['caps'] | undefined, personal = false): GroupBy[] {
+/** groupOptions are the choices: the domain, which Personal does not list,
+ * approval state in a team, and what the installed plugins make possible. */
+export function groupOptions(caps: IssuesView['caps'] | undefined, scope: 'team' | 'personal' | 'folder' = 'team'): GroupBy[] {
   const out: GroupBy[] = ['none']
-  if (!personal) out.push('approval')
+  if (scope !== 'personal') out.push('domain')
+  if (scope === 'team') out.push('approval')
   if (caps?.hierarchy) out.push('parent')
   if (caps?.meta) out.push('status')
   return out
 }
 
 /** usable falls back to no groups when a choice is no longer offered. */
-export function usable(c: GroupChoice, caps: IssuesView['caps'] | undefined, personal = false): GroupChoice {
-  return groupOptions(caps, personal).includes(c.by) ? c : NO_GROUPS
+export function usable(c: GroupChoice, caps: IssuesView['caps'] | undefined, scope?: 'team' | 'personal' | 'folder'): GroupChoice {
+  return groupOptions(caps, scope).includes(c.by) ? c : NO_GROUPS
 }
 
 /** levels lists the parent levels the fetched issues have, nearest first. */
@@ -145,26 +147,24 @@ const archivedKey = (scope: string) => 'kalka.show-archived.' + scope
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
-/** loadGroupBy reads the choice for a scope; no groups when there is none
- * or storage fails. */
-export function loadGroupBy(scope: string, storage?: Store): GroupChoice {
+/** loadGroupBy reads the choice for a scope; undefined when there is none
+ * or storage fails: the scope's default holds. */
+export function loadGroupBy(scope: string, storage?: Store): GroupChoice | undefined {
   try {
     const raw = (storage ?? globalThis.localStorage).getItem(groupKey(scope))
-    if (!raw) return NO_GROUPS
+    if (!raw) return undefined
     const v = JSON.parse(raw) as Partial<GroupChoice>
-    if ((v.by === 'parent' || v.by === 'status' || v.by === 'none' || v.by === 'approval') && Number.isInteger(v.level) && (v.level ?? 0) >= 1)
+    if ((v.by === 'domain' || v.by === 'parent' || v.by === 'status' || v.by === 'none' || v.by === 'approval') && Number.isInteger(v.level) && (v.level ?? 0) >= 1)
       return { by: v.by, level: v.level! }
   } catch {
     // Storage may be unavailable (a locked-down webview): the default.
   }
-  return NO_GROUPS
+  return undefined
 }
 
 export function saveGroupBy(scope: string, c: GroupChoice, storage?: Store) {
   try {
-    const st = storage ?? globalThis.localStorage
-    if (c.by === 'none') st.removeItem(groupKey(scope))
-    else st.setItem(groupKey(scope), JSON.stringify(c))
+    ;(storage ?? globalThis.localStorage).setItem(groupKey(scope), JSON.stringify(c))
   } catch {
     // Not remembered; the choice still holds on this page.
   }

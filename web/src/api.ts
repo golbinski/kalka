@@ -103,6 +103,8 @@ export interface Project {
   dir: string
   /** Where the folder was read from, when that is GitHub. */
   source?: ProjectSource
+  /** The samples that come with kalka. */
+  samples?: boolean
 }
 
 /** A folder of a repository on GitHub. */
@@ -266,6 +268,8 @@ export interface BlueprintInfo {
   seed?: boolean
   /** The kalka_id of the parent plan node. */
   parent?: string
+  /** The domains a top-level blueprint names in kalka_parent. */
+  domains?: string[]
   /** How many trace blocks it has. */
   traces?: number
   /** The kalka_issue it names, such as jira:DEV-123 (spec 10.5). */

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -50,6 +51,28 @@ func TestIndexFindDuplicate(t *testing.T) {
 	}
 	if l := s.List(); !l[0].Duplicate || !l[1].Duplicate {
 		t.Fatalf("duplicates not flagged: %+v", l)
+	}
+}
+
+// The list names the domains a plan's kalka_parent leads to, as it writes
+// them, for the groups of the tree.
+func TestDomainsOfAPlan(t *testing.T) {
+	dir := t.TempDir()
+	for name, parent := range map[string]string{"one.md": "racks", "two.md": "[ops/delivery@v2, racks.cold]", "story.md": "8d1c0f2a-4b7e-4c39-9a51-2e6f0b3d7c11", "none.md": ""} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("---\nkalka_parent: "+parent+"\n---\n\n# Plan\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, in := range s.List() {
+		got[in.Rel] = strings.Join(in.Domains, " ")
+	}
+	if want := map[string]string{"one.md": "racks", "two.md": "ops/delivery racks.cold", "story.md": "", "none.md": ""}; !maps.Equal(got, want) {
+		t.Fatalf("%q", got)
 	}
 }
 

@@ -49,12 +49,15 @@ function CopyLink({ source }: { source: ProjectSource }) {
 
 /** ProjectNote says that a project folder is read only, and where it was read
  * from. On a phone it is one row, and the rest is a tap away. */
-export function ProjectNote({ source, viewer }: { source?: ProjectSource; viewer?: Viewer }) {
+export function ProjectNote({ source, samples, viewer }: { source?: ProjectSource; samples?: boolean; viewer?: Viewer }) {
   const [open, setOpen] = useState(false)
   return (
     <div className={'banner notice project-note' + (open ? ' open' : '')}>
       <div className={source ? 'project-says' : undefined}>
-        A project folder, read only<span className="project-more">: kalka shows what its documents say and checks them. Change them in the repository and review them in pull requests.</span>
+        {samples ? 'The samples that come with kalka, read only' : 'A project folder, read only'}
+        <span className="project-more">
+          {samples ? ': plans of real projects to learn from. To change one, copy its file into Personal.' : ': kalka shows what its documents say and checks them. Change them in the repository and review them in pull requests.'}
+        </span>
       </div>
       {source && <Source source={source} viewer={viewer} />}
       <button type="button" className="link project-tap" aria-expanded={open} onClick={() => setOpen(!open)}>

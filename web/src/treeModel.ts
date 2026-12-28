@@ -104,34 +104,81 @@ export function treeOf(x: TreeInput): TreeNode[] {
     )
     .sort((a, b) => by(a, b) || titleOf(a.info).localeCompare(titleOf(b.info), undefined, { numeric: true, sensitivity: 'base' }) || a.info.rel.localeCompare(b.info.rel))
   const of = (s: Section) => docs.filter((d) => d.section === s)
+  const domainDocs = of('domains')
   return [
-    { section: 'list' as const, under: plans(of('list'), x) },
+    { section: 'list' as const, under: plans(of('list'), x, domainDocs) },
     { section: 'seeds' as const, under: of('seeds').map(docNode) },
-    { section: 'domains' as const, under: domainTree(of('domains')) },
+    { section: 'domains' as const, under: domainTree(domainDocs) },
   ]
     .filter((p) => p.under.length > 0)
     .map((p) => ({ key: 'part:' + p.section, label: SECTION_LABEL[p.section], under: p.under }))
 }
 
-function plans(docs: TreeDoc[], x: TreeInput): TreeNode[] {
+function plans(docs: TreeDoc[], x: TreeInput, domains: TreeDoc[]): TreeNode[] {
   const choice = x.group ?? NO_GROUPS
   const byID = new Map(docs.flatMap((d) => (d.info.kalka_id && !d.info.duplicate ? [[d.info.kalka_id.toLowerCase(), d] as const] : [])))
   // An approval state differs along a branch, so it makes flat lists; what
   // a tracker says groups the rows at the top, with their branches.
   const rows = choice.by === 'approval' ? docs.map(docNode) : nest(docs, (d) => (d.info.parent ? byID.get(d.info.parent.toLowerCase()) : undefined))
   if (choice.by === 'none') return rows
+  if (choice.by === 'domain') return byDomain(rows, domains)
   const issues = x.issues?.issues ?? {}
   const label = levels(issues)[choice.level - 1]?.label
   const groups = groupRows(rows.map((node) => ({ node, issue: node.doc!.info.issue, approval: node.doc!.info.approval })), choice, issues, label)
   return groups.map((g) => ({ key: 'group:' + g.key, label: g.label, url: g.url, under: g.rows.map((r) => r.node) }))
 }
 
+/** domainNamed finds a domain by the name a document gives it. Outside a
+ * team a domain names none, and answers for any. */
+function domainNamed(rows: DomainRow[], name: string): DomainRow | undefined {
+  return rows.find((d) => name === (d.team ? d.team + '/' : '') + d.domain) ?? rows.find((d) => !d.team && name.slice(name.indexOf('/') + 1) === d.domain)
+}
+
 function domainTree(docs: TreeDoc[]): TreeNode[] {
-  // Outside a team a domain names none, and answers for any.
-  const node = (name: string) =>
-    docs.find((d) => d.domain && name === (d.domain.team ? d.domain.team + '/' : '') + d.domain.domain) ??
-    docs.find((d) => d.domain && !d.domain.team && name.slice(name.indexOf('/') + 1) === d.domain.domain)
-  return nest(docs, (d) => (d.domain?.extends ? node(d.domain.extends) : undefined))
+  const rows = docs.flatMap((d) => d.domain ?? [])
+  const up = (d: TreeDoc) => (d.domain?.extends ? domainNamed(rows, d.domain.extends) : undefined)
+  return nest(docs, (d) => {
+    const p = up(d)
+    return p && docs.find((x) => x.domain === p)
+  })
+}
+
+/** byDomain puts the plans at the top, with those below them, under the
+ * domain they name first: the domains in the order of the tree, then those
+ * that are not here by name, then the plans that name none. */
+function byDomain(rows: TreeNode[], domains: TreeDoc[]): TreeNode[] {
+  const held = domains.flatMap((d) => d.domain ?? [])
+  const under = new Map<string, TreeNode[]>()
+  for (const r of rows) {
+    const name = r.doc!.info.domains?.[0] ?? ''
+    const key = (name && domainNamed(held, name)?.rel) || name
+    under.set(key, [...(under.get(key) ?? []), r])
+  }
+  const group = (key: string, label: string): TreeNode[] => {
+    const l = under.get(key)
+    under.delete(key)
+    return l ? [{ key: 'group:domain:' + key, label, under: l }] : []
+  }
+  const inOrder = (nodes: TreeNode[]): TreeNode[] => nodes.flatMap((n) => [...group(n.doc!.info.rel, n.label), ...inOrder(n.under)])
+  const known = inOrder(domainTree(domains))
+  const without = group('', 'No domain')
+  return [...known, ...[...under.keys()].sort().flatMap((name) => group(name, name)), ...without]
+}
+
+/** severalDomains: the plans of a scope lead to more than one domain at the
+ * top, as when a folder holds the plans of several projects. */
+export function severalDomains(list: BlueprintInfo[], domains: DomainRow[]): boolean {
+  const top = (name: string): string => {
+    const seen = new Set<DomainRow>()
+    for (;;) {
+      const d = domainNamed(domains, name)
+      if (!d) return name
+      if (!d.extends || seen.has(d)) return d.rel
+      seen.add(d)
+      name = d.extends
+    }
+  }
+  return new Set(list.filter((b) => !b.archived && !b.domain && !b.seed).flatMap((b) => (b.domains ?? []).map(top))).size > 1
 }
 
 /** matching keeps the rows a filter names, by title, file, issue or owner,

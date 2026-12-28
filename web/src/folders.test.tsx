@@ -38,6 +38,7 @@ describe('an address', () => {
 
 const wire = {
   empty: false,
+  list: undefined as object[] | undefined,
   asked: [] as string[],
   tell: (() => {}) as (type: string, data: string) => void,
   folder: { status: 200, body: { project: { name: 'depot', dir: '/work/depot' } } as object },
@@ -56,7 +57,7 @@ const answers = (path: string): unknown => {
   if (rest === '/api/projects') return [{ id: A, name: 'depot', dir: '/work/depot' }]
   if (rest === '/api/teams') return [{ team: 'hash', name: 'lending', waiting: 1, members: [] }]
   if (rest === '/api/summary') return { waiting: { total: 2 }, state: 'ok', peers: [] }
-  if (rest.startsWith('/api/blueprints')) return wire.empty ? [] : [{ path: '/x/a.md', rel: 'a.md', title: 'A', entries: 0, errors: 0, modified: '2026-11-01T10:00:00Z' }]
+  if (rest.startsWith('/api/blueprints')) return wire.empty ? [] : (wire.list ?? [{ path: '/x/a.md', rel: 'a.md', title: 'A', entries: 0, errors: 0, modified: '2026-11-01T10:00:00Z' }])
   if (/^\/api\/teams\//.test(rest)) return { team: 'hash', name: 'lending', members: [], not_shared: [], teams: [] }
   if (rest.startsWith('/api/issues')) return { caps: {}, issues: {} }
   return []
@@ -79,6 +80,7 @@ describe('the window', () => {
     window.innerWidth = 1200
     wire.asked = []
     wire.empty = false
+    wire.list = undefined
     wire.folder = { status: 200, body: { project: { name: 'depot', dir: '/work/depot' } } }
     setBackend({
       send: async (method, path) => {
@@ -172,6 +174,29 @@ describe('the window', () => {
     expect(host.textContent).toContain('No documents in lending yet.')
     await go(`#/p/${A}/`)
     expect(host.textContent).toContain('No kalka documents in this folder.')
+  })
+  it('says of the samples that a change goes into Personal, not into a repository', async () => {
+    expect(host.querySelector('.project-note')!.textContent).toContain('Change them in the repository')
+    wire.folder.body = { project: { name: 'samples', dir: '/c/samples', samples: true } }
+    await go('#/t/personal/')
+    await go(`#/p/${A}/`)
+    expect(host.querySelector('.project-note')!.textContent).toMatch(/^The samples that come with kalka, read only: .*copy its file into Personal\./)
+  })
+  it('groups a folder with the plans of several projects by domain, until told otherwise', async () => {
+    const heads = () => [...host.querySelectorAll('.tree-row.head')].map((r) => r.querySelector('.tree-name')!.textContent)
+    const plan = (rel: string, domain: string) => ({ path: '/x/' + rel, rel, title: rel, entries: 0, errors: 0, modified: '2026-11-01T10:00:00Z', domains: [domain] })
+    wire.list = [plan('a.md', 'racks'), plan('b.md', 'loans')]
+    const again = async () => {
+      await go('#/t/personal/')
+      await go(`#/p/${A}/`)
+    }
+    await again()
+    expect(heads()).toEqual(['Blueprints', 'loans', 'racks'])
+    await act(async () => host.querySelector<HTMLButtonElement>('.tree-menu > button')!.click())
+    await act(async () => [...host.querySelectorAll<HTMLButtonElement>('.tree-menu .menu-item')].find((b) => b.textContent === 'Nothing')!.click())
+    expect(heads()).toEqual(['Blueprints'])
+    await again()
+    expect(heads()).toEqual(['Blueprints'])
   })
   it('opens the samples as a folder, from an empty Personal and from the switcher', async () => {
     const open = async (from: string) => {

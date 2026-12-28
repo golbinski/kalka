@@ -39,6 +39,10 @@ func TestOpenSamples(t *testing.T) {
 	if l := n.d.Projects(); len(l) != 1 || l[0].ID != r.ID || l[0].Name != "samples" {
 		t.Fatalf("%+v, want %s", l, r.ID)
 	}
+	var st struct{ Project struct{ Samples bool } }
+	if err := c.do(ctx, http.MethodGet, "/p/"+r.ID+"/api/status", nil, &st); err != nil || !st.Project.Samples {
+		t.Fatalf("the page does not know the samples: %v", err)
+	}
 	var docs []struct{ Rel string }
 	if err := c.do(ctx, http.MethodGet, "/p/"+r.ID+"/api/blueprints?team=project", nil, &docs); err != nil || len(docs) < 20 {
 		t.Fatalf("%d documents, %v", len(docs), err)

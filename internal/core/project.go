@@ -35,6 +35,8 @@ type Project struct {
 	Dir string `json:"dir"`
 	// Source, when set, is where the folder was read from.
 	Source *ProjectSource `json:"source,omitempty"`
+	// Samples: the folder is where kalka unpacked its samples.
+	Samples bool `json:"samples,omitempty"`
 }
 
 // ProjectSource is a folder of a repository on GitHub.
@@ -87,6 +89,13 @@ func (d *Node) ProjectInfo() *Project { return d.project }
 func (d *Node) SetProjectSource(s ProjectSource) {
 	if d.project != nil {
 		d.project.Source = &s
+	}
+}
+
+// SetSamples records that the folder is where kalka unpacked its samples.
+func (d *Node) SetSamples() {
+	if d.project != nil {
+		d.project.Samples = true
 	}
 }
 
