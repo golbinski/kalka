@@ -17,6 +17,22 @@ export function Start({ children }: { children: ReactNode }) {
   )
 }
 
+/** Quiet is the start pane with nothing to list: kalka's mark, and what is
+ * said, in the middle of the room there is. */
+export function Quiet({ children }: { children: ReactNode }) {
+  return (
+    <div className="begin">
+      {/* The app's icon (internal/desktop/icons.go, AppIcon) in lines. */}
+      <svg className="begin-mark" viewBox="0 0 44 44" aria-hidden="true">
+        <rect x="1" y="1" width="42" height="42" rx="10" />
+        <circle cx="22" cy="22" r="14.7" />
+        <circle cx="22" cy="22" r="7.5" />
+      </svg>
+      {children}
+    </div>
+  )
+}
+
 /** Begin is said when nothing needs you: choose a document, or how the
  * first one gets here. */
 export function Begin({ scope, empty, status, team }: { scope: string; empty: boolean; status: Status; team?: Team }) {

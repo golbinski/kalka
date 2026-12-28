@@ -38,7 +38,7 @@ import { inDesktopWindow } from './shell'
 import { findTeam, PERSONAL, PROJECT, rememberedScope, rememberScope, resolveScope, scopeLabel } from './scope'
 import { GoneFolder, ProjectBar } from './Projects'
 import { DocBar, DocumentsButton } from './DocNav'
-import { Begin, Start } from './Start'
+import { Begin, Quiet, Start } from './Start'
 import type { DocView } from './treeModel'
 import { Tree, TreeBeside, TreeOver, useWide, type TreeProps } from './Tree'
 import { folderID, folderScope, scopeHref, setOpenPlace, useRoute } from './util'
@@ -563,7 +563,12 @@ export function App({ viewer }: { viewer?: Viewer }) {
                 {team?.gone && <GoneTeam t={team} />}
                 {away && !team?.gone && !here?.err && <p className="empty">Your documents are shown again when the folder is back.</p>}
                 {alone
-                  ? list && <Begin scope={scope} empty={list.length === 0} status={status} />
+                  ? list &&
+                    !here?.err && (
+                      <Quiet>
+                        <Begin scope={scope} empty={list.length === 0} status={status} />
+                      </Quiet>
+                    )
                   : !(inDoc && here?.err) && (
                       <Needs
                         reloadKey={teamTick}

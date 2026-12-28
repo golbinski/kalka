@@ -8,6 +8,7 @@ import { act } from './actions'
 import { api, type Join, type Notice, type TransferView, type Unread, type WaitingItem } from './api'
 import { MemberSelect, useMembers } from './Members'
 import { shortName, waitingRows, type WaitingRow } from './scope'
+import { Quiet } from './Start'
 import { AcceptButton, DeclineButton } from './Transfer'
 import { GoneButtons, useTrash } from './Trash'
 import { docHref, localTime, plural, warningOf } from './util'
@@ -59,7 +60,7 @@ export function Needs({
     <>
       {err && <div className="error-box">{err}</div>}
       {warn && <div className="warn-box">{warn}</div>}
-      {nothing && idle}
+      {nothing && (notices.length > 0 ? idle : idle && <Quiet>{idle}</Quiet>)}
 
       {order.map((k) => (
         <section key={k} className="needs-group">

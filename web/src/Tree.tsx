@@ -81,10 +81,12 @@ export function TreeBeside(props: TreeProps) {
   const label = hidden ? 'Show the documents' : 'Hide the documents'
   return (
     <aside className={'tree-beside' + (hidden ? ' hidden' : '')}>
-      {!hidden && <Tree {...props} />}
-      <button type="button" className="icon tree-toggle" aria-expanded={!hidden} aria-label={label} title={label} onClick={toggle}>
-        {hidden ? '»' : '«'}
-      </button>
+      <div className="tree-held">
+        {!hidden && <Tree {...props} />}
+        <button type="button" className="icon tree-toggle" aria-expanded={!hidden} aria-label={label} title={label} onClick={toggle}>
+          {hidden ? '»' : '«'}
+        </button>
+      </div>
     </aside>
   )
 }

@@ -133,6 +133,7 @@ step K3: Serve it as kalka view does, or say how to
 ## Cases
 
 - A folder that is gone: the page says so in its place, with *Forget this folder*. When the folder is back, it is read again.
+- Nothing needs the reader and there is no notice: the start pane is an empty page, with kalka's mark and how to go on in the middle of the room the bars and banners leave. As soon as there is a list, or a folder or a team is gone, that stands at the top, without the mark.
 - An address with an id kalka does not know shows the start pane and one sentence.
 - A notification while a folder is open: its address names no folder, so it leads to the teams' document or to the start pane.
 - The desktop window keeps what it wants a page to do until the page says that it runs (`tellShellReady` in `web/src/shell.ts`). Without that a notification, the tray and a `kalka://` link only bring the window up.

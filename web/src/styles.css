@@ -293,6 +293,16 @@ header.top {
   font-size: 13px;
 }
 
+/* The page has at least the height of the window: what is below the banners
+   fills the room they leave. */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+#root > main {
+  flex: 1 0 auto;
+}
 .banners {
   display: flex;
   flex-direction: column;
@@ -3568,15 +3578,23 @@ a.gitem {
 }
 .tree-beside {
   grid-column: 1;
-  position: sticky;
+  align-self: stretch;
+  position: relative;
   /* The details of a row and the menu lie over the document, and under the
      bars and what these open. */
   z-index: 6;
-  top: var(--bars-h);
   width: 300px;
-  height: calc(100vh - var(--bars-h));
   background: var(--card);
   border-right: 1px solid var(--line);
+}
+/* As high as the page has room for, and in sight while the page scrolls. How
+   many rows it has does not make the page longer. */
+.tree-held {
+  position: sticky;
+  top: var(--bars-h);
+  height: 100%;
+  max-height: calc(100vh - var(--bars-h));
+  contain: size;
 }
 .tree-beside.hidden {
   width: 36px;
@@ -3860,6 +3878,54 @@ button.tree-twist,
 .start-name {
   font-size: 28px;
   line-height: 36px;
+}
+/* With nothing to list, the switcher's name is enough to see. */
+.start-name:only-child,
+.start:has(> .begin) > .start-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.scope-main:has(> .start > .begin) {
+  display: grid;
+  align-self: stretch;
+}
+.start:has(> .begin) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: none;
+}
+.begin {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+  max-width: 560px;
+  text-align: center;
+}
+.begin-mark {
+  width: 112px;
+  height: 112px;
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.begin-mark > :last-child {
+  fill: var(--line);
+  stroke: none;
+}
+.begin .empty {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.begin .empty .row {
+  justify-content: center;
+}
+.begin p {
+  margin: 0 0 14px;
 }
 /* The top bar of a phone is one line; a folder's banner says "read only". */
 @media (max-width: 500px) {

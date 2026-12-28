@@ -39,6 +39,7 @@ describe('an address', () => {
 const wire = {
   empty: false,
   list: undefined as object[] | undefined,
+  waiting: [] as object[],
   asked: [] as string[],
   tell: (() => {}) as (type: string, data: string) => void,
   folder: { status: 200, body: { project: { name: 'depot', dir: '/work/depot' } } as object },
@@ -53,6 +54,7 @@ const answers = (path: string): unknown => {
   if (rest.startsWith('/api/doc?')) return folder ? doc('In the folder', 'project', 'reader') : doc('In the team', 'lending', 'viewer')
   if (rest === '/api/plugins') return { dirs: {}, plugins: [] }
   if (rest === '/api/agents') return { tools: [] }
+  if (rest.startsWith('/api/waiting')) return wire.waiting
   if (rest === '/api/samples') return { id: A }
   if (rest === '/api/projects') return [{ id: A, name: 'depot', dir: '/work/depot' }]
   if (rest === '/api/teams') return [{ team: 'hash', name: 'lending', waiting: 1, members: [] }]
@@ -81,6 +83,7 @@ describe('the window', () => {
     wire.asked = []
     wire.empty = false
     wire.list = undefined
+    wire.waiting = []
     wire.folder = { status: 200, body: { project: { name: 'depot', dir: '/work/depot' } } }
     setBackend({
       send: async (method, path) => {
@@ -197,6 +200,26 @@ describe('the window', () => {
     expect(heads()).toEqual(['Blueprints'])
     await again()
     expect(heads()).toEqual(['Blueprints'])
+  })
+  it('is a quiet page with the mark while nothing needs you, and only then', async () => {
+    const mark = () => host.querySelector('.begin > .begin-mark')
+    for (const empty of [false, true])
+      for (const at of ['#/t/personal/', '#/t/lending/', `#/p/${A}/`]) {
+        wire.empty = empty
+        await go(at)
+        expect(mark()!.getAttribute('aria-hidden')).toBe('true')
+        expect(host.querySelector('h1')!.textContent).toBe('kalka') // for screen readers
+      }
+    wire.waiting = [{ kind: 'handed', team: 'hash', team_name: 'lending', at: '2026-11-01T10:00:00Z', target: '#/doc/a.md', title: 'A', message: 'A is yours now' }]
+    await go('#/t/personal/')
+    await act(async () => wire.tell('waiting', '{}'))
+    await settle()
+    expect(host.querySelector('.needs-card')).not.toBeNull()
+    expect(mark()).toBeNull()
+    // A folder that is gone.
+    wire.folder.status = 410
+    await go(`#/p/${A}/`)
+    expect(mark()).toBeNull()
   })
   it('opens the samples as a folder, from an empty Personal and from the switcher', async () => {
     const open = async (from: string) => {
