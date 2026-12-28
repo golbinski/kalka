@@ -1,7 +1,7 @@
 ---
 kalka_parent: [kalka, kalka.teams]
 repo: golbinski/kalka
-base_sha: 7898ee5eb75c401c4b4fc61baf328a2bc35be773
+base_sha: 3a688308348546dd297bcd14ff8803b2bf7ca072
 ---
 
 # Settings in sections
@@ -44,26 +44,26 @@ step B5: They go back to where they were
 lane code
 
 step C1: Read the section from the address, General where none or an unknown one is named
-  change new
+  ref gh:web/src/util.ts#L102-L103
   realizes B1
   next C2
 step C2: Draw every section and show one, so that the search and the marks know all of them
-  change new
+  ref gh:web/src/Settings.tsx#L203-L224
   realizes B2
   guards kalka#app-and-cli
   next C3: something is typed
   next C4: nothing is
 step C3: Look for the words in the names and the texts on the page, those behind More too
-  change new
+  ref gh:web/src/Settings.tsx#L81-L90
   realizes B3
   why a list of its own would forget the next setting
   next C4
 step C4: Send the change to the daemon, and show what it answers
-  change new
+  ref gh:web/src/Settings.tsx#L124-L140
   realizes B4
   next C5
 step C5: Go to the address that was open before Settings
-  change new
+  ref gh:web/src/App.tsx#L353-L365
   realizes B5
 ```
 
@@ -78,13 +78,13 @@ step D1: The server cannot be reached, and the person reads which one and that k
 lane code
 
 step K1: Take the cause out of the library's error, without the address that carries the proof
-  change new
+  ref gh:internal/rtc/signaling.go#L94-L104
   realizes D1
   guards kalka.teams#proof-stays-here
   why every place that shows an error gets it from here
   next K2
 step K2: Say it in one sentence, with the cause behind Details
-  change new
+  ref gh:web/src/Sync.tsx#L9-L22
   realizes D1
 ```
 

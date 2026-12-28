@@ -1,7 +1,7 @@
 ---
 kalka_parent: [kalka.projects, kalka.documents]
 repo: golbinski/kalka
-base_sha: d2c069736e55d0f0a4a6959062be70245cc90ff6
+base_sha: 3a688308348546dd297bcd14ff8803b2bf7ca072
 ---
 
 # One window, with a tree that is always there
@@ -71,7 +71,7 @@ step C3: Answer from the folder's node, opened when it is first asked
   guards kalka.projects#no-identity
   next C4
 step C4: Read the folder from the address, and send every request about a document there
-  ref gh:web/src/util.ts#L21-L110
+  ref gh:web/src/util.ts#L21-L117
   realizes B1
   guards kalka.projects#own-place
   next C5
@@ -80,15 +80,15 @@ step C5: Put blueprints, seeds and domains in one tree by title, or the plans by
   realizes B2
   next C6
 step C6: Keep what is closed for each scope, and open the way to the open document
-  ref gh:web/src/Tree.tsx#L176-L196
+  ref gh:web/src/Tree.tsx#L178-L198
   realizes B2
   next C7
 step C7: List what needs the reader over all teams, or say that nothing does
-  ref gh:web/src/Needs.tsx#L16-L158
+  ref gh:web/src/Needs.tsx#L17-L159
   realizes B2
   next C8
 step C8: Move in the tree with the keyboard, filter it, and act on a row
-  ref gh:web/src/Tree.tsx#L234-L278
+  ref gh:web/src/Tree.tsx#L236-L280
   realizes B3
   guards kalka#app-and-cli
   next C9
