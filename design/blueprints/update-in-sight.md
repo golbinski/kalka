@@ -1,7 +1,7 @@
 ---
 kalka_parent: kalka
 repo: golbinski/kalka
-base_sha: bf7a3c1eb0e1565ab80c3fdf10634a0943ef812f
+base_sha: b9ec668d09399b60a7f3c49cb083758c28bfdf8d
 ---
 
 # An update that can be seen
@@ -43,25 +43,25 @@ step B4: The new kalka says which version it is, until they close the message
 lane code
 
 step C0: Take the click once; from the tray, bring the window up first
-  change new
+  ref gh:internal/daemon/update.go#L301-L316
   realizes B1
   guards kalka#restart-is-asked
   next C1: it is not downloaded yet
   next C2: it is
 step C1: Count what arrives, and tell the page a few times a second
-  change new
+  ref gh:internal/daemon/update.go#L179-L191
   realizes B2
   next C2
 step C2: Say that the update is being installed, and leave a moment to read it
-  change new
+  ref gh:internal/daemon/update.go#L323-L329
   realizes B3
   next C3
 step C3: Replace the program and stop; when that fails, the update is ready again and the error is shown
-  change new
+  ref gh:internal/daemon/update.go#L330-L338
   realizes B3
   next C4
 step C4: Compare the version with the one that ran here last, and keep the new one
-  change new
+  ref gh:internal/daemon/update.go#L349-L365
   realizes B4
 ```
 
