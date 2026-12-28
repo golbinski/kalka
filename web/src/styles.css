@@ -3837,6 +3837,9 @@ button.tree-twist,
 .tree-over-body {
   height: 100%;
 }
+.documents-sign {
+  display: none;
+}
 .documents-button {
   flex: none;
   min-height: 32px;
@@ -3852,6 +3855,19 @@ button.tree-twist,
 .start-name {
   font-size: 28px;
   line-height: 36px;
+}
+/* The top bar of a phone is one line; a folder's banner says "read only". */
+@media (max-width: 500px) {
+  header.top {
+    gap: 8px;
+    padding: 0 12px 0 6px;
+  }
+  .switcher-button {
+    gap: 6px;
+  }
+  .switcher-button .badge {
+    display: none;
+  }
 }
 @media (max-width: 1000px) {
   .docbar {
@@ -3879,6 +3895,15 @@ button.tree-twist,
   }
   .documents-button {
     padding: 0 8px;
+  }
+  .docbar:has(.tabs) .documents-button {
+    min-width: 40px;
+  }
+  .docbar:has(.tabs) .documents-word {
+    display: none;
+  }
+  .docbar:has(.tabs) .documents-sign {
+    display: inline;
   }
 }
 

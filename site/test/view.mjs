@@ -78,7 +78,7 @@ export async function view({ browser, at, test, trouble }) {
     return page
   }
 
-  await test('view: a folder, its lists, its graph, and what is not there', async () => {
+  await test('view: a folder, its tree, its graph, and what is not there', async () => {
     asked.length = 0
     const page = await open(seastar)
     await page.locator('.source').getByText('golbinski/kalka, samples/seastar').waitFor()
@@ -88,8 +88,11 @@ export async function view({ browser, at, test, trouble }) {
     assert.equal(await page.locator('.source a').getAttribute('rel'), 'noopener noreferrer')
     assert.equal(await page.getByRole('link', { name: 'Settings' }).count(), 0)
     assert.equal(await page.getByText('Open project folder').count(), 0)
-    await page.getByRole('link', { name: /Sleep when idle|sleep/i }).first().click()
-    await page.locator('.doc-main h1, .doc-main h2').first().waitFor()
+    // It starts with the tree, and with nothing to decide.
+    await page.getByText('Choose a document in the tree.').waitFor()
+    assert.equal(await page.getByText('Needs you').count(), 0)
+    await page.getByRole('treeitem', { name: /sleep/i }).first().click()
+    await page.locator('.scope-main h1, .scope-main h2').first().waitFor()
     assert(page.url().includes('#/doc/'))
     await page.goto(at('view/' + seastar + '#/graph/shards-domain.md'))
     await page.locator('.gnode, [data-card]').first().waitFor()
@@ -143,7 +146,7 @@ export async function view({ browser, at, test, trouble }) {
 
   await test('view: a single file, and a ref with a slash', async () => {
     const page = await open('?repo=golbinski/kalka&ref=fix/a-branch&path=samples/seastar/sleep-when-idle.md')
-    await page.locator('.doc-main').waitFor()
+    await page.locator('.scope-main').waitFor()
     assert.match(page.url(), /#\/doc\/sleep-when-idle\.md$/)
     await (await open('?repo=golbinski/kalka&ref=fix&path=a-branch/samples/seastar')).locator('.source').waitFor()
   })
@@ -195,8 +198,8 @@ export async function view({ browser, at, test, trouble }) {
 
   await test("view: a stranger's document runs nothing, and a diagram is drawn", async () => {
     const page = await open('?repo=golbinski/kalka&path=checks&ref=main#/doc/rendering-checks.md')
-    await page.locator('.doc-main .md').first().waitFor()
-    assert.equal(await page.locator('.doc-main script, .doc-main [onerror], .doc-main a[href^="javascript:"]').count(), 0)
+    await page.locator('.scope-main .md').first().waitFor()
+    assert.equal(await page.locator('.scope-main script, .scope-main [onerror], .scope-main a[href^="javascript:"]').count(), 0)
     await page.frameLocator('iframe.mermaid-frame').first().locator('svg').first().waitFor()
     assert.equal(await page.locator('iframe.mermaid-frame').first().getAttribute('sandbox'), 'allow-scripts')
     assert.equal(await page.evaluate(() => Object.keys(localStorage).filter((k) => !k.startsWith('kalka.')).length), 0)

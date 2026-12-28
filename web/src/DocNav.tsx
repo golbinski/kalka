@@ -10,11 +10,13 @@ import { docHref, graphHref, traceHref, walkthroughHref } from './util'
 /** crumbText is a plan node in the breadcrumb: its issue key and title. */
 const crumbText = (c: Crumb) => (c.issue ? c.issue.replace(/^[a-z]+:/, '') + ' ' : '') + c.title
 
-/** DocumentsButton opens the tree over the page of a narrow window. */
+/** DocumentsButton opens the tree over the page of a narrow window. On a
+ * phone the views need the room, and it is drawn as ☰. */
 export function DocumentsButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="documents-button" aria-haspopup="dialog" onClick={onClick}>
-      Documents
+    <button type="button" className="documents-button" aria-haspopup="dialog" aria-label="Documents" onClick={onClick}>
+      <span className="documents-word">Documents</span>
+      <span className="documents-sign">☰</span>
     </button>
   )
 }
