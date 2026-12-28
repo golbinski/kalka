@@ -56,6 +56,9 @@ export interface TreeProps {
   onChosen?: () => void
 }
 
+/** HOVER is how long the pointer rests on a row before its details come. */
+const HOVER = 400
+
 /** useWide: the window has room for the tree beside the page. */
 export function useWide(): boolean {
   const [wide, setWide] = useState(() => window.innerWidth >= NARROW)
@@ -189,7 +192,13 @@ export function Tree({ scope, where, list, team, open, view, page, trash = 0, is
 
   const [active, setActive] = useState('')
   const stop = rows.some((r) => r.node.key === active) ? active : openKey || (rows[0]?.node.key ?? '')
-  const [told, setTold] = useState<{ key: string; x: number; y: number } | null>(null)
+  const [told, setToldNow] = useState<{ key: string; x: number; y: number } | null>(null)
+  const soon = useRef(0)
+  const setTold = (t: { key: string; x: number; y: number } | null) => {
+    clearTimeout(soon.current)
+    setToldNow(t)
+  }
+  useEffect(() => () => clearTimeout(soon.current), [])
   const [acting, setActing] = useState<{ key: string; x: number; y: number } | null>(null)
   const [err, setErr] = useState('')
   const [publishing, setPublishing] = useState<BlueprintInfo | null>(null)
@@ -208,6 +217,13 @@ export function Tree({ scope, where, list, team, open, view, page, trash = 0, is
   const tell = (key: string, el: Element) => {
     const r = el.getBoundingClientRect()
     setTold({ key, x: r.right + 8, y: r.top })
+  }
+  // A pointer that only crosses the tree opens nothing. Once a row is
+  // told, its neighbor follows at once.
+  const tellSoon = (key: string, el: Element) => {
+    if (told) return tell(key, el)
+    clearTimeout(soon.current)
+    soon.current = window.setTimeout(() => tell(key, el), HOVER)
   }
 
   const actionsOf = (d?: TreeDoc): MenuItem[] => {
@@ -358,7 +374,7 @@ export function Tree({ scope, where, list, team, open, view, page, trash = 0, is
                 role="none"
                 className={'tree-row' + (d ? '' : ' head') + (r.depth === 0 ? ' part' : '') + (current ? ' open' : '') + (d?.info.archived ? ' archived' : '')}
                 style={{ paddingLeft: Math.max(0, r.depth - 1) * 14 }}
-                onMouseEnter={(e) => (d ? tell(node.key, e.currentTarget) : setTold(null))}
+                onMouseEnter={(e) => (d ? tellSoon(node.key, e.currentTarget) : setTold(null))}
                 onContextMenu={(e) => {
                   if (actions.length === 0) return
                   e.preventDefault()

@@ -438,12 +438,14 @@ header.top {
 }
 .doc-page {
   display: grid;
-  grid-template-columns: minmax(0, 68ch) minmax(230px, 420px);
-  column-gap: clamp(28px, 4vw, 64px);
+  --gap: clamp(28px, 4vw, 64px);
+  /* The text has its width first, and the notes what is left. */
+  grid-template-columns: minmax(0, 68ch) clamp(230px, 100% - 68ch - var(--gap), 420px);
+  column-gap: var(--gap);
   justify-content: center;
 }
 .doc-page.three {
-  grid-template-columns: minmax(180px, 260px) minmax(0, 68ch) minmax(300px, 420px);
+  grid-template-columns: clamp(180px, 100% - 68ch - 420px - 2 * var(--gap), 260px) minmax(0, 68ch) 420px;
 }
 .doc-top {
   grid-column: 1 / -1;
@@ -3567,6 +3569,9 @@ a.gitem {
 .tree-beside {
   grid-column: 1;
   position: sticky;
+  /* The details of a row and the menu lie over the document, and under the
+     bars and what these open. */
+  z-index: 6;
   top: var(--bars-h);
   width: 300px;
   height: calc(100vh - var(--bars-h));

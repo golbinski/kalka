@@ -248,6 +248,32 @@ describe('the tree', () => {
     await press('Escape')
     expect(host.querySelector('[role="tooltip"]')).toBeNull()
   })
+  it('waits before it tells a row the pointer is on, and tells the next one at once', async () => {
+    await render(tree())
+    vi.useFakeTimers()
+    try {
+      const told = () => host.querySelector('[role="tooltip"] b')?.textContent
+      const enter = (i: number, from: Element | null) => act(async () => void (from ? from.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: items()[i] })) : items()[i].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))))
+      const pass = (ms: number) => act(async () => vi.advanceTimersByTime(ms))
+      const docs = items().flatMap((e, i) => (e.tagName === 'A' ? [i] : []))
+      await enter(docs[0], null)
+      await pass(300)
+      // Only passing: the wait begins again.
+      await enter(docs[1], items()[docs[0]])
+      await pass(300)
+      expect(told()).toBeUndefined()
+      await pass(100)
+      expect(told()).toBe(items()[docs[1]].querySelector('.tree-name')!.textContent)
+      await enter(docs[0], items()[docs[1]])
+      expect(told()).toBe(items()[docs[0]].querySelector('.tree-name')!.textContent)
+      const out = (e: Element) => act(async () => void e.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })))
+      await out(items()[docs[0]])
+      await pass(1000)
+      expect(told()).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
   it('offers a row its actions, by the keyboard and by the pointer', async () => {
     const seeds = [{ rel: 'lockers.md', title: 'lockers', kalka_id: 'l', mine: true, owner: 'ola@parcels.example' }] as SeedRow[]
     vi.spyOn(api, 'seeds').mockResolvedValue(seeds)
