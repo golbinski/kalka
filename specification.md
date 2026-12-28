@@ -1046,7 +1046,7 @@ Served from the binary (`embed.FS`). The frontend is prebuilt; end users need no
 
 ### 11.1 Views
 
-What each view shows and what a person can do there, not how it looks.
+What each view shows and what one can do there.
 
 **Common to all views**
 
@@ -1058,13 +1058,13 @@ What each view shows and what a person can do there, not how it looks.
 - **The document tree**, or the tree, is on every page but *Settings* and *Join*.
   - *Order.* Its parts are *Blueprints*, *Seeds* and *Domains*. A blueprint stands under its `kalka_parent`, a domain under its parent domain, siblings by title. `sectionOf` says which part a document is in: with a valid `kalka_domain` that is no duplicate in *Domains*, when its scope has them; a seed in *Seeds*; anything else in *Blueprints*. *Team* and *Trash* are below.
   - *Marks.* The document needs you (11.3) or has something new (11.4); the number of its problems (errors, not shared, two files with one `kalka_id`); approved. A closed row has the first of a row under it. Hover and focus tell more.
-  - *Finding.* The filter looks at title, file, issue key and owner. A menu sorts by title or last activity, and has *Show archived (N)* and, in a team, *Start a domain…*.
+  - *Finding.* The filter looks at title, file, issue key and owner. A menu sorts by title or activity, and has *Show archived (N)* and, in a team, *Start a domain…*.
   - *Groups*, if asked for: domain, except in Personal; approval state, in a team; parent issue and issue status, where a plugin has them. By domain, a plan and those below it stand under the first domain its `kalka_parent` names; *No domain* is last.
   - *Actions* of a row: *Publish to team…* in Personal, *Turn into a blueprint* for a seed.
 - **A narrow window** has the tree below the start pane, elsewhere behind *Documents*.
 - **An open document** has its place shown: the plan nodes above it (6.18), "parent not here" for one not held, and its issue with the parent issues (10.5), "as of <time>" when the tracker cannot be reached, and the raw key alone without a plugin or access. Its views are *Document*, *Trace* (off without a trace block), *Graph* and, where it has one, *Walkthrough*. *Export…*, where the plugin can, is refused with the reason for a version not released, unreleased edits or someone who is not the owner. It confirms what will be sent.
-- **What the page remembers** stays on this computer.
-- **Accessibility.** The keyboard reaches everything a person can act on, in reading order and in sight. A dialog keeps the focus, Escape closes a dialog or a menu, and focus returns to what opened it. Banners and counts are announced.
+- **What it remembers** stays on this computer. A document opens where it was left, unless the link names a place.
+- **Accessibility.** The keyboard reaches everything a person can act on, in reading order and in sight. A dialog keeps the focus, Escape closes a dialog or a menu, then focus returns. Banners are announced.
 - **Live.** The page follows the event stream of the daemon. A notice (22.4) links to its subject.
 
 **The start pane** (`#/needs`, `#/t/<team>/`, `#/p/<id>/`) is what kalka starts with, in the scope that was open last. With nothing to list it says how to go on; an empty Personal has *Open samples* (12.1). It shows *Needs you*, over every team. The waiting items (11.3) are grouped as *Decide* (transfers, disputes, documents without an owner, open proposals, foundings, a team whose folder is gone) and *Yours now*, each with who is involved and its buttons. Then what is new (11.4), your joins and offers in progress and the last notices, with *Restore* for a text still in the Trash. The count of both beside the switcher leads here.

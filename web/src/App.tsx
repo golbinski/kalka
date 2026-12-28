@@ -41,7 +41,8 @@ import { DocBar, DocumentsButton } from './DocNav'
 import { Begin, Quiet, Start } from './Start'
 import type { DocView } from './treeModel'
 import { Tree, TreeBeside, TreeOver, useWide, type TreeProps } from './Tree'
-import { folderID, folderScope, scopeHref, setOpenPlace, parseRoute, useRoute } from './util'
+import { setPlacesOf } from './place'
+import { folderID, folderScope, openedFrom, scopeHref, setOpenPlace, useRoute } from './util'
 import { About, ProjectNote, type Viewer } from './Viewer'
 
 type Toast = { id: number; text: string; href: string; restore?: string[] }
@@ -75,6 +76,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
   const place = (!alone && 'place' in route && route.place) || ''
   // The links and requests of the document on screen lead to its place.
   setOpenPlace(inDoc ? place : '')
+  setPlacesOf(alone ? JSON.stringify(alone.source ?? alone.dir) : place)
   const routeScope = place ? folderScope(place) : 'scope' in route ? route.scope : ''
   // A document of a team says which team only once it is read.
   const scope = alone ? PROJECT : inDoc && !routeScope && folderID(remembered) ? '' : resolveScope(routeScope, remembered, teams)
@@ -357,8 +359,8 @@ export function App({ viewer }: { viewer?: Viewer }) {
   }, [route])
   useEffect(() => {
     const on = (e: HashChangeEvent) => {
-      const old = e.oldURL && new URL(e.oldURL).hash
-      if (old && parseRoute(old).view !== 'settings') before.current = old
+      const from = openedFrom(e.oldURL, location.hash)
+      if (from) before.current = from
     }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)

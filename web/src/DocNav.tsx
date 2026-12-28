@@ -1,5 +1,6 @@
 // The document bar (spec 11.1): the breadcrumb, the issue the document
 // addresses, and its views.
+import { lastTrace, placeKey } from './place'
 import type { Crumb, Doc } from './api'
 import { KindIcon } from './icons'
 import { ExportButton, IssueChip, IssueParents } from './Issue'
@@ -62,7 +63,7 @@ export function DocBar({ doc, view, traceIndex, reload, onDocuments }: { doc: Do
           Document
         </a>
         {doc.traces.length > 0 ? (
-          <a className={view === 'trace' ? 'active' : ''} href={traceHref(doc.rel, view === 'trace' ? traceIndex : 0)}>
+          <a className={view === 'trace' ? 'active' : ''} href={traceHref(doc.rel, view === 'trace' ? traceIndex : lastTrace(placeKey(doc), doc.traces.length))}>
             Trace
           </a>
         ) : (

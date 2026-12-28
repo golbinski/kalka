@@ -3,6 +3,7 @@
 // grouped, filtered and closed.
 import type { BlueprintInfo, DomainRow, IssuesView, SeedRow, WaitingItem } from './api'
 import { groupRows, levels, NO_GROUPS, type GroupChoice } from './groups'
+import { keyOf, lastTrace } from './place'
 import { SECTION_LABEL, sectionOfRow, type Section } from './section'
 import { docHref, folderID, plural, traceHref } from './util'
 
@@ -293,9 +294,9 @@ export const NARROW = 1000
 export type DocView = 'doc' | 'trace' | 'graph' | 'walkthrough'
 
 /** rowHref opens a document of a scope in the same view where it has one:
- * from a trace, its first trace when it has any, else its document; from
+ * from a trace, the trace it was left in when it has any, else its document; from
  * the document, its graph or a walkthrough, its document. */
 export function rowHref(scope: string, b: { rel: string; traces?: number }, view: DocView | '' = ''): string {
-  if (view === 'trace' && (b.traces ?? 0) > 0) return traceHref(b.rel, 0, folderID(scope))
+  if (view === 'trace' && (b.traces ?? 0) > 0) return traceHref(b.rel, lastTrace(keyOf(b.rel), b.traces ?? 0), folderID(scope))
   return docHref(b.rel, undefined, folderID(scope))
 }

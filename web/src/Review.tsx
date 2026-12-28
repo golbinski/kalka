@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { placeKey, useReadingPlace } from './place'
 import { act } from './actions'
 import { api, type BlueprintInfo, type Doc, type DomainRefView, type Entry, type Section } from './api'
 import { render, renderParts } from './markdown'
@@ -609,6 +610,8 @@ export function Review({
     const el = (e.target as HTMLElement).closest('[data-item]')
     if (el) showItem(el.getAttribute('data-item') ?? '', link)
   }
+
+  useReadingPlace(page, placeKey(doc))
 
   // Scroll to a section or entry named in the location, once.
   useEffect(() => {

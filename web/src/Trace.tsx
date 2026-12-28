@@ -2,6 +2,7 @@
 // divergences the daemon computed, on a canvas, and a panel over it with
 // those differences or the details of a step. Layout is computed in
 // traceLayout.ts; nothing is saved.
+import { keepStep, placeKey, stepIn } from './place'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { wideStyle } from './wide'
 import { GuardsList, invariantOf, Linked, LinkContext, linkerOf, showItem, termFor, useLink } from './Aids'
@@ -1055,6 +1056,7 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
   const t = doc.traces[index]
   const [mode, setMode] = useState<'diagram' | 'source'>('diagram')
   const [selected, setSelected] = useState<string | undefined>(nodeId)
+  const kept = placeKey(doc)
   const [hovered, setHovered] = useState('')
   const [listing, setListing] = useState(false)
   const [howto, setHowto] = useState(false)
@@ -1072,13 +1074,18 @@ export function TracePage({ doc, index, nodeId, reload }: { doc: Doc; index: num
       setSelected(id)
       setPicked(d)
       clear()
+      keepStep(kept, index, id)
       // The address names what is on the screen, so it can be passed on.
       history.replaceState(null, '', traceHref(doc.rel, index) + (id ? '?node=' + encodeURIComponent(id) : ''))
     },
-    [clear, doc.rel, index],
+    [clear, doc.rel, index, kept],
   )
   const [all, setAll] = useState(loadContracts)
-  useEffect(() => select(nodeId), [nodeId, index, select])
+  // With no step in the address, the one that was chosen here last.
+  useEffect(() => {
+    const last = nodeId ?? stepIn(kept, index)
+    select(last && t && node(t, last) ? last : nodeId)
+  }, [nodeId, index, select]) // eslint-disable-line react-hooks/exhaustive-deps
   const link = useMemo(() => linkerOf(doc), [doc])
   const [pw, setPw] = useState(() => clampWidth(loadWidth(), window.innerWidth))
   const sized = (w: number) => {

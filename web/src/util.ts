@@ -152,6 +152,14 @@ export function moveTo(href: string) {
   window.dispatchEvent(new Event('hashchange'))
 }
 
+/** openedFrom is the address Settings was opened from, at a change of the
+ * address that opened it; '' at any other. Such a change may be told after
+ * the page is drawn, when the old address is no longer the last one. */
+export function openedFrom(oldURL: string | undefined, now: string): string {
+  const old = oldURL ? new URL(oldURL).hash : ''
+  return old && parseRoute(now).view === 'settings' && parseRoute(old).view !== 'settings' ? old : ''
+}
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(location.hash))
   useEffect(() => {

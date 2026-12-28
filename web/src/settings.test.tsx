@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setBackend } from './api'
 import { App } from './App'
 import { noticeHref } from './notify'
-import { parseRoute } from './util'
+import { openedFrom, parseRoute } from './util'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -166,6 +166,15 @@ describe('Settings', () => {
     field().blur()
     await key(document.body, 'Escape')
     expect(location.hash).toBe('#/doc/a.md')
+  })
+
+  it('was opened from the address before it, and only when it was opened', () => {
+    const at = (h: string) => 'http://127.0.0.1:7717/' + h
+    expect(openedFrom(at('#/trace/a.md/1?node=C2'), '#/settings')).toBe('#/trace/a.md/1?node=C2')
+    // From one document to the next, the first is not the way back.
+    expect(openedFrom(at('#/doc/b.md'), '#/doc/a.md')).toBe('')
+    expect(openedFrom(at('#/settings/sync'), '#/settings/agents')).toBe('')
+    expect(openedFrom(undefined, '#/settings')).toBe('')
   })
 
   it('leads to the start pane when it was opened first', async () => {

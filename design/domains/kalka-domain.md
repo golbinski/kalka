@@ -84,6 +84,9 @@ term document tree: The documents of a scope in the order of their plans and dom
 term start pane: What the app shows while no document is open: what needs the reader over all teams, or how to begin
   see document tree
 
+term reading place: The paragraph of a document that was at the top of the window when it was left, or the chosen step of its trace
+  form reading places
+
 term agent: A program that writes or implements plans for a person, through the CLI
   form agents
 ```
