@@ -16,8 +16,8 @@ const folders = {
 }
 const code = Array.from({ length: 5000 }, (_, i) => `line ${i + 1} of the file`).join('\n')
 
-/** github answers the page's requests; asked collects them. */
-async function github(context, asked) {
+/** imitate answers the page's requests; asked collects them. */
+async function imitate(context, asked) {
   const answer = (route, status, body = '', headers = {}) =>
     route.fulfill({ status, body, headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-ratelimit-reset', ...headers } })
   await context.route('https://api.github.com/**', async (route) => {
@@ -53,12 +53,12 @@ async function github(context, asked) {
 }
 
 /** view runs the checks; open and at come from browser.mjs. */
-export async function view({ browser, at, test, trouble }) {
+export async function view({ browser, at, test, trouble, pace }) {
   const asked = []
   const outside = []
   async function open(address, options = {}) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options })
-    await github(context, asked)
+    await imitate(context, asked)
     const page = await context.newPage()
     page.on('pageerror', (e) => trouble.push(`view ${address}: ${e.message}`))
     page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && trouble.push(`view ${address}: ${m.text()}`))
@@ -214,6 +214,92 @@ export async function view({ browser, at, test, trouble }) {
       // Fonts differ from system to system: a wide one has to fit too.
       await page.evaluate(() => document.querySelector('.docbar')?.style.setProperty('font-family', 'Verdana, "DejaVu Sans", sans-serif'))
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360, address + ' in a wide font')
+    }
+  })
+
+  await test('view: a slow line shows how far it is, from before the script to the reading', async () => {
+    const program = 'view/kalka.wasm.gz'
+    let sent = 0 // requests for the program
+    const gate = () => {
+      let open
+      const shut = new Promise((done) => (open = done))
+      return { shut, open }
+    }
+    const [script, half, rest, github] = [gate(), gate(), gate(), gate()]
+    pace.slow = async (path, body, res) => {
+      if (/^view\/assets\/.*\.js$/.test(path)) await script.shut
+      if (path !== program) return false
+      sent++
+      res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': body.length })
+      const cut = [0, 100_000, body.length >> 1, body.length]
+      for (const [i, wait] of [null, half, rest].entries()) {
+        await wait?.shut
+        res.write(body.subarray(cut[i], cut[i + 1]))
+      }
+      res.end()
+      return true
+    }
+    try {
+      const context = await browser.newContext({ viewport: { width: 1000, height: 800 } })
+      await imitate(context, asked)
+      await context.route('https://api.github.com/**', async (route) => (await github.shut, route.fallback()))
+      const page = await context.newPage()
+      page.on('pageerror', (e) => trouble.push('view, slow: ' + e.message))
+      page.on('console', (m) => m.type() !== 'log' && trouble.push('view, slow: ' + m.text()))
+      const places = () => page.evaluate(() => ['.brand-big', '.viewer-load p', 'progress'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top)))
+      const bar = page.getByRole('progressbar', { name: 'Loading kalka' })
+      const going = page.goto(at('view/' + seastar))
+      await bar.waitFor()
+      const before = await places()
+      // Asked for before the page's own script is there.
+      for (let i = 0; sent === 0 && i < 50; i++) await page.waitForTimeout(100)
+      assert.equal(sent, 1)
+      assert.equal(await page.locator('.settings-link').count(), 0)
+      script.open()
+      await going
+      await page.getByRole('status').getByText('Loading kalka').waitFor()
+      assert.deepEqual(await places(), before, 'nothing jumps')
+      await page.getByText(/^0\.1 of 3\.\d MB$/).waitFor()
+      const first = await bar.evaluate((e) => e.position)
+      half.open()
+      await page.getByText(/^1\.\d of 3\.\d MB$/).waitFor()
+      const second = await bar.evaluate((e) => e.position)
+      assert(first > 0 && first < 0.05 && second > 0.49 && second < 0.51, `${first} ${second}`)
+      rest.open()
+      await page.getByRole('status').getByText('Reading golbinski/kalka…').waitFor()
+      assert.deepEqual(await places(), before, 'nothing jumps')
+      github.open()
+      await page.locator('.source').waitFor()
+      assert.equal(sent, 1, 'the program is asked for once')
+      await context.close()
+
+      // The start page asks for nothing until Open.
+      sent = 0
+      const start = await open('')
+      await start.waitForLoadState('networkidle')
+      assert.equal(sent, 0)
+      assert.equal(await start.getByRole('progressbar').count(), 0)
+    } finally {
+      pace.slow = null
+    }
+  })
+
+  await test('view: a download that breaks off can be tried again', async () => {
+    let broken = 0
+    pace.slow = async (path, body, res) => {
+      if (path !== 'view/kalka.wasm.gz' || broken++) return false
+      res.writeHead(200, { 'Content-Length': body.length })
+      res.write(body.subarray(0, 500_000), () => setTimeout(() => res.destroy(), 200))
+      return true
+    }
+    try {
+      const page = await open(seastar)
+      await page.getByRole('alert').getByText('did not load in full').waitFor()
+      // Tried again, and here the server names no length.
+      await page.getByRole('button', { name: 'Try again' }).click()
+      await page.locator('.source').waitFor()
+    } finally {
+      pace.slow = null
     }
   })
 

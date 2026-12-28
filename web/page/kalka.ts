@@ -44,8 +44,28 @@ function script(src: string): Promise<void> {
   })
 }
 
+/** Loaded is how far the program is on its way here: the bytes that came,
+ * and of how many, 0 when nobody says; then it starts. */
+export type Loaded = { got: number; of: number } | 'starts'
+
+/** BrokeOff: the program did not arrive in full. */
+export class BrokeOff extends Error {}
+
 let stopped = false
 let program: Promise<Program> | undefined
+let loaded: Loaded = { got: 0, of: 0 }
+const following = new Set<(l: Loaded) => void>()
+function tell(l: Loaded) {
+  loaded = l
+  following.forEach((on) => on(l))
+}
+
+/** follow tells on how far the program is, now and on each change. */
+export function follow(on: (l: Loaded) => void): () => void {
+  following.add(on)
+  on(loaded)
+  return () => void following.delete(on)
+}
 
 /** kalka starts the program, once. A start that failed can be tried again. */
 export function kalka(): Promise<Program> {
@@ -58,15 +78,19 @@ export function kalka(): Promise<Program> {
 
 async function load(): Promise<Program> {
   if (typeof WebAssembly !== 'object' || typeof DecompressionStream !== 'function') throw new NoWebAssembly()
+  tell({ got: 0, of: 0 })
   // Go's files: its glue takes this filesystem, and has none of its own.
   ;(globalThis as { fs?: unknown }).fs = memoryFS((line) => console.log(line))
-  const [bytes] = await Promise.all([unpacked(), script(here('wasm_exec.js'))])
+  const [wasm] = await Promise.all([arriving(), script(here('wasm_exec.js'))]).catch(() => {
+    throw new BrokeOff()
+  })
   const go = new Go()
   let instance: WebAssembly.Instance
   try {
-    instance = (await WebAssembly.instantiate(bytes, go.importObject)).instance
-  } catch {
-    throw new NoWebAssembly()
+    // Compiled while it arrives.
+    instance = (await WebAssembly.instantiateStreaming(wasm, go.importObject)).instance
+  } catch (e) {
+    throw e instanceof WebAssembly.CompileError || e instanceof WebAssembly.LinkError ? new NoWebAssembly() : new BrokeOff()
   }
   return new Promise((ready, failed) => {
     globalThis.kalkaReady = ready
@@ -77,15 +101,32 @@ async function load(): Promise<Program> {
   })
 }
 
-// The program is packed at build time: no server has to do it.
-async function unpacked(): Promise<ArrayBuffer> {
+// arriving is the program as it comes in, unpacked, with its pieces
+// counted. It is packed at build time: no server has to do it.
+async function arriving(): Promise<Response> {
   const r = await fetch(here('kalka.wasm.gz'))
-  if (!r.ok || !r.body) throw new Error('kalka.wasm.gz did not load')
-  const bytes = await r.arrayBuffer()
-  const head = new Uint8Array(bytes, 0, 2)
-  // Some servers unpack a .gz on the way.
-  if (head[0] !== 0x1f || head[1] !== 0x8b) return bytes
-  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  if (!r.ok || !r.body) throw new BrokeOff()
+  const pieces = r.body.getReader()
+  const first = await pieces.read()
+  // Some servers unpack a .gz on the way, and name the packed length.
+  const packed = first.value?.[0] === 0x1f && first.value[1] === 0x8b
+  const of = packed && !r.headers.get('content-encoding') ? Number(r.headers.get('content-length')) || 0 : 0
+  let got = 0
+  let piece = first
+  const counted = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    async pull(to) {
+      if (piece.done) {
+        tell('starts')
+        return to.close()
+      }
+      got += piece.value.length
+      tell({ got, of })
+      to.enqueue(piece.value)
+      piece = await pieces.read()
+    },
+  })
+  const bytes = packed ? counted.pipeThrough(new DecompressionStream('gzip')) : counted
+  return new Response(bytes, { headers: { 'Content-Type': 'application/wasm' } })
 }
 
 /** inPage answers the web UI from the program. */

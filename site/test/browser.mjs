@@ -11,6 +11,8 @@ import { view } from './view.mjs'
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' }
+/** slow, when set, sends a file in pieces: slow(path, body, res) says when. */
+const pace = { slow: null }
 const server = createServer(async (req, res) => {
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname)
   try {
@@ -18,6 +20,7 @@ const server = createServer(async (req, res) => {
     path = path.slice('/kalka/'.length)
     if (path === '' || path.endsWith('/')) path += 'index.html'
     const body = await readFile(join(dist, path))
+    if (await pace.slow?.(path, body, res)) return
     res.writeHead(200, { 'Content-Type': types[extname(path)] ?? 'application/octet-stream' }).end(body)
   } catch {
     res.writeHead(404).end()
@@ -157,7 +160,7 @@ try {
     }
   })
 
-  await view({ browser, at, test, trouble })
+  await view({ browser, at, test, trouble, pace })
 
   await test('nothing is asked of another host, and nothing fails', async () => {
     assert.deepEqual(asked.filter((u) => !u.startsWith(origin + '/') && !/^(data|blob):/.test(u)), [])

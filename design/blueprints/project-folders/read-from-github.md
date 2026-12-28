@@ -30,6 +30,9 @@ goal AC3: A copied link shows the same in a year
 goal AC4: When a folder cannot be read, the reader is told why and what to do
   realizes parent#G5
 
+goal AC6: While kalka is on its way to the browser, the reader sees what happens and how far it is
+  realizes parent#G5
+
 goal AC5: kalka view opens an address on GitHub, of a private repository too
     when gh is signed in
   realizes parent#G5
@@ -42,8 +45,7 @@ lane business
 
 step B1: Someone opens a link to a repository's plans, or gives kalka view the address
   realizes AC5
-  next B2: it can be read
-  next B5: it cannot
+  next B6
 step B2: They see the plans, at the step the link names
   realizes AC1
   next B3
@@ -55,16 +57,32 @@ step B4: They pass on a link to what they see
 step B5: They are told what is wrong and what to do
   realizes AC4
 
+step B6: They see kalka load, start and read the folder, each when it happens
+  realizes AC6
+  next B2: it can be read
+  next B5: it cannot
+
 lane code
 
-step C1: Take owner, name, ref and path from the address, and check each part
+step C7: Take the link, draw a bar before the page's own script runs, and ask for the program at once
+  change new
   realizes B1
+  next C8
+step C8: Count the pieces of the program as they come, and compile it meanwhile
+  change new
+  realizes B6
+  why the length GitHub Pages names is that of the packed file, so the bar is exact
+  next C1: it runs
+  next C6: the download broke off
+
+step C1: Take owner, name, ref and path from the address, and check each part
+  realizes B6
   ref gh:internal/github/address.go#L121-L132
   ensures checked: every part is a name, a ref or a path and nothing else
   guards kalka.projects#only-checked-parts
   next C2
 step C2: Ask GitHub for the commit and the folder's files, then read the Markdown ones
-  realizes B1
+  realizes B6
   ref gh:internal/github/folder.go#L114-L142
   requires checked
   ensures read: the files are here, all of one commit
@@ -115,7 +133,8 @@ What the page may ask is not a step but a policy, which the browser enforces: th
 - A branch is called `fix/holds`: GitHub does not know `fix`, so longer refs are tried, up to six.
 - The address names one file: its folder is read, and the file is opened.
 - GitHub never answers: after a minute the page says that it could not be reached.
-- The browser cannot run WebAssembly, or kalka's program does not arrive: the page says so and links to the folder on GitHub.
+- The browser cannot run WebAssembly: the page says so and links to the folder on GitHub.
+- The program breaks off on the way: the page says so, with *Try again*. A server that names no length, or unpacks the file itself: the bar moves without a number.
 
 ## Out of scope
 

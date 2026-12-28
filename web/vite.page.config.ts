@@ -25,6 +25,13 @@ export default defineConfig({
   plugins: [
     react(),
     {
+      name: 'early',
+      // Neither a module, which would wait for the page, nor in the page,
+      // which the policy forbids; before the styles, which it would wait for.
+      transformIndexHtml: (html) => html.replace('<meta name="viewport"', '<script src="./early.js"></script>\n    $&'),
+      closeBundle: () => copyFileSync(resolve(here, 'page/early.js'), resolve(outDir, 'early.js')),
+    },
+    {
       name: 'frame',
       closeBundle() {
         const frame = resolve(outDir, 'mermaid/frame.html')

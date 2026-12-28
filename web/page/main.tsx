@@ -9,7 +9,7 @@ import '../src/styles.css'
 import { docHref } from '../src/util'
 import { About } from '../src/Viewer'
 import './page.css'
-import { NoWebAssembly, inPage, kalka } from './kalka'
+import { BrokeOff, NoWebAssembly, follow, inPage, kalka, type Loaded } from './kalka'
 
 const version = import.meta.env.VITE_KALKA_VERSION ?? ''
 
@@ -51,6 +51,26 @@ function Frame({ children }: { children: ReactNode }) {
   )
 }
 
+/** Loading says what happens until kalka runs, with a bar. The page itself
+ * holds the same lines before this script (index.html). */
+function Loading({ then }: { then?: string }) {
+  const [at, setAt] = useState<Loaded>({ got: 0, of: 0 })
+  useEffect(() => follow(setAt), [])
+  const mb = (n: number) => (n / 1e6).toFixed(1)
+  const says = then ?? (at === 'starts' ? 'Starting kalka…' : 'Loading kalka')
+  const part = !then && at !== 'starts' ? at : { got: 0, of: 0 }
+  return (
+    <div className="viewer-load">
+      <p role="status">{says}</p>
+      <progress aria-label={says} value={part.of ? part.got : undefined} max={part.of || undefined} />
+      {/* Not read out: it changes with every piece. */}
+      <p className="small muted" aria-hidden="true">
+        {part.got === 0 ? '\u00a0' : part.of ? `${mb(part.got)} of ${mb(part.of)} MB` : `${mb(part.got)} MB`}
+      </p>
+    </div>
+  )
+}
+
 function Start() {
   const [address, setAddress] = useState('')
   const [busy, setBusy] = useState(false)
@@ -88,6 +108,7 @@ function Start() {
             {err}
           </div>
         )}
+        {busy && <Loading />}
       </form>
       <h2>Samples of real projects</h2>
       <ul>
@@ -104,14 +125,16 @@ function Start() {
 /** said is an error as a sentence for the reader. */
 function said(e: unknown): string {
   if (e instanceof NoWebAssembly) return 'This browser cannot run WebAssembly, which kalka needs here. Use a newer browser, or one that does not switch it off.'
-  if (e instanceof TypeError || !(e instanceof Error) || / did not load$/.test(e.message)) return 'The page did not load in full. Check your connection and load it again.'
+  if (e instanceof BrokeOff) return 'kalka did not load in full. Check your connection and try again.'
+  if (e instanceof TypeError || !(e instanceof Error)) return 'The page did not load in full. Check your connection and load it again.'
   return e.message
 }
 
-type Shown = { reading: true } | { error: string; link: string } | { opened: true }
+type Shown = { loading: true } | { reading: true } | { error: string; link: string; again?: boolean } | { opened: true }
 
 function View({ query }: { query: URLSearchParams }) {
-  const [shown, setShown] = useState<Shown>({ reading: true })
+  const [shown, setShown] = useState<Shown>({ loading: true })
+  const [tries, setTries] = useState(0)
   useEffect(() => {
     let gone = false
     const look = onGitHub(query)
@@ -119,30 +142,45 @@ function View({ query }: { query: URLSearchParams }) {
     void (async () => {
       try {
         const program = await kalka()
+        show({ reading: true })
         const at = await program.open(location.search)
         if (at.error) return show({ error: at.error, link: at.link ?? look })
         setBackend(inPage(program))
         if (at.file && location.hash.length < 2) history.replaceState(null, '', docHref(at.file))
         show({ opened: true })
       } catch (e) {
-        show({ error: said(e), link: look })
+        show({ error: said(e), link: look, again: e instanceof BrokeOff })
       }
     })()
     return () => {
       gone = true
     }
-  }, [query])
+  }, [query, tries])
   if ('opened' in shown) return <App viewer={{ version }} />
-  if ('reading' in shown) {
+  if ('loading' in shown || 'reading' in shown) {
     return (
       <Frame>
-        <p role="status">Reading {query.get('repo')}…</p>
+        <Loading then={'reading' in shown ? `Reading ${query.get('repo')}…` : undefined} />
       </Frame>
     )
   }
   return (
     <Frame>
       <p role="alert">{shown.error}</p>
+      {shown.again && (
+        <p>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              setShown({ loading: true })
+              setTries((n) => n + 1)
+            }}
+          >
+            Try again
+          </button>
+        </p>
+      )}
       <p>
         {shown.link && (
           <>
