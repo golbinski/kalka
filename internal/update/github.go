@@ -35,6 +35,21 @@ type Source struct {
 	// Keys are the public keys a release's SHA256SUMS may be signed with,
 	// default ReleaseKeys.
 	Keys []string
+	// Progress is told how many bytes of a package have arrived, and of how
+	// many; size is 0 when the server does not say.
+	Progress func(done, size int64)
+}
+
+// counter tells progress what goes through it.
+type counter struct {
+	done, size int64
+	tell       func(done, size int64)
+}
+
+func (c *counter) Write(p []byte) (int, error) {
+	c.done += int64(len(p))
+	c.tell(c.done, c.size)
+	return len(p), nil
 }
 
 // Release is one published release.
@@ -43,6 +58,15 @@ type Release struct {
 	Tag      string
 	NotesURL string
 	Assets   map[string]string // name -> download URL
+}
+
+// NotesURL is the page of a version's release.
+func (s Source) NotesURL(v Version) string {
+	repo := s.Repo
+	if repo == "" {
+		repo = DefaultRepo
+	}
+	return "https://github.com/" + repo + "/releases/tag/v" + v.String()
 }
 
 func (s Source) client() *http.Client {
@@ -205,7 +229,11 @@ func (s Source) Fetch(ctx context.Context, rel Release, asset, dir string) (stri
 		return "", err
 	}
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(resp.Body, maxAsset+1))
+	to := []io.Writer{f, h}
+	if s.Progress != nil {
+		to = append(to, &counter{size: max(resp.ContentLength, 0), tell: s.Progress})
+	}
+	n, err := io.Copy(io.MultiWriter(to...), io.LimitReader(resp.Body, maxAsset+1))
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}

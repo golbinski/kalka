@@ -37,7 +37,9 @@ type State struct {
 	// days, "forever" or "off". Absent, it is core.KeepDays.
 	KeepCopies string `yaml:"keep_copies,omitempty"`
 	// UpdateNoticed is the version whose "ready" notice was raised (spec 24.2).
-	UpdateNoticed        string `yaml:"update_noticed,omitempty"`
+	UpdateNoticed string `yaml:"update_noticed,omitempty"`
+	// LastVersion is the kalka that ran here last (spec 24.3).
+	LastVersion          string `yaml:"last_version,omitempty"`
 	CloseNoticeShown     bool   `yaml:"close_notice_shown,omitempty"`
 	AutostartInitialized bool   `yaml:"autostart_initialized,omitempty"`
 	// Seen marks handed-to-you items as seen (spec 11.3): document id ->

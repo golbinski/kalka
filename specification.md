@@ -1934,7 +1934,7 @@ The desktop app updates itself from the GitHub releases of the project; nothing 
 
 - With *Install updates automatically* on (the default, `auto_update` in `state.yaml`), a compatible update is downloaded in the background to `<config>/updates/<version>/` and verified against the `SHA256SUMS` of the same release, after `SHA256SUMS.minisig` is verified over it with one of the release keys built into the running kalka and its trusted comment names that release (23.5); a release without either file, a signature that does not verify, or a package that does not match, is refused and removed. It is then *ready*: Settings and the tray say *Restart to update*, and one notice per version is raised (22.4).
 - With the setting off, or for an update that is not compatible, the update is only *available*: Settings and the tray show it with a link to the release notes and a *Download and restart* button. Nothing is downloaded before the click.
-- `GET /api/update` is `{current, checks, latest, state, compatible, notes_url, can_install, checked_at, error}`; `state` is `none`, `available`, `downloading`, `ready` or `error`. `POST /api/update/check` checks now; `POST /api/update/install` downloads if need be, installs and restarts. The settings API carries `auto_update`.
+- `GET /api/update` is `{current, checks, latest, state, compatible, notes_url, can_install, checked_at, error, done, size, restarts, updated, updated_notes}`; `state` is `none`, `available`, `downloading` (with `done` and `size` in bytes), `ready`, `installing` or `error`. The event `update` carries the same. `POST /api/update/check` checks now; `POST /api/update/install` downloads if need be, installs and restarts. The settings API carries `auto_update`.
 
 ### 24.3 Installing
 
@@ -1947,6 +1947,8 @@ Only the desktop shell installs, and only an installation it recognises; anythin
 | Linux | `kalka-desktop` with `kalka` and `kalka-plugin-gh` beside it, in a writable folder | The three programs, and `kalka-plugin-jira` when the archive holds it, are written beside the old ones and renamed over them, then `kalka-desktop` starts again once this process has ended. |
 
 Installing stops the daemon the usual way: running replication rounds finish first, then the shell ends.
+
+What goes on can be seen. A download shows how much has arrived: in Settings, and on every page when kalka restarts after it. From the installation on a message covers the page and says that the window closes and opens again by itself; the tray's item brings the window up first. When kalka is not back in two minutes, the message says to open it again. An installation that fails leaves the update *ready*, and its error is shown. The new version says once, until it is closed, that kalka was updated, with a link to its release notes; `last_version` in `state.yaml` is the version it compares itself with.
 
 ### 24.4 Tray
 

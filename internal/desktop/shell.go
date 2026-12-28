@@ -452,6 +452,8 @@ func (s *Shell) UpdateClicked() {
 		s.UI.ShowWindow("#/settings/general")
 		return
 	}
+	// The window says what goes on, and that it opens again.
+	s.UI.ShowWindow("")
 	if err := c.InstallUpdate(s.ctx); err != nil {
 		s.UI.Info("Update", err.Error())
 	}

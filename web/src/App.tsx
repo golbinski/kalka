@@ -14,8 +14,7 @@ import {
   type Status,
   type Project,
   type Summary,
-  type Team,
-} from './api'
+  type Team, type UpdateStatus } from './api'
 import { PublishDialog, SeedDialog } from './Dialogs'
 import { noticeHref, notifyNotice, permission, requestPermission } from './notify'
 import { SettingsPage } from './Settings'
@@ -42,6 +41,7 @@ import { Begin, Quiet, Start } from './Start'
 import type { DocView } from './treeModel'
 import { Tree, TreeBeside, TreeOver, useWide, type TreeProps } from './Tree'
 import { setPlacesOf } from './place'
+import { UpdateBanner, Updating } from './Updating'
 import { folderID, folderScope, openedFrom, scopeHref, setOpenPlace, useRoute } from './util'
 import { About, ProjectNote, type Viewer } from './Viewer'
 
@@ -197,6 +197,8 @@ export function App({ viewer }: { viewer?: Viewer }) {
       () => {},
     )
   }, [])
+  const [update, setUpdate] = useState<UpdateStatus | null>(null)
+  const loadUpdate = useCallback(() => void (aloneRef.current || api.update().then(setUpdate, () => {})), [])
   const loadDoc = useCallback(async () => {
     const { key, path, version } = docRef.current
     if (!path) return
@@ -243,7 +245,8 @@ export function App({ viewer }: { viewer?: Viewer }) {
   }, [doc])
   useEffect(() => {
     if (ready && !alone) loadTeams()
-  }, [ready, alone, teamTick, loadTeams])
+    if (ready) loadUpdate()
+  }, [ready, alone, teamTick, loadTeams, loadUpdate])
   useEffect(() => {
     if (ready && !alone) loadFolder()
   }, [ready, alone, folder, loadFolder])
@@ -288,6 +291,9 @@ export function App({ viewer }: { viewer?: Viewer }) {
             else if (e.type === 'folder' || e.type === 'refs' || e.type === 'issues') about(e.type, e.data)
             break
           }
+          case 'update':
+            setUpdate(data as UpdateStatus)
+            break
           case 'trash':
             setTrashTick((n) => n + 1)
             break
@@ -338,6 +344,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
         if (!open) loadStatus()
         if (open) {
           loadStatus()
+          loadUpdate()
           if (!aloneRef.current) loadFolder()
           loadList()
           loadDoc()
@@ -463,7 +470,9 @@ export function App({ viewer }: { viewer?: Viewer }) {
         )}
       </div>
 
+      {update?.state === 'installing' && <Updating latest={update.latest} />}
       <div className="banners" role="status" aria-live="polite">
+        {update && <UpdateBanner u={update} />}
         {project && (
           <ProjectNote source={project.source} samples={project.samples} viewer={viewer} />
         )}
@@ -538,7 +547,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
       </div>
 
       <main className={whole ? undefined : 'scope-layout' + (bar ? ' in-doc' : '')}>
-        {route.view === 'settings' && whole && <SettingsPage tick={teamTick} status={status} section={route.section} back={before.current} />}
+        {route.view === 'settings' && whole && <SettingsPage tick={teamTick} status={status} section={route.section} back={before.current} update={update} />}
         {route.view === 'join' && whole && (
           <JoinScreen
             token={route.token}

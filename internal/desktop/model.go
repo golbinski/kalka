@@ -97,6 +97,8 @@ func (m TrayModel) WithUpdate(st daemon.UpdateStatus) TrayModel {
 		m.Update = "Restart to update to " + st.Latest
 	case st.State == daemon.UpdateDownloading:
 		m.Update = "Downloading " + st.Latest + "…"
+	case st.State == daemon.UpdateInstalling:
+		m.Update = "Updating to " + st.Latest + "…"
 	case st.CanInstall:
 		m.Update = "Download " + st.Latest + " and restart"
 	default:

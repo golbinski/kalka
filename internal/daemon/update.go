@@ -38,6 +38,9 @@ type UpdateOptions struct {
 	Delay, Every time.Duration
 	// Apply replaces update.Apply (tests).
 	Apply func(update.Target, string) error
+	// Linger is how long the page says that kalka restarts before it does
+	// (1.5 s by default).
+	Linger time.Duration
 }
 
 // Update states.
@@ -46,6 +49,7 @@ const (
 	UpdateAvailable   = "available"
 	UpdateDownloading = "downloading"
 	UpdateReady       = "ready"
+	UpdateInstalling  = "installing"
 	UpdateError       = "error"
 )
 
@@ -64,6 +68,17 @@ type UpdateStatus struct {
 	CanInstall bool      `json:"can_install"`
 	CheckedAt  time.Time `json:"checked_at,omitzero"`
 	Error      string    `json:"error,omitempty"`
+	// Done and Size are the bytes of a download that have arrived and that
+	// there are; Size is 0 when that is not known.
+	Done int64 `json:"done,omitempty"`
+	Size int64 `json:"size,omitempty"`
+	// Restarts: a person asked for the update, so kalka restarts once it
+	// is downloaded.
+	Restarts bool `json:"restarts,omitempty"`
+	// Updated: this version is newer than the one that ran here last.
+	// UpdatedNotes is its page.
+	Updated      bool   `json:"updated,omitempty"`
+	UpdatedNotes string `json:"updated_notes,omitempty"`
 }
 
 type updater struct {
@@ -97,6 +112,9 @@ func newUpdater(d *Daemon, o UpdateOptions) *updater {
 	if o.Every == 0 {
 		o.Every = 6 * time.Hour
 	}
+	if o.Linger == 0 {
+		o.Linger = 1500 * time.Millisecond
+	}
 	if o.Apply == nil {
 		o.Apply = update.Apply
 	}
@@ -105,6 +123,9 @@ func newUpdater(d *Daemon, o UpdateOptions) *updater {
 		u.cur, u.st.Checks = v, true
 		if o.Install {
 			u.target = update.Detect(o.GOOS, o.Exe)
+		}
+		if u.st.Updated = d.newVersion(v); u.st.Updated {
+			u.st.UpdatedNotes = o.Source.NotesURL(v)
 		}
 	}
 	return u
@@ -147,7 +168,27 @@ func (d *Daemon) log(format string, args ...any) {
 	}
 }
 
-func (u *updater) changed() { u.d.Bus().Publish(core.BusEvent{Type: "settings"}) }
+func (u *updater) changed() {
+	u.d.Bus().Publish(core.BusEvent{Type: "settings"})
+	u.tell()
+}
+
+// tell sends the page the status.
+func (u *updater) tell() { u.d.Bus().Publish(core.BusEvent{Type: "update", Data: u.status()}) }
+
+// arrived counts a download, and tells the page a few times a second.
+func (u *updater) arrived() func(done, size int64) {
+	var last time.Time
+	return func(done, size int64) {
+		u.mu.Lock()
+		u.st.Done, u.st.Size = done, size
+		u.mu.Unlock()
+		if time.Since(last) >= 250*time.Millisecond {
+			last = time.Now()
+			u.tell()
+		}
+	}
+}
 
 // begin marks a check or download as running; false when one already is.
 func (u *updater) begin() bool {
@@ -210,7 +251,10 @@ func (u *updater) check(ctx context.Context) error {
 	}
 	u.changed()
 	if auto && u.d.autoUpdateOn() {
-		return u.fetch(ctx)
+		if err := u.fetch(ctx); err != nil {
+			return err
+		}
+		u.d.updateNotice(rel.Version.String())
 	}
 	return nil
 }
@@ -219,11 +263,13 @@ func (u *updater) check(ctx context.Context) error {
 func (u *updater) fetch(ctx context.Context) error {
 	u.mu.Lock()
 	rel := u.rel
-	u.st.State = UpdateDownloading
+	u.st.State, u.st.Done, u.st.Size = UpdateDownloading, 0, 0
 	u.mu.Unlock()
 	u.changed()
 	asset, _ := update.AssetName(rel.Version, u.o.GOOS, u.o.GOARCH)
-	path, err := u.o.Source.Fetch(ctx, rel, asset, u.dir(rel.Version))
+	src := u.o.Source
+	src.Progress = u.arrived()
+	path, err := src.Fetch(ctx, rel, asset, u.dir(rel.Version))
 	u.mu.Lock()
 	if err != nil {
 		u.st.State, u.st.Error = UpdateError, err.Error()
@@ -235,7 +281,6 @@ func (u *updater) fetch(ctx context.Context) error {
 	u.mu.Unlock()
 	u.pruneDownloads(rel.Version)
 	u.changed()
-	u.d.updateNotice(rel.Version.String())
 	return nil
 }
 
@@ -261,20 +306,32 @@ func (u *updater) install(ctx context.Context) error {
 	case !st.CanInstall:
 		return fmt.Errorf("this kalka cannot install updates itself: download %s from %s", st.Latest, st.NotesURL)
 	}
-	if st.State != UpdateReady {
-		if !u.begin() {
-			return errors.New("an update is downloading; try again in a moment")
-		}
-		err := u.fetch(ctx)
-		u.end()
-		if err != nil {
+	if st.State == UpdateInstalling { // a second click
+		return nil
+	}
+	if !u.begin() {
+		return errors.New("an update is downloading; try again in a moment")
+	}
+	defer u.end()
+	u.restarts(true)
+	if u.status().State != UpdateReady {
+		if err := u.fetch(ctx); err != nil {
+			u.restarts(false)
 			return err
 		}
 	}
 	u.mu.Lock()
 	file := u.file
+	u.st.State = UpdateInstalling
 	u.mu.Unlock()
+	u.changed()
+	// Once this ends the window goes: a moment to read why.
+	time.Sleep(u.o.Linger)
 	if err := u.o.Apply(u.target, file); err != nil {
+		u.mu.Lock()
+		u.st.State = UpdateReady
+		u.mu.Unlock()
+		u.restarts(false)
 		return fmt.Errorf("install: %w", err)
 	}
 	go u.d.Shutdown()
@@ -282,6 +339,32 @@ func (u *updater) install(ctx context.Context) error {
 }
 
 // UpdateStatus reports the update state.
+func (u *updater) restarts(on bool) {
+	u.mu.Lock()
+	u.st.Restarts = on
+	u.mu.Unlock()
+	u.changed()
+}
+
+// newVersion keeps the version that runs, and says whether it is newer than
+// the one that ran here last.
+func (d *Daemon) newVersion(v update.Version) bool {
+	d.set.mu.Lock()
+	defer d.set.mu.Unlock()
+	st := d.set.st
+	if st.LastVersion == v.String() {
+		return false
+	}
+	last, err := update.Parse(st.LastVersion)
+	newer := err == nil && last.Compare(v) < 0
+	st.LastVersion = v.String()
+	if saveState(d.dir, st) == nil {
+		d.set.st = st
+	}
+	return newer
+}
+
+// UpdateStatus is where the update is.
 func (d *Daemon) UpdateStatus() UpdateStatus {
 	if d.upd == nil {
 		return UpdateStatus{State: UpdateNone}

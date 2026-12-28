@@ -9,6 +9,7 @@ import { AgentsSection } from "./Agents";
 import { Modal } from "./Modal";
 import { Unreachable } from "./Sync";
 import { useWide } from "./Tree";
+import { Arrived } from "./Updating";
 
 const SECTIONS: Record<SettingsSection, string> = { general: "General", sync: "Team sync", storage: "Storage", plugins: "Plugins", agents: "Agents" };
 
@@ -94,13 +95,15 @@ const typing = (el: Element | null) => !!el?.closest("textarea, select, input:no
 // SettingsPage is the Settings view (spec 11.1, 22.2): a menu of sections,
 // and one of them. The daemon keeps the values in state.yaml; start at login
 // is the system's own entry. back is the address that was open before.
-export function SettingsPage({ tick, status, section, back }: { tick: number; status: Status; section?: SettingsSection; back: string }) {
+export function SettingsPage({ tick, status, section, back, update: told }: { tick: number; status: Status; section?: SettingsSection; back: string; update?: UpdateStatus | null }) {
   const [s, setS] = useState<Settings | null>(null);
   const [sum, setSum] = useState<Summary | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [about, setAbout] = useState<About | null>(null);
   const [update, setUpdate] = useState<UpdateStatus | null>(null);
+  // What the daemon tells while it downloads.
+  useEffect(() => void (told && setUpdate(told)), [told]);
   const [failing, setFailing] = useState<ReadonlySet<string>>(new Set());
   // A change the daemon wants confirmed, with its sentence.
   const [confirm, setConfirm] = useState<{ patch: Settings; text: string } | null>(null);
@@ -608,7 +611,7 @@ function Updates({ s, u, setU, busy, change }: { s: Settings; u: UpdateStatus | 
   let line: React.ReactNode;
   if (!u.checks) line = "This is a development build; it does not check for updates.";
   else if (u.state === "ready") line = <>kalka {u.latest} is ready.{notes}</>;
-  else if (u.state === "downloading") line = <>Downloading kalka {u.latest}…</>;
+  else if (u.state === "downloading") line = <>Downloading kalka {u.latest}… <Arrived u={u} /></>;
   else if (u.state === "available")
     line = (
       <>

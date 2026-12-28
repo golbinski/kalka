@@ -112,6 +112,9 @@ invariant plugins-stay-local: What a plugin tells is shown to the reader only, n
 invariant app-and-cli: Every workflow has a control in the app and a command in the CLI
   why people use the app and agents use the CLI, and neither may be stuck
 
+invariant restart-is-asked: kalka restarts for an update only when a person asked for it
+  why a window that closes on its own takes away what somebody is writing
+
 invariant no-upkeep: Nothing kalka shows depends on someone keeping a status current after approval
   why a status nobody updates is a lie that looks like a fact
 ```

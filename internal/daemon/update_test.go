@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -77,7 +78,7 @@ func updating(t *testing.T, version string, delay time.Duration, applied *[]stri
 	opt := func(o *Options) {
 		o.Update = &UpdateOptions{Source: update.Source{API: srv.URL, Repo: "o/r", HTTP: srv.Client(), Keys: []string{testReleasePub.String()}}, Version: version,
 			GOOS: "linux", GOARCH: "amd64", Exe: filepath.Join(dir, "kalka-desktop"), Install: true,
-			Delay: delay, Every: time.Hour,
+			Delay: delay, Every: time.Hour, Linger: 50 * time.Millisecond,
 			Apply: func(_ update.Target, pkg string) error { *applied = append(*applied, pkg); return nil }}
 	}
 	return newWorld(t).node("ann@example.com", opt), srv, hits
@@ -198,5 +199,80 @@ func TestAutoUpdateSettingDefaultsOn(t *testing.T) {
 	}
 	if s := st.Settings(); *s.AutoUpdate {
 		t.Error("State.Settings reports it on")
+	}
+}
+
+// Every state up to the restart is told, with what has arrived.
+// kalka: kalka#restart-is-asked
+func TestInstallTellsWhatGoesOn(t *testing.T) {
+	var applied []string
+	n, _, _ := updating(t, "0.1.1", 300*time.Millisecond, &applied)
+	off := false
+	if _, err := n.d.Apply(Settings{AutoUpdate: &off}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "available", func() bool { return n.d.UpdateStatus().State == UpdateAvailable })
+	events, stop := n.d.Bus().Watch()
+	defer stop()
+	fail := errors.New("the folder cannot be written")
+	good := n.d.upd.o.Apply
+	n.d.upd.o.Apply = func(update.Target, string) error { return fail }
+	c := NewClient(n.d.APIAddr(), n.d.Token())
+	if err := c.InstallUpdate(context.Background()); err == nil || !strings.Contains(err.Error(), fail.Error()) {
+		t.Fatalf("err = %v", err)
+	}
+	var told []string
+	var arrived int64
+	for len(told) == 0 || told[len(told)-1] != "ready" || len(told) < 4 {
+		select {
+		case e := <-events:
+			st, ok := e.Data.(UpdateStatus)
+			if !ok {
+				continue
+			}
+			if st.State == UpdateDownloading && !st.Restarts {
+				t.Error("the page is not told that kalka restarts")
+			}
+			arrived = max(arrived, st.Done)
+			if len(told) == 0 || told[len(told)-1] != st.State {
+				told = append(told, st.State)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("told %v", told)
+		}
+	}
+	if got := strings.Join(told, " "); got != "available downloading ready installing ready" && got != "downloading ready installing ready" {
+		t.Errorf("told %s", got)
+	}
+	if arrived == 0 {
+		t.Error("nothing arrived")
+	}
+	waitFor(t, "the update to be offered again", func() bool { st := n.d.UpdateStatus(); return st.State == UpdateReady && !st.Restarts })
+	n.d.upd.o.Apply = good
+	if err := c.InstallUpdate(context.Background()); err != nil || len(applied) != 1 {
+		t.Fatalf("err %v, applied %v", err, applied)
+	}
+}
+
+func TestUpdatedIsSaidOnce(t *testing.T) {
+	var applied []string
+	n, _, _ := updating(t, "0.1.1", time.Hour, &applied)
+	if n.d.UpdateStatus().Updated {
+		t.Error("the first start is no update")
+	}
+	for _, c := range []struct {
+		version string
+		want    bool
+	}{{"0.1.1", false}, {"0.1.5", true}, {"0.1.5", false}, {"0.1.2", false}, {"0.2.0", true}} {
+		v, err := update.Parse(c.version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := n.d.newVersion(v); got != c.want {
+			t.Errorf("%s: %v", c.version, got)
+		}
+	}
+	if st, err := LoadState(n.cfgDir); err != nil || st.LastVersion != "0.2.0" {
+		t.Errorf("kept %q, %v", st.LastVersion, err)
 	}
 }

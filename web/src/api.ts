@@ -224,12 +224,20 @@ export interface UpdateStatus {
   current: string
   checks: boolean
   latest?: string
-  state: 'none' | 'available' | 'downloading' | 'ready' | 'error'
+  state: 'none' | 'available' | 'downloading' | 'ready' | 'installing' | 'error'
   compatible: boolean
   notes_url?: string
   can_install: boolean
   checked_at?: string
   error?: string
+  /** The bytes of a download that have arrived, and that there are. */
+  done?: number
+  size?: number
+  /** Somebody asked for it: kalka restarts once it is downloaded. */
+  restarts?: boolean
+  /** This version is newer than the one that ran here last. */
+  updated?: boolean
+  updated_notes?: string
 }
 
 // Notice is a notification the daemon decided on (spec 22.4).
@@ -1234,7 +1242,7 @@ export interface Backend {
   events: (on: (type: string, data: string) => void, onState: (open: boolean) => void) => () => void
 }
 
-const busTypes = ['trash', 'folder', 'status', 'refs', 'issues', 'plugins', 'teams', 'waiting', 'notice', 'settings', 'project'] as const
+const busTypes = ['trash', 'folder', 'status', 'refs', 'issues', 'plugins', 'teams', 'waiting', 'notice', 'settings', 'project', 'update'] as const
 export type BusType = (typeof busTypes)[number]
 
 // The kalka that served the page.
