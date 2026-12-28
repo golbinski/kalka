@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { act } from "./actions";
 import { ApiError, api, type About, type DoctorReport, type Settings, type Status, type Summary, type UpdateStatus } from "./api";
 import { localTime } from "./util";
-import { AddSamples, OpenFolder } from "./Views";
+import { OpenFolder } from "./Views";
 import { inDesktopWindow } from "./shell";
 import { PluginsSection } from "./Plugins";
 import { AgentsSection } from "./Agents";
@@ -78,11 +78,6 @@ export function SettingsPage({ tick, status }: { tick: number; status: Status })
         <dt>Folder</dt>
         <dd>
           <span className="small">{status.folder}</span> <OpenFolder />
-        </dd>
-        <dt>Samples</dt>
-        <dd className="row center">
-          <AddSamples />
-          <span className="muted small">blueprints to try kalka with, in Personal</span>
         </dd>
         <dt>Server</dt>
         <dd className="small">

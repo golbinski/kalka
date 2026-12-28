@@ -95,7 +95,7 @@ func usage(w io.Writer) {
   %[1]s check <files or folders>... [--json] [--verbose] [--strict]
           [--with-plugins] [--domain <path>] | check --explain <rule> | check --hook
   %[1]s invariants <file> [--json] [--domain <path>]   the invariants matrix
-  %[1]s samples               copy the sample blueprints into Personal, to try kalka with
+  %[1]s samples               open the samples, plans of real projects to learn from (--view: show them at once)
   %[1]s doctor [--json]       check this installation: config, key, daemon, network, clock, folder, plugins
   %[1]s plugins [--check] [--json]   the installed plugins, where each was found, and their state
   %[1]s plugin settings <scheme> [--check] [--json]   a plugin's state and settings

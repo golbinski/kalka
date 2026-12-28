@@ -563,14 +563,14 @@ export function App({ viewer }: { viewer?: Viewer }) {
                 {team?.gone && <GoneTeam t={team} />}
                 {away && !team?.gone && !here?.err && <p className="empty">Your documents are shown again when the folder is back.</p>}
                 {alone
-                  ? list && <Begin scope={scope} empty={list.length === 0} status={status} reload={loadList} />
+                  ? list && <Begin scope={scope} empty={list.length === 0} status={status} />
                   : !(inDoc && here?.err) && (
                       <Needs
                         reloadKey={teamTick}
                         trashTick={trashTick}
                         notices={notices}
                         onRestore={restoreAll}
-                        idle={list && !away && <Begin scope={scope} empty={list.length === 0} status={status} team={team} reload={loadList} />}
+                        idle={list && !away && <Begin scope={scope} empty={list.length === 0} status={status} team={team} />}
                       />
                     )}
               </Start>

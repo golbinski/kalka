@@ -52,6 +52,7 @@ const answers = (path: string): unknown => {
   if (rest.startsWith('/api/doc?')) return folder ? doc('In the folder', 'project', 'reader') : doc('In the team', 'lending', 'viewer')
   if (rest === '/api/plugins') return { dirs: {}, plugins: [] }
   if (rest === '/api/agents') return { tools: [] }
+  if (rest === '/api/samples') return { id: A }
   if (rest === '/api/projects') return [{ id: A, name: 'depot', dir: '/work/depot' }]
   if (rest === '/api/teams') return [{ team: 'hash', name: 'lending', waiting: 1, members: [] }]
   if (rest === '/api/summary') return { waiting: { total: 2 }, state: 'ok', peers: [] }
@@ -165,11 +166,29 @@ describe('the window', () => {
     wire.empty = true
     await go('#/t/personal/')
     expect(host.textContent).toContain('Nothing in Personal yet.')
-    expect(host.textContent).toContain('Add sample blueprints')
+    const button = [...host.querySelectorAll('.start button')].find((b) => b.textContent === 'Open samples')
+    expect(button).toBeTruthy()
     await go('#/t/lending/')
     expect(host.textContent).toContain('No documents in lending yet.')
     await go(`#/p/${A}/`)
     expect(host.textContent).toContain('No kalka documents in this folder.')
+  })
+  it('opens the samples as a folder, from an empty Personal and from the switcher', async () => {
+    const open = async (from: string) => {
+      const b = [...host.querySelectorAll<HTMLButtonElement>(from + ' button')].find((x) => x.textContent === 'Open samples')!
+      await act(async () => b.click())
+      await go(location.hash)
+    }
+    wire.empty = true
+    await go('#/t/personal/')
+    await open('.start')
+    expect(wire.asked).toContain('POST /api/samples')
+    expect([location.hash, scope()]).toEqual([`#/p/${A}/`, expect.stringContaining('depot')])
+    await go('#/t/lending/')
+    await act(async () => host.querySelector<HTMLButtonElement>('.switcher-button')!.click())
+    await open('.switcher')
+    expect(location.hash).toBe(`#/p/${A}/`)
+    expect(host.querySelector('.switcher-row')).toBeNull() // the switcher closed
   })
   it('has the tree as the page of a narrow window, and behind a button beside a document', async () => {
     const resize = (w: number) => act(async () => {

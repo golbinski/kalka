@@ -3,7 +3,7 @@ import { act } from './actions'
 import { api, type JoinPreview, type Status } from './api'
 import { AUTOJOIN_KEY } from './Join'
 import { inDesktopWindow } from './shell'
-import { plural, setupFromInvite, useRoute } from './util'
+import { setupFromInvite, useRoute } from './util'
 
 /** waitForStart waits for the daemon to start, on the same port, after
  * settings or a key were saved, and reloads the page. It answers '' then,
@@ -181,31 +181,5 @@ export function OpenFolder({ rel = '', label = 'Open folder' }: { rel?: string; 
       </button>
       {err && <span className="error-text small">{err}</span>}
     </span>
-  )
-}
-
-/** AddSamples copies the sample blueprints into Personal/samples (kalka
- * samples, spec 12.1); files already there are kept. */
-export function AddSamples({ onAdded }: { onAdded?: () => void }) {
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState('')
-  const add = async () => {
-    setBusy(true)
-    try {
-      const r = await api.samples()
-      setNote(r.written.length ? `Added ${plural(r.written.length, 'sample')} to Personal/samples.` : 'The samples are already in Personal/samples.')
-      onAdded?.()
-    } catch (e) {
-      setNote((e as Error).message)
-    }
-    setBusy(false)
-  }
-  return (
-    <>
-      <button type="button" onClick={add} disabled={busy} {...act('samples.add')}>
-        {busy ? 'Adding…' : 'Add sample blueprints'}
-      </button>
-      {note && <span className="muted small">{note}</span>}
-    </>
   )
 }

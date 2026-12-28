@@ -1,67 +1,96 @@
 package samples
 
 import (
+	"io/fs"
 	"maps"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestSeed(t *testing.T) {
-	folder := t.TempDir()
-	names := Names()
-	dirs := map[string]int{}
-	for _, n := range names {
-		dir, file := path.Split(n)
-		dirs[dir]++
-		if file == "README.md" { // it would be listed as a plan
-			t.Errorf("%s is copied", n)
+// list is what a folder holds: its files, with their text.
+func list(t *testing.T, f fs.FS) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	if err := fs.WalkDir(f, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
 		}
+		b, err := fs.ReadFile(f, p)
+		out[p] = string(b)
+		return err
+	}); err != nil {
+		t.Fatal(err)
 	}
-	if !maps.Equal(dirs, map[string]int{"agnesse/": 2, "beads/": 2, "certmagic/": 3, "codex-rewind/": 2, "conan/": 2, "healthchecks/": 4, "hermes-agent/": 2, "lending/": 5, "library/": 5, "seastar/": 5}) {
-		t.Fatalf("samples %v", dirs)
+	return out
+}
+
+// kalka holds what the repository's samples folder has, a README beside the
+// plans of each, and the version of a domain that a sample still reads.
+func TestAllAreBuiltIn(t *testing.T) {
+	in, here := list(t, files), list(t, os.DirFS("."))
+	maps.DeleteFunc(here, func(p, _ string) bool { return !strings.Contains(p, "/") }) // samples.go, README.md
+	if !maps.Equal(in, here) {
+		t.Fatalf("%d built in, %d in the folder", len(in), len(here))
 	}
-	written, err := Seed(folder)
-	if err != nil || len(written) != len(names) {
-		t.Fatalf("%v %v", written, err)
-	}
-	b, err := os.ReadFile(filepath.Join(folder, "personal", "samples", "lending", "loans-domain.md"))
-	if err != nil || !strings.Contains(string(b), "kalka_kind: domain") {
-		t.Fatalf("%v %.40q", err, b)
-	}
-	// A team sample is a draft in Personal: no team, no review log.
-	b, err = os.ReadFile(filepath.Join(folder, "personal", "samples", "library", "return-creates-hold.md"))
-	if err != nil || strings.Contains(string(b), "kalka_team") || strings.Contains(string(b), "## Review log") || !strings.Contains(string(b), "kalka_issue: jira:DEV-123\n") || !strings.HasSuffix(string(b), "`C4`.\n") {
-		t.Fatalf("team sample in Personal: %v\n%s", err, b)
-	}
-	// A sample the user changed stays as they left it.
-	mine := filepath.Join(folder, "personal", "samples", "seastar", "sleep-when-idle.md")
-	os.WriteFile(mine, []byte("# mine\n"), 0o644)
-	if written, err := Seed(folder); err != nil || len(written) != 0 {
-		t.Fatalf("again: %v %v", written, err)
-	}
-	if b, _ := os.ReadFile(mine); string(b) != "# mine\n" {
-		t.Fatalf("overwritten: %q", b)
-	}
-	if _, err := Seed(""); err == nil {
-		t.Fatal("no folder")
+	for _, p := range []string{"seastar/README.md", "lending/loans-domain.md", "lending/.kalka/snapshots/3f9c2a71-5d0e-4b8a-9e16-c47d20b58a93/v1.md"} {
+		if in[p] == "" {
+			t.Errorf("no %s", p)
+		}
 	}
 }
 
-func TestSeedIfAsked(t *testing.T) {
-	cfg, folder := t.TempDir(), t.TempDir()
-	if w, err := SeedIfAsked(cfg, folder); err != nil || w != nil {
-		t.Fatalf("not asked: %v %v", w, err)
-	}
-	if err := Ask(cfg); err != nil {
+func TestUnpack(t *testing.T) {
+	cfg := t.TempDir()
+	if err := Refresh(cfg); err != nil {
 		t.Fatal(err)
 	}
-	if w, err := SeedIfAsked(cfg, folder); err != nil || len(w) == 0 {
-		t.Fatalf("asked: %v %v", w, err)
+	if _, err := os.Stat(Folder(cfg)); !os.IsNotExist(err) {
+		t.Fatalf("a folder nobody asked for: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(cfg, PendingFile)); !os.IsNotExist(err) {
-		t.Fatalf("request kept: %v", err)
+	dir, err := Unpack(cfg)
+	if err != nil || dir != filepath.Join(cfg, "samples") {
+		t.Fatalf("%s %v", dir, err)
+	}
+	want := list(t, files)
+	if got := list(t, os.DirFS(dir)); !maps.Equal(got, want) {
+		t.Fatalf("%d files, want %d", len(got), len(want))
+	}
+	kept, err := os.Stat(filepath.Join(dir, "seastar", "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As another version left it: a sample that is gone, one that changed,
+	// one that is missing, a folder where a file is now.
+	for _, p := range []string{"old/plan.md", "seastar/dropped.md", "lending/loans-domain.md", "beads/README.md/x.md"} {
+		p = filepath.Join(dir, filepath.FromSlash(p))
+		if strings.HasSuffix(p, "x.md") {
+			_ = os.Remove(filepath.Dir(p))
+		}
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("# old\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.RemoveAll(filepath.Join(dir, "conan")); err != nil {
+		t.Fatal(err)
+	}
+	if err := Refresh(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(t, os.DirFS(dir)); !maps.Equal(got, want) {
+		t.Fatalf("again: %d files, want %d", len(got), len(want))
+	}
+	if _, err := os.Stat(filepath.Join(dir, "old")); !os.IsNotExist(err) {
+		t.Fatalf("an old folder stayed: %v", err)
+	}
+	if now, err := os.Stat(filepath.Join(dir, "seastar", "README.md")); err != nil || !now.ModTime().Equal(kept.ModTime()) {
+		t.Fatalf("a file that was right was written again: %v", err)
+	}
+	if _, err := Unpack(""); err == nil {
+		t.Fatal("no folder")
 	}
 }

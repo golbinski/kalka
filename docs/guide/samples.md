@@ -29,6 +29,11 @@ A walkthrough is written into the plan. [Explain it step by step](walkthrough.md
 
 - [library](../../samples/library/README.md) and [lending](../../samples/lending/README.md) are invented. They show what a team does with its plans: approvals, versions and proposals.
 - [kalka's own design](../../design/README.md) is written in kalka too, and changes with its code.
-- `kalka samples` copies all samples into Personal, where you can change them.
+
+## In the app
+
+Choose *Open samples* in the switcher, or run `kalka samples`. All samples open as one project folder, read only. The folder belongs to kalka: a change you make there is lost.
+
+To change a sample or publish it to a team, copy its file into Personal. A plan of the library or of lending also names a team and an owner, and has a review log. To publish it, first remove the lines `kalka_team` and `kalka_owner`, and the section *Review log*.
 
 Next: [show a plan to somebody](share.md).

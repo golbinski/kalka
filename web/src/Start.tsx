@@ -4,7 +4,8 @@ import type { ReactNode } from 'react'
 import type { Status, Team } from './api'
 import { isFolder, PERSONAL } from './scope'
 import { scopeHref } from './util'
-import { AddSamples, OpenFolder } from './Views'
+import { OpenSamples } from './Projects'
+import { OpenFolder } from './Views'
 
 /** Start names the page. */
 export function Start({ children }: { children: ReactNode }) {
@@ -18,7 +19,7 @@ export function Start({ children }: { children: ReactNode }) {
 
 /** Begin is said when nothing needs you: choose a document, or how the
  * first one gets here. */
-export function Begin({ scope, empty, status, team, reload }: { scope: string; empty: boolean; status: Status; team?: Team; reload: () => void }) {
+export function Begin({ scope, empty, status, team }: { scope: string; empty: boolean; status: Status; team?: Team }) {
   if (!empty) return <p className="muted">Choose a document in the tree.</p>
   if (isFolder(scope))
     return (
@@ -39,7 +40,7 @@ export function Begin({ scope, empty, status, team, reload }: { scope: string; e
         </p>
         <div className="row center">
           <OpenFolder rel="personal" />
-          <AddSamples onAdded={reload} />
+          <OpenSamples />
         </div>
       </div>
     )

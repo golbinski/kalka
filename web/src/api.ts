@@ -1530,7 +1530,8 @@ export const api = {
   applyPluginSettings: (scheme: string, values: Record<string, string | boolean>, secrets: Record<string, string>) =>
     call<PluginSettings>('PUT', `/api/plugins/${enc(scheme)}/settings`, { values, secrets }),
   clearPluginSettings: (scheme: string) => call<PluginSettings>('DELETE', `/api/plugins/${enc(scheme)}/settings`),
-  samples: () => call<{ written: string[] }>('POST', '/api/samples'),
+  /** The samples as a project folder; answers its id. */
+  openSamples: () => call<{ id: string }>('POST', '/api/samples').then((r) => r.id),
   domainImpact: (path: string) => call<Affected[]>('GET', '/api/domain-impact?path=' + enc(path)),
   agents: () => call<Agents>('GET', '/api/agents'),
   connectAgent: (id: string) => call<Agents>('POST', `/api/agents/${enc(id)}/connect`),

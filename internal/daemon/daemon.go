@@ -123,11 +123,9 @@ func New(opts Options) (*Daemon, error) {
 		return nil, err
 	}
 	opts.Options.Paused, opts.Options.KeepCopies = st.Paused, st.KeepDays()
-	// The samples the installer asked for before setup (spec 23.1); a
-	// failure keeps the request for the next start.
-	if c := opts.Config; c != nil {
-		_, _ = samples.SeedIfAsked(opts.ConfigDir, c.Folder)
-	}
+	// Another version of kalka may have unpacked the samples (spec 12.1);
+	// opening them again says what is wrong.
+	_ = samples.Refresh(opts.ConfigDir)
 	if opts.Network == nil {
 		opts.Network = &rtc.Network{}
 	}

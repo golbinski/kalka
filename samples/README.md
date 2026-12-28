@@ -52,7 +52,7 @@ Or check it:
 kalka check samples/seastar
 ```
 
-`kalka samples` copies them all into Personal, to change them and try things.
+`kalka samples` opens them all in the app, also when you have no copy of this repository.
 
 ## Where the real ones come from
 

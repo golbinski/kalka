@@ -22,9 +22,12 @@ goal G2: The documents of the scope are always in sight in one place, the docume
 goal G3: kalka starts with what needs the reader, whatever scope is open
 
 goal G4: A document uses the width of the window, and its text stays readable
+
+goal G5: Whoever installed kalka can look at the samples as a project folder,
+    before setup too, and Personal holds only what the person put there
 ```
 
-## Trace
+## Trace: scopes and the tree
 
 ```trace
 lane business
@@ -91,6 +94,39 @@ step C9: Put the contents, the text and the notes side by side as the pane allow
   realizes B4
 ```
 
+## Trace: the samples
+
+```trace
+lane business
+
+step S1: A person asks for the samples, in the app, in a terminal or at the end of the installer
+  realizes G5
+  next S2
+step S2: They read them as the project folder samples, and can forget it like any other
+  realizes G5
+
+lane code
+
+step K1: Make the folder samples beside the configuration hold what this kalka has, and nothing else
+  change new
+  realizes S1
+  ensures current: the folder holds the samples of this version
+  guards kalka.projects#reads-only
+  why a sample that a new version changed or dropped would stay as it was
+  next K2: kalka runs and is set up
+  next K3: it does not
+step K2: Remember it as a project folder, and show it in the window
+  change new
+  requires current
+  realizes S2
+  guards kalka.projects#own-place
+step K3: Serve it as kalka view does, or say how to
+  change new
+  requires current
+  realizes S2
+  guards kalka.projects#no-identity
+```
+
 ## Cases
 
 - A folder that is gone: the page says so in its place, with *Forget this folder*. When the folder is back, it is read again.
@@ -99,12 +135,16 @@ step C9: Put the contents, the text and the notes side by side as the pane allow
 - The desktop window keeps what it wants a page to do until the page says that it runs (`tellShellReady` in `web/src/shell.ts`). Without that a notification, the tray and a `kalka://` link only bring the window up.
 - A narrow window has no room beside the page: the tree is below the start pane, and opens over any other page.
 - A person changes the scope while an answer is on its way: the answer is dropped, because it names the document and the place it was asked for.
+- Somebody changes a file in the samples' folder: the change is gone when the samples are opened again or kalka starts. The guide says to copy a file into Personal instead.
+- kalka is updated while the samples are in the switcher: the daemon brings the folder up to date when it starts. A folder nobody asked for is not made.
+- Files in `personal/samples/`, where kalka once copied the samples, are the person's. Nothing touches them.
 - Many tabs with a folder open: the page has one event stream, the daemon's, because a browser allows six connections to one address.
 - `kalka view` on its own and kalka view in the browser serve one folder. They have the tree and the start pane, and no switcher.
 
 ## Tests
 
 - `internal/daemon/project_test.go`: a folder's path reaches nothing else, in both directions and with `..`.
+- `samples/samples_test.go`: the folder holds the samples and nothing else, after a change and after another version. `internal/cli/samples_cmd_test.go`: before setup, and with kalka running.
 - `web/src/folders.test.tsx`: changing scopes, a notification while a folder is open, a folder that is gone, old addresses, a narrow window. `web/src/nav.test.tsx`: the tree, its marks, filter, actions and keys.
 - The desktop window was tried on macOS with a temporary build that clicks in it: a folder opened, a notification's address and the tray while it was open, and back to a team, all without loading the page anew. The system's own notification was not clicked, and Windows and Linux were not tried.
 

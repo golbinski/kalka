@@ -40,7 +40,7 @@ export const ACTIONS = {
   'settings.server': 'Change server… (kalka settings --rendezvous)',
   'update.install': 'Restart to update, Download and restart (kalka update)',
   'settings.autostart': 'Start at login (kalka autostart)',
-  'samples.add': 'Add sample blueprints (kalka samples)',
+  'samples.open': 'Open samples (kalka samples)',
   'plugin.save': "Set up…, Change…, Save a plugin's settings (kalka plugin set)",
   'plugin.clear': 'Log out of a plugin (kalka plugin clear)',
   'agents.connect': 'Connect Claude Code or Copilot CLI (kalka agents connect)',

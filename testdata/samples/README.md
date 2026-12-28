@@ -60,17 +60,19 @@ team…*, *Move to another team…*).
 
 ## Using them
 
-Copy this folder into Personal, and let `kalka samples` add the samples for
-users beside it. Never point kalka at this folder itself: it writes to the
+Copy this folder into Personal, and the two samples of the lending library
+beside it. Never point kalka at this folder itself: it writes to the
 files it holds.
 
 ```sh
 cp -R testdata/samples "<your kalka folder>/personal/by-hand"
+cp -R samples/library samples/lending "<your kalka folder>/personal/"
 kalka samples
 ```
 
 ```powershell
 Copy-Item testdata\samples "<your kalka folder>\personal\by-hand" -Recurse
+Copy-Item samples\library, samples\lending "<your kalka folder>\personal" -Recurse
 kalka samples
 ```
 
@@ -94,12 +96,15 @@ Everything appears in *Blueprints · Personal* within a second. Then:
 5. Create `packaging`, publish `packaging-release-domain.md` first, then
    `windows-installer.md` and `windows-app-icon.md`, and copy or move
    documents between the two teams.
-6. Create `lending`, publish `loans-domain.md` of the sample `lending` and
-   then its four plans;
+6. `kalka samples` has opened all samples as one project folder. Look at
+   *lending* and *library* there, read only. The copies in Personal are the
+   ones to publish: from those with a `kalka_team`, remove `kalka_team`,
+   `kalka_owner` and the section *Review log* first.
+   Create `lending`, publish `loans-domain.md` and then its four plans;
    open `online-renewals.md` and `hold-notices.md` to see the warnings and
    the invariants panel.
-7. Create `team-lending`, publish the two domain documents of the sample `library`
-   (the root first), then `holds-on-return.md`, `return-creates-hold.md`
+7. Create `team-lending`, publish the two domain documents of the copy of
+   `library` (the root first), then `holds-on-return.md`, `return-creates-hold.md`
    and `hold-blocks-lending.md`.
    Open the story: the breadcrumb leads to the epic, the goals block
    shows each goal with the trace steps and the goals of the stories

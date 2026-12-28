@@ -24,11 +24,11 @@ ShowUninstDetails show
 
 !define MUI_FINISHPAGE_RUN "$INSTDIR\kalka-desktop.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Start kalka"
-; The sample blueprints, to try kalka with (spec 23.1). The checkbox
-; slot MUI calls "show readme" runs AddSamples.
+; The samples, to see what kalka is for (spec 23.1). The checkbox
+; slot MUI calls "show readme" runs LookAtSamples.
 !define MUI_FINISHPAGE_SHOWREADME ""
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "Add sample blueprints to Personal, to try kalka with"
-!define MUI_FINISHPAGE_SHOWREADME_FUNCTION AddSamples
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "Look at the samples, plans of real projects"
+!define MUI_FINISHPAGE_SHOWREADME_FUNCTION LookAtSamples
 ; The plugins are components: each is optional, and the choice is kept
 ; in the uninstall key (Plugin.<scheme>, 1 or 0) for the next install,
 ; a silent update included.
@@ -172,14 +172,11 @@ Function CheckWebView2
   ${EndIf}
 FunctionEnd
 
-; AddSamples runs `kalka samples`: it copies them into Personal, or, before
-; setup, has them added once kalka is set up. Files already there are kept.
-Function AddSamples
-  nsExec::Exec '"$INSTDIR\kalka.exe" samples'
-  Pop $0
-  ${If} $0 != 0
-    MessageBox MB_OK|MB_ICONINFORMATION "The sample blueprints could not be added. Run kalka samples in a terminal, or use Add sample blueprints in kalka's Settings."
-  ${EndIf}
+; LookAtSamples shows them in the browser, before setup too. Where kalka
+; runs they open in its window; else a console window serves them, and says
+; how to stop.
+Function LookAtSamples
+  Exec '"$INSTDIR\kalka.exe" samples --view'
 FunctionEnd
 
 Section "Uninstall"

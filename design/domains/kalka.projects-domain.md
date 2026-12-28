@@ -24,6 +24,8 @@ term pull request: The repository's review of a change, where a project folder's
 
 term source: The repository, path and commit a project folder on GitHub was read from
 
+term samples: The plans that come with kalka to learn from, unpacked into a project folder of kalka's own beside its configuration
+
 term reader: The role of every document of a project folder: read here, never written
 ```
 
@@ -32,8 +34,8 @@ Words of the root that need a team, such as owner, member, comment and approval,
 ## Invariants
 
 ```invariants
-invariant reads-only: kalka writes nothing into a project folder
-  why the repository decides what is in it, through commits and pull requests
+invariant reads-only: kalka writes nothing into a project folder, except into the samples' folder, which is its own
+  why the repository decides what is in it, through commits and pull requests; the samples come with kalka
 
 invariant writes-refused: Every action that would change a document of a project folder is refused as read-only, saying where to change it instead
 

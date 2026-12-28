@@ -24,4 +24,4 @@ kalka context samples/library/return-creates-hold.md --domain samples/library --
 kalka context samples/library/return-creates-hold.md --domain samples/library --full
 ```
 
-The files carry a team, an owner and a review log, as a team's documents do. `kalka samples` leaves the team and the log out of the copies it puts into Personal.
+The files carry a team, an owner and a review log, as a team's documents do. To publish a copy to a team of yours, remove them first.

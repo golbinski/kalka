@@ -149,17 +149,19 @@ func (d *Daemon) routes() *http.ServeMux {
 		d.Bus().Publish(core.BusEvent{Type: "ui-show", Data: ev})
 		api.WriteJSON(w, http.StatusOK, map[string]bool{"shown": true})
 	})
-	// kalka samples (spec 12.1): the sample blueprints into Personal.
+	// kalka samples (spec 12.1): the samples as a project folder.
 	mux.HandleFunc("POST /api/samples", func(w http.ResponseWriter, r *http.Request) {
-		written, err := samples.Seed(d.Folder())
+		dir, err := samples.Unpack(d.dir)
 		if err != nil {
 			api.Fail(w, http.StatusInternalServerError, err)
 			return
 		}
-		if written == nil {
-			written = []string{}
+		id, err := d.OpenProject(dir)
+		if err != nil {
+			api.Fail(w, http.StatusInternalServerError, err)
+			return
 		}
-		api.WriteJSON(w, http.StatusOK, map[string]any{"written": written})
+		api.WriteJSON(w, http.StatusOK, map[string]string{"id": id})
 	})
 	// kalka doctor's checks, run by the daemon (spec 12.5): it answers, so
 	// the daemon and its API are ok.

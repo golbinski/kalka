@@ -2,6 +2,7 @@
 // reviewed in the repository. The switcher lists the folders opened before
 // and opens another; a folder that is not there says so in its place.
 import { useEffect, useState } from 'react'
+import { act } from './actions'
 import { api, type ApiError, type Project, type ProjectEntry } from './api'
 import { folderScope, scopeHref } from './util'
 
@@ -15,6 +16,40 @@ export function ProjectBar({ project }: { project: Project }) {
       </span>
       <span className="badge">read only</span>
     </div>
+  )
+}
+
+/** OpenSamples opens the plans that come with kalka as a project folder
+ * (kalka samples, spec 12.1). */
+export function OpenSamples({ item, onOpened }: { item?: boolean; onOpened?: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const open = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      location.hash = scopeHref(folderScope(await api.openSamples()))
+      onOpened?.()
+    } catch (e) {
+      setErr((e as Error).message)
+    }
+    setBusy(false)
+  }
+  return (
+    <>
+      <button
+        type="button"
+        data-item={item || undefined}
+        className={item ? 'link switcher-item' : undefined}
+        onClick={open}
+        disabled={busy}
+        title="Plans of real projects, to see what kalka is for"
+        {...act('samples.open')}
+      >
+        Open samples
+      </button>
+      {err && <span className="error-text small">{err}</span>}
+    </>
   )
 }
 
@@ -113,6 +148,7 @@ export function ProjectRows({ scope, list, onChange, onChosen }: { scope: string
           Open project folder…
         </button>
       )}
+      <OpenSamples item onOpened={onChosen} />
       {err && <div className="error-text small">{err}</div>}
     </>
   )
