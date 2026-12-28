@@ -1,7 +1,7 @@
 ---
 kalka_parent: [kalka, kalka.teams]
 repo: golbinski/kalka
-base_sha: 3a688308348546dd297bcd14ff8803b2bf7ca072
+base_sha: 8c8f5776b62dadc1bb12d211ffab1a90cb0d68a1
 ---
 
 # Settings in sections
@@ -63,7 +63,7 @@ step C4: Send the change to the daemon, and show what it answers
   realizes B4
   next C5
 step C5: Go to the address that was open before Settings
-  ref gh:web/src/App.tsx#L353-L365
+  ref gh:web/src/App.tsx#L355-L367
   realizes B5
 ```
 

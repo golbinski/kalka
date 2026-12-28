@@ -1,7 +1,7 @@
 ---
 kalka_parent: kalka
 repo: golbinski/kalka
-base_sha: 417c120506bceb87dc1311d4305cc61951cd3980
+base_sha: 8c8f5776b62dadc1bb12d211ffab1a90cb0d68a1
 ---
 
 # A document opens where it was left
@@ -38,20 +38,20 @@ step B4: They follow a link that names a place in it, and are led there
 lane code
 
 step C1: While they scroll, note the paragraph at the top of the window, or the chosen step
-  change new
+  ref gh:web/src/place.ts#L64-L75
   realizes B1
   why a number of pixels is wrong once the window or the text has changed
   next C2
 step C2: Leave the place alone when the address names a target
-  change new
+  ref gh:web/src/place.ts#L86-L87
   realizes B4
   next C3: it names none
 step C3: Put the noted paragraph back where it was before the page is painted
-  change new
+  ref gh:web/src/place.ts#L77-L84
   realizes B2
   next C4
 step C4: Hold it there while diagrams above it load, until the person does something
-  change new
+  ref gh:web/src/place.ts#L116-L132
   realizes B3
 ```
 
