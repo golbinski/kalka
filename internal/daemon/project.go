@@ -176,6 +176,7 @@ func (d *Daemon) projectFolder(id string) (*openFolder, error) {
 		d.projects = map[string]*openFolder{}
 	}
 	d.projects[id] = f
+	alive := projectAlive
 	go func() { _ = n.RunProject(f.ctx) }()
 	go func() {
 		// The page has one stream, the daemon's: a browser allows six
@@ -183,7 +184,7 @@ func (d *Daemon) projectFolder(id string) (*openFolder, error) {
 		// them up.
 		ch, done := n.Bus().Watch()
 		defer done()
-		t := time.NewTicker(projectAlive)
+		t := time.NewTicker(alive)
 		defer t.Stop()
 		for {
 			select {
