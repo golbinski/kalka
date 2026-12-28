@@ -150,7 +150,7 @@ export async function view({ browser, at, test, trouble }) {
 
   await test('view: the start page takes an address from GitHub', async () => {
     const page = await open('')
-    assert.equal(await page.locator('.viewer li a').count(), 7)
+    assert.equal(await page.locator('.viewer li a').count(), 8)
     await page.getByLabel('Address on GitHub').fill('https://gitlab.com/a/b')
     await page.getByRole('button', { name: 'Open' }).click()
     await page.getByRole('alert').waitFor()
