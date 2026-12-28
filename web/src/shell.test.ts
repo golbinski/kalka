@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { externalHref } from "./shell";
+import { afterEach, describe, expect, it } from "vitest";
+import { externalHref, tellShellReady } from "./shell";
 
 // Minimal stand-in for an element inside a link.
 function link(href: string | null): Element {
@@ -20,5 +20,34 @@ describe("externalHref", () => {
     expect(externalHref(link(null))).toBeNull();
     expect(externalHref(null)).toBeNull();
     expect(externalHref(link(location.origin + "/x"))).toBeNull();
+  });
+});
+
+describe("tellShellReady", () => {
+  const w = window as unknown as Record<string, unknown>;
+  afterEach(() => {
+    document.cookie = "kalka_window=; max-age=0";
+    delete w.webkit;
+    delete w.chrome;
+  });
+  it("tells the window, on each system, and nobody else", () => {
+    const said: string[] = [];
+    const post = (as: string) => ({
+      postMessage: (m: string) => void said.push(as + " " + m),
+    });
+    w.webkit = { messageHandlers: { external: post("webkit") } };
+    tellShellReady();
+    expect(said).toEqual([]);
+    document.cookie = "kalka_window=1";
+    tellShellReady();
+    w.chrome = { webview: post("webview2") };
+    tellShellReady();
+    expect(said).toEqual([
+      "webkit wails:runtime:ready",
+      "webview2 wails:runtime:ready",
+    ]);
+    delete w.chrome;
+    delete w.webkit;
+    expect(() => tellShellReady()).not.toThrow();
   });
 });

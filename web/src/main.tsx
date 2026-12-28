@@ -3,9 +3,10 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { Boundary } from './Boundary'
 import './styles.css'
-import { routeLinksOutside } from './shell'
+import { routeLinksOutside, tellShellReady } from './shell'
 
 routeLinksOutside()
+tellShellReady()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

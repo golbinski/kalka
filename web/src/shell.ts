@@ -38,3 +38,19 @@ export function routeLinksOutside(): void {
     });
   });
 }
+
+type Post = { postMessage?: (m: string) => void };
+
+// tellShellReady says that the page runs. The window keeps what it wants the
+// page to do, such as opening what a notification is about, until it hears
+// this.
+export function tellShellReady(): void {
+  if (!inDesktopWindow()) return;
+  const w = window as unknown as {
+    chrome?: { webview?: Post };
+    webkit?: { messageHandlers?: { external?: Post } };
+  };
+  // Windows has the first, macOS and Linux the second.
+  const to = w.chrome?.webview ?? w.webkit?.messageHandlers?.external;
+  to?.postMessage?.("wails:runtime:ready");
+}
