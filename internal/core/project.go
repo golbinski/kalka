@@ -33,9 +33,6 @@ type Project struct {
 	Name string `json:"name"`
 	// Dir is the folder.
 	Dir string `json:"dir"`
-	// Home, when set, is the address of the kalka the project was opened
-	// from, for the page's way back.
-	Home string `json:"home,omitempty"`
 	// Source, when set, is where the folder was read from.
 	Source *ProjectSource `json:"source,omitempty"`
 }
@@ -84,13 +81,6 @@ func OpenProject(dir string, opts Options) (*Node, error) {
 
 // ProjectInfo is the project the node reads, nil for a daemon's node.
 func (d *Node) ProjectInfo() *Project { return d.project }
-
-// SetProjectHome records where the project was opened from.
-func (d *Node) SetProjectHome(url string) {
-	if d.project != nil {
-		d.project.Home = url
-	}
-}
 
 // SetProjectSource records where the project was read from. The folder is
 // then a copy whose place says nothing to the reader.

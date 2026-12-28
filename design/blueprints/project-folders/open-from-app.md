@@ -8,19 +8,19 @@ base_sha: 8aa89f216e7315b05292204b8bc7f9c9d6429af2
 
 ## Scope
 
-The switcher's project rows, the daemon serving the projects opened from them, and the way back to the teams. The page itself is `kalka-view.md`.
+The switcher's project rows, the daemon answering for the folders opened from them, and a folder that is gone. What a folder shows is in `kalka-view.md`; the tree and the start pane are in `../one-window.md`.
 
 ## Goals
 
 ```goals
-goal AC1: Open project folder… in the switcher opens the folder's page on a port of its own
+goal AC1: Open project folder… in the switcher opens the folder in the same window
   realizes parent#G2
 
 goal AC2: The switcher lists the last ten project folders opened, latest first,
     marks one that is gone, and forgets one on request
   realizes parent#G2
 
-goal AC3: The project page links back to the teams
+goal AC3: The switcher leads back to the teams, and a folder that is gone says so in its place
   realizes parent#G2
 ```
 
@@ -32,10 +32,11 @@ lane business
 step B1: A person picks a folder under Open project folder…
   realizes AC1
   next B2
-step B2: Its page opens, and the folder moves to the top of the list
+step B2: The window shows the folder, and it moves to the top of the list
+  realizes AC1
   realizes AC2
   next B3
-step B3: The kalka logo on the page goes back to the teams
+step B3: They choose a team in the switcher, and are back
   realizes AC3
 
 lane code
@@ -44,21 +45,15 @@ step C1: List, open and forget project folders over the local API
   realizes B1
   ref gh:internal/daemon/project.go#L200-L228
   next C2
-step C2: Serve each folder once, on a loopback port with the daemon's token
+step C2: Answer for each folder under its own path, behind the daemon's token
   realizes B2
   ref gh:internal/daemon/project.go#L135-L171
-  guards parent#own-cookie
+  guards kalka.projects#own-place
   next C3
-step C3: Name the token cookie after the port
-  realizes B2
-  ref gh:internal/daemon/api.go#L29-L32
-  guards parent#own-cookie
+step C3: Tell the pages what changed in a folder, and that it is gone
+  realizes B3
   next C4
-step C4: Show the project bar with the way back, and the rows in the switcher
+step C4: List the folders in the switcher, and say in its place that one is gone
   realizes B3
   ref gh:web/src/Projects.tsx#L9-L103
 ```
-
-## Not checked
-
-The desktop app follows the page to another loopback port; that was tried in a browser only.

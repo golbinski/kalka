@@ -11,14 +11,18 @@ import (
 
 // Stable error kinds (spec 12.3), carried by the API and `--json`.
 const (
-	KindReadOnly     = "read-only"
-	KindNotMember    = "not-member"
-	KindNotTeamOwner = "not-team-owner"
-	KindNotOwner     = "not-owner"
-	KindInPersonal   = "in-personal"
-	KindNotShared    = "not-shared"
-	KindDisputed     = "disputed"
-	KindDomainExists = "domain-exists"
+	KindReadOnly = "read-only"
+	// KindProjectUnknown: no project folder opened here has this id;
+	// KindProjectGone: the folder it names is not there (spec 14.1).
+	KindProjectUnknown = "project-unknown"
+	KindProjectGone    = "project-gone"
+	KindNotMember      = "not-member"
+	KindNotTeamOwner   = "not-team-owner"
+	KindNotOwner       = "not-owner"
+	KindInPersonal     = "in-personal"
+	KindNotShared      = "not-shared"
+	KindDisputed       = "disputed"
+	KindDomainExists   = "domain-exists"
 	// KindTextMissing: the latest version's text is not on this computer
 	// (spec 7.3).
 	KindTextMissing = "text-missing"

@@ -37,6 +37,9 @@ invariant reads-only: kalka writes nothing into a project folder
 
 invariant writes-refused: Every action that would change a document of a project folder is refused as read-only, saying where to change it instead
 
+invariant own-place: A request or a link about a project folder's document names the folder, and one about a team's document never does
+  why both can have a document of the same path, and a comment would land on the wrong one
+
 invariant no-identity: Reading a project folder needs no email, key or team, and nothing but the folder itself: no network when it is on this machine
   why anyone who has the repository, or a link to it, should read its plans at once
 

@@ -1,13 +1,14 @@
 package daemon
 
-// Project folders (spec 14.1): the page over a folder of documents kept
-// with the code, read only. `kalka view` serves one on its own; the daemon
-// serves those opened from the app, each on its own loopback port with the
-// daemon's token, and remembers them in state.yaml.
+// Project folders (spec 14.1): documents kept with the code, read only.
+// `kalka view` serves a page over one on its own; the daemon answers for
+// those opened from the app under /p/<id>/api/, beside its own requests,
+// and remembers them in state.yaml.
 
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -15,8 +16,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/golbinski/kalka/internal/api"
@@ -33,11 +36,6 @@ type ProjectOptions struct {
 	ConfigDir string
 	// Plugins resolve trace references; nil means none.
 	Plugins resolve.Plugins
-	// Token is the API token; empty makes a random one.
-	Token string
-	// Home is the address of the kalka the project was opened from, for
-	// the page's way back; empty for `kalka view`.
-	Home string
 	// Source, when set, is where the folder was read from.
 	Source *core.ProjectSource
 	// OpenExternal opens a link in the system browser.
@@ -57,29 +55,22 @@ func NewProject(o ProjectOptions) (*Daemon, error) {
 	if err != nil {
 		return nil, err
 	}
-	n.SetProjectHome(o.Home)
 	if o.Source != nil {
 		if !n.HasDocuments() {
 			return nil, ErrNoPlans
 		}
 		n.SetProjectSource(*o.Source)
 	}
-	token := o.Token
-	if token == "" {
-		tok := make([]byte, 32)
-		_, _ = rand.Read(tok)
-		token = hex.EncodeToString(tok)
-	}
+	tok := make([]byte, 32)
+	_, _ = rand.Read(tok)
 	opts := Options{OpenExternal: o.OpenExternal, About: o.About}
 	opts.Options = core.Options{ConfigDir: o.ConfigDir, Plugins: o.Plugins}
-	return &Daemon{Node: n, opts: opts, dir: o.ConfigDir, token: token}, nil
+	return &Daemon{Node: n, opts: opts, dir: o.ConfigDir, token: hex.EncodeToString(tok)}, nil
 }
 
 // ServeProject serves the project's page on ln until ctx ends.
 func (d *Daemon) ServeProject(ctx context.Context, ln net.Listener) error {
-	if d.apiAddr == "" { // OpenProject sets it before the page is served
-		d.apiAddr = ln.Addr().String()
-	}
+	d.apiAddr = ln.Addr().String()
 	reqCtx, endRequests := context.WithCancel(context.Background())
 	hs := &http.Server{Handler: d.Handler(), ReadHeaderTimeout: 10 * time.Second,
 		BaseContext: func(net.Listener) context.Context { return reqCtx }}
@@ -105,8 +96,146 @@ func (d *Daemon) projectRoutes() *http.ServeMux {
 
 const openExternal = "/api/open-external"
 
+// ProjectPath starts the path of every request about a project folder that
+// the app opened: /p/<id>/api/….
+const ProjectPath = "/p/"
+
+// ProjectID names a project folder in an address: the same after a restart,
+// and saying nothing about where the folder is.
+func ProjectID(dir string) string {
+	h := sha256.Sum256([]byte(dir))
+	return hex.EncodeToString(h[:6])
+}
+
+// openFolder is a project folder the daemon reads.
+type openFolder struct {
+	api  http.Handler
+	ctx  context.Context // ends when the folder is closed
+	stop context.CancelFunc
+}
+
+// projectAlive is how often the daemon looks whether an open project folder
+// is still there.
+var projectAlive = 2 * time.Second
+
+// answerProject answers a request about a project folder. The path has to
+// be plain: one with ".." names no folder's request.
+func (d *Daemon) answerProject(w http.ResponseWriter, r *http.Request) {
+	id, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, ProjectPath), "/")
+	if p := strings.TrimSuffix(r.URL.Path, "/"); path.Clean(p) != p || !strings.HasPrefix(rest, "api/") {
+		api.Fail(w, http.StatusNotFound, errors.New("no such API endpoint"))
+		return
+	}
+	f, err := d.projectFolder(id)
+	if err != nil {
+		code := http.StatusInternalServerError
+		switch core.KindOf(err) {
+		case core.KindProjectUnknown:
+			code = http.StatusNotFound
+		case core.KindProjectGone:
+			code = http.StatusGone
+		}
+		api.Fail(w, code, err)
+		return
+	}
+	// The event stream ends with the folder, so the page learns of it.
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	defer context.AfterFunc(f.ctx, cancel)()
+	http.StripPrefix(ProjectPath+id, f.api).ServeHTTP(w, r.WithContext(ctx))
+}
+
+// projectFolder is the open folder with an id, opened now when the id is of
+// a remembered one.
+func (d *Daemon) projectFolder(id string) (*openFolder, error) {
+	known := d.Projects()
+	i := slices.IndexFunc(known, func(p ProjectView) bool { return p.ID == id })
+	if i < 0 {
+		return nil, &core.Error{Kind: core.KindProjectUnknown, Msg: "kalka does not know this project folder: open it again"}
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	dir := known[i].Dir
+	if !isDir(dir) {
+		d.closeProject(id)
+		return nil, &core.Error{Kind: core.KindProjectGone, Msg: "the folder " + dir + " is not there"}
+	}
+	if f := d.projects[id]; f != nil {
+		return f, nil
+	}
+	if d.work == nil {
+		return nil, errors.New("kalka is not running")
+	}
+	n, err := core.OpenProject(dir, core.Options{ConfigDir: d.dir, Plugins: d.opts.Plugins, Log: d.opts.Log})
+	if err != nil {
+		return nil, err
+	}
+	f := &openFolder{api: api.ReadOnly(api.Reads{Node: n, About: d.opts.About})}
+	f.ctx, f.stop = context.WithCancel(d.work)
+	if d.projects == nil {
+		d.projects = map[string]*openFolder{}
+	}
+	d.projects[id] = f
+	go func() { _ = n.RunProject(f.ctx) }()
+	go func() {
+		// The page has one stream, the daemon's: a browser allows six
+		// connections to one address, and a second for each tab would use
+		// them up.
+		ch, done := n.Bus().Watch()
+		defer done()
+		t := time.NewTicker(projectAlive)
+		defer t.Stop()
+		for {
+			select {
+			case <-f.ctx.Done():
+				return
+			case e := <-ch:
+				d.tellProject(id, e)
+			case <-t.C:
+				if !isDir(dir) {
+					d.mu.Lock()
+					if d.projects[id] == f {
+						d.closeProject(id)
+					}
+					d.mu.Unlock()
+					return
+				}
+			}
+		}
+	}()
+	return f, nil
+}
+
+// ProjectEvent is what happened in an open project folder, for the pages
+// that show it. The type is an event's own, or "gone".
+type ProjectEvent struct {
+	ID   string `json:"id"`
+	Type string `json:"type"`
+	Data any    `json:"data,omitempty"`
+}
+
+func (d *Daemon) tellProject(id string, e core.BusEvent) {
+	d.Bus().Publish(core.BusEvent{Type: "project", Data: ProjectEvent{ID: id, Type: e.Type, Data: e.Data}})
+}
+
+// closeProject stops reading a folder; d.mu is held.
+func (d *Daemon) closeProject(id string) {
+	if f := d.projects[id]; f != nil {
+		f.stop()
+		delete(d.projects, id)
+		d.tellProject(id, core.BusEvent{Type: "gone"})
+	}
+}
+
+func isDir(dir string) bool {
+	st, err := os.Stat(dir)
+	return err == nil && st.IsDir()
+}
+
 // ProjectView is a project folder as the switcher lists it.
 type ProjectView struct {
+	// ID names the folder in the app's addresses: #/p/<id>/.
+	ID   string `json:"id"`
 	Dir  string `json:"dir"`
 	Name string `json:"name"`
 	// Missing: the folder is gone or is no folder any more.
@@ -123,15 +252,12 @@ func (d *Daemon) Projects() []ProjectView {
 	d.set.mu.Unlock()
 	out := []ProjectView{}
 	for _, dir := range dirs {
-		st, err := os.Stat(dir)
-		out = append(out, ProjectView{Dir: dir, Name: filepath.Base(dir), Missing: err != nil || !st.IsDir()})
+		out = append(out, ProjectView{ID: ProjectID(dir), Dir: dir, Name: filepath.Base(dir), Missing: !isDir(dir)})
 	}
 	return out
 }
 
-// OpenProject serves the page over dir, or finds the one already served,
-// and returns its address with the token. The folder moves to the top of
-// the remembered list.
+// OpenProject remembers dir at the top of the list, and returns its id.
 func (d *Daemon) OpenProject(dir string) (string, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -140,61 +266,48 @@ func (d *Daemon) OpenProject(dir string) (string, error) {
 	if real, err := filepath.EvalSymlinks(abs); err == nil {
 		abs = real
 	}
-	if st, err := os.Stat(abs); err != nil || !st.IsDir() {
+	if !isDir(abs) {
 		return "", fmt.Errorf("%s is not a folder", dir)
 	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.projects == nil {
-		d.projects = map[string]*Daemon{}
+	if err := d.setProjects(func(l []string) []string {
+		l = append([]string{abs}, slices.DeleteFunc(l, func(p string) bool { return p == abs })...)
+		return l[:min(len(l), maxProjects)]
+	}); err != nil {
+		return "", err
 	}
-	p := d.projects[abs]
-	if p == nil {
-		if d.work == nil {
-			return "", errors.New("kalka is not running")
-		}
-		p, err = NewProject(ProjectOptions{Dir: abs, ConfigDir: d.dir, Plugins: d.opts.Plugins, Token: d.token,
-			Home: "http://" + d.apiAddr + "/", OpenExternal: d.opts.OpenExternal, About: d.opts.About, Log: d.opts.Log})
-		if err != nil {
-			return "", err
-		}
-		ln, err := net.Listen("tcp", "127.0.0.1:0")
-		if err != nil {
-			return "", err
-		}
-		p.apiAddr = ln.Addr().String()
-		go func() { _ = p.ServeProject(d.work, ln) }()
-		d.projects[abs] = p
-	}
-	d.rememberProject(abs)
-	return p.URL(), nil
+	return ProjectID(abs), nil
 }
 
 // ForgetProject drops dir from the remembered list.
 func (d *Daemon) ForgetProject(dir string) error {
-	d.set.mu.Lock()
-	defer d.set.mu.Unlock()
-	st := d.set.st
-	st.Projects = slices.DeleteFunc(slices.Clone(st.Projects), func(p string) bool { return p == dir })
-	if err := saveState(d.dir, st); err != nil {
-		return err
-	}
-	d.set.st = st
-	return nil
+	return d.setProjects(func(l []string) []string { return slices.DeleteFunc(l, func(p string) bool { return p == dir }) })
 }
 
-func (d *Daemon) rememberProject(dir string) {
+// setProjects changes the remembered list, and closes what it dropped.
+func (d *Daemon) setProjects(change func([]string) []string) error {
 	d.set.mu.Lock()
-	defer d.set.mu.Unlock()
 	st := d.set.st
-	l := append([]string{dir}, slices.DeleteFunc(slices.Clone(st.Projects), func(p string) bool { return p == dir })...)
-	if len(l) > maxProjects {
-		l = l[:maxProjects]
-	}
-	st.Projects = l
-	if saveState(d.dir, st) == nil {
+	st.Projects = change(slices.Clone(st.Projects))
+	err := saveState(d.dir, st)
+	if err == nil {
 		d.set.st = st
 	}
+	d.set.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	keep := map[string]bool{}
+	for _, dir := range st.Projects {
+		keep[ProjectID(dir)] = true
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for id := range d.projects {
+		if !keep[id] {
+			d.closeProject(id)
+		}
+	}
+	return nil
 }
 
 func (d *Daemon) mountProjects(mux *http.ServeMux) {
@@ -218,11 +331,11 @@ func (d *Daemon) mountProjects(mux *http.ServeMux) {
 			api.WriteJSON(w, http.StatusOK, d.Projects())
 			return
 		}
-		url, err := d.OpenProject(req.Dir)
+		id, err := d.OpenProject(req.Dir)
 		if err != nil {
 			api.Fail(w, http.StatusBadRequest, err)
 			return
 		}
-		api.WriteJSON(w, http.StatusOK, map[string]string{"url": url})
+		api.WriteJSON(w, http.StatusOK, map[string]string{"id": id})
 	})
 }

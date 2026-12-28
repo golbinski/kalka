@@ -60,18 +60,21 @@ func cmdView(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "view: %s is not a folder\n", dir)
 		return exitProblems
 	}
-	// A running kalka serves it, so the app lists it among the projects.
+	// A running kalka shows it in its own window, beside the teams.
 	cfgDir, _ := config.Dir()
 	if !*alone && *port == 0 && cfgDir != "" {
 		ctx, cancel := context.WithTimeout(ctx, startTimeout)
 		defer cancel()
 		if c := answering(ctx, cfgDir); c != nil {
-			url, err := c.OpenProject(ctx, abs)
+			route, err := c.OpenProject(ctx, abs)
 			if err != nil {
 				fmt.Fprintln(stderr, "view:", err)
 				return exitProblems
 			}
-			return showPage(url, *print, stdout)
+			if !*print && c.ShowRoute(ctx, route) == nil {
+				return exitOK
+			}
+			return showPage(c.URL()+route, *print, stdout)
 		}
 	}
 	return serveProject(ctx, daemon.ProjectOptions{Dir: abs, Plugins: installed(cfgDir)}, abs, "", *port, *print, stdout, stderr)

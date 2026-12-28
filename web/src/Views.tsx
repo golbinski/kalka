@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { act } from './actions'
-import { api, type BlueprintInfo, type IssuesView, type JoinPreview, type SeedRow, type Status, type Team } from './api'
+import { api, type BlueprintInfo, type IssuesView, type JoinPreview, type Project, type SeedRow, type Status, type Team } from './api'
 import { groupOptions, groupRows, levels, loadGroupBy, loadShowArchived, saveGroupBy, saveShowArchived, STATUS_LABEL, usable, type GroupChoice } from './groups'
 import { ApprovalBadge } from './approval'
 import { PublishDialog } from './Dialogs'
@@ -9,7 +9,7 @@ import { PERSONAL, shortName } from './scope'
 import { blueprintRows, sectionOfRow } from './section'
 import { AUTOJOIN_KEY } from './Join'
 import { inDesktopWindow } from './shell'
-import { ago, docHref, plural, scopeHref, setupFromInvite, useRoute } from './util'
+import { ago, docHref, folderID, plural, scopeHref, setupFromInvite, useRoute } from './util'
 
 /** waitForStart waits for the daemon to start, on the same port, after
  * settings or a key were saved, and reloads the page. It answers '' then,
@@ -173,6 +173,7 @@ export function Setup({ status }: { status: Status }) {
  * team folder one that is not shared says why. */
 export function Blueprints({
   list,
+  project,
   status,
   scope,
   team,
@@ -180,6 +181,8 @@ export function Blueprints({
   issues,
 }: {
   list: BlueprintInfo[]
+  /** The project folder, when the scope is one. */
+  project?: Project
   status: Status
   scope: string
   team?: Team
@@ -202,7 +205,6 @@ export function Blueprints({
     saveShowArchived(scope, v)
   }
   // A project folder (spec 14.1) has no approval, versions or publishing.
-  const project = status.project
   // The files of a folder on GitHub are as old as their download.
   const undated = !!project?.source
   const personal = scope === PERSONAL && !project
@@ -352,7 +354,7 @@ export function Blueprints({
                   <tr key={b.path} className={b.archived ? 'archived' : undefined}>
                     <td>
                       <KindIcon kind="blueprint" />
-                      <a href={docHref(b.rel)}>{b.title || b.rel}</a>
+                      <a href={docHref(b.rel, undefined, folderID(scope))}>{b.title || b.rel}</a>
                       {b.approval && <ApprovalBadge a={{ state: b.approval, version: b.approved_version }} />}
                       {b.archived && <span className="badge">archived</span>}
                       {b.issue && (
@@ -491,13 +493,13 @@ export function PreBacklog({ scope, list, reload, undated }: { undated?: boolean
                 <tr key={r.kalka_id + r.rel} className={r.archived ? 'archived' : undefined}>
                   <td>
                     <KindIcon kind="seed" />
-                    <a href={docHref(r.rel)}>{r.title}</a>
+                    <a href={docHref(r.rel, undefined, folderID(scope))}>{r.title}</a>
                     {r.archived && <span className="badge">archived</span>}
                   </td>
                   <td title={r.owner}>{r.mine ? 'you' : shortName(r.owner)}</td>
                   <td>
                     {r.parent_rel ? (
-                      <a href={docHref(r.parent_rel)}>{r.parent_title || r.parent_rel}</a>
+                      <a href={docHref(r.parent_rel, undefined, folderID(scope))}>{r.parent_title || r.parent_rel}</a>
                     ) : r.parent ? (
                       <span className="muted">not in your folder</span>
                     ) : (

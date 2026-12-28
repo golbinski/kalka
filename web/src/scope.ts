@@ -2,11 +2,14 @@
 // the transfer badges (spec 11.1, 11.3, 20.7). Pure, so they are tested
 // without a page.
 import type { Join, JoinPreview, Team, TransferInfo, WaitingItem } from './api'
-import { plural, scopeHref } from './util'
+import { folderID, plural, scopeHref } from './util'
 
 export const PERSONAL = 'personal'
-/** The one scope of a project folder's page (spec 14.1). */
+/** The one scope of the page of kalka view on its own (spec 14.1). */
 export const PROJECT = 'project'
+
+/** isFolder: the scope is a project folder, which is read only. */
+export const isFolder = (scope: string) => scope === PROJECT || folderID(scope) !== ''
 
 /** teamKey is how routes and ?team= name a team: its name, or its hash
  * when two teams held here share the name. */
@@ -23,7 +26,7 @@ export function findTeam(scope: string, teams: Team[]): Team | undefined {
  * one while it still exists, else the first team, else Personal. */
 export function resolveScope(route: string, remembered: string, teams: Team[] | null): string {
   if (route) return route
-  if (remembered === PERSONAL) return PERSONAL
+  if (remembered === PERSONAL || folderID(remembered)) return remembered
   if (teams === null) return remembered || ''
   if (remembered && findTeam(remembered, teams)) return remembered
   const first = sortTeams(teams).find((t) => !t.gone) ?? sortTeams(teams)[0]

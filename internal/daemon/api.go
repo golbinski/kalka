@@ -27,8 +27,8 @@ const DaemonFile = "daemon.json"
 const CookieName = "kalka_token"
 
 // CookieFor is the token cookie of the listener on port: a browser sends a
-// cookie to every port of a host, so each listener (the daemon, a project
-// folder) keeps its own.
+// cookie to every port of a host, so each listener (the daemon, a page of
+// kalka view on its own) keeps its own.
 func CookieFor(port string) string { return CookieName + "_" + port }
 
 // Endpoint is the content of daemon.json.
@@ -55,11 +55,21 @@ func (d *Daemon) removeDaemonFile() {
 
 // Handler is the local API with its guards.
 func (d *Daemon) Handler() http.Handler {
-	routes := d.routes
+	var routes http.Handler
 	if d.ProjectInfo() != nil {
-		routes = d.projectRoutes
+		routes = d.projectRoutes()
+	} else {
+		own := d.routes()
+		routes = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Before the router, which would clean the path first.
+			if strings.HasPrefix(r.URL.Path, ProjectPath) {
+				d.answerProject(w, r)
+				return
+			}
+			own.ServeHTTP(w, r)
+		})
 	}
-	return gate{token: d.token, port: d.port, noUI: d.opts.NoUI}.wrap(routes())
+	return gate{token: d.token, port: d.port, noUI: d.opts.NoUI}.wrap(routes)
 }
 
 func (d *Daemon) routes() *http.ServeMux {

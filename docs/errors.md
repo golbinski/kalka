@@ -68,6 +68,8 @@ A command that is refused fails with an error kind. With `--json` it prints `{"e
 | `no-team` | The command needs a team and none is held. |
 | `unknown-team` | No held team has that name or hash. |
 | `ambiguous-team` | Several teams match; give the hash. |
+| `project-gone` | The project folder is not there any more (spec 14.1): bring it back, or forget it in the switcher. |
+| `project-unknown` | No project folder that was opened here has this id (spec 14.1): open the folder again. |
 | `read-only` | The document lies in a project folder, which kalka only reads (spec 14.1): change it in the repository and review it in a pull request. |
 | `not-member` | The person is not a member of that team (or you are not). |
 | `not-team-owner` | Only a team owner may do this. |

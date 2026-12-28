@@ -95,10 +95,10 @@ type Daemon struct {
 
 	mu       sync.Mutex
 	shutdown context.CancelFunc
-	// work is Run's context, which the project pages opened from the app
-	// run under; projects are those pages, by folder (spec 14.1).
+	// work is Run's context, which the project folders opened from the app
+	// are read under; projects are those, by id (spec 14.1).
 	work     context.Context
-	projects map[string]*Daemon
+	projects map[string]*openFolder
 	set      settings
 	upd      *updater
 }

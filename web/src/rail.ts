@@ -37,7 +37,8 @@ export type DocView = 'doc' | 'trace' | 'graph' | 'walkthrough'
 // railHref opens a document in the same view where it has one: from a
 // trace, its first trace when it has any, else its document; from the
 // document, its graph or a walkthrough, its document.
-export function railHref(target: { rel: string; traces?: number }, view: DocView): string {
-  if (view === 'trace' && (target.traces ?? 0) > 0) return traceHref(target.rel, 0)
-  return docHref(target.rel)
+// at is the project folder both lie in, if any.
+export function railHref(target: { rel: string; traces?: number }, view: DocView, at = ''): string {
+  if (view === 'trace' && (target.traces ?? 0) > 0) return traceHref(target.rel, 0, at)
+  return docHref(target.rel, undefined, at)
 }

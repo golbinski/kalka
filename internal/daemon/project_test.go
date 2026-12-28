@@ -7,11 +7,13 @@ import (
 	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/golbinski/kalka/internal/api"
 	"github.com/golbinski/kalka/internal/core"
@@ -175,74 +177,184 @@ func TestProjectFolder(t *testing.T) {
 	}
 }
 
-// The daemon serves a project opened from the app on its own port with
-// its own token cookie, remembers it latest first, and forgets it on
-// request (spec 14.1).
+// The daemon answers for a project folder opened from the app under a path
+// of its own, remembers the folders latest first, and forgets one on
+// request (spec 14.1). A folder's path reads that folder and nothing else,
+// refuses every change, and no other path reads the folder.
+//
+// kalka: kalka.projects#reads-only, kalka.projects#writes-refused, kalka.projects#own-place
 func TestDaemonOpensProjects(t *testing.T) {
+	defer func(d time.Duration) { projectAlive = d }(projectAlive)
+	projectAlive = 20 * time.Millisecond
 	n := newWorld(t).node("ida@library.example")
+	os.MkdirAll(filepath.Join(n.folder, "personal"), 0o755)
+	os.WriteFile(filepath.Join(n.folder, "personal", "holds-on-return.md"), []byte("# Mine\n"), 0o644)
+	os.WriteFile(filepath.Join(n.folder, "holds-on-return.md"), []byte("# Mine too\n"), 0o644)
 	a, b := projectFolder(t), projectFolder(t)
-	url, err := n.d.OpenProject(a)
-	if err != nil || !strings.Contains(url, "?token="+n.d.Token()) || strings.Contains(url, n.d.APIAddr()) {
-		t.Fatalf("%q %v", url, err)
+	before := listing(t, a)
+	call := func(method, path string, out any) int {
+		t.Helper()
+		// As written: the client cleans no path, and follows nothing.
+		req := &http.Request{Method: method, URL: &url.URL{Scheme: "http", Host: n.d.APIAddr(), Opaque: path},
+			Header: http.Header{"Authorization": {"Bearer " + n.d.Token()}}, Body: io.NopCloser(strings.NewReader(`{"path":"holds-on-return.md","body":"x"}`))}
+		resp, err := http.DefaultTransport.RoundTrip(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if out != nil {
+			json.NewDecoder(resp.Body).Decode(out)
+		}
+		return resp.StatusCode
 	}
-	if again, _ := n.d.OpenProject(a); again != url {
-		t.Fatalf("a second open serves another page: %s %s", url, again)
+
+	id, err := n.d.OpenProject(a)
+	if err != nil || id == "" {
+		t.Fatalf("%q %v", id, err)
 	}
-	n.d.OpenProject(b)
+	if again, _ := n.d.OpenProject(a); again != id {
+		t.Fatalf("another id: %s %s", id, again)
+	}
+	other, _ := n.d.OpenProject(b)
 	ps := n.d.Projects()
-	if len(ps) != 2 || filepath.Base(ps[0].Dir) != filepath.Base(b) {
+	if len(ps) != 2 || ps[0].ID != other || ps[1].ID != id {
 		t.Fatalf("projects %+v", ps)
 	}
-	addr := strings.TrimSuffix(strings.TrimPrefix(url, "http://"), "/?token="+n.d.Token())
-	req, _ := http.NewRequest("GET", "http://"+addr+"/api/status", nil)
-	req.Header.Set("Authorization", "Bearer "+n.d.Token())
-	resp, err := http.DefaultClient.Do(req)
+	var st core.Status
+	if call("GET", "/p/"+id+"/api/status", &st); st.Project == nil || st.Project.Name != filepath.Base(a) || st.Email != "" {
+		t.Fatalf("status %+v", st)
+	}
+	if st = (core.Status{}); call("GET", "/api/status", &st) != 200 || st.Project != nil || st.Email == "" {
+		t.Fatalf("the teams' status %+v", st)
+	}
+
+	// The same path is another document on each side.
+	var doc core.DocView
+	if call("GET", "/p/"+id+"/api/doc?path=holds-on-return.md", &doc); doc.Role != core.RoleReader || strings.HasPrefix(doc.Title, "Mine") {
+		t.Fatalf("the folder's document: %q %q", doc.Title, doc.Role)
+	}
+	if call("GET", "/api/doc?path=holds-on-return.md", &doc); doc.Title != "Mine too" {
+		t.Fatalf("the teams' document: %q", doc.Title)
+	}
+	// Neither side reads the other's, by an absolute path or with "..".
+	up, _ := filepath.Rel(a, filepath.Join(n.folder, "holds-on-return.md"))
+	down, _ := filepath.Rel(n.folder, filepath.Join(a, "holds-on-return.md"))
+	for _, p := range []string{
+		"/p/" + id + "/api/doc?path=" + url.QueryEscape(filepath.Join(n.folder, "holds-on-return.md")),
+		"/p/" + id + "/api/doc?path=" + url.QueryEscape(up),
+		"/p/" + id + "/api/doc?path=" + url.QueryEscape(filepath.Join(b, "holds-on-return.md")),
+		"/api/doc?path=" + url.QueryEscape(filepath.Join(a, "holds-on-return.md")),
+		"/api/doc?path=" + url.QueryEscape(down),
+		"/p/" + id + "/../../api/teams",
+		"/p/" + id + "/api/../../../api/teams",
+		"/p/" + id + "/%2e%2e/%2e%2e/api/teams",
+		"/p/" + id + "/api/../../" + other + "/api/status",
+		"/p//" + id + "/api/status",
+		"/p/" + id + "/api/teams",
+		"/p/" + id,
+		"/p/" + id + "/",
+		"/p/../api/teams",
+	} {
+		if code := call("GET", p, nil); code != http.StatusNotFound {
+			t.Errorf("%s: %d", p, code)
+		}
+	}
+	// No change, whatever the daemon itself offers.
+	for _, r := range changingRoutes(t) {
+		method, path, _ := strings.Cut(r, " ")
+		var e api.Problem
+		if code := call(method, "/p/"+id+path, &e); code != http.StatusForbidden || e.Kind != core.KindReadOnly {
+			t.Errorf("%s: %d %+v", r, code, e)
+		}
+	}
+	if code := call("POST", "/p/"+id+"/../../api/pause", nil); code != http.StatusNotFound || n.d.Paused() {
+		t.Errorf("pause through a folder's path: %d", code)
+	}
+	if after := listing(t, a); strings.Join(after, "\n") != strings.Join(before, "\n") {
+		t.Error("the folder changed")
+	}
+
+	// Without the token there is nothing to read.
+	resp, err := http.Get("http://" + n.d.APIAddr() + "/p/" + id + "/api/status")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var st core.Status
-	json.NewDecoder(resp.Body).Decode(&st)
 	resp.Body.Close()
-	if st.Project == nil || st.Project.Home != "http://"+n.d.APIAddr()+"/" {
-		t.Fatalf("status %+v", st.Project)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("without the token: %d", resp.StatusCode)
 	}
-	if err := n.d.ForgetProject(ps[0].Dir); err != nil || len(n.d.Projects()) != 1 {
+
+	// A folder that goes ends its page's stream, says so, and is read again
+	// when it is back.
+	req, _ := http.NewRequest("GET", "http://"+n.d.APIAddr()+"/p/"+id+"/api/events", nil)
+	req.Header.Set("Authorization", "Bearer "+n.d.Token())
+	stream, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Body.Close()
+	if err := os.RemoveAll(a); err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan struct{})
+	go func() { io.Copy(io.Discard, stream.Body); close(ended) }()
+	select {
+	case <-ended:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the stream of a folder that is gone goes on")
+	}
+	var e api.Problem
+	if code := call("GET", "/p/"+id+"/api/status", &e); code != http.StatusGone || e.Kind != core.KindProjectGone {
+		t.Fatalf("gone: %d %+v", code, e)
+	}
+	if ps := n.d.Projects(); !ps[1].Missing || ps[0].Missing {
+		t.Fatalf("projects %+v", ps)
+	}
+	os.MkdirAll(a, 0o755)
+	os.WriteFile(filepath.Join(a, "back.md"), []byte("---\nkalka_kind: seed\n---\n# Back\n"), 0o644)
+	if call("GET", "/p/"+id+"/api/doc?path=back.md", &doc); doc.Title != "Back" {
+		t.Fatalf("back again: %q", doc.Title)
+	}
+
+	if err := n.d.ForgetProject(ps[1].Dir); err != nil || len(n.d.Projects()) != 1 {
 		t.Fatalf("forget: %v %+v", err, n.d.Projects())
 	}
-	if _, err := n.d.OpenProject(filepath.Join(a, "holds-on-return.md")); err == nil {
+	if code := call("GET", "/p/"+id+"/api/status", &e); code != http.StatusNotFound || e.Kind != core.KindProjectUnknown {
+		t.Fatalf("forgotten: %d %+v", code, e)
+	}
+	if _, err := n.d.OpenProject(filepath.Join(b, "holds-on-return.md")); err == nil {
 		t.Fatal("a file is no project folder")
 	}
 }
 
 // A browser sends a host's cookies to every port, so opening one page must
-// not replace the sign-in of another: the main page, a project opened from
-// it, and one served on its own by `kalka view`, whose token differs (the
-// invariant own-cookie of design/blueprints/project-folders).
+// not replace the sign-in of another: the main page, and project folders
+// served on their own by `kalka view`, whose tokens differ (the invariant
+// own-cookie of design/blueprints/project-folders).
 func TestPagesKeepTheirSignIn(t *testing.T) {
 	n := newWorld(t).node("ida@library.example")
-	opened, err := n.d.OpenProject(projectFolder(t))
-	if err != nil {
-		t.Fatal(err)
+	alone := func() string {
+		p, err := NewProject(ProjectOptions{Dir: projectFolder(t)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() { p.ServeProject(ctx, ln); close(done) }()
+		t.Cleanup(func() { cancel(); <-done })
+		return "http://" + ln.Addr().String() + "/?token=" + p.Token()
 	}
-	p, err := NewProject(ProjectOptions{Dir: projectFolder(t)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { p.ServeProject(ctx, ln); close(done) }()
-	defer func() { cancel(); <-done }()
 
 	jar, _ := cookiejar.New(nil) // like a browser's: one set for all ports
 	browser := &http.Client{Jar: jar}
 	pages := []struct{ name, url string }{
 		{"the main page", n.d.URL()},
-		{"a project opened from it", opened},
-		{"a project on its own", "http://" + ln.Addr().String() + "/?token=" + p.Token()},
+		{"a folder on its own", alone()},
+		{"another", alone()},
 	}
 	for i := range 2 * len(pages) { // each opened again after all the others
 		pg := pages[i%len(pages)]

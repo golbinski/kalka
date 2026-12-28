@@ -24,6 +24,7 @@ afterEach(() => {
 })
 
 const press = (key: string) => act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+const noop = () => {}
 const focused = () => document.activeElement!.textContent
 
 async function walk(el: ReactElement, first: string, next: string) {
@@ -60,4 +61,4 @@ it('moves through a menu', () =>
   ))
 
 it('moves through the switcher', () =>
-  walk(<Switcher teams={[{ team: 'a'.repeat(64), name: 'lending' }, { team: 'b'.repeat(64), name: 'returns' }] as Team[]} joins={[]} scope="personal" onCreated={() => {}} />, 'Personal', 'lending'))
+  walk(<Switcher teams={[{ team: 'a'.repeat(64), name: 'lending' }, { team: 'b'.repeat(64), name: 'returns' }] as Team[]} joins={[]} scope="personal" where="Personal" folders={[]} onFolders={noop} onCreated={noop} />, 'Personal', 'lending'))

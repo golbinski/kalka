@@ -1,15 +1,33 @@
 // The team switcher (spec 11.1): the current scope, and a list with
 // Personal, every team with its waiting badge, the joins in progress or
 // failed (each a link to its progress), Create team… and Join with an
-// invite…, then the project folders (spec 14.1). Up and Down move through it, Escape closes it and returns to
-// the button.
+// invite…, then the project folders (spec 14.1). Up and Down move through
+// it, Escape closes it and returns to the button.
 import { useEffect, useRef, useState } from 'react'
 import { act } from './actions'
-import { api, type Join, type Team } from './api'
-import { joiningLines, scopeLabel, switcherRows, teamSlug } from './scope'
+import { api, type Join, type ProjectEntry, type Team } from './api'
+import { isFolder, joiningLines, switcherRows, teamSlug } from './scope'
 import { ProjectRows } from './Projects'
 
-export function Switcher({ teams, joins, scope, onCreated }: { teams: Team[]; joins: Join[]; scope: string; onCreated: () => void }) {
+export function Switcher({
+  teams,
+  joins,
+  scope,
+  where,
+  folders,
+  onFolders,
+  onCreated,
+}: {
+  teams: Team[]
+  joins: Join[]
+  scope: string
+  /** The name of the scope, for the button. */
+  where: string
+  folders: ProjectEntry[]
+  /** Asks for the project folders again. */
+  onFolders: () => void
+  onCreated: () => void
+}) {
   const [open, setOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -54,7 +72,8 @@ export function Switcher({ teams, joins, scope, onCreated }: { teams: Team[]; jo
     <div className="switcher" ref={box} onKeyDown={onKey}>
       <button ref={button} type="button" className="switcher-button" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="brand">kalka</span>
-        <span className="switcher-scope">{scopeLabel(scope, teams)}</span>
+        <span className="switcher-scope">{where}</span>
+        {isFolder(scope) && <span className="badge">read only</span>}
         {total > 0 && (
           <span className="count" title="waiting for you in other teams">
             {total}
@@ -104,7 +123,7 @@ export function Switcher({ teams, joins, scope, onCreated }: { teams: Team[]; jo
             Join with an invite…
           </a>
           <hr />
-          <ProjectRows open={open} />
+          <ProjectRows scope={scope} list={folders} onChange={onFolders} onChosen={() => setOpen(false)} />
         </div>
       )}
     </div>

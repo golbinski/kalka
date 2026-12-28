@@ -12,15 +12,38 @@ export function localTime(utc: string): string {
 export type ScopedView = 'list' | 'seeds' | 'team' | 'domains' | 'trash'
 const scopedViews: ScopedView[] = ['seeds', 'team', 'domains', 'trash']
 
+/** Where an open document lies: the id of its project folder, else in
+ * Personal or a team (spec 14.1). */
+interface Placed {
+  place?: string
+}
+
+/** folderScope is the scope of a project folder that the app opened. No
+ * team's name holds a slash. */
+export const folderScope = (id: string) => 'p/' + id
+
+/** folderID is the id of the project folder a scope names, or ''. */
+export const folderID = (scope: string) => (scope.startsWith('p/') ? scope.slice(2) : '')
+
+// The place of the open document. Its links and its requests name the
+// folder, so they never reach a document of the same path elsewhere.
+let place = ''
+export const openPlace = () => place
+export function setOpenPlace(id: string) {
+  place = id
+}
+/** root starts an address in a place. */
+const root = (at: string) => (at ? '#/p/' + encodeURIComponent(at) + '/' : '#/')
+
 export type Route =
   /** scope is the route's `#/t/<scope>/`; '' when the route names none. */
   | { view: ScopedView; scope: string }
-  | { view: 'doc'; path: string; version?: number }
+  | ({ view: 'doc'; path: string; version?: number } & Placed)
   /** The graph canvas: by kalka_id in a scope, or by path for a document with none. */
-  | { view: 'graph'; scope: string; id?: string; path?: string }
-  | { view: 'trace'; path: string; index: number; node?: string }
+  | ({ view: 'graph'; scope: string; id?: string; path?: string } & Placed)
+  | ({ view: 'trace'; path: string; index: number; node?: string } & Placed)
   /** index counts from 0, the address from 1. */
-  | { view: 'walkthrough'; path: string; index: number; stop?: string }
+  | ({ view: 'walkthrough'; path: string; index: number; stop?: string } & Placed)
   | { view: 'settings' }
   /** Needs you: every team at once (spec 11.3). */
   | { view: 'needs' }
@@ -37,6 +60,14 @@ function decode(s: string): string | null {
 export function parseRoute(hash: string): Route {
   const [h, query] = hash.replace(/^#\/?/, '').split('?')
   const q = new URLSearchParams(query ?? '')
+  if (h.startsWith('p/')) {
+    // #/p/<id>/: a project folder, and below it the same as elsewhere.
+    const i = h.indexOf('/', 2)
+    const id = decode(i < 0 ? h.slice(2) : h.slice(2, i)) ?? ''
+    const r = parseRoute(i < 0 ? '' : h.slice(i + 1) + (query === undefined ? '' : '?' + query))
+    if (r.view === 'doc' || r.view === 'graph' || r.view === 'trace' || r.view === 'walkthrough') return { ...r, place: id }
+    return { view: 'scope' in r && r.view !== 'team' && r.view !== 'trash' ? r.view : 'list', scope: folderScope(id) }
+  }
   if (h.startsWith('doc/')) {
     const v = Number(q.get('v'))
     return { view: 'doc', path: decodeURIComponent(h.slice(4)), version: Number.isInteger(v) && v > 0 ? v : undefined }
@@ -70,21 +101,24 @@ export function parseRoute(hash: string): Route {
   return { view: 'list', scope: '' }
 }
 
-/** scopeHref is a view of a scope: a team's key, or 'personal'. */
+/** scopeHref is a view of a scope: a team's key, 'personal' or a project
+ * folder's. */
 export function scopeHref(scope: string, view: ScopedView = 'list'): string {
+  if (folderID(scope)) return root(folderID(scope)) + (view === 'list' ? '' : view)
   return '#/t/' + encodeURIComponent(scope) + '/' + (view === 'list' ? '' : view)
 }
 
 // docHref names a document; version names a kept domain version (spec 6.12).
-export function docHref(rel: string, version?: number): string {
-  return '#/doc/' + encodeURIComponent(rel) + (version ? '?v=' + version : '')
+// It lies where the open document does, unless at says where.
+export function docHref(rel: string, version?: number, at = place): string {
+  return root(at) + 'doc/' + encodeURIComponent(rel) + (version ? '?v=' + version : '')
 }
 
 // graphHref is the graph canvas centred on a document: by kalka_id in its
 // scope (spec 11.1), or by path when it has no id yet.
 export function graphHref(d: { rel: string; kalka_id?: string; scope?: string }): string {
-  if (d.kalka_id && d.scope) return '#/t/' + encodeURIComponent(d.scope) + '/graph/' + encodeURIComponent(d.kalka_id)
-  return '#/graph/' + encodeURIComponent(d.rel)
+  if (d.kalka_id && d.scope) return root(place) + 't/' + encodeURIComponent(d.scope) + '/graph/' + encodeURIComponent(d.kalka_id)
+  return root(place) + 'graph/' + encodeURIComponent(d.rel)
 }
 
 // atHref names a place in the document view: an entry, a section or an
@@ -95,14 +129,14 @@ export function atHref(rel: string, id: string, version?: number): string {
 
 // traceHref names trace block `index` (0-based) of a blueprint; the URL
 // counts from 1, as the view does.
-export function traceHref(rel: string, index: number): string {
-  return '#/trace/' + encodeURIComponent(rel) + '/' + (index + 1)
+export function traceHref(rel: string, index: number, at = place): string {
+  return root(at) + 'trace/' + encodeURIComponent(rel) + '/' + (index + 1)
 }
 
 // walkthroughHref names walkthrough `index` (0-based) of a blueprint, and a
 // stop of it; without one it opens at the first.
 export function walkthroughHref(rel: string, index: number, stop?: string): string {
-  return '#/walkthrough/' + encodeURIComponent(rel) + '/' + (index + 1) + (stop ? '/' + encodeURIComponent(stop) : '')
+  return root(place) + 'walkthrough/' + encodeURIComponent(rel) + '/' + (index + 1) + (stop ? '/' + encodeURIComponent(stop) : '')
 }
 
 // moveTo changes the address without a new entry in the browser's history.

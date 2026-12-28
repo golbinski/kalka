@@ -95,14 +95,14 @@ func (c *Client) Status(ctx context.Context) (core.Status, error) {
 	return s, c.do(ctx, http.MethodGet, "/api/status", nil, &s)
 }
 
-// OpenProject asks the daemon to serve the page over a project folder
-// (spec 14.1) and returns its address with the token.
+// OpenProject opens a project folder in the daemon (spec 14.1) and returns
+// the page's route to it.
 func (c *Client) OpenProject(ctx context.Context, dir string) (string, error) {
 	var r struct {
-		URL string `json:"url"`
+		ID string `json:"id"`
 	}
 	err := c.do(ctx, http.MethodPost, "/api/projects", map[string]string{"dir": dir}, &r)
-	return r.URL, err
+	return "#/p/" + r.ID + "/", err
 }
 
 // Shutdown asks the daemon to stop and returns its PID. The daemon

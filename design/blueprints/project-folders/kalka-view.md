@@ -45,7 +45,7 @@ step B3: A change sent anyway is refused, with where to make it instead
 
 lane code
 
-step C1: Serve the folder on its own, or through the daemon when one answers
+step C1: Serve the folder on its own, or in the app when kalka runs
   realizes B1
   ref gh:internal/cli/view.go#L27-L78
   next C2
@@ -64,7 +64,12 @@ step C4: Keep no read marks, here or in the folder
   ref gh:internal/core/read.go#L98-L101
   guards kalka.projects#reads-only
   next C5
-step C5: Refuse every request but a read and opening a link
+step C5: Name the token cookie of a page on its own after its port
+  realizes B2
+  ref gh:internal/daemon/api.go#L29-L32
+  guards parent#own-cookie
+  next C6
+step C6: Refuse every request but a read and opening a link
   realizes B3
   ref gh:internal/api/reads.go#L60-L70
   guards kalka.projects#writes-refused

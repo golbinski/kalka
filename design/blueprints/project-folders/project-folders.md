@@ -33,7 +33,7 @@ The stories below each say what is built for these goals.
 
 ```invariants
 invariant own-cookie: A project page never signs the main page out, or the other way round
-  why a browser sends one cookie to every port of a host, and both pages are open at once
+  why a browser sends one cookie to every port of a host, and kalka view on its own is open beside the app
 ```
 
 ## Out of scope

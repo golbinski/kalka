@@ -88,8 +88,8 @@ func (g gate) allowedOrigin(origin string) bool {
 }
 
 // wrap serves the UI and the API behind the guards: every request needs a
-// Host naming this loopback listener (defeats DNS rebinding); /api/
-// refuses a cross-site Sec-Fetch-Site, needs the token as bearer (CLI) or
+// Host naming this loopback listener (defeats DNS rebinding); /api/ and
+// /p/ refuse a cross-site Sec-Fetch-Site, needs the token as bearer (CLI) or
 // cookie (browser), and a browser request that changes state also needs
 // this listener's Origin. The UI's static files carry no data and are
 // served without a token, so the page can explain a missing one; the
@@ -114,7 +114,7 @@ func (g gate) wrap(routes http.Handler) http.Handler {
 			http.Error(w, "forbidden host", http.StatusForbidden)
 			return
 		}
-		if !strings.HasPrefix(r.URL.Path, "/api/") {
+		if !strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasPrefix(r.URL.Path, ProjectPath) {
 			if r.Method != http.MethodGet && r.Method != http.MethodHead {
 				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 				return

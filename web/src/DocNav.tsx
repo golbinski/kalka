@@ -9,11 +9,11 @@ import { KindIcon } from './icons'
 import { ExportButton, IssueChip, IssueParents } from './Issue'
 import { loadCollapsed, NARROW, railHref, saveCollapsed, type DocView } from './rail'
 import { blueprintRows, SECTION_KIND, SECTION_LABEL, sectionOf, type Section } from './section'
-import { PERSONAL, PROJECT } from './scope'
-import { docHref, graphHref, scopeHref, scrollWithin, traceHref, walkthroughHref, type ScopedView } from './util'
+import { isFolder, PERSONAL } from './scope'
+import { docHref, folderID, graphHref, scopeHref, scrollWithin, traceHref, walkthroughHref, type ScopedView } from './util'
 
 /** SectionsNav is the top bar's sections; active is activeSection's answer. */
-export function SectionsNav({ scope, personal, active, needs, project = false }: { scope: string; personal: boolean; active: string; needs: number; project?: boolean }) {
+export function SectionsNav({ scope, personal, active, needs, project = false, alone = false }: { scope: string; personal: boolean; active: string; needs: number; project?: boolean; alone?: boolean }) {
   const link = (view: ScopedView, label: string) => (
     <a href={scopeHref(scope, view)} className={active === view ? 'active' : ''} aria-current={active === view ? 'page' : undefined}>
       {label}
@@ -21,7 +21,7 @@ export function SectionsNav({ scope, personal, active, needs, project = false }:
   )
   return (
     <nav className="nav" aria-label="Sections">
-      {!project && (
+      {!alone && (
         <a href="#/needs" className={active === 'needs' ? 'active' : ''} aria-current={active === 'needs' ? 'page' : undefined}>
           Needs you{needs > 0 && <span className="count">{needs}</span>}
         </a>
@@ -240,7 +240,7 @@ export function DocRail({
         () => {},
       )
     // Nothing waits in a project folder.
-    if (scope !== PROJECT)
+    if (!isFolder(scope))
       api.waiting(scope).then(
         (l) => live && setWaiting(l),
         () => {},
@@ -254,7 +254,7 @@ export function DocRail({
   const parts = railParts(doc, scope, list, waiting, seeds, domains, loadShowArchived(scope))
   const all = parts.map((p) => flat(p.rows))
   const count = all.reduce((n, l) => n + l.length, 0)
-  const choice = usable(loadGroupBy(scope), issues?.caps, scope === PERSONAL || scope === PROJECT)
+  const choice = usable(loadGroupBy(scope), issues?.caps, scope === PERSONAL || isFolder(scope))
   const grouped = choice.by === 'parent' || choice.by === 'status'
   const lv = levels(issues?.issues ?? {})
   const current = useRef<HTMLAnchorElement>(null)
@@ -274,7 +274,7 @@ export function DocRail({
           value={doc.rel}
           onChange={(e) => {
             const x = all.flat().find((y) => y.r.rel === e.target.value)
-            if (x) location.hash = railHref(x.r, view)
+            if (x) location.hash = railHref(x.r, view, folderID(scope))
           }}
         >
           {!all.some((l) => l.some((x) => x.r.rel === doc.rel)) && <option value={doc.rel}>{doc.title || doc.rel}</option>}
@@ -296,7 +296,7 @@ export function DocRail({
       const open = r.rel === doc.rel
       return (
         <li key={r.rel}>
-          <a ref={open ? current : undefined} href={railHref(r, view)} aria-current={open ? 'page' : undefined} className={(open ? 'open' : '') + (r.archived ? ' archived' : '')}>
+          <a ref={open ? current : undefined} href={railHref(r, view, folderID(scope))} aria-current={open ? 'page' : undefined} className={(open ? 'open' : '') + (r.archived ? ' archived' : '')}>
             <KindIcon kind={SECTION_KIND[section]} />
             <span className="doc-rail-name">{r.title}</span>
             {r.archived && <span className="sr-only"> (archived)</span>}

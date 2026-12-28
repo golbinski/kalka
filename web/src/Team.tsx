@@ -12,7 +12,7 @@ import { KindIcon } from './icons'
 import { Menu } from './Menu'
 import { findTeam, shortName } from './scope'
 import { Transfers } from './Transfer'
-import { ago, docHref, localTime, plural, scopeHref, shortTime, warningOf } from './util'
+import { ago, docHref, folderID, localTime, plural, scopeHref, shortTime, warningOf } from './util'
 import { OpenFolder } from './Views'
 import { GoneTeam, restoredNote, RestoreButton, useTrash } from './Trash'
 
@@ -703,7 +703,7 @@ export function DomainsPage({ team, project, reloadKey, list }: { team: string; 
                 <tr key={r.path}>
                   <td>
                     <KindIcon kind="domain" />
-                    <a href={docHref(r.rel)}>{r.title || r.domain}</a>
+                    <a href={docHref(r.rel, undefined, folderID(team))}>{r.title || r.domain}</a>
                     <div className="muted small mono">
                       {r.team ? `${r.team}/${r.domain}` : r.domain}
                     </div>

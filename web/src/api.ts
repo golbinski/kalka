@@ -1,3 +1,4 @@
+import { folderID, openPlace } from './util'
 // Client for the daemon's local API (spec 13). The browser holds the token
 // as an HttpOnly cookie, so requests only need same-origin credentials.
 // The interfaces repeat Go types by hand; internal/daemon/api_types_test.go
@@ -100,8 +101,6 @@ export interface EarlierText {
 export interface Project {
   name: string
   dir: string
-  /** The kalka the project was opened from, for the way back. */
-  home?: string
   /** Where the folder was read from, when that is GitHub. */
   source?: ProjectSource
 }
@@ -122,6 +121,8 @@ export interface ProjectSource {
 
 /** A project folder the switcher remembers. */
 export interface ProjectEntry {
+  /** Names the folder in addresses: #/p/<id>/. */
+  id: string
   dir: string
   name: string
   missing?: boolean
@@ -1229,7 +1230,7 @@ export interface Backend {
   events: (on: (type: string, data: string) => void, onState: (open: boolean) => void) => () => void
 }
 
-const busTypes = ['trash', 'folder', 'status', 'refs', 'issues', 'plugins', 'teams', 'waiting', 'notice', 'settings'] as const
+const busTypes = ['trash', 'folder', 'status', 'refs', 'issues', 'plugins', 'teams', 'waiting', 'notice', 'settings', 'project'] as const
 export type BusType = (typeof busTypes)[number]
 
 // The kalka that served the page.
@@ -1260,7 +1261,19 @@ export function setBackend(b: Backend) {
   backend = b
 }
 
+// The requests about one document. They go to the place of the open one:
+// the same path can name another document elsewhere.
+const aboutDoc =
+  /^\/api\/(doc|graph|what-if|context|domain-impact|adopt|copies|entries|publish|meta|track|release|handoff|reassign|delete|seeds|backlink|promote|propose|found|approve|export|archive|read|waiting\/seen)(\/|\?|$)/
+
+function placed(method: string, path: string): string {
+  // A list names its scope; a new seed is about the document it leaves.
+  if (path.startsWith('/api/seeds') && method === 'GET') return path
+  return openPlace() && aboutDoc.test(path) ? '/p/' + enc(openPlace()) + path : path
+}
+
 async function ask(method: string, path: string, body?: unknown): Promise<string> {
+  path = placed(method, path)
   let r: { status: number; text: string }
   try {
     r = await backend.send(method, path, body === undefined ? undefined : JSON.stringify(body))
@@ -1285,6 +1298,13 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 const enc = encodeURIComponent
+
+/** listed asks for a list of a scope: a team's, Personal's or a project
+ * folder's (spec 14.1), which answers under its own path. */
+function listed<T>(path: string, of: string): Promise<T> {
+  const id = folderID(of)
+  return call<T>('GET', id ? '/p/' + enc(id) + path : path + scope(of))
+}
 
 /** GET /api/agents/guide downloads the agent guide. */
 export const guideURL = '/api/agents/guide'
@@ -1446,7 +1466,7 @@ export const api = {
     call<PublishResult>('POST', '/api/release', { path, note, incorporates, take_over: takeOver }),
   handoff: (path: string, email: string) => call<PublishResult>('POST', '/api/handoff', { path, email }),
   reassign: (path: string, email: string) => call<ReassignResult>('POST', '/api/reassign', { path, email }),
-  domains: (team = '') => call<DomainRow[]>('GET', '/api/domains' + scope(team)),
+  domains: (of = '') => listed<DomainRow[]>('/api/domains', of),
   deleteForTeam: (path: string, takeOver = false) => call<object>('POST', '/api/delete', { path, take_over: takeOver }),
   replicate: (team: string) => call<ReplicationStatus>('POST', `/api/teams/${enc(team)}/replicate`, {}),
   joins: () => call<Join[]>('GET', '/api/joins'),
@@ -1455,13 +1475,15 @@ export const api = {
   markRead: (path: string) => call<object>('POST', '/api/read', { path }),
   /** The system's folder dialog; '' when canceled. */
   pickFolder: (start: string) => call<{ folder: string }>('POST', '/api/pick-folder', { start }).then((r) => r.folder),
+  /** The state of an open project folder. */
+  projectStatus: (id: string) => call<Status>('GET', `/p/${enc(id)}/api/status`),
   projects: () => call<ProjectEntry[]>('GET', '/api/projects'),
-  openProject: (dir: string) => call<{ url: string }>('POST', '/api/projects', { dir }).then((r) => r.url),
+  openProject: (dir: string) => call<{ id: string }>('POST', '/api/projects', { dir }).then((r) => r.id),
   forgetProject: (dir: string) => call<ProjectEntry[]>('POST', '/api/projects', { dir, forget: true }),
   openFolder: (rel: string) => call<unknown>('POST', '/api/open-folder', { path: rel }),
   join: (token: string) => call<Join>('POST', '/api/joins', { token }),
   joinPreview: (token: string) => call<JoinPreview>('POST', '/api/joins/preview', { token }),
-  seeds: (team = '') => call<SeedRow[]>('GET', '/api/seeds' + scope(team)),
+  seeds: (of = '') => listed<SeedRow[]>('/api/seeds', of),
   bud: (r: { path: string; from?: string; title: string; problem?: string; why?: string }) => call<BudResult>('POST', '/api/seeds', r),
   backlink: (seed: string, parent: string, from?: string) => call<{ entry: string }>('POST', '/api/backlink', { seed, parent, from }),
   promote: (path: string) => call<{ ok: boolean }>('POST', '/api/promote', { path }),
@@ -1490,7 +1512,7 @@ export const api = {
   whatIf: (path: string) => call<{ markdown: string }>('GET', '/api/what-if?path=' + encodeURIComponent(path)),
   agentContext: (path: string, full = false) =>
     call<AgentContextResult>('GET', '/api/context?path=' + encodeURIComponent(path) + (full ? '&full=1' : '')),
-  issues: (team = '') => call<IssuesView>('GET', '/api/issues' + scope(team)),
+  issues: (of = '') => listed<IssuesView>('/api/issues', of),
   exportDoc: (path: string) => call<ExportResult>('POST', '/api/export', { path }),
   archive: (path: string, archived: boolean, takeOver = false) => call<{ archived: boolean }>('POST', '/api/archive', { path, archived, take_over: takeOver }),
   transfers: (team = '') => call<TransferView[]>('GET', '/api/transfers' + scope(team)),
@@ -1519,7 +1541,7 @@ export const api = {
   status: () => call<Status>('GET', '/api/status'),
   setRendezvous: (rendezvous: string, force = false) => call<Status>('POST', '/api/rendezvous', { rendezvous, force }),
   setup: (c: { email: string; rendezvous: string; folder: string }) => call<{ saved: boolean }>('POST', '/api/setup', c),
-  blueprints: (team = '') => call<BlueprintInfo[]>('GET', '/api/blueprints' + scope(team)),
+  blueprints: (of = '') => listed<BlueprintInfo[]>('/api/blueprints', of),
   doc: (path: string, version?: number) =>
     call<Doc>('GET', '/api/doc?path=' + enc(path) + (version ? '&v=' + version : '')),
   addEntry: (e: { path: string; kind: string; anchor: string; re?: string; quote?: string; body: string }) =>
