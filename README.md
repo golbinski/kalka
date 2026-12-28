@@ -178,7 +178,7 @@ kalka team invite marek@example.org
 kalka publish ~/blueprints/personal/hold-notice.md --team lending
 ```
 
-`samples/` holds plans of eight real projects and of an invented lending library, to see what kalka is good for and to try it with ([samples/README.md](samples/README.md)). They are built into kalka too: `kalka samples` opens them. kalka's own design is in [design](design/README.md).
+`samples/` holds plans of nine real projects and of an invented lending library, to see what kalka is good for and to try it with ([samples/README.md](samples/README.md)). They are built into kalka too: `kalka samples` opens them. kalka's own design is in [design](design/README.md).
 
 ## Documentation
 
@@ -217,7 +217,7 @@ The specification holds the principles, the architecture, the app, the CLI and t
 | [docs/decisions.md](docs/decisions.md) | What was decided, and why |
 | [docs/teamlog.md](docs/teamlog.md) | The team log's encoding and replay rules |
 | [docs/peerjs.md](docs/peerjs.md) | How the PeerJS servers behave where kalka depends on it |
-| [samples/README.md](samples/README.md) | Samples: eight real projects and an invented lending library |
+| [samples/README.md](samples/README.md) | Samples: nine real projects and an invented lending library |
 | [testdata/samples/README.md](testdata/samples/README.md) | Documents for trying the whole app by hand |
 
 ## For agents

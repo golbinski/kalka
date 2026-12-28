@@ -24,6 +24,7 @@ const samples = [
   ['beads', 'Beads: agents that take work, hand it over, and sometimes die'],
   ['codex-rewind', 'Codex: going back to an earlier prompt, with the files (a plan for a new feature)'],
   ['conan', 'Conan: a download that is killed, and the cache after it'],
+  ['quickfixj', 'QuickFIX/J: trading programs that must not lose an order, or get one twice'],
 ]
 
 /** onGitHub is the folder an address of this page names, to look at when

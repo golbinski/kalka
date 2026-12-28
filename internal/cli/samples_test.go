@@ -144,6 +144,8 @@ func TestRealSamples(t *testing.T) {
 			"work-on-an-issue.md:97: divergence: step S4: unestablished free: not true on S0 → S1 → S4",
 		"hermes-agent": "scheduled-run.md:40: divergence: step T5: unestablished sole: not true on T1 → T2 → T3 → T4 → T5\n" +
 			"scheduled-run.md:96: divergence: step H3: unestablished scheduled: not true on H1 → H2 → H3",
+		"quickfixj": "log-on.md:34: divergence: step P5: scattered: C6 runs between C5 and C8\n" +
+			"notice-a-dead-connection.md:80: divergence: step M4: unestablished clean: not true on M1 → M2 → M4",
 	} {
 		if got := said(filepath.Join(root, dir), checkClean); got != want {
 			t.Errorf("%s:\n%s\nwant\n%s", dir, got, want)
