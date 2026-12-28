@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { act } from './actions'
 import { api, type Restored, type Team, type TrashItem } from './api'
 import { Modal } from './Modal'
-import { PERSONAL, shortName } from './scope'
+import { shortName } from './scope'
 import { docHref, localTime, plural, scopeHref } from './util'
 
 const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -55,17 +55,6 @@ export function useTrash(scope: string, tick: number, wanted = true) {
   }, [scope, tick, again, wanted])
   const reload = useCallback(() => setAgain((n) => n + 1), [])
   return { items: got?.scope === scope ? got.items : null, err, reload }
-}
-
-/** TrashLink stands below the documents, only when there is something. */
-export function TrashLink({ scope, tick }: { scope: string; tick: number }) {
-  const { items } = useTrash(scope, tick)
-  if (!items || items.length === 0) return null
-  return (
-    <div className="page trash-link">
-      <a href={scopeHref(scope, 'trash')}>Trash · {items.length}</a>
-    </div>
-  )
 }
 
 /** restoredNote says where what was restored is now. */
@@ -198,7 +187,7 @@ export function GoneTeam({ t }: { t: Team }) {
   const row = trash.items?.find((x) => x.what === 'team-folder')
   return (
     <>
-      <h1>{t.name}: its folder is gone</h1>
+      <h2>{t.name}: its folder is gone</h2>
       <div className="empty">
         <p>The folder of this team is not in your blueprint folder any more. Restore it, or delete it for good.</p>
         <p className="muted small">Delete for good takes the team off this computer; it does not make you leave it: only an owner can remove you.</p>
@@ -222,7 +211,7 @@ export function TrashPage({ scope, where, self, tick }: { scope: string; where: 
     <div className="page">
       <h1>Trash · {where}</h1>
       <p className="muted">
-        What was deleted or replaced. <a href={scopeHref(scope || PERSONAL)}>Back to the documents</a>
+        What was deleted or replaced here.
       </p>
       {(err || trash.err) && <div className="error-box">{err || trash.err}</div>}
       {back}

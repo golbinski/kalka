@@ -190,17 +190,21 @@ func (d *Daemon) projectFolder(id string) (*openFolder, error) {
 			case <-f.ctx.Done():
 				return
 			case e := <-ch:
-				d.tellProject(id, e)
+				if isDir(dir) {
+					d.tellProject(id, e)
+					continue
+				}
 			case <-t.C:
-				if !isDir(dir) {
-					d.mu.Lock()
-					if d.projects[id] == f {
-						d.closeProject(id)
-					}
-					d.mu.Unlock()
-					return
+				if isDir(dir) {
+					continue
 				}
 			}
+			d.mu.Lock()
+			if d.projects[id] == f {
+				d.closeProject(id)
+			}
+			d.mu.Unlock()
+			return
 		}
 	}()
 	return f, nil

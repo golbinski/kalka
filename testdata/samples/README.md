@@ -86,7 +86,7 @@ Everything appears in *Blueprints · Personal* within a second. Then:
    `rendering-checks.md` and go through it section by section.
 3. Have a teammate comment on sections, trace steps and invariants; record
    a deviation on `push-during-round.md` and split a seed from it, then
-   look at the *Seeds* view, where `seed-push-latency.md` also appears.
+   look at *Seeds* in the tree, where `seed-push-latency.md` also appears.
 4. Edit the domain document and release v2 (*Release v2…*, or `kalka
    release <file>`): the blueprints show "newer domain version
    available (v2)". Remove an invariant first to see the note about the

@@ -89,7 +89,7 @@ describe('a walkthrough', () => {
   })
 
   it('is a view only where the document has one', async () => {
-    const bar = (d: Doc) => act(async () => root.render(<DocBar doc={d} scope="team/lib" view="doc" traceIndex={0} />))
+    const bar = (d: Doc) => act(async () => root.render(<DocBar doc={d} view="doc" traceIndex={0} />))
     await bar(doc({ walkthroughs: undefined }))
     expect(host.querySelector('.tabs')!.textContent).toBe('DocumentTraceGraph')
     await bar(doc())

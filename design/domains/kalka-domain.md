@@ -74,6 +74,16 @@ term approval: The owner's signed entry that ends the review of one version
   form approved
   see release
 
+term scope: What the app's window shows documents of: Personal, a team or a project folder
+  form scopes
+
+term document tree: The documents of a scope in the order of their plans and domains, at the left of the app's window
+  form the tree
+  see start pane
+
+term start pane: What the app shows while no document is open: what needs the reader over all teams, or how to begin
+  see document tree
+
 term agent: A program that writes or implements plans for a person, through the CLI
   form agents
 ```

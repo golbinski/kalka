@@ -14,7 +14,7 @@ If the plan has errors, kalka shows them first and asks whether to publish anywa
 
 ## 3. Your teammate comments
 
-They find the plan under *Needs you*. A comment can go on a section, a goal, a step or a few selected words. Take step C2: "What if the email comes back?"
+They find the plan under *Needs you*, which is what kalka starts with. A comment can go on a section, a goal, a step or a few selected words. Take step C2: "What if the email comes back?"
 
 There are two kinds:
 
@@ -25,7 +25,7 @@ Comments are kept in the plan's file, signed, at the end under `## Review log`. 
 
 ## 4. Read what came back
 
-The plan is now under *Needs you* for you, with the comments beside the text. You can answer each one. Only you, the owner, can change the plan itself; how you do that is the next page.
+The plan is now under *Needs you* for you, and has a dot in the tree at the left, with the comments beside the text. You can answer each one. Only you, the owner, can change the plan itself; how you do that is the next page.
 
 ## The same with commands
 

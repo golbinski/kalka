@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type Doc, type Entry, type ProposalView } from './api'
 import { GlossaryBlock } from './Aids'
 import { EntryCard } from './Review'
-import { DomainEmpty, DomainsPage } from './Team'
+import { DomainStart } from './Team'
 import { DocHeader } from './DocHeader'
 import { AdoptFromDialog, AskDomainsDialog, Foundings, proposalState, Proposals } from './Proposals'
 
@@ -161,17 +161,6 @@ it('draws a glossary block for a domain; an unreadable one stays code', async ()
   expect(host.textContent).toContain('cannot read this block')
 })
 
-it('lists the domains of a project folder without owners and versions', async () => {
-  const row = { rel: 'domains/loans-domain.md', path: '/p/loans-domain.md', title: 'Loans', team: '', domain: 'loans', version: 0, versions: [], open: 0 }
-  vi.spyOn(api, 'domains').mockResolvedValue([row] as never)
-  const heads = () => [...host.querySelectorAll('th')].map((t) => t.textContent)
-  await act(async () => root.render(<DomainsPage team="project" project reloadKey={0} list={[]} />))
-  expect(heads()).toEqual(['Domain'])
-  expect(host.textContent).not.toMatch(/draft|no owner|its owner releases/)
-  await act(async () => root.render(<DomainsPage team="parcels" reloadKey={0} list={[]} />))
-  expect(heads()).toEqual(['Domain', 'Version', 'Owner', 'Open comments', 'Kept versions'])
-})
-
 it('asks the domains again for what was not proposed', async () => {
   const d = { rel: 'parcels/night.md', unproposed: [{ node: 'loans', domain: 'parcels/loans', items: 2 }, { node: 'routes', skipped: 'desk/routes@v1 is not held here' }] } as unknown as Doc
   const spy = vi.spyOn(api, 'proposeBlueprint').mockResolvedValue([{ node: 'loans', domain: 'parcels/loans', items: 2, proposal: 'p' }, { node: 'routes', skipped: 'desk/routes@v1 is not held here' }, { node: 'x', skipped: 'nothing new', up_to_date: true }])
@@ -203,7 +192,7 @@ it('offers it in the menu only while something is left', async () => {
 })
 
 it('offers a small domain to start from, in typed blocks', async () => {
-  await act(async () => root.render(<DomainEmpty team="desk" />))
+  await act(async () => root.render(<DomainStart team="desk" />))
   const text = host.querySelector('pre')!.textContent
   expect(text).toMatch(/^---\nkalka_kind: domain\n/)
   expect(text).toContain('```glossary\nterm copy: ')

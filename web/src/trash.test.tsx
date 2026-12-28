@@ -8,10 +8,11 @@ import { copyLabel, EarlierCopiesDialog } from './Copies'
 import { FolderBanner } from './Folder'
 import { KeyGone } from './KeyGone'
 import { lineDiff } from './linediff'
-import { NeedsPage } from './Needs'
+import { Needs } from './Needs'
 import { resolveScope, switcherRows, waitingRows } from './scope'
 import { SettingsPage } from './Settings'
-import { keptText, TrashLink, TrashPage } from './Trash'
+import { keptText, TrashPage } from './Trash'
+import { Tree } from './Tree'
 import { parseRoute, scopeHref } from './util'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -42,12 +43,12 @@ const inDialog = (text: string) => [...dialog().querySelectorAll('button')].find
 const item = (more: Partial<TrashItem> = {}): TrashItem => ({ id: 'a1', what: 'deleted', title: 'Hold notices', rel: 'personal/holds.md', at: '2026-12-20T10:00:00Z', can_restore: true, ...more })
 
 describe('Trash', () => {
-  it('has a link below the documents only when something is in it', async () => {
-    const trash = vi.spyOn(api, 'trash').mockResolvedValue([])
-    await show(<TrashLink scope="personal" tick={0} />)
-    expect(host.textContent).toBe('')
-    trash.mockResolvedValue([item(), item({ id: 'b2' }), item({ id: 'c3' })])
-    await show(<TrashLink scope="personal" tick={1} />)
+  it('is below the documents of the tree only when something is in it', async () => {
+    for (const n of ['seeds', 'domains', 'waiting'] as const) vi.spyOn(api, n).mockResolvedValue([])
+    const tree = (trash: number) => <Tree scope="personal" where="Personal" list={[]} trash={trash} reloadKey={0} self="" reload={() => {}} />
+    await show(tree(0))
+    expect(host.querySelector('a')).toBeNull()
+    await show(tree(3))
     expect(host.querySelector('a')!.textContent).toBe('Trash · 3')
     expect(host.querySelector('a')!.getAttribute('href')).toBe('#/t/personal/trash')
     expect(parseRoute(scopeHref('lending', 'trash'))).toEqual({ view: 'trash', scope: 'lending' })
@@ -227,7 +228,7 @@ describe('Recent notices', () => {
     vi.spyOn(api, 'trash').mockResolvedValue([item(), item({ id: 'c3', can_restore: false })])
     const notice = (id: string) => ({ kind: 'trashed', title: '', message: `${id} was deleted`, trash: [id], at: '2026-12-20T10:00:00Z' })
     const restore = vi.fn()
-    await show(<NeedsPage reloadKey={0} notices={[notice('a1'), notice('b2'), notice('c3')]} onRestore={restore} />)
+    await show(<Needs idle={null} reloadKey={0} notices={[notice('a1'), notice('b2'), notice('c3')]} onRestore={restore} />)
     expect(buttons('Restore')).toHaveLength(1)
     await click(buttons('Restore')[0])
     expect(restore).toHaveBeenCalledWith(['a1'], '#/t/personal/trash')

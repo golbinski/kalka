@@ -23,23 +23,24 @@ import { GraphPage } from './Graph'
 import { blocking } from './diag'
 import { inProject } from './readonly'
 import { Review } from './Review'
-import { Blueprints, PreBacklog, Setup } from './Views'
+import { Setup } from './Views'
 import { JoinScreen } from './Join'
 import { WalkthroughPage } from './Walkthrough'
-import { GoneTeam, TrashLink, TrashPage, useTrash } from './Trash'
+import { GoneTeam, TrashPage, useTrash } from './Trash'
 import { FolderBanner } from './Folder'
 import { KeyGone } from './KeyGone'
 import { TracePage } from './Trace'
-import { DomainsPage, TeamPage } from './Team'
+import { TeamPage } from './Team'
 import { Switcher } from './Switcher'
-import { NeedsPage } from './Needs'
+import { Needs } from './Needs'
 import { SyncChip } from './Sync'
 import { inDesktopWindow } from './shell'
 import { findTeam, PERSONAL, PROJECT, rememberedScope, rememberScope, resolveScope, scopeLabel } from './scope'
 import { GoneFolder, ProjectBar } from './Projects'
-import { DocBar, DocRail, SectionsNav } from './DocNav'
-import type { DocView } from './rail'
-import { activeSection } from './section'
+import { DocBar, DocumentsButton } from './DocNav'
+import { Begin, Start } from './Start'
+import type { DocView } from './treeModel'
+import { Tree, TreeBeside, TreeOver, useWide, type TreeProps } from './Tree'
 import { folderID, folderScope, scopeHref, setOpenPlace, useRoute } from './util'
 import { About, ProjectNote, type Viewer } from './Viewer'
 
@@ -50,7 +51,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
   const route = useRoute()
   const [status, setStatus] = useState<Status | null>(null)
   const [fatal, setFatal] = useState<ApiError | null>(null)
-  const [list, setList] = useState<BlueprintInfo[]>([])
+  const [list, setList] = useState<BlueprintInfo[] | null>(null)
   const [read, setRead] = useState<{ key: string; doc: Doc } | null>(null)
   const [docErr, setDocErr] = useState('')
   const [publishing, setPublishing] = useState(false)
@@ -153,6 +154,12 @@ export function App({ viewer }: { viewer?: Viewer }) {
     setTrashTick((n) => n + 1)
   }
 
+  const trash = useTrash(scope, trashTick, !!scope && !inFolder && !status?.setup && status !== null).items?.length ?? 0
+  const wide = useWide()
+  // The tree over the page, on a narrow window.
+  const [over, setOver] = useState(false)
+  useEffect(() => setOver(false), [docKey, route.view, wide])
+
   const loadStatus = useCallback(async () => {
     try {
       setStatus(await api.status())
@@ -253,7 +260,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
     setRemembered('')
   }, [unknown, routeScope])
   useEffect(() => {
-    setList([])
+    setList(null)
     setIssues(undefined)
     if (ready) {
       loadList()
@@ -345,11 +352,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
 
   useEffect(() => {
     const view: Record<string, string> = {
-      needs: 'Needs you',
-      list: 'Blueprints',
-      seeds: 'Seeds',
       team: 'Team',
-      domains: 'Domains',
       trash: 'Trash',
       settings: 'Settings',
       join: 'Join a team',
@@ -385,34 +388,63 @@ export function App({ viewer }: { viewer?: Viewer }) {
   if (!status) return <div className="page muted">Loading…</div>
   if (status.setup) return status.key_gone ? <KeyGone status={status} /> : <Setup status={status} />
 
-  const personal = scope === PERSONAL || inFolder
-  // In a document, the section it belongs to stays highlighted (sectionOf).
-  const active = activeSection(route.view === 'trash' ? 'list' : route.view, doc)
+  const shared = scope !== '' && scope !== PERSONAL && !inFolder
+  // Two pages take the whole window; every other one has the tree beside it.
+  const whole = !alone && (route.view === 'settings' || route.view === 'join')
+  // What has no page here leads to the start pane.
+  const page = route.view === 'team' && shared ? 'team' : route.view === 'trash' && scope && !inFolder ? 'trash' : undefined
+  const start = !whole && !inDoc && !page
+  // On a narrow window the tree is a page of its own, or over one.
+  const bar = inDoc || (!wide && !!page)
   const folderName = project?.name ?? folders.find((f) => f.id === folder)?.name ?? 'Project folder'
   const where = inFolder ? folderName : scopeLabel(scope, teams ?? [])
   const needs = (summary?.waiting.total ?? 0) + unreadCount
+  const tree: TreeProps = {
+    scope,
+    where,
+    list: away ? null : list,
+    team,
+    open: inDoc ? (doc?.rel ?? docPath) : undefined,
+    view: inDoc ? (route.view as DocView) : undefined,
+    page,
+    trash,
+    issues,
+    reloadKey: teamTick,
+    undated: !!project?.source,
+    self: status.email,
+    reload: loadList,
+  }
 
   return (
     <>
-      <div className={'bars' + (inDoc ? ' in-doc' : '')}>
+      <div className={'bars' + (bar ? ' in-doc' : '')}>
         <header className="top">
           {alone ? (
             <ProjectBar project={alone} />
           ) : (
             <Switcher teams={teams ?? []} joins={joins} scope={scope} where={where} folders={folders} onFolders={loadFolder} onCreated={loadTeams} />
           )}
-          <span className="sep" />
-          <SectionsNav scope={scope} personal={personal} active={active} needs={needs} project={inFolder} alone={!!alone} />
+          {!alone && needs > 0 && (
+            <a href="#/needs" className="needs-link">
+              <span className="needs-word">Needs you </span>
+              <span className="count">{needs}</span>
+            </a>
+          )}
           <span className="grow" />
           {!alone && <SyncChip summary={summary} teams={teams ?? []} onChange={loadTeams} />}
           {!alone && (
-            <a href="#/settings" className={'settings-link' + (active === 'settings' ? ' active' : '')} aria-current={active === 'settings' ? 'page' : undefined}>
+            <a href="#/settings" className={'settings-link' + (route.view === 'settings' ? ' active' : '')} aria-current={route.view === 'settings' ? 'page' : undefined}>
               Settings
             </a>
           )}
           {viewer && <About {...viewer} />}
         </header>
-        {inDoc && doc && <DocBar doc={doc} scope={scope} view={route.view as DocView} traceIndex={route.view === 'trace' ? route.index : 0} reload={loadDoc} />}
+        {inDoc && doc && <DocBar doc={doc} view={route.view as DocView} traceIndex={route.view === 'trace' ? route.index : 0} reload={loadDoc} onDocuments={wide ? undefined : () => setOver(true)} />}
+        {bar && !(inDoc && doc) && (
+          <nav className="docbar" aria-label="Page">
+            {!wide && <DocumentsButton onClick={() => setOver(true)} />}
+          </nav>
+        )}
       </div>
 
       <div className="banners" role="status" aria-live="polite">
@@ -489,56 +521,9 @@ export function App({ viewer }: { viewer?: Viewer }) {
         )}
       </div>
 
-      <main className={inDoc && !here?.err ? 'doc-layout' : undefined}>
-        {inDoc && doc && <DocRail doc={doc} scope={scope} where={where} list={list} view={route.view as DocView} reloadKey={teamTick} issues={issues} />}
-        {inDoc && !here?.err && (
-          <div className="doc-main">
-            {docErr && (
-              <div className="page">
-                <div className="error-box">{docErr}</div>
-              </div>
-            )}
-            {route.view === 'doc' && doc && (
-              <Review doc={doc} reload={loadDoc} onSeed={inFolder ? undefined : (e) => setSeedFor({ from: e })} onPublish={inFolder ? undefined : () => setPublishing(true)} />
-            )}
-            {route.view === 'graph' && doc && <GraphPage doc={doc} />}
-            {route.view === 'trace' && doc && <TracePage doc={doc} index={route.index} nodeId={route.node} reload={loadDoc} />}
-            {route.view === 'walkthrough' && doc && <WalkthroughPage doc={doc} index={route.index} stop={route.stop} reload={loadDoc} />}
-          </div>
-        )}
-        {(route.view === 'list' || route.view === 'seeds' || route.view === 'domains') && away && !team?.gone && !here?.err && (
-          <div className="page">
-            <div className="empty">Your documents are shown again when the folder is back.</div>
-          </div>
-        )}
-        {(route.view === 'list' || route.view === 'seeds' || route.view === 'domains') && team?.gone && (
-          <div className="page">
-            <GoneTeam t={team} />
-          </div>
-        )}
-        {here?.err && route.view !== 'settings' && route.view !== 'needs' && route.view !== 'join' && (
-          <GoneFolder err={here.err} folder={folders.find((f) => f.id === folder)} onForgotten={() => (location.hash = scopeHref(PERSONAL))} />
-        )}
-        {route.view === 'list' && scope && !away && <Blueprints list={list} project={project} status={status} scope={scope} team={team} reload={loadList} issues={issues} />}
-        {route.view === 'list' && scope && !away && !inFolder && <TrashLink scope={scope} tick={trashTick} />}
-        {route.view === 'trash' && scope && !inFolder && <TrashPage scope={scope} where={where} self={status.email} tick={trashTick} />}
-        {route.view === 'seeds' && scope && !away && <PreBacklog scope={scope} list={list} reload={loadList} undated={!!project?.source} />}
-        {alone && (route.view === 'team' || route.view === 'needs' || route.view === 'settings' || route.view === 'join' || route.view === 'trash') && (
-          <div className="page">
-            <div className="empty">
-              A project folder has no team, nothing waiting and no settings here: it is read only. <a href={scopeHref(PROJECT, 'list')}>Its blueprints</a>
-            </div>
-          </div>
-        )}
-        {route.view === 'team' && !personal && scope && <TeamPage self={status.email} team={scope} reloadKey={teamTick} list={list ?? []} />}
-        {route.view === 'needs' && !alone && <NeedsPage reloadKey={teamTick} trashTick={trashTick} notices={notices} onRestore={restoreAll} />}
-        {(route.view === 'team' || route.view === 'domains') && personal && !inFolder && (
-          <div className="page">
-            <div className="empty">Personal is only on this computer: it has no team or domains. Choose a team in the switcher.</div>
-          </div>
-        )}
-        {route.view === 'settings' && !alone && <SettingsPage tick={teamTick} status={status} />}
-        {route.view === 'join' && !alone && (
+      <main className={whole ? undefined : 'scope-layout' + (bar ? ' in-doc' : '')}>
+        {route.view === 'settings' && whole && <SettingsPage tick={teamTick} status={status} />}
+        {route.view === 'join' && whole && (
           <JoinScreen
             token={route.token}
             status={status}
@@ -546,7 +531,55 @@ export function App({ viewer }: { viewer?: Viewer }) {
             onResume={() => api.setPaused(false).then(loadStatus, (e: Error) => toast(e.message))}
           />
         )}
-        {route.view === 'domains' && (!personal || inFolder) && scope && !away && <DomainsPage team={scope} project={inFolder} reloadKey={teamTick} list={list} />}
+        {!whole && wide && <TreeBeside key={scope} {...tree} />}
+        {!whole && (
+          <div className="scope-main">
+            {inDoc && !here?.err && (
+              <>
+                {docErr && (
+                  <div className="page">
+                    <div className="error-box">{docErr}</div>
+                  </div>
+                )}
+                {route.view === 'doc' && doc && (
+                  <Review
+                    doc={doc}
+                    activity={project?.source ? undefined : list?.find((b) => b.rel === doc.rel)}
+                    reload={loadDoc}
+                    onSeed={inFolder ? undefined : (e) => setSeedFor({ from: e })}
+                    onPublish={inFolder ? undefined : () => setPublishing(true)}
+                  />
+                )}
+                {route.view === 'graph' && doc && <GraphPage doc={doc} />}
+                {route.view === 'trace' && doc && <TracePage doc={doc} index={route.index} nodeId={route.node} reload={loadDoc} />}
+                {route.view === 'walkthrough' && doc && <WalkthroughPage doc={doc} index={route.index} stop={route.stop} reload={loadDoc} />}
+              </>
+            )}
+            {page === 'team' && !team?.gone && <TeamPage self={status.email} team={scope} reloadKey={teamTick} list={list ?? []} />}
+            {page === 'trash' && <TrashPage scope={scope} where={where} self={status.email} tick={trashTick} />}
+            {(start || (inDoc && here?.err) || (page === 'team' && team?.gone)) && (
+              <Start>
+                {here?.err && <GoneFolder err={here.err} folder={folders.find((f) => f.id === folder)} onForgotten={() => (location.hash = scopeHref(PERSONAL))} />}
+                {team?.gone && <GoneTeam t={team} />}
+                {away && !team?.gone && !here?.err && <p className="empty">Your documents are shown again when the folder is back.</p>}
+                {alone
+                  ? list && <Begin scope={scope} empty={list.length === 0} status={status} reload={loadList} />
+                  : !(inDoc && here?.err) && (
+                      <Needs
+                        reloadKey={teamTick}
+                        trashTick={trashTick}
+                        notices={notices}
+                        onRestore={restoreAll}
+                        idle={list && !away && <Begin scope={scope} empty={list.length === 0} status={status} team={team} reload={loadList} />}
+                      />
+                    )}
+              </Start>
+            )}
+          </div>
+        )}
+        {/* What needs you first, then the tree. */}
+        {start && !wide && !away && <Tree key={scope} {...tree} />}
+        {over && !wide && <TreeOver key={scope} {...tree} onClose={() => setOver(false)} />}
       </main>
 
       {publishing && doc && (

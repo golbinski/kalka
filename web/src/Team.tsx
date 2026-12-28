@@ -3,16 +3,14 @@
 // and a ⋯ menu (Make team owner, Give their blueprints to someone,
 // Remove), transfers, and folded the history and the technical details.
 // Creating and joining teams is in the switcher.
-import { PARENT } from './words'
 import domainStart from './domain-start.md?raw'
 import { useCallback, useEffect, useState } from 'react'
 import { act } from './actions'
-import { api, type BlueprintInfo, type DepsView, type DomainRow, type InviteResult, type Reassigned, type Team, type TeamMember } from './api'
-import { KindIcon } from './icons'
+import { api, type BlueprintInfo, type DepsView, type InviteResult, type Reassigned, type Team, type TeamMember } from './api'
 import { Menu } from './Menu'
 import { findTeam, shortName } from './scope'
 import { Transfers } from './Transfer'
-import { ago, docHref, folderID, localTime, plural, scopeHref, shortTime, warningOf } from './util'
+import { ago, localTime, plural, scopeHref, shortTime, warningOf } from './util'
 import { OpenFolder } from './Views'
 import { GoneTeam, restoredNote, RestoreButton, useTrash } from './Trash'
 
@@ -661,99 +659,15 @@ function Refusals({ t }: { t: Team }) {
   )
 }
 
-// DomainsPage lists the team domain documents held here (spec 6.12, 11.1):
-// version, owner, open comments, kept versions.
-export function DomainsPage({ team, project, reloadKey, list }: { team: string; project?: boolean; reloadKey: number; list: BlueprintInfo[] }) {
-  const [rows, setRows] = useState<DomainRow[] | null>(null)
-  const [err, setErr] = useState('')
-  useEffect(() => {
-    api.domains(team).then(setRows, (e) => setErr((e as Error).message))
-  }, [team, reloadKey, list])
-  // Domains of a project folder have no version of their own, unless one was
-  // written into the file (spec 14.1).
-  const versions = !project || !!rows?.some((r) => r.version > 0)
-  return (
-    <div className="page">
-      <h1>Domains</h1>
-      <p className="muted">
-        {project
-          ? "The project's shared vocabulary: its terms and invariants. The blueprints here read each domain as the folder holds it; its history is the repository's."
-          : "Your team's shared vocabulary: a glossary, its contexts, invariants and events, in a blueprint its owner releases in versions. Blueprints say which version they were written against, so a newer one never changes what an older plan meant."}
-      </p>
-      {err && <div className="error-box">{err}</div>}
-      {rows && rows.length === 0 && (project ? <p>No domain documents in this folder.</p> : <DomainEmpty team={team} />)}
-      {rows && rows.length > 0 && (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Domain</th>
-                {versions && <th>Version</th>}
-                {!project && (
-                  <>
-                    <th>Owner</th>
-                    <th>Open comments</th>
-                    <th>Kept versions</th>
-                  </>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.path}>
-                  <td>
-                    <KindIcon kind="domain" />
-                    <a href={docHref(r.rel, undefined, folderID(team))}>{r.title || r.domain}</a>
-                    <div className="muted small mono">
-                      {r.team ? `${r.team}/${r.domain}` : r.domain}
-                    </div>
-                    {r.extends && (
-                      <div className="muted small">
-                        <span title={PARENT}>parent</span> {r.extends}
-                      </div>
-                    )}
-                  </td>
-                  {versions && (
-                    <td>
-                      {r.version > 0 ? `v${r.version}` : project ? '—' : 'draft'}
-                      {r.version > 0 && r.unreleased && <span className="badge">unreleased edits</span>}
-                    </td>
-                  )}
-                  {!project && (
-                    <>
-                      <td title={r.owner}>{r.you ? 'you' : r.owner ? shortName(r.owner) : <span className="muted">no owner</span>}</td>
-                      <td>{r.open}</td>
-                      <td className="small">
-                        {r.versions.length === 0
-                          ? '—'
-                          : r.versions.map((v, i) => (
-                              <span key={v}>
-                                {i > 0 && ' · '}
-                                <a href={docHref(r.rel, v)}>v{v}</a>
-                              </span>
-                            ))}
-                      </td>
-                    </>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// DomainEmpty starts a domain: a small one to copy into Personal, change
+// DomainStart starts a domain: a small one to copy into Personal, change
 // and publish to the team. A Go test checks the text (TestDomainStart).
-export function DomainEmpty({ team }: { team: string }) {
+export function DomainStart({ team }: { team: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <div className="empty">
+    <>
       <p>
-        <b>No domains in {team} yet.</b> Copy this small one into a new file in Personal, put your own words in, then publish it to {team}.
-        You become its owner.
+        A domain holds the words and the rules your team shares. Copy this small one into a new file in Personal, put your own words in, then publish it to{' '}
+        {team}. You become its owner.
       </p>
       <pre className="mono small">{domainStart}</pre>
       <div className="row">
@@ -762,6 +676,6 @@ export function DomainEmpty({ team }: { team: string }) {
         </button>
         <OpenFolder rel="personal" label="Open Personal folder" />
       </div>
-    </div>
+    </>
   )
 }

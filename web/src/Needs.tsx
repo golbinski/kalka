@@ -1,9 +1,9 @@
-// Needs you (spec 11.1, 11.3): across every team, oldest first, what only
+// What needs you, on the start pane (spec 11.1, 11.3): across every team, oldest first, what only
 // you can move forward (Decide, Yours now), what is new on blueprints
 // since you last opened them, and what is in progress with nothing for
 // you to do (joins, your offers to other teams). Only the first two are
 // waiting items; the rest are not counted by the tray.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { act } from './actions'
 import { api, type Join, type Notice, type TransferView, type Unread, type WaitingItem } from './api'
 import { MemberSelect, useMembers } from './Members'
@@ -13,17 +13,20 @@ import { GoneButtons, useTrash } from './Trash'
 import { docHref, localTime, plural, warningOf } from './util'
 import { noticeHref } from './notify'
 
-export function NeedsPage({
+export function Needs({
   reloadKey,
   trashTick = 0,
   notices,
   onRestore,
+  idle,
 }: {
   reloadKey: number
   trashTick?: number
   notices: (Notice & { at: string })[]
   /** Brings the rows of the Trash with these ids back. */
   onRestore: (ids: string[], href: string) => void
+  /** Shown when nothing needs you. */
+  idle: ReactNode
 }) {
   // Only what is still in the Trash can come back.
   const trash = useTrash('', trashTick, notices.some((n) => n.kind === 'trashed'))
@@ -53,12 +56,10 @@ export function NeedsPage({
   const joining = joins.filter((j) => j.state === 'pending' || j.state === 'failed')
   const nothing = items !== null && rows.length === 0 && unread.length === 0 && joining.length === 0 && offers.length === 0
   return (
-    <div className="page">
-      <h1>Needs you</h1>
-      <p className="muted">Across all your teams, oldest first: what only you can move forward, and what is new since you last looked.</p>
+    <>
       {err && <div className="error-box">{err}</div>}
       {warn && <div className="warn-box">{warn}</div>}
-      {nothing && <div className="empty">Nothing needs you right now.</div>}
+      {nothing && idle}
 
       {order.map((k) => (
         <section key={k} className="needs-group">
@@ -152,7 +153,7 @@ export function NeedsPage({
           </ul>
         </section>
       )}
-    </div>
+    </>
   )
 }
 

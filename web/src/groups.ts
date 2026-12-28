@@ -1,5 +1,5 @@
-// Grouping blueprints (spec 11.1): by approval state, the default in a
-// team (spec 6.18), or by what their issue tracker says (10.5): a parent
+// Grouping blueprints (spec 11.1): by approval state in a team (spec
+// 6.18), or by what their issue tracker says (10.5): a parent
 // issue at a chosen level, or a status category. The page offers the
 // tracker groupings only where an installed plugin declares them; the
 // choice and "show archived" are kept per scope in the page's storage.
@@ -14,9 +14,6 @@ export interface GroupChoice {
 }
 
 export const NO_GROUPS: GroupChoice = { by: 'none', level: 1 }
-
-/** BY_APPROVAL is the default: Group by approval state. */
-export const BY_APPROVAL: GroupChoice = { by: 'approval', level: 1 }
 
 export type GroupKind = 'parent' | 'status' | 'approval' | 'no-parent' | 'unavailable' | 'no-issue'
 
@@ -54,12 +51,9 @@ export function groupOptions(caps: IssuesView['caps'] | undefined, personal = fa
   return out
 }
 
-/** usable falls back to the default when a choice is no longer offered:
- * approval state, or no grouping where that is not offered either. */
+/** usable falls back to no groups when a choice is no longer offered. */
 export function usable(c: GroupChoice, caps: IssuesView['caps'] | undefined, personal = false): GroupChoice {
-  const offered = groupOptions(caps, personal)
-  if (offered.includes(c.by)) return c
-  return offered.includes('approval') ? BY_APPROVAL : NO_GROUPS
+  return groupOptions(caps, personal).includes(c.by) ? c : NO_GROUPS
 }
 
 /** levels lists the parent levels the fetched issues have, nearest first. */
@@ -151,25 +145,25 @@ const archivedKey = (scope: string) => 'kalka.show-archived.' + scope
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
-/** loadGroupBy reads the choice for a scope; approval state, the
- * default, when there is none or storage fails. */
+/** loadGroupBy reads the choice for a scope; no groups when there is none
+ * or storage fails. */
 export function loadGroupBy(scope: string, storage?: Store): GroupChoice {
   try {
     const raw = (storage ?? globalThis.localStorage).getItem(groupKey(scope))
-    if (!raw) return BY_APPROVAL
+    if (!raw) return NO_GROUPS
     const v = JSON.parse(raw) as Partial<GroupChoice>
     if ((v.by === 'parent' || v.by === 'status' || v.by === 'none' || v.by === 'approval') && Number.isInteger(v.level) && (v.level ?? 0) >= 1)
       return { by: v.by, level: v.level! }
   } catch {
     // Storage may be unavailable (a locked-down webview): the default.
   }
-  return BY_APPROVAL
+  return NO_GROUPS
 }
 
 export function saveGroupBy(scope: string, c: GroupChoice, storage?: Store) {
   try {
     const st = storage ?? globalThis.localStorage
-    if (c.by === 'approval') st.removeItem(groupKey(scope))
+    if (c.by === 'none') st.removeItem(groupKey(scope))
     else st.setItem(groupKey(scope), JSON.stringify(c))
   } catch {
     // Not remembered; the choice still holds on this page.

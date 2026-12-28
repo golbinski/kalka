@@ -129,7 +129,7 @@ export function SettingsPage({ tick, status }: { tick: number; status: Status })
             <b>Notifications</b>
             <span className="muted small">
               New comments on your blueprints, joins, newer domain versions.
-              Everything also stays listed under Needs you.
+              Everything also stays listed under Needs you, where kalka starts.
             </span>
           </span>
         </label>

@@ -8,9 +8,9 @@ export function localTime(utc: string): string {
   return isNaN(d.getTime()) ? utc : fmt.format(d)
 }
 
-/** The views that show one scope: a team, or Personal (spec 11.1). */
-export type ScopedView = 'list' | 'seeds' | 'team' | 'domains' | 'trash'
-const scopedViews: ScopedView[] = ['seeds', 'team', 'domains', 'trash']
+/** The views of one scope (spec 11.1): list is its start pane. */
+export type ScopedView = 'list' | 'team' | 'trash'
+const scopedViews: ScopedView[] = ['team', 'trash']
 
 /** Where an open document lies: the id of its project folder, else in
  * Personal or a team (spec 14.1). */
@@ -66,7 +66,7 @@ export function parseRoute(hash: string): Route {
     const id = decode(i < 0 ? h.slice(2) : h.slice(2, i)) ?? ''
     const r = parseRoute(i < 0 ? '' : h.slice(i + 1) + (query === undefined ? '' : '?' + query))
     if (r.view === 'doc' || r.view === 'graph' || r.view === 'trace' || r.view === 'walkthrough') return { ...r, place: id }
-    return { view: 'scope' in r && r.view !== 'team' && r.view !== 'trash' ? r.view : 'list', scope: folderScope(id) }
+    return { view: 'list', scope: folderScope(id) }
   }
   if (h.startsWith('doc/')) {
     const v = Number(q.get('v'))

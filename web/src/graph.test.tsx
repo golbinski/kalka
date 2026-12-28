@@ -320,7 +320,7 @@ describe('the graph page', () => {
 
 describe('the document bar', () => {
   it('has Document, Trace and Graph', async () => {
-    await render(<DocBar doc={doc} scope="lending" view="graph" traceIndex={0} />)
+    await render(<DocBar doc={doc} view="graph" traceIndex={0} />)
     const tabs = [...host.querySelectorAll('[aria-label="Views"] > *')]
     expect(tabs.map((t) => t.textContent)).toEqual(['Document', 'Trace', 'Graph'])
     const graph = tabs[2] as HTMLAnchorElement

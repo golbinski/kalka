@@ -1,80 +1,99 @@
-// Navigation in a document (spec 11.1): sectionOf, the top bar's highlight,
-// the breadcrumb, the document rail and its remembered state.
+// The tree and the document bar (spec 11.1): which rows there are and what
+// they say, closing, filtering, the keyboard, the actions of a row, and the
+// tree over the page of a narrow window.
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, type BlueprintInfo, type Doc, type DomainRow, type SeedRow } from './api'
-import { DocBar, DocRail, railParts, SectionsNav, type RailRow } from './DocNav'
-import { loadCollapsed, RAIL_KEY, railHref, saveCollapsed } from './rail'
-import { activeSection, blueprintRows, sectionOf, sectionOfRow } from './section'
+import { api, type BlueprintInfo, type Doc, type DomainRow, type SeedRow, type Team } from './api'
+import { DocBar } from './DocNav'
+import { sectionOf, sectionOfRow } from './section'
+import { TreeBeside, TreeOver, type TreeProps } from './Tree'
+import { loadClosed, loadHidden, matching, pathTo, rowHref, rowsOf, saveClosed, saveHidden, treeOf, type TreeInput, type TreeNode } from './treeModel'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const TEAM = 'parcel-ops'
-
 const doc = (rel: string, more: Partial<Doc> = {}): Doc =>
   ({
-    path: '/f/parcel-ops/' + rel,
-    rel,
-    title: rel.replace(/\.md$/, ''),
-    role: 'owner',
-    self: 'ola@parcels.example',
-    rev: '',
-    sections: [],
-    headings: [],
-    entries: [],
-    problems: [],
-    invariants: [],
-    glossary: { state: 'none', terms: [] },
-    scope: TEAM,
-    traces: [],
-    refs: {},
-    ...more,
+    path: '/f/parcel-ops/' + rel, rel, title: rel.replace(/\.md$/, ''), role: 'owner', self: 'ola@parcels.example', rev: '', sections: [], headings: [], entries: [], problems: [],
+    invariants: [], glossary: { state: 'none', terms: [] }, scope: TEAM, traces: [], refs: {}, ...more,
   }) as Doc
-
 const row = (rel: string, more: Partial<BlueprintInfo> = {}): BlueprintInfo => ({
-  path: '/f/parcel-ops/' + rel,
-  rel,
-  title: rel.replace(/\.md$/, ''),
-  entries: 0,
-  errors: 0,
-  modified: '2026-11-01T10:00:00Z',
-  ...more,
+  path: '/f/parcel-ops/' + rel, rel, title: rel.replace(/\.md$/, ''), entries: 0, errors: 0, modified: '2026-11-01T10:00:00Z', ...more,
 })
-
 const domainInfo = { name: 'delivery', team: TEAM, versions: [] } as unknown as Doc['domain']
 const seedInfo = { parent: 'p' }
 
-// The three kinds as an open document and as the list row the daemon sends.
-const kinds = {
-  blueprint: { doc: doc('redelivery.md'), row: row('redelivery.md') },
-  seed: { doc: doc('lockers.md', { seed: seedInfo }), row: row('lockers.md', { seed: true }) },
-  domain: { doc: doc('delivery-domain.md', { domain: domainInfo }), row: row('delivery-domain.md', { domain: 'delivery' }) },
-}
-
 describe('sectionOf', () => {
-  it('puts a blueprint, a seed and a domain document in their sections', () => {
-    expect(sectionOf(kinds.blueprint.doc)).toBe('list')
-    expect(sectionOf(kinds.seed.doc)).toBe('seeds')
-    expect(sectionOf(kinds.domain.doc)).toBe('domains')
-  })
-  it('agrees with the list rows, so a document is highlighted where its list holds it', () => {
-    for (const k of Object.values(kinds)) expect(sectionOfRow(k.row, TEAM)).toBe(sectionOf(k.doc))
-    // The Blueprints list holds the blueprint only; seeds and domains have their own lists.
-    expect(blueprintRows(Object.values(kinds).map((k) => k.row), TEAM).map((b) => b.rel)).toEqual(['redelivery.md'])
-  })
-  it('keeps what has no Domains list in Blueprints: Personal, a duplicate, an invalid domain name', () => {
+  it('says the same of an open document and of its row', () => {
+    const kinds = [
+      { doc: doc('redelivery.md'), row: row('redelivery.md'), is: 'list' },
+      { doc: doc('lockers.md', { seed: seedInfo }), row: row('lockers.md', { seed: true }), is: 'seeds' },
+      { doc: doc('d.md', { domain: domainInfo }), row: row('d.md', { domain: 'delivery' }), is: 'domains' },
+      // Two files with one id, and a domain with no valid name.
+      { doc: doc('d.md', { domain: domainInfo, duplicate: true }), row: row('d.md', { domain: 'delivery', duplicate: true }), is: 'list' },
+      { doc: doc('d.md', { domain: { ...domainInfo!, name: '' } }), row: row('d.md'), is: 'list' },
+    ]
+    for (const k of kinds) expect([sectionOf(k.doc), sectionOfRow(k.row, TEAM)]).toEqual([k.is, k.is])
+    // Personal has no Domains.
     expect(sectionOf(doc('d.md', { domain: domainInfo, scope: 'personal' }))).toBe('list')
     expect(sectionOfRow(row('d.md', { domain: 'delivery' }), 'personal')).toBe('list')
-    expect(sectionOf(doc('d.md', { domain: domainInfo, duplicate: true }))).toBe('list')
-    expect(sectionOfRow(row('d.md', { domain: 'delivery', duplicate: true }), TEAM)).toBe('list')
-    // kalka_kind: domain with no valid kalka_domain: the daemon gives no name.
-    expect(sectionOf(doc('d.md', { domain: { ...domainInfo!, name: '' } }))).toBe('list')
-    expect(sectionOfRow(row('d.md'), TEAM)).toBe('list')
   })
-  it('lists a seed in Personal under Seeds too', () => {
-    expect(sectionOf(doc('s.md', { seed: seedInfo, scope: 'personal' }))).toBe('seeds')
-    expect(blueprintRows([row('s.md', { seed: true })], 'personal')).toEqual([])
+})
+
+const domains = [
+  { team: TEAM, rel: 'delivery-domain.md', title: 'Delivery', domain: 'delivery', open: 0, versions: [] },
+  { team: TEAM, rel: 'night.md', title: 'Night', domain: 'delivery.night', extends: 'parcel-ops/delivery', open: 0, versions: [] },
+] as unknown as DomainRow[]
+const domainFiles = domains.map((d) => row(d.rel, { title: d.title, domain: d.domain }))
+const say = (n: TreeNode): string => n.label + (n.under.length ? '(' + n.under.map(say).join(' ') + ')' : '')
+const shape = (list: BlueprintInfo[], more: Partial<TreeInput> = {}) => treeOf({ scope: TEAM, list, ...more }).map(say)
+
+describe('the rows of the tree', () => {
+  const b = (id: string, parent?: string, more: Partial<BlueprintInfo> = {}) => row(id + '.md', { kalka_id: id, parent, ...more })
+  it('has the parts that are not empty, each in the order of the titles', () => {
+    expect(shape([row('b10.md'), row('b2.md'), row('A.md'), row('s.md', { seed: true }), ...domainFiles], { domains })).toEqual(['Blueprints(A b2 b10)', 'Seeds(s)', 'Domains(Delivery(Night))'])
+    expect(shape([row('b.md')])).toEqual(['Blueprints(b)'])
+    expect(shape([row('old.md', { activity: '2026-11-02T10:00:00Z' }), row('new.md', { activity: '2026-11-03T10:00:00Z' })], { sort: 'activity' })).toEqual(['Blueprints(new old)'])
+  })
+  it('puts a plan under the plan above it, and a subdomain under its domain', () => {
+    expect(shape([b('leaf', 'story'), b('story', 'EPIC'), b('epic'), b('alone', 'not-here')])).toEqual(['Blueprints(alone epic(story(leaf)))'])
+    // A loop hides nothing, and neither does an archived parent.
+    expect(shape([b('a', 'b'), b('b', 'a'), b('c', 'c')])).toEqual(['Blueprints(a b c)'])
+    const old = [b('old', undefined, { archived: true }), b('kid', 'old')]
+    expect(shape(old)).toEqual(['Blueprints(kid)'])
+    expect(shape(old, { archived: true })).toEqual(['Blueprints(old(kid))'])
+    // The open document is listed, archived or not.
+    expect(shape(old, { open: 'old.md' })).toEqual(['Blueprints(old(kid))'])
+    // Two files with one id: neither is the parent.
+    expect(shape([b('p', undefined, { duplicate: true }), b('kid', 'p')])).toEqual(['Blueprints(kid p)'])
+    // A project folder's domains name no team, and answer for any.
+    expect(shape(domainFiles, { scope: 'p/x', domains: domains.map((d) => ({ ...d, team: '' })) })).toEqual(['Domains(Delivery(Night))'])
+  })
+  it('lists the plans flat under each approval state', () => {
+    const l = [b('epic', undefined, { approval: 'approved' }), b('kid', 'epic', { approval: 'draft' })]
+    expect(shape(l, { group: { by: 'approval', level: 1 } })).toEqual(['Blueprints(Draft(kid) Approved(epic))'])
+    expect(shape(l)).toEqual(['Blueprints(epic(kid))'])
+  })
+  it('keeps the rows above a match, and drops the rest', () => {
+    const t = treeOf({ scope: TEAM, list: [b('epic'), b('kid', 'epic', { issue: 'jira:DEV-7', owner: 'ewa@parcels.example' }), b('other')] })
+    for (const text of ['KID', 'kid.md', 'dev-7', 'ewa', 'kid dev']) expect(matching(t, text).map(say)).toEqual(['Blueprints(epic(kid))'])
+    expect(matching(t, 'nowhere')).toEqual([])
+    expect(matching(t, ' ')).toBe(t)
+  })
+  it('says on a closed row that one below it needs you', () => {
+    const t = treeOf({ scope: TEAM, list: [b('epic'), b('kid', 'epic', { new: 1 })] })
+    const dots = (...closed: string[]) => rowsOf(t, new Set(closed)).map((r) => [r.node.label, r.needs])
+    expect(dots()).toEqual([['Blueprints', false], ['epic', false], ['kid', true]])
+    expect(dots('epic')).toEqual([['Blueprints', false], ['epic', true]])
+    expect(dots('part:list')).toEqual([['Blueprints', true]])
+    expect(pathTo(t, 'kid.md')).toEqual(['part:list', 'epic'])
+    expect(pathTo(t, 'x.md')).toBeNull()
+  })
+  it('opens a document in the trace view when it has traces, in its own place', () => {
+    expect(rowHref(TEAM, { rel: 'a.md', traces: 2 }, 'trace')).toBe('#/trace/a.md/1')
+    expect(rowHref(TEAM, { rel: 'a.md' }, 'trace')).toBe('#/doc/a.md')
+    expect(rowHref('p/abc', { rel: 'a.md', traces: 2 }, 'graph')).toBe('#/p/abc/doc/a.md')
   })
 })
 
@@ -96,11 +115,15 @@ function memStorage(): Storage {
 
 let host: HTMLDivElement
 let root: Root
-const render = async (el: React.ReactNode) => {
-  await act(async () => root.render(el))
-}
+const render = (el: React.ReactNode) => act(async () => root.render(el))
 
 beforeEach(() => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.open = false
+  }
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -113,186 +136,196 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
+  location.hash = ''
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
-describe('a domain document', () => {
-  // The old back link said "‹ Blueprints" for a domain document and led to the wrong list.
-  it('has a breadcrumb back to Domains', async () => {
-    await render(<DocBar doc={kinds.domain.doc} scope={TEAM} view="doc" traceIndex={0} />)
-    const crumb = host.querySelector<HTMLAnchorElement>('nav[aria-label="Document"] .crumbs a')!
-    expect(crumb.textContent).toBe('Domains')
-    expect(crumb.getAttribute('href')).toBe('#/t/parcel-ops/domains')
-    expect(host.querySelector('[aria-current="page"]')!.textContent).toBe('delivery-domain')
-  })
-  it('keeps Domains highlighted in the top bar', async () => {
-    const active = activeSection('doc', kinds.domain.doc)
-    expect(active).toBe('domains')
-    await render(<SectionsNav scope={TEAM} personal={false} active={active} needs={0} />)
-    const current = [...host.querySelectorAll('nav[aria-label="Sections"] a[aria-current="page"]')]
-    expect(current.map((a) => a.textContent)).toEqual(['Domains'])
-  })
-  it('also from its trace, and highlights nothing while the document loads', () => {
-    expect(activeSection('trace', kinds.domain.doc)).toBe('domains')
-    expect(activeSection('walkthrough', kinds.domain.doc)).toBe('domains')
-    expect(activeSection('doc', null)).toBe('')
-    expect(activeSection('seeds', null)).toBe('seeds')
+describe('the document bar', () => {
+  it('names the plans above the document, and no part', async () => {
+    const plan = { path: [{ kalka_id: 'e', rel: 'epic.md', title: 'Epic' }], children: [] } as unknown as Doc['plan']
+    await render(<DocBar doc={doc('kid.md', { plan })} view="doc" traceIndex={0} />)
+    expect([...host.querySelectorAll('.crumbs li')].map((l) => l.textContent)).toEqual(['Epic', 'kid'])
+    expect(host.querySelector('.documents-button')).toBeNull()
   })
 })
 
-describe('the document rail', () => {
-  const list = [
-    row('redelivery.md', { activity: '2026-11-03T10:00:00Z', traces: 2 }),
-    row('address-change.md', { activity: '2026-11-05T10:00:00Z', new: 2 }),
-    row('lockers.md', { seed: true }),
-    row('delivery-domain.md', { domain: 'delivery' }),
-  ]
-  const domains = [
-    { team: TEAM, rel: 'delivery-domain.md', title: 'Delivery', domain: 'delivery' },
-    { team: TEAM, rel: 'night.md', title: 'Night', domain: 'delivery.night', extends: 'parcel-ops/delivery' },
-  ] as DomainRow[]
-  const rail = (d: Doc, l = list, view: 'doc' | 'trace' = 'doc') => render(<DocRail doc={d} scope={TEAM} where="parcel-ops" list={l} view={view} reloadKey={0} />)
-  const links = () => [...host.querySelectorAll<HTMLAnchorElement>('.doc-rail-list li > a')]
-  const names = () => links().map((a) => a.textContent?.replace('needs you', ''))
+const list = [
+  row('epic.md', { kalka_id: 'epic' }),
+  row('kid.md', { kalka_id: 'kid', parent: 'epic', new: 2, traces: 1 }),
+  row('zoo.md', { approval: 'approved', errors: 2, owner: 'ewa@parcels.example', version: 3, unreleased: true }),
+]
+const tree = (more: Partial<TreeProps> = {}) => <TreeBeside key={more.scope} scope={TEAM} where={TEAM} list={list} reloadKey={0} self="ola@parcels.example" reload={() => {}} {...more} />
+const items = () => [...host.querySelectorAll<HTMLElement>('[role="treeitem"]')]
+const names = () => items().map((i) => i.querySelector('.tree-name')!.textContent)
+const stops = () => items().filter((i) => i.tabIndex === 0).map((i) => i.querySelector('.tree-name')!.textContent)
+const focused = () => document.activeElement!.querySelector('.tree-name')?.textContent
+const press = (key: string, more: KeyboardEventInit = {}) => act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more })))
+const type = async (text: string) => {
+  const box = host.querySelector<HTMLInputElement>('.tree-filter')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, text)
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  return box
+}
 
-  it('lists the blueprints in their list order and then the domains, from either kind, and marks the open one', async () => {
-    vi.spyOn(api, 'domains').mockResolvedValue(domains)
-    await rail(doc('redelivery.md'))
-    expect(host.querySelector('nav')!.getAttribute('aria-label')).toBe('Documents in parcel-ops')
-    expect([...host.querySelectorAll('h2 a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['Blueprints', '#/t/parcel-ops/'],
-      ['Domains', '#/t/parcel-ops/domains'],
-    ])
-    // Most recent activity first, as on the Blueprints page; no seed.
-    expect(names()).toEqual(['address-change', 'redelivery', 'Delivery', 'Night'])
-    const open = () => links().filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.textContent)
-    expect(open()).toEqual(['redelivery'])
-    // address-change has comments not seen yet.
-    expect(links()[0].querySelector('.doc-rail-needs')).not.toBeNull()
-    expect(links()[1].querySelector('.doc-rail-needs')).toBeNull()
-    await rail(kinds.domain.doc)
-    expect(names()).toEqual(['address-change', 'redelivery', 'Delivery', 'Night'])
-    expect(open()).toEqual(['Delivery'])
+describe('the tree', () => {
+  it('is there with no document open, and says its marks in words', async () => {
+    await render(tree())
+    expect(host.querySelector('[role="tree"]')!.getAttribute('aria-label')).toBe('Documents in ' + TEAM)
+    expect(items().map((i) => i.textContent)).toEqual(['Blueprints', 'epic', 'kid, needs you', 'zoo, 2 problems✓, approved'])
+    expect(items().map((i) => i.getAttribute('aria-level'))).toEqual(['1', '2', '3', '2'])
+    expect([...host.querySelectorAll('.tree-more a')].map((a) => a.textContent)).toEqual(['Team'])
   })
-  it('puts a plan under the plan above it, and a subdomain under its domain', () => {
-    const shape = (l: BlueprintInfo[], d: DomainRow[] = [], archived = false) => {
-      const say = (r: RailRow): string => r.title + (r.under.length ? '(' + r.under.map(say).join(' ') + ')' : '')
-      return railParts(doc('x.md'), TEAM, l, [], null, d, archived).map((p) => p.rows.map(say).join(' '))
+  it('is one Tab stop, and the arrows move in it', async () => {
+    await render(tree())
+    expect(stops()).toEqual(['Blueprints'])
+    items()[0].focus()
+    const walk = async (...keys: string[]) => {
+      for (const k of keys) await press(k)
+      return focused()
     }
-    const b = (id: string, parent?: string, more: Partial<BlueprintInfo> = {}) => row(id + '.md', { kalka_id: id, parent, ...more })
-    expect(shape([b('leaf', 'story'), b('story', 'EPIC'), b('epic'), b('alone', 'not-here')], domains)).toEqual(['epic(story(leaf)) alone', 'Delivery(Night)'])
-    // A loop hides nothing, and neither does an archived parent.
-    expect(shape([b('a', 'b'), b('b', 'a'), b('c', 'c')])).toEqual(['a b c'])
-    expect(shape([b('old', undefined, { archived: true }), b('kid', 'old')])).toEqual(['kid'])
-    expect(shape([b('old', undefined, { archived: true }), b('kid', 'old')], [], true)).toEqual(['old(kid)'])
-    // Two files with one id: neither is the parent.
-    expect(shape([b('p', undefined, { duplicate: true }), b('kid', 'p')])).toEqual(['p kid'])
-    // A project folder's domains name no team, and answer for any.
-    expect(shape([], domains.map((d) => ({ ...d, team: '' })))).toEqual(['Delivery(Night)'])
+    expect(await walk('ArrowDown')).toBe('epic')
+    expect(stops()).toEqual(['epic'])
+    expect(await walk('ArrowRight')).toBe('kid')
+    expect(await walk('ArrowLeft')).toBe('epic')
+    expect(await walk('ArrowLeft')).toBe('epic')
+    expect(names()).toEqual(['Blueprints', 'epic', 'zoo'])
+    expect(document.activeElement!.getAttribute('aria-expanded')).toBe('false')
+    expect(await walk('ArrowRight')).toBe('epic')
+    expect(names()).toContain('kid')
+    expect(await walk('End')).toBe('zoo')
+    expect(await walk('ArrowDown')).toBe('zoo')
+    expect(await walk('Home')).toBe('Blueprints')
+    await press('Enter')
+    expect(names()).toEqual(['Blueprints'])
   })
-  it('lists seeds for a seed, in the Seeds page order, marking what is waiting', async () => {
-    const seeds = [
-      { rel: 'lockers.md', title: 'Lockers', kalka_id: 'a' },
-      { rel: 'night-drop.md', title: 'Night drop', kalka_id: 'b' },
-    ] as SeedRow[]
+  it('remembers what is closed, and opens the way to a document opened from elsewhere', async () => {
+    saveClosed(TEAM, new Set(['epic', 'part:list']))
+    await render(tree())
+    expect(names()).toEqual(['Blueprints'])
+    await render(tree({ open: 'kid.md', view: 'doc' }))
+    expect(names()).toContain('kid')
+    expect(host.querySelector('[aria-current="page"] .tree-name')!.textContent).toBe('kid')
+    expect(stops()).toEqual(['kid'])
+    expect([...loadClosed(TEAM)]).toEqual([])
+    // Once: whoever closes it then has it closed.
+    await act(async () => host.querySelectorAll<HTMLElement>('button.tree-twist')[1].click())
+    expect(names()).not.toContain('kid')
+    // Another scope has its own.
+    expect([...loadClosed('personal')]).toEqual([])
+    expect([...loadClosed(TEAM)]).toEqual(['epic'])
+  })
+  it('filters, also with the keyboard alone, and shows all again on Escape', async () => {
+    saveClosed(TEAM, new Set(['epic']))
+    await render(tree())
+    const box = await type('kid')
+    expect(names()).toEqual(['Blueprints', 'epic', 'kid'])
+    box.focus()
+    await press('ArrowDown')
+    expect(focused()).toBe('Blueprints')
+    await press('End')
+    expect(focused()).toBe('kid')
+    // A filter closes nothing for good.
+    await press('ArrowLeft')
+    expect(focused()).toBe('epic')
+    box.focus()
+    await press('Escape')
+    expect(box.value).toBe('')
+    expect(names()).toEqual(['Blueprints', 'epic', 'zoo'])
+    await type('nowhere')
+    expect(host.textContent).toContain('No document has this')
+  })
+  it('says the rest of a row in its details', async () => {
+    vi.spyOn(HTMLElement.prototype, 'matches').mockReturnValue(true)
+    await render(tree({ team: { not_shared: [{ rel: 'zoo.md', title: '', reason: 'not shared: it has no valid release' }] } as unknown as Team }))
+    items()[0].focus()
+    await press('End')
+    const d = host.querySelector('[role="tooltip"]')!
+    expect(document.activeElement!.getAttribute('aria-describedby')).toBe(d.id)
+    for (const s of ['zoo.md', 'ewa', 'v3, approved', 'Last activity', 'Edited here, not released', '2 errors', 'Not shared: it has no valid release']) expect(d.textContent).toContain(s)
+    await press('Escape')
+    expect(host.querySelector('[role="tooltip"]')).toBeNull()
+  })
+  it('offers a row its actions, by the keyboard and by the pointer', async () => {
+    const seeds = [{ rel: 'lockers.md', title: 'lockers', kalka_id: 'l', mine: true, owner: 'ola@parcels.example' }] as SeedRow[]
     vi.spyOn(api, 'seeds').mockResolvedValue(seeds)
-    vi.spyOn(api, 'waiting').mockResolvedValue([{ kind: 'handed', team: TEAM, team_name: TEAM, at: '', target: '', title: '', message: '', path: '/f/parcel-ops/night-drop.md' }])
-    await rail(kinds.seed.doc, [...list, row('night-drop.md', { seed: true })])
-    expect(names()).toEqual(['Lockers', 'Night drop'])
-    expect(links()[1].querySelector('.doc-rail-needs')).not.toBeNull()
+    const promote = vi.spyOn(api, 'promote').mockResolvedValue({ ok: true })
+    const reload = vi.fn()
+    await render(tree({ scope: 'personal', where: 'Personal', reload, list: [row('a.md'), row('bad.md', { errors: 1 }), row('lockers.md', { seed: true })] }))
+    const offered = () => [...host.querySelectorAll('.tree-pane > .menu-list .menu-item')].map((x) => x.textContent)
+    const actions = [...host.querySelectorAll('.tree-row')].map((r) => !!r.querySelector('button.tree-act'))
+    expect(actions).toEqual([false, true, false, false, true])
+    items()[0].focus()
+    await press('End')
+    await press('ContextMenu')
+    expect(offered()).toEqual(['Publish to team…', 'Turn into a blueprint'])
+    await press('Escape')
+    expect(offered()).toEqual([])
+    expect(focused()).toBe('lockers')
+    await press('F10', { shiftKey: true })
+    await press('ArrowDown')
+    await act(async () => (document.activeElement as HTMLElement).click())
+    expect(promote).toHaveBeenCalledWith('lockers.md')
+    expect(reload).toHaveBeenCalled()
+    // The browser's own menu stays where a row has no action.
+    const right = (el: Element) => {
+      const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })
+      act(() => void el.dispatchEvent(e))
+      return e.defaultPrevented
+    }
+    expect(right(items()[2])).toBe(false)
+    expect(right(items()[1])).toBe(true)
+    expect(offered()).toEqual(['Publish to team…'])
   })
-  it('asks a project folder for nothing that waits', async () => {
-    await render(<DocRail doc={doc('returns.md', { scope: 'project' })} scope="project" where="the folder" list={[row('returns.md')]} view="doc" reloadKey={0} />)
-    expect(api.domains).toHaveBeenCalledWith('project')
+  it('asks a project folder for nothing that waits, and offers no action there', async () => {
+    await render(tree({ scope: 'p/abc', where: 'depot' }))
+    expect(api.domains).toHaveBeenCalledWith('p/abc')
     expect(api.waiting).not.toHaveBeenCalled()
+    expect(host.querySelector('button.tree-act')).toBeNull()
+    expect(host.querySelector('.tree-more')).toBeNull()
+    expect(items()[1].getAttribute('href')).toBe('#/p/abc/doc/epic.md')
   })
-  it('scrolls the list, never the window, to the open document', async () => {
-    const into = vi.fn()
-    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { value: into, configurable: true })
+  it('scrolls itself, never the window, to the open document', async () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const [top, bottom] = this.id === 'doc-rail-list' ? [0, 200] : this.getAttribute('aria-current') === 'page' ? [300, 330] : [0, 0]
+      const [top, bottom] = this.className === 'tree-scroll' ? [0, 200] : this.getAttribute('aria-current') === 'page' ? [300, 330] : [0, 0]
       return { top, bottom } as DOMRect
     })
-    await rail(kinds.blueprint.doc, list)
-    expect(host.querySelector('#doc-rail-list')!.scrollTop).toBe(138)
-    expect(into).not.toHaveBeenCalled()
-    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+    await render(tree({ open: 'zoo.md', view: 'doc' }))
+    expect(host.querySelector('.tree-scroll')!.scrollTop).toBe(138)
   })
-  it('opens the next document in the trace view when it has traces, else its document', async () => {
-    expect(railHref({ rel: 'redelivery.md', traces: 2 }, 'trace')).toBe('#/trace/redelivery.md/1')
-    expect(railHref({ rel: 'address-change.md' }, 'trace')).toBe('#/doc/address-change.md')
-    expect(railHref({ rel: 'redelivery.md', traces: 2 }, 'doc')).toBe('#/doc/redelivery.md')
-    expect(railHref({ rel: 'redelivery.md', traces: 2 }, 'graph')).toBe('#/doc/redelivery.md')
-    await rail(doc('redelivery.md', { traces: [{}] as Doc['traces'] }), list, 'trace')
-    expect(links().map((a) => a.getAttribute('href'))).toEqual(['#/doc/address-change.md', '#/trace/redelivery.md/1'])
+  it('can be hidden, says so, and remembers it', async () => {
+    await render(tree())
+    const toggle = () => host.querySelector<HTMLButtonElement>('.tree-toggle')!
+    expect(toggle().getAttribute('aria-expanded')).toBe('true')
+    await act(async () => toggle().click())
+    expect(toggle().getAttribute('aria-label')).toBe('Show the documents')
+    expect(items()).toEqual([])
+    expect(loadHidden()).toBe(true)
   })
-  it('collapses, says so to assistive technology, and remembers it', async () => {
-    await rail(doc('redelivery.md'))
-    const toggle = host.querySelector<HTMLButtonElement>('.doc-rail-toggle')!
-    expect(toggle.getAttribute('aria-expanded')).toBe('true')
-    expect(toggle.getAttribute('aria-label')).toBe('Hide the documents')
-    await act(async () => toggle.click())
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(links()).toEqual([])
-    expect(localStorage.getItem(RAIL_KEY)).toBe('1')
-    // A new page starts collapsed.
-    act(() => root.unmount())
-    root = createRoot(host)
-    await rail(doc('redelivery.md'))
-    expect(host.querySelector('.doc-rail-toggle')!.getAttribute('aria-expanded')).toBe('false')
-  })
-  it('is a picker on a narrow window', async () => {
-    window.innerWidth = 800
-    vi.spyOn(api, 'domains').mockResolvedValue(domains)
-    await rail(doc('redelivery.md'))
-    expect(host.querySelector('.doc-rail')).toBeNull()
-    const pick = host.querySelector('select')!
-    expect(pick.value).toBe('redelivery.md')
-    expect([...pick.querySelectorAll('optgroup')].map((g) => [g.label, ...[...g.children].map((o) => o.textContent)])).toEqual([
-      ['Blueprints', 'address-change', 'redelivery'],
-      ['Domains', 'Delivery', '\u00a0\u00a0\u00a0Night'],
-    ])
-    await act(async () => {
-      pick.value = 'night.md'
-      pick.dispatchEvent(new Event('change', { bubbles: true }))
-    })
-    expect(location.hash).toBe('#/doc/night.md')
-    location.hash = ''
+  it('lies over the page of a narrow window, and closes on a choice and on Escape', async () => {
+    const close = vi.fn()
+    await render(<TreeOver scope={TEAM} where={TEAM} list={list} reloadKey={0} self="" reload={() => {}} open="kid.md" view="doc" onClose={close} />)
+    expect(focused()).toBe('kid')
+    await act(async () => items()[3].click())
+    expect(close).toHaveBeenCalledTimes(1)
+    await act(async () => void host.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true })))
+    expect(close).toHaveBeenCalledTimes(2)
   })
 })
 
-describe('the remembered rail state', () => {
-  it('round-trips through storage', () => {
-    const m = new Map<string, string>()
-    const st = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }
-    expect(loadCollapsed(st)).toBe(false)
-    saveCollapsed(true, st)
-    expect(loadCollapsed(st)).toBe(true)
-    saveCollapsed(false, st)
-    expect(loadCollapsed(st)).toBe(false)
-  })
-  it('falls back to open when storage throws', () => {
-    const broken = {
-      getItem: () => {
-        throw new Error('SecurityError')
-      },
-      setItem: () => {
-        throw new Error('QuotaExceededError')
-      },
-      removeItem: () => {
-        throw new Error('SecurityError')
-      },
-    }
-    expect(loadCollapsed(broken)).toBe(false)
-    expect(() => saveCollapsed(true, broken)).not.toThrow()
-  })
-  it('falls back to open when reading localStorage itself throws', () => {
-    const spy = vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(() => {
+describe('what is remembered', () => {
+  it('holds only for this page when storage throws', () => {
+    const no = () => {
       throw new Error('SecurityError')
-    })
-    expect(loadCollapsed()).toBe(false)
-    expect(() => saveCollapsed(true)).not.toThrow()
-    spy.mockRestore()
+    }
+    const broken = { getItem: no, setItem: no, removeItem: no }
+    expect(loadHidden(broken)).toBe(false)
+    expect([...loadClosed(TEAM, broken)]).toEqual([])
+    expect(() => saveHidden(true, broken)).not.toThrow()
+    expect(() => saveClosed(TEAM, new Set(['a']), broken)).not.toThrow()
+    const odd = { ...broken, getItem: () => '{"a":1}' }
+    expect([...loadClosed(TEAM, odd)]).toEqual([])
   })
 })

@@ -8,7 +8,7 @@ import { ReleaseImpact } from './Aids'
 import { ErrorConfirm } from './Diagnostics'
 import { confirmable } from './diag'
 import { act } from './actions'
-import { api, type Doc, type DomainInfo } from './api'
+import { api, type BlueprintInfo, type Doc, type DomainInfo } from './api'
 import { docState, type Fact } from './docstate'
 import { goalsFact } from './Goals'
 import { Icon } from './icons'
@@ -21,13 +21,13 @@ import { archiveRole } from './Issue'
 import { ApproveDialog, approveRole, approveVersion } from './approval'
 import { AdoptFromDialog, AskDomainsDialog, Foundings, ProposeDialog, Proposals } from './Proposals'
 import { KeyEditsNote, PropertiesDialog, TrackDialog, canEditProperties, untracked } from './Properties'
-import { docHref, plural, warningOf } from './util'
+import { ago, docHref, localTime, plural, warningOf } from './util'
 import { EarlierCopiesDialog } from './Copies'
 import { readOnly } from './readonly'
 
 type Panel = '' | 'release' | 'owner' | 'delete' | 'take-release' | 'take-delete'
 
-export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload: () => void; onSeed?: () => void; onPublish?: () => void }) {
+export function DocHeader({ doc, activity, reload, onSeed, onPublish }: { doc: Doc; activity?: BlueprintInfo; reload: () => void; onSeed?: () => void; onPublish?: () => void }) {
   const [panel, setPanel] = useState<Panel>('')
   const [transfer, setTransfer] = useState<'' | 'copy' | 'move'>('')
   const [releasing, setReleasing] = useState(false)
@@ -123,6 +123,11 @@ export function DocHeader({ doc, reload, onSeed, onPublish }: { doc: Doc; reload
             {f.text}
           </span>
         ))}
+        {activity && (
+          <span className="doc-fact" title={localTime(activity.activity ?? activity.modified) + ' · ' + doc.rel}>
+            Last activity {ago(activity.activity ?? activity.modified)}
+          </span>
+        )}
         {doc.archived && <span className="badge">archived</span>}
         {dm?.viewing ? <a href={docHref(doc.rel)}>Back to the current version</a> : null}
         <span className="grow" />

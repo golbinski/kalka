@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { act } from './actions'
-import { api, type Doc, type DomainRefView, type Entry, type Section } from './api'
+import { api, type BlueprintInfo, type Doc, type DomainRefView, type Entry, type Section } from './api'
 import { render, renderParts } from './markdown'
 import { Mermaid } from './Mermaid'
 import { RefLayer } from './refs'
@@ -570,11 +570,14 @@ function useWidth(el: React.RefObject<HTMLElement | null>): number {
 // comments under the sections they are on, and beside it the notes.
 export function Review({
   doc,
+  activity,
   reload,
   onSeed,
   onPublish,
 }: {
   doc: Doc
+  /** Its row in the list, for when something last happened to it. */
+  activity?: BlueprintInfo
   reload: () => void
   onSeed?: (e?: Entry) => void
   onPublish?: () => void
@@ -684,7 +687,7 @@ export function Review({
     <RefLayer doc={doc} className="review">
       <div ref={page} className={'doc-page' + (narrow ? ' narrow' : '')} style={{ '--page-w': width ? width + 'px' : '100%' } as CSSProperties}>
       <div className="doc-top">
-        <DocHeader doc={doc} reload={reload} onSeed={onSeed && (() => onSeed())} onPublish={onPublish} />
+        <DocHeader doc={doc} activity={activity} reload={reload} onSeed={onSeed && (() => onSeed())} onPublish={onPublish} />
         <SeedStrip doc={doc} reload={reload} />
       </div>
       <aside className="doc-side" aria-label="Notes on this document">

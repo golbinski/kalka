@@ -24,15 +24,15 @@ describe('routes with a scope', () => {
     expect(parseRoute('#/t/lending-desk/')).toEqual({ view: 'list', scope: 'lending-desk' })
     expect(parseRoute('#/t/lending-desk')).toEqual({ view: 'list', scope: 'lending-desk' })
     expect(parseRoute('#/t/lending-desk/waiting')).toEqual({ view: 'needs' })
-    expect(parseRoute('#/t/personal/seeds')).toEqual({ view: 'seeds', scope: 'personal' })
+    expect(parseRoute('#/t/personal/seeds')).toEqual({ view: 'list', scope: 'personal' })
     expect(parseRoute('#/t/parcels/team')).toEqual({ view: 'team', scope: 'parcels' })
-    expect(parseRoute('#/t/parcels/domains')).toEqual({ view: 'domains', scope: 'parcels' })
+    expect(parseRoute('#/t/parcels/domains')).toEqual({ view: 'list', scope: 'parcels' })
   })
   it('falls back to the list, and to the remembered scope', () => {
     expect(parseRoute('#/t/parcels/nowhere')).toEqual({ view: 'list', scope: 'parcels' })
     expect(parseRoute('#/')).toEqual({ view: 'list', scope: '' })
     expect(parseRoute('#/team')).toEqual({ view: 'team', scope: '' })
-    expect(parseRoute('#/t/%E0%A4%A/seeds')).toEqual({ view: 'seeds', scope: '' })
+    expect(parseRoute('#/t/%E0%A4%A/seeds')).toEqual({ view: 'list', scope: '' })
   })
   it('opens the route the tray names', () => {
     // core.NeedsRoute

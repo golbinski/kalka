@@ -116,9 +116,9 @@ A plan is yours until you publish it. Then every teammate has a copy, and
 comments on it beside the text. You edit it and release the next version.
 [Create a team](docs/guide/team.md) is where to start.
 
-*Needs you* lists what only you can move forward, across your teams: a
-blueprint that became yours, an offer to decide on, comments you have not
-read yet.
+kalka starts with *Needs you*: what only you can move forward, across your
+teams, such as a blueprint that became yours, an offer to decide on, or
+comments you have not read yet.
 
 ### Under the hood
 
@@ -259,7 +259,7 @@ The repository and commit come from the blueprint's frontmatter (`repo`,
 `kalka_issue: jira:DEV-123` in the frontmatter names the issue a blueprint
 addresses. With Jira set up (*Settings → Plugins*, or `kalka plugin set
 jira`), the document shows the
-issue's title, status and parents, the Blueprints list groups by parent or
+issue's title, status and parents, the tree of documents groups by parent or
 status, and the released version can be exported to the issue (attachment
 and comment), after which the blueprint can be archived. Setup and limits:
 [docs/jira.md](docs/jira.md).

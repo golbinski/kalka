@@ -66,7 +66,6 @@ export function Switcher({
     items[next].focus()
   }
   const rows = switcherRows(teams, scope)
-  const total = rows.reduce((n, r) => n + (r.current ? 0 : r.waiting), 0)
   const joining = joiningLines(joins)
   return (
     <div className="switcher" ref={box} onKeyDown={onKey}>
@@ -74,11 +73,6 @@ export function Switcher({
         <span className="brand">kalka</span>
         <span className="switcher-scope">{where}</span>
         {isFolder(scope) && <span className="badge">read only</span>}
-        {total > 0 && (
-          <span className="count" title="waiting for you in other teams">
-            {total}
-          </span>
-        )}
         <span className="caret" aria-hidden>
           ▾
         </span>
@@ -98,6 +92,11 @@ export function Switcher({
               )}
             </div>
           ))}
+          <div className="switcher-row">
+            <a href="#/needs" data-item onClick={() => setOpen(false)}>
+              Needs you
+            </a>
+          </div>
           {joining.map((j) => (
             <div key={j.id} className="switcher-row">
               <a href="#/join" data-item onClick={() => setOpen(false)} className={j.failed ? 'join-failed' : ''}>

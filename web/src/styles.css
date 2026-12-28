@@ -233,7 +233,7 @@ button:focus-visible {
   z-index: 10;
 }
 .bars.in-doc,
-.doc-layout {
+.scope-layout.in-doc {
   --bars-h: 102px;
 }
 /* Header, as in the mockups: 56px, white, mono wordmark. */
@@ -259,11 +259,6 @@ header.top {
   font-size: 20px;
   margin-bottom: 24px;
 }
-.sep {
-  width: 1px;
-  height: 24px;
-  background: var(--line);
-}
 .grow {
   flex-grow: 1;
 }
@@ -271,12 +266,10 @@ header.top {
   font-weight: 600;
   font-size: 15px;
 }
-.nav,
 .tabs {
   display: flex;
   gap: 4px;
 }
-.nav a,
 .tabs a,
 .tabs span {
   display: flex;
@@ -287,7 +280,6 @@ header.top {
   text-decoration: none;
   font-weight: 500;
 }
-.nav a.active,
 .tabs a.active {
   color: var(--text);
   font-weight: 600;
@@ -2914,6 +2906,21 @@ a.toast:hover {
   text-align: left;
   font-weight: 400;
 }
+.menu-item.choice {
+  padding-left: 28px;
+  position: relative;
+}
+.menu-item.choice[aria-pressed='true']::before {
+  content: '✓';
+  position: absolute;
+  left: 10px;
+}
+.menu-head {
+  padding: 8px 10px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
 .menu-item:hover,
 .menu-item:focus-visible {
   background: var(--panel);
@@ -3476,9 +3483,6 @@ a.gitem {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.crumbs li:first-child {
-  flex-shrink: 0;
-}
 .crumbs li + li::before {
   content: '›';
   margin: 0 8px;
@@ -3503,121 +3507,319 @@ a.gitem {
 .docbar .tabs span {
   min-height: 43px;
 }
-.doc-layout {
+/* The tree, and beside it the page (spec 11.1). */
+.scope-layout {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
 }
-.doc-main {
+.scope-main {
+  grid-column: 2;
   min-width: 0;
 }
-/* The scope's documents beside the open one, as trees. */
-.doc-rail {
+.tree-beside {
+  grid-column: 1;
   position: sticky;
   top: var(--bars-h);
-  width: 272px;
+  width: 300px;
   height: calc(100vh - var(--bars-h));
   background: var(--card);
   border-right: 1px solid var(--line);
-  font-size: 14px;
 }
-.doc-rail.collapsed {
+.tree-beside.hidden {
   width: 36px;
 }
-.doc-rail-toggle {
+.tree-toggle {
   position: absolute;
   right: 6px;
-  top: 8px;
-  z-index: 1;
+  top: 10px;
   min-width: 32px;
   min-height: 32px;
   margin: 0;
   font-size: 16px;
 }
-.doc-rail.collapsed .doc-rail-toggle {
+.tree-beside.hidden .tree-toggle {
   right: 2px;
 }
-.doc-rail-list {
+.tree-pane {
+  display: flex;
+  flex-direction: column;
   height: 100%;
+  font-size: 14px;
+}
+.tree-tools {
+  display: flex;
+  gap: 4px;
+  padding: 10px 42px 8px 10px;
+}
+.tree-filter {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+}
+.tree-menu > button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+}
+.tree-menu .menu-list {
+  right: auto;
+  left: 0;
+}
+.tree-scroll {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 14px 10px 24px;
+  padding: 0 8px 24px;
 }
-.doc-rail-list h2 {
-  margin: 0 40px 6px 8px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.doc-rail-list section + section h2 {
-  margin-top: 18px;
-}
-.doc-rail-list h2 a {
-  color: var(--muted);
-  text-decoration: none;
-}
-.doc-rail-list h2 a:hover {
-  color: var(--text);
-}
-.doc-rail-list li > a {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-  gap: 9px;
-  padding: 6px 8px;
+.tree-row {
+  display: flex;
+  align-items: center;
   border-radius: 8px;
   color: var(--text-2);
-  text-decoration: none;
-  line-height: 1.35;
 }
-.doc-rail-list li > a:hover {
+.tree-row:hover {
   background: var(--card-hover);
-  color: var(--text);
 }
-.doc-rail-list li > a.open {
+.tree-row.open {
   background: var(--accent-soft);
   color: var(--text);
   font-weight: 600;
 }
-.doc-rail-list li ul {
-  margin-left: 16px;
-  padding-left: 6px;
-  border-left: 1.5px solid var(--line);
+.tree-row.archived {
+  color: var(--muted);
 }
-.doc-rail-name {
+.tree-row.head {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.tree-row.part:not(:first-child) {
+  margin-top: 14px;
+}
+.tree-row [role='treeitem'] {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 6px 4px 0;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  line-height: 1.35;
+  cursor: pointer;
+}
+button.tree-twist,
+.tree-twist {
+  flex: none;
+  align-self: stretch;
+  width: 22px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+}
+.tree-name {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.doc-rail-needs {
+.tree-row .kind-icon {
+  flex: none;
+  margin: 0;
+}
+.tree-marks {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+}
+.tree-dot {
   width: 8px;
   height: 8px;
-  margin-top: 6px;
   border-radius: 50%;
   background: var(--accent);
 }
-.doc-rail-empty {
-  padding: 6px 8px;
+.tree-faults {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--div-soft);
+  color: var(--div-ink);
+  line-height: 18px;
+  text-align: center;
 }
-/* On a narrow window, a picker in the rail's place. */
-.doc-pick {
-  grid-column: 1 / -1;
-  padding: 10px 16px 0;
+.tree-ok {
+  color: var(--ok);
 }
-.doc-pick select {
-  width: 100%;
-  min-height: 40px;
+/* The actions of a row are there for the pointer and for the row in use. */
+.tree-act {
+  flex: none;
+  min-width: 26px;
+  min-height: 26px;
+  margin: 0 2px 0 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  line-height: 24px;
+  text-align: center;
+  text-decoration: none;
+  opacity: 0;
 }
-.doc-pick ~ .doc-main {
-  grid-column: 1 / -1;
+.tree-row:hover .tree-act,
+.tree-row:focus-within .tree-act {
+  opacity: 1;
+}
+.tree-act:hover {
+  background: var(--panel);
+  color: var(--text);
+}
+@media (hover: none) {
+  .tree-act {
+    opacity: 1;
+  }
+}
+.tree-more {
+  display: flex;
+  flex-direction: column;
+  margin-top: 16px;
+  padding: 10px 0 0 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.tree-more a {
+  padding: 6px;
+  border-radius: 8px;
+  color: var(--text-2);
+  text-decoration: none;
+}
+.tree-more a:hover {
+  background: var(--card-hover);
+}
+.tree-more a[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+.tree-says {
+  padding: 6px 12px;
+}
+.tree-details {
+  position: fixed;
+  z-index: 40;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px var(--shadow);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.tree-details dl {
+  margin: 6px 0 4px;
+}
+.tree-details dl > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+}
+.tree-details dt {
+  color: var(--muted);
+}
+.tree-details dd {
+  margin: 0;
+}
+/* On a narrow window the tree is a page of its own, or lies over one. */
+@media (max-width: 999px) {
+  .scope-layout {
+    display: block;
+  }
+  .scope-layout > .tree-pane {
+    height: auto;
+    border-top: 1px solid var(--line);
+    background: var(--card);
+  }
+  .tree-tools {
+    padding-right: 10px;
+  }
+  .tree-menu .menu-list {
+    right: 0;
+    left: auto;
+  }
+  .tree-row [role='treeitem'],
+  .tree-more a {
+    min-height: 40px;
+  }
+  button.tree-twist {
+    width: 32px;
+  }
+  .tree-details {
+    display: none;
+  }
+}
+.tree-over {
+  width: min(340px, calc(100vw - 48px));
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+}
+.tree-over::backdrop {
+  background: var(--shadow-strong);
+}
+.tree-over-body {
+  height: 100%;
+}
+.documents-button {
+  flex: none;
+  min-height: 32px;
+}
+.needs-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+}
+.start-name {
+  font-size: 28px;
+  line-height: 36px;
 }
 @media (max-width: 1000px) {
   .docbar {
     padding: 0 16px;
   }
 }
-/* On a phone the picker names the document, and the views have the bar. */
+/* On a phone the views have the bar; the page itself says its title. */
 @media (max-width: 600px) {
   .docbar {
     padding: 0 6px;
+    gap: 6px;
   }
   .docbar .crumbs,
-  .docbar > .grow {
+  .docbar > .grow,
+  .needs-word {
     display: none;
   }
   .docbar .tabs {
@@ -3626,7 +3828,10 @@ a.gitem {
   }
   .docbar .tabs a,
   .docbar .tabs span {
-    padding: 0 6px;
+    padding: 0 5px;
+  }
+  .documents-button {
+    padding: 0 8px;
   }
 }
 
@@ -3711,50 +3916,6 @@ a.gitem {
 }
 .badge.issue {
   font-family: var(--mono);
-}
-
-/* Grouping and archived documents in the lists (spec 11.1). */
-.list-controls {
-  gap: 16px;
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: var(--text-2);
-}
-.list-controls label.row {
-  gap: 6px;
-}
-.table tr.group-row th {
-  padding-top: 14px;
-  text-align: left;
-  font-weight: 600;
-  background: var(--panel);
-  color: var(--text-2);
-}
-.table tr.group-row.no-issue th,
-.table tr.group-row.unavailable th,
-.table tr.group-row.no-parent th {
-  font-weight: 500;
-  color: var(--muted);
-}
-.table tr.archived td,
-.doc-rail-list li > a.archived {
-  color: var(--muted);
-}
-.doc-rail-group {
-  padding: 10px 8px 2px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.doc-rail-list .doc-rail-group > a {
-  display: inline;
-  padding: 0;
-  color: inherit;
 }
 
 /* The plan graph (spec 6.18): goals with their states. */
@@ -4364,9 +4525,6 @@ button.walk-picture-link {
 }
 
 /* ---- Trash, Earlier copies, folder away (spec 14.2) ---- */
-.page.trash-link {
-  padding-top: 0;
-}
 .trash-list {
   display: flex;
   flex-direction: column;
@@ -4439,19 +4597,6 @@ button.link.trash-title {
 }
 /* The menu of a team with a count fits in one row of a phone; where it does
    not, it takes a second row and never widens the page. */
-@media (max-width: 420px) {
-  .nav {
-    flex: 0 0 calc(100% + 14px);
-    flex-wrap: wrap;
-    gap: 0;
-    margin: 0 -7px;
-  }
-  .nav a {
-    padding: 0 7px;
-    font-size: 13px;
-    white-space: nowrap;
-  }
-}
 .key-file {
   display: flex;
   flex-direction: column;

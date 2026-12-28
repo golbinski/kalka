@@ -23,13 +23,13 @@ export function GoneFolder({ err, folder, onForgotten }: { err: ApiError; folder
   const [failed, setFailed] = useState('')
   if (err.kind !== 'project-gone' || !folder)
     return (
-      <div className="page">
-        <div className="empty">{err.kind === 'project-unknown' ? 'kalka does not know this project folder: choose Open project folder… in the menu at the top.' : err.message}</div>
-      </div>
+      <p className="empty">
+        {err.kind === 'project-unknown' ? 'kalka does not know this project folder: choose Open project folder… in the menu at the top.' : err.message}
+      </p>
     )
   return (
-    <div className="page">
-      <h1>{folder.name} is not there</h1>
+    <>
+      <h2>{folder.name} is not there</h2>
       <div className="empty">
         <p>
           The project folder <code>{folder.dir}</code> was moved, renamed or deleted. It is shown again when it is back.
@@ -41,7 +41,7 @@ export function GoneFolder({ err, folder, onForgotten }: { err: ApiError; folder
           </button>
         </div>
       </div>
-    </div>
+    </>
   )
 }
 

@@ -1,7 +1,7 @@
 # Jira
 
 kalka links a blueprint to the Jira issue it addresses, shows that issue's
-title, status and parents beside the document, groups the Blueprints list by
+title, status and parents beside the document, groups the tree of documents by
 them, and exports the final version to the issue. It does this through
 `kalka-plugin-jira`, which ships beside `kalka` and `kalka-plugin-gh` in every
 archive, installer and app bundle.
@@ -85,7 +85,7 @@ the old credentials.
   and its parents (the epic, and what is above it) as a breadcrumb. When Jira
   cannot be reached, the last answer is shown "as of" its time. Answers are
   kept for 15 minutes.
-- **Blueprints**: *Group by* parent issue, at the level you pick (Epic, or a
+- **The tree**: its "…" menu has *Group by* parent issue, at the level you pick (Epic, or a
   level above it), or by status (to do, in progress, done). Blueprints with no
   parent, whose issue you cannot read, or with no issue come last. The choice
   is remembered per team in your browser.
@@ -116,7 +116,7 @@ Only the released version goes: with edits not yet released, release first.
 ## Archive
 
 Once the work lives in Jira, *Archive* (offered after the export, under More,
-or `kalka archive <file>`) hides the blueprint from the lists and the rail. It
+or `kalka archive <file>`) hides the blueprint from the tree. It
 still replicates and opens from links; *Show archived* lists it again, and
 *Unarchive* (`kalka archive --undo <file>`) brings it back. A team blueprint is moved into the team's `archive/` folder when archived, and back when unarchived. Archiving is a
 change to the plan, so its owner makes it, released as the next version.

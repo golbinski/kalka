@@ -1,5 +1,6 @@
-// A project folder is one more scope of the window (spec 14.1): its
-// addresses and its requests name it, and those of the teams never do.
+// The window and its scopes (spec 11.1, 14.1). A project folder is one of
+// them: its addresses and its requests name it, and those of the teams
+// never do. Without a document there is the start pane.
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -36,6 +37,7 @@ describe('an address', () => {
 })
 
 const wire = {
+  empty: false,
   asked: [] as string[],
   tell: (() => {}) as (type: string, data: string) => void,
   folder: { status: 200, body: { project: { name: 'depot', dir: '/work/depot' } } as object },
@@ -53,7 +55,8 @@ const answers = (path: string): unknown => {
   if (rest === '/api/projects') return [{ id: A, name: 'depot', dir: '/work/depot' }]
   if (rest === '/api/teams') return [{ team: 'hash', name: 'lending', waiting: 1, members: [] }]
   if (rest === '/api/summary') return { waiting: { total: 2 }, state: 'ok', peers: [] }
-  if (rest.startsWith('/api/blueprints')) return [{ path: '/x/a.md', rel: 'a.md', title: 'A', entries: 0, errors: 0, modified: '2026-11-01T10:00:00Z' }]
+  if (rest.startsWith('/api/blueprints')) return wire.empty ? [] : [{ path: '/x/a.md', rel: 'a.md', title: 'A', entries: 0, errors: 0, modified: '2026-11-01T10:00:00Z' }]
+  if (/^\/api\/teams\//.test(rest)) return { team: 'hash', name: 'lending', members: [], not_shared: [], teams: [] }
   if (rest.startsWith('/api/issues')) return { caps: {}, issues: {} }
   return []
 }
@@ -74,6 +77,7 @@ describe('the window', () => {
     vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) })
     window.innerWidth = 1200
     wire.asked = []
+    wire.empty = false
     wire.folder = { status: 200, body: { project: { name: 'depot', dir: '/work/depot' } } }
     setBackend({
       send: async (method, path) => {
@@ -108,7 +112,7 @@ describe('the window', () => {
     expect(wire.asked).toContain(`GET /p/${A}/api/blueprints`)
     // The teams are still there: the state of sync, the count, Settings.
     expect(host.querySelector('.settings-link')).not.toBeNull()
-    expect(host.querySelector('header .count')?.textContent).toBeTruthy()
+    expect(host.querySelector('.needs-link')!.textContent).toBe('Needs you 2')
     await go('#/t/lending/')
     expect(scope()).toContain('lending')
     expect(scope()).not.toContain('read only')
@@ -135,10 +139,54 @@ describe('the window', () => {
     await go(`#/p/${A}/doc/a.md`)
     wire.asked = []
     await go('#/needs')
-    expect(host.textContent).toContain('Needs you')
+    // The start pane, over all teams, with the folder still the scope.
+    expect(host.querySelector('.start-name')!.textContent).toBe('kalka')
     expect(wire.asked).toContain('GET /api/waiting')
+    expect(scope()).toContain('depot')
     await go('#/settings')
     expect(host.querySelector('.settings-link.active')).not.toBeNull()
+  })
+  it('leads the addresses of pages it had to the start pane', async () => {
+    for (const old of ['#/t/lending/seeds', '#/t/lending/domains', '#/t/lending/waiting', '#/seeds', '#/']) {
+      await go(old)
+      expect(host.querySelector('.start-name')).not.toBeNull()
+      expect(host.querySelectorAll('[role="tree"]')).toHaveLength(1)
+      expect(host.textContent).toContain('Choose a document in the tree.')
+    }
+  })
+  it('has the tree on every page of a scope, but for the two that take the window', async () => {
+    const trees = async (hash: string) => {
+      await go(hash)
+      return host.querySelectorAll('[role="tree"]').length
+    }
+    expect([await trees('#/t/lending/'), await trees('#/t/lending/trash'), await trees('#/doc/a.md'), await trees('#/settings'), await trees('#/join')]).toEqual([1, 1, 1, 0, 0])
+  })
+  it('says how to begin in a scope without documents', async () => {
+    wire.empty = true
+    await go('#/t/personal/')
+    expect(host.textContent).toContain('Nothing in Personal yet.')
+    expect(host.textContent).toContain('Add sample blueprints')
+    await go('#/t/lending/')
+    expect(host.textContent).toContain('No documents in lending yet.')
+    await go(`#/p/${A}/`)
+    expect(host.textContent).toContain('No kalka documents in this folder.')
+  })
+  it('has the tree as the page of a narrow window, and behind a button beside a document', async () => {
+    const resize = (w: number) => act(async () => {
+      window.innerWidth = w
+      window.dispatchEvent(new Event('resize'))
+    })
+    await resize(390)
+    await go('#/t/lending/')
+    const parts = [...host.querySelector('main')!.children].map((c) => c.className)
+    expect(parts).toEqual(['scope-main', 'tree-pane'])
+    await go('#/doc/a.md')
+    expect(host.querySelector('[role="tree"]')).toBeNull()
+    await act(async () => host.querySelector<HTMLButtonElement>('.documents-button')!.click())
+    expect(host.querySelector('dialog.tree-over [role="tree"]')).not.toBeNull()
+    await go('#/t/lending/trash')
+    expect(host.querySelector('dialog.tree-over')).toBeNull()
+    expect(host.querySelector('.documents-button')).not.toBeNull()
   })
   it('hears of the folder that is open, and of no other', async () => {
     const lists = () => wire.asked.filter((a) => a === `GET /p/${A}/api/blueprints`).length

@@ -1,13 +1,13 @@
-// Issues in the page (spec 10.5, 11.1): grouping the Blueprints list and
-// the rail by parent issue or status, offered only with a plugin's
+// Issues in the page (spec 10.5, 11.1): grouping the tree by parent issue
+// or status, offered only with a plugin's
 // capability; archived documents; the issue chip and the export control.
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, type BlueprintInfo, type Doc, type IssuesView, type IssueView, type Status } from './api'
-import { DocBar, DocRail } from './DocNav'
+import { api, type BlueprintInfo, type Doc, type IssuesView, type IssueView } from './api'
+import { DocBar } from './DocNav'
 import { groupOptions, groupRows, levels, loadGroupBy, loadShowArchived, saveGroupBy, saveShowArchived, usable } from './groups'
-import { Blueprints } from './Views'
+import { Tree, type TreeProps } from './Tree'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -40,7 +40,6 @@ const issues: IssuesView = {
     'jira:DEV-999': { ...view('DEV-999'), meta: { issue: 'DEV-999', ok: false, error: 'not found or no permission' } },
   },
 }
-// Most recent activity first, as the list sorts.
 const list = [
   row('redelivery.md', { issue: 'jira:DEV-123', activity: '2026-11-09T10:00:00Z', approval: 'approved', approved_version: 2 }),
   row('notes.md', { activity: '2026-11-08T10:00:00Z', approval: 'draft' }),
@@ -135,9 +134,9 @@ describe('capabilities', () => {
     expect(groupOptions(undefined, true)).toEqual(['none'])
     expect(groupOptions({ meta: true, hierarchy: false, export: false })).toEqual(['none', 'approval', 'status'])
     expect(groupOptions(issues.caps)).toEqual(['none', 'approval', 'parent', 'status'])
-    // A remembered choice the plugins no longer allow falls back to the
-    // default, approval state; in Personal, which has none, to nothing.
-    expect(usable({ by: 'parent', level: 2 }, { meta: true, hierarchy: false, export: false }).by).toBe('approval')
+    // A remembered choice the plugins no longer allow falls back to
+    // no groups.
+    expect(usable({ by: 'parent', level: 2 }, { meta: true, hierarchy: false, export: false }).by).toBe('none')
     expect(usable({ by: 'approval', level: 1 }, undefined, true).by).toBe('none')
   })
 })
@@ -147,107 +146,71 @@ describe('the remembered choices', () => {
     saveGroupBy(TEAM, { by: 'parent', level: 2 })
     saveShowArchived(TEAM, true)
     expect(loadGroupBy(TEAM)).toEqual({ by: 'parent', level: 2 })
-    expect(loadGroupBy('personal').by).toBe('approval')
+    expect(loadGroupBy('personal').by).toBe('none')
     expect(loadShowArchived(TEAM)).toBe(true)
     expect(loadShowArchived('personal')).toBe(false)
     localStorage.setItem('kalka.group-by.' + TEAM, '{"by":"rm -rf","level":-1}')
-    expect(loadGroupBy(TEAM).by).toBe('approval')
-    saveGroupBy(TEAM, { by: 'none', level: 1 })
     expect(loadGroupBy(TEAM).by).toBe('none')
+    saveGroupBy(TEAM, { by: 'approval', level: 1 })
+    expect(loadGroupBy(TEAM).by).toBe('approval')
   })
   it('fall back to defaults when storage throws', () => {
     expect(() => saveGroupBy(TEAM, { by: 'status', level: 1 }, throwing)).not.toThrow()
     expect(() => saveShowArchived(TEAM, true, throwing)).not.toThrow()
-    expect(loadGroupBy(TEAM, throwing).by).toBe('approval')
+    expect(loadGroupBy(TEAM, throwing).by).toBe('none')
     expect(loadShowArchived(TEAM, throwing)).toBe(false)
   })
 })
 
-const status = { email: 'ola@parcels.example', folder: '/f' } as Status
 
-describe('the Blueprints list', () => {
-  const titles = () => [...host.querySelectorAll('tbody tr:not(.group-row) td:first-child > a')].map((a) => a.textContent)
-  const headers = () => [...host.querySelectorAll('tr.group-row th')].map((th) => th.textContent)
+describe('the tree', () => {
+  const tree = (more: Partial<TreeProps> = {}) => <Tree scope={TEAM} where={TEAM} list={list} reloadKey={0} self="" reload={() => {}} {...more} />
+  const rows = () => [...host.querySelectorAll('.tree-row')].map((r) => (r.classList.contains('head') ? '# ' : '') + r.querySelector('.tree-name')!.textContent)
+  const offered = async () => {
+    if (!host.querySelector('.tree-menu .menu-list')) await act(async () => host.querySelector<HTMLButtonElement>('.tree-menu > button')!.click())
+    return [...host.querySelectorAll<HTMLButtonElement>('.tree-menu .menu-item')]
+  }
+  const choose = async (label: string) => {
+    const b = (await offered()).find((x) => x.textContent!.startsWith(label))!
+    await act(async () => b.click())
+  }
 
-  it('groups by approval state by default, with the state on every row', async () => {
-    await render(<Blueprints list={list.slice(0, 5)} status={status} scope={TEAM} reload={() => {}} />)
-    const sel = host.querySelector<HTMLSelectElement>('select[aria-label="Group by"]')!
-    expect([...sel.options].map((o) => o.value)).toEqual(['none', 'approval'])
-    expect(sel.value).toBe('approval')
-    expect(headers()).toEqual(['Changed since approved · 1', 'Draft · 2', 'Approved · 2'])
-    expect(titles()).toEqual(['lockers', 'notes', 'gone', 'redelivery', 'address'])
-    expect([...host.querySelectorAll('.badge.approval')].map((b) => b.textContent)).toEqual([
-      'changed since approved v1',
-      'draft',
-      'draft',
-      'approved v2',
-      'approved v1',
-    ])
-    // The raw key is still shown.
-    expect(host.querySelector('.badge.issue')!.textContent).toBe('jira:DEV-140')
+  it('has no groups until they are asked for, and offers what the plugins allow', async () => {
+    await render(tree())
+    expect(rows()).toEqual(['# Blueprints', 'address', 'gone', 'lockers', 'notes', 'redelivery'])
+    const labels = async () => (await offered()).map((b) => b.textContent)
+    expect(await labels()).toEqual(['Title', 'Last activity', 'Nothing', 'Approval state', 'Show archived (1)', 'Start a domain…the words and rules your team shares'])
+    await render(tree({ issues }))
+    expect(await labels()).toEqual(expect.arrayContaining(['Epic', 'Initiative', 'Issue status']))
+    expect((await offered()).filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent)).toEqual(['Title', 'Nothing'])
   })
-  it('has no Group by in Personal without a plugin that declares it', async () => {
-    const mine = list.slice(0, 5).map((r) => ({ ...r, approval: undefined }))
-    await render(<Blueprints list={mine} status={status} scope="personal" reload={() => {}} />)
-    expect(host.querySelector('select[aria-label="Group by"]')).toBeNull()
-    expect(host.querySelector('.badge.approval')).toBeNull()
-  })
-  it('groups by parent and status, with headers, and remembers the choice', async () => {
-    await render(<Blueprints list={list} status={status} scope={TEAM} reload={() => {}} issues={issues} />)
-    const sel = host.querySelector<HTMLSelectElement>('select[aria-label="Group by"]')!
-    expect([...sel.options].map((o) => o.value)).toEqual(['none', 'approval', 'parent', 'status'])
-    await act(async () => {
-      sel.value = 'parent'
-      sel.dispatchEvent(new Event('change', { bubbles: true }))
-    })
-    expect(headers()).toEqual(['DEV-90 · Failed-delivery handling · 2', 'No epic · 1', 'Issue not available · 1', 'No issue · 1'])
-    expect(host.querySelector<HTMLAnchorElement>('tr.group-row a')!.href).toBe(epic.url)
-    expect(titles()).toEqual(['redelivery', 'lockers', 'address', 'gone', 'notes'])
+  it('groups by approval state, by parent and by status, and remembers the choice', async () => {
+    await render(tree({ issues }))
+    await choose('Approval state')
+    expect(rows()).toEqual(['# Blueprints', '# Changed since approved', 'lockers', '# Draft', 'gone', 'notes', '# Approved', 'address', 'redelivery'])
+    await choose('Epic')
+    expect(rows()).toEqual(['# Blueprints', '# DEV-90 · Failed-delivery handling', 'lockers', 'redelivery', '# No epic', 'address', '# Issue not available', 'gone', '# No issue', 'notes'])
+    expect(host.querySelector<HTMLAnchorElement>('a.tree-act')!.href).toBe(epic.url)
     expect(loadGroupBy(TEAM)).toEqual({ by: 'parent', level: 1 })
-    // The level picker offers the levels above.
-    expect([...host.querySelectorAll('select[aria-label="Parent level"] option')].map((o) => o.textContent)).toEqual(['Epic', 'Initiative'])
+    await choose('Issue status')
+    expect(rows()[1]).toBe('# To do')
+    await choose('Last activity')
+    await choose('Nothing')
+    expect(rows()).toEqual(['# Blueprints', 'redelivery', 'notes', 'lockers', 'gone', 'address'])
   })
-  it('hides archived blueprints until asked, and remembers it', async () => {
-    await render(<Blueprints list={list} status={status} scope={TEAM} reload={() => {}} issues={issues} />)
-    expect(titles()).not.toContain('old-plan')
-    const box = [...host.querySelectorAll('label')].find((l) => l.textContent?.startsWith('Show archived'))!
-    expect(box.textContent).toBe('Show archived (1)')
-    await act(async () => box.querySelector('input')!.click())
-    expect(titles()).toContain('old-plan')
+  it('has no groups in Personal without a plugin that declares them', async () => {
+    await render(tree({ scope: 'personal' }))
+    expect((await offered()).map((b) => b.textContent)).toEqual(['Title', 'Last activity', 'Show archived (1)', 'Open folderwhere the files of Personal are'])
+  })
+  it('hides archived documents until asked, but never the open one', async () => {
+    await render(tree())
+    expect(rows()).not.toContain('old-plan')
+    await render(tree({ open: 'old-plan.md', view: 'doc' }))
+    expect(host.querySelector('[aria-current="page"]')!.textContent).toBe('old-plan, archived')
+    await render(tree())
+    await choose('Show archived')
+    expect(rows()).toContain('old-plan')
     expect(loadShowArchived(TEAM)).toBe(true)
-  })
-})
-
-describe('the rail', () => {
-  const doc = (rel: string, more: Partial<Doc> = {}): Doc =>
-    ({
-      path: '/f/parcel-ops/' + rel,
-      rel,
-      title: rel.replace(/\.md$/, ''),
-      role: 'owner',
-      self: 'ola@parcels.example',
-      rev: '',
-      sections: [],
-      headings: [],
-      entries: [],
-      problems: [],
-      invariants: [],
-      glossary: { state: 'none', terms: [] },
-      scope: TEAM,
-      traces: [],
-      refs: {},
-      ...more,
-    }) as Doc
-
-  it('follows the list grouping with headers, and leaves out archived ones', async () => {
-    saveGroupBy(TEAM, { by: 'status', level: 1 })
-    await render(<DocRail doc={doc('redelivery.md')} scope={TEAM} where="parcel-ops" list={list} view="doc" reloadKey={0} issues={issues} />)
-    const items = [...host.querySelectorAll('.doc-rail-list li')].map((li) => (li.classList.contains('doc-rail-group') ? '# ' : '') + li.textContent?.replace('needs you', ''))
-    expect(items).toEqual(['# To do', 'address', '# In progress', 'redelivery', '# Done', 'lockers', '# Issue not available', 'gone', '# No issue', 'notes'])
-  })
-  it('lists an archived document while it is open', async () => {
-    await render(<DocRail doc={doc('old-plan.md')} scope={TEAM} where="parcel-ops" list={list} view="doc" reloadKey={0} issues={issues} />)
-    expect(host.querySelector('.doc-rail-list a[aria-current="page"]')!.textContent).toContain('old-plan')
   })
 })
 
@@ -257,7 +220,7 @@ describe('the document bar', () => {
 
   it('shows the raw key without a plugin', async () => {
     const iv: IssueView = { issue: 'jira:DEV-123', scheme: 'jira', payload: 'DEV-123' }
-    await render(<DocBar doc={doc({ issue: iv })} scope={TEAM} view="doc" traceIndex={0} reload={() => {}} />)
+    await render(<DocBar doc={doc({ issue: iv })} view="doc" traceIndex={0} reload={() => {}} />)
     expect(host.querySelector('.issue-chip')!.textContent).toBe('DEV-123')
     expect(host.querySelector('.issue-chip a')).toBeNull()
     expect(host.querySelector('.docbar-export')).toBeNull()
@@ -266,7 +229,7 @@ describe('the document bar', () => {
     const iv = { ...issues.issues['jira:DEV-123'], stale: true, as_of: '2026-11-19T10:00:00Z' }
     iv.meta = { ...iv.meta!, url: 'https://jira.example/browse/DEV-123' }
     await render(
-      <DocBar doc={doc({ issue: iv, export: { can: false, why: 'only a released version is exported' } })} scope={TEAM} view="doc" traceIndex={0} reload={() => {}} />,
+      <DocBar doc={doc({ issue: iv, export: { can: false, why: 'only a released version is exported' } })} view="doc" traceIndex={0} reload={() => {}} />,
     )
     const chip = host.querySelector('.issue-chip')!
     expect(chip.querySelector('a')!.getAttribute('href')).toBe('https://jira.example/browse/DEV-123')
