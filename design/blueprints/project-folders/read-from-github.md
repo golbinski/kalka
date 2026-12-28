@@ -1,7 +1,7 @@
 ---
 kalka_parent: 09372c02-7e40-4ee1-bf21-e3f062af904f
 repo: golbinski/kalka
-base_sha: 8aa89f216e7315b05292204b8bc7f9c9d6429af2
+base_sha: d2c069736e55d0f0a4a6959062be70245cc90ff6
 ---
 
 # A project folder read from GitHub
@@ -65,11 +65,11 @@ step B6: They see kalka load, start and read the folder, each when it happens
 lane code
 
 step C7: Take the link, draw a bar before the page's own script runs, and ask for the program at once
-  change new
+  ref gh:web/page/early.js#L4-L13
   realizes B1
   next C8
 step C8: Count the pieces of the program as they come, and compile it meanwhile
-  change new
+  ref gh:web/page/kalka.ts#L79-L130
   realizes B6
   why the length GitHub Pages names is that of the packed file, so the bar is exact
   next C1: it runs
@@ -83,7 +83,7 @@ step C1: Take owner, name, ref and path from the address, and check each part
   next C2
 step C2: Ask GitHub for the commit and the folder's files, then read the Markdown ones
   realizes B6
-  ref gh:internal/github/folder.go#L114-L142
+  ref gh:internal/github/folder.go#L114-L146
   requires checked
   ensures read: the files are here, all of one commit
   guards kalka.projects#one-commit

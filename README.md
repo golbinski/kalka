@@ -178,7 +178,7 @@ kalka team invite marek@example.org
 kalka publish ~/blueprints/personal/hold-notice.md --team lending
 ```
 
-`samples/` holds plans of eight real projects and of an invented lending library, to see what kalka is good for and to try it with ([samples/README.md](samples/README.md)). kalka's own design is in [design](design/README.md).
+`samples/` holds plans of eight real projects and of an invented lending library, to see what kalka is good for and to try it with ([samples/README.md](samples/README.md)). They are built into kalka too: `kalka samples` opens them. kalka's own design is in [design](design/README.md).
 
 ## Documentation
 

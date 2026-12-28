@@ -1,7 +1,7 @@
 ---
 kalka_parent: [kalka.projects, kalka.documents]
 repo: golbinski/kalka
-base_sha: 93dbd41442b31d24bfc84b0b904bf6421f9750e6
+base_sha: d2c069736e55d0f0a4a6959062be70245cc90ff6
 ---
 
 # One window, with a tree that is always there
@@ -51,12 +51,12 @@ step B4: They read it across the width of the window
 lane code
 
 step C1: Remember the folder, and name it by an id that stays the same
-  ref gh:internal/daemon/project.go#L103-L108
+  ref gh:internal/daemon/project.go#L107-L112
   realizes B1
   ensures known: the id is of a folder somebody opened here
   next C2
 step C2: Refuse a path that is not plain, an id that is not known and every change
-  ref gh:internal/daemon/project.go#L121-L146
+  ref gh:internal/daemon/project.go#L125-L150
   requires known
   realizes B1
   ensures inside: the request reads this one folder and nothing else
@@ -65,7 +65,7 @@ step C2: Refuse a path that is not plain, an id that is not known and every chan
   guards kalka.projects#own-place
   next C3
 step C3: Answer from the folder's node, opened when it is first asked
-  ref gh:internal/daemon/project.go#L148-L211
+  ref gh:internal/daemon/project.go#L152-L219
   requires inside
   realizes B1
   guards kalka.projects#no-identity
@@ -76,11 +76,11 @@ step C4: Read the folder from the address, and send every request about a docume
   guards kalka.projects#own-place
   next C5
 step C5: Put blueprints, seeds and domains in one tree by title, or the plans by domain
-  ref gh:web/src/treeModel.ts#L64-L136
+  ref gh:web/src/treeModel.ts#L85-L166
   realizes B2
   next C6
 step C6: Keep what is closed for each scope, and open the way to the open document
-  ref gh:web/src/Tree.tsx#L168-L188
+  ref gh:web/src/Tree.tsx#L176-L196
   realizes B2
   next C7
 step C7: List what needs the reader over all teams, or say that nothing does
@@ -88,7 +88,7 @@ step C7: List what needs the reader over all teams, or say that nothing does
   realizes B2
   next C8
 step C8: Move in the tree with the keyboard, filter it, and act on a row
-  ref gh:web/src/Tree.tsx#L213-L257
+  ref gh:web/src/Tree.tsx#L234-L278
   realizes B3
   guards kalka#app-and-cli
   next C9
@@ -111,7 +111,7 @@ step S2: They read them as the project folder samples, and can forget it like an
 lane code
 
 step K1: Make the folder samples beside the configuration hold what this kalka has, and nothing else
-  change new
+  ref gh:samples/samples.go#L24-L51
   realizes S1
   ensures current: the folder holds the samples of this version
   guards kalka.projects#reads-only
@@ -119,12 +119,12 @@ step K1: Make the folder samples beside the configuration hold what this kalka h
   next K2: kalka runs and is set up
   next K3: it does not
 step K2: Remember it as a project folder, and show it in the window
-  change new
+  ref gh:internal/daemon/api.go#L152-L165
   requires current
   realizes S2
   guards kalka.projects#own-place
 step K3: Serve it as kalka view does, or say how to
-  change new
+  ref gh:internal/cli/samples.go#L15-L52
   requires current
   realizes S2
   guards kalka.projects#no-identity
