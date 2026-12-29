@@ -25,6 +25,7 @@ const samples = [
   ['codex-rewind', 'Codex: going back to an earlier prompt, with the files (a plan for a new feature)'],
   ['conan', 'Conan: a download that is killed, and the cache after it'],
   ['quickfixj', 'QuickFIX/J: trading programs that must not lose an order, or get one twice'],
+  ['grpc', 'gRPC: one call that ends once, whatever happens on the way'],
 ]
 
 /** onGitHub is the folder an address of this page names, to look at when

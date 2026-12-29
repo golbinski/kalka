@@ -2,7 +2,7 @@
 
 ## Real projects
 
-Plans of nine projects that people use: what plans look like for real code, and what kalka says about them.
+Plans of ten projects that people use: what plans look like for real code, and what kalka says about them.
 
 | Sample | What it is about | Look at it for |
 |---|---|---|
@@ -15,6 +15,7 @@ Plans of nine projects that people use: what plans look like for real code, and 
 | [codex-rewind](codex-rewind/README.md) | Going back to an earlier prompt, with the files | a plan for a feature that does not exist yet: steps marked as new, and an order that kalka helped to find |
 | [conan](conan/README.md) | A download that is killed, and the cache after it | a plan for a change, tried in the code: killed at every step, before and after |
 | [quickfixj](quickfixj/README.md) | Trading programs that must not lose an order, or get one twice | the map of a whole part of a program: a plan above five others, a domain with a subdomain, two walkthroughs, and a change that adds a rule |
+| [grpc](grpc/README.md) | One call that ends once, whatever happens on the way | a map of both sides of a large program: two halves with their own words, and four stories. Two open problems are places on it |
 
 Start with healthchecks. It is small.
 
@@ -27,7 +28,8 @@ Open one in the browser, with nothing to install:
 [beads](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/beads),
 [codex-rewind](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/codex-rewind),
 [conan](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/conan),
-[quickfixj](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/quickfixj).
+[quickfixj](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/quickfixj),
+[grpc](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/grpc).
 
 Or start with a story: [how a shard falls asleep](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/seastar#/walkthrough/sleep-when-idle.md/1), the walkthrough of seastar.
 
@@ -58,6 +60,6 @@ kalka check samples/seastar
 
 ## Where the real ones come from
 
-They were written from the projects' public code, documentation and commit messages. In healthchecks and certmagic the outcome was known. The gaps in agnesse and hermes-agent were found while their plans were written. The one in beads was found by asking kalka's question to the code. codex-rewind, conan and one plan of quickfixj describe something that is not built. They contain no code of the projects. The projects' authors did not write or review them. Every `ref` line points to the code at the commit in `base_sha`, so it stays right when the project moves on.
+They were written from the projects' public code, documentation and commit messages. In healthchecks and certmagic the outcome was known. The gaps in agnesse and hermes-agent were found while their plans were written. The one in beads was found by asking kalka's question to the code. codex-rewind, conan, one plan of quickfixj and two of grpc describe something that is not built. They contain no code of the projects. The projects' authors did not write or review them. Every `ref` line points to the code at the commit in `base_sha`, so it stays right when the project moves on.
 
 kalka's own design is not here. It is in [design](../design/README.md), and grows with kalka.

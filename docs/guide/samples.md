@@ -1,6 +1,6 @@
 # Learn from real projects
 
-Nine sets of plans about code that people use. Each opens in your browser, with the lines of code beside its steps.
+Ten sets of plans about code that people use. Each opens in your browser, with the lines of code beside its steps.
 
 | Open | What it shows |
 |---|---|
@@ -13,6 +13,7 @@ Nine sets of plans about code that people use. Each opens in your browser, with 
 | [Rewind in Codex](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/codex-rewind) | A plan for a feature that does not exist yet, and an order of steps that kalka helped to find. |
 | [A killed download in Conan](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/conan) | A plan for a change to existing code, with what happened when it was tried. |
 | [Sessions in QuickFIX/J](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/quickfixj) | The map of a whole part of a trading library: a plan above five others, two domains, and a change with a story about why the first idea is not enough. |
+| [Calls in gRPC](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/grpc) | The map of both sides of a large program, with four stories. Two open problems have their place on it, and for one of them it points to another part than the report. |
 
 They were written from the projects' public code and documentation. The projects' authors did not write or review them.
 
