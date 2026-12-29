@@ -10,6 +10,8 @@ base_sha: c560bbe5a9dfd2fcc83d5666cebfd86b1dd9bdab
 
 A server stops with a grace period of 5 seconds, and the running calls are gone after 5 milliseconds: [grpc/grpc#44193](https://github.com/grpc/grpc/issues/44193). The issue looks for the reason in the new server. On the map, the new server does what the old one does. It is the new client that ends the calls, when the goodbye comes.
 
+That the new client does this was reported before, in [grpc/grpc#44136](https://github.com/grpc/grpc/pull/44136). The change there let the client report the goodbye only after the last call. It was not taken: until then, the client would keep sending new calls to a connection that is closing. Here the list lets go at once, and only the running call holds on.
+
 ```goals
 goal A1: A goodbye does not end the calls that run on the connection
   realizes parent#G3
@@ -107,4 +109,5 @@ stop W7: The last one turns off the light
 ## Cases
 
 - **The application closes the channel:** the list lets go in the same way. A running call should then go on, too. This was not tried.
-- **The server closes old connections from time to time:** it says goodbye first, so this is the same case, without anybody stopping a server. This was not tried either.
+- **The server closes old connections from time to time:** it says goodbye first, so this is the same case, without anybody stopping a server. Tried: the running call ended well on the old connection, and the next call got a new one.
+- **A call that the server did not see any more:** the code of today marks it, so that it is tried again. The new code does not do that yet. It needs a plan of its own.

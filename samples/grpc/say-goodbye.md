@@ -100,4 +100,6 @@ step M8: Nobody holds the connection: close it
   ref gh:src/core/ext/transport/chttp2/transport/chttp2_transport.cc#L835-L839
 ```
 
+M4 is what the code of today does. The new code does not mark the calls that the server did not see.
+
 With the new code, nobody holds the connection after M5. It is closed at once, and all its calls end with the status UNAVAILABLE and the text "Orphaned". The plan "Hold the connection while a call runs" adds the missing step.

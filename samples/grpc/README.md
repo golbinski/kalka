@@ -23,7 +23,7 @@ step M6: unestablished held: not true on M1 → M3 → M4 → M5 → M6
 
 gRPC has a new HTTP/2 code that is still off. With it, a running call does not hold its connection. A goodbye from the server takes the connection off the client's list, and then nobody holds it any more.
 
-This is [#44193](https://github.com/grpc/grpc/issues/44193), "the new server ignores the grace period". On the map, the new server takes the same way as the old one. The step that differs is in the new client.
+This is [#44193](https://github.com/grpc/grpc/issues/44193), "the new server ignores the grace period". On the map, the new server takes the same way as the old one. The step that differs is in the new client. That client's behaviour was reported before, in [#44136](https://github.com/grpc/grpc/pull/44136); the map shows that the two are one problem.
 
 **Tried in the code.** A server sent 25 messages, one each 0.1 seconds. After one second it was stopped with a grace period of 3 seconds.
 
@@ -36,6 +36,8 @@ This is [#44193](https://github.com/grpc/grpc/issues/44193), "the new server ign
 | today or new | new, with the change in `hold-the-connection.md` | 25 | 1.4 s |
 
 With 60 messages, which is longer than the grace period, the stop took 3.0 seconds, also with the change.
+
+A server can also close a connection because of its age. With the new client, the running call was lost there too: 10 of 30 messages. With the change it got all 30, and the next call went to a new connection at once.
 
 In [#43934](https://github.com/grpc/grpc/issues/43934), a request that is made during a stop sometimes gets no event. Both were started at the same time, 300,000 times: 21 requests never got one. With the change that the issue proposes, every request got its event.
 
