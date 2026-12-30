@@ -1,6 +1,6 @@
 package cli
 
-// kalka export and kalka archive (spec 10.5, 12.1).
+// kalka export, archive and implemented (spec 6.8, 10.5, 12.1).
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/golbinski/kalka/internal/daemon"
 	"github.com/golbinski/kalka/internal/name"
 	"github.com/golbinski/kalka/internal/plugin"
 )
@@ -58,13 +59,25 @@ func cmdExport(args []string, stdout, stderr io.Writer) int {
 
 // cmdArchive is `kalka archive <file> [--undo]`.
 func cmdArchive(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("archive", flag.ContinueOnError)
+	return setOwnKey("archive", "archived", "unarchive", (*daemon.Client).Archive,
+		"%s is archived; lists hide it unless you show archived documents\n", "%s is no longer archived\n", args, stdout, stderr)
+}
+
+// cmdImplemented is `kalka implemented <file> [--undo]`: the owner says that
+// an approved plan is built (spec 6.8).
+func cmdImplemented(args []string, stdout, stderr io.Writer) int {
+	return setOwnKey("implemented", "implemented", "take the mark away", (*daemon.Client).Implement,
+		"%s is marked as implemented; it stands under Implemented\n", "%s is no longer marked as implemented\n", args, stdout, stderr)
+}
+
+func setOwnKey(cmd, key, undoes string, set func(*daemon.Client, context.Context, string, bool) error, on, off string, args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "print JSON")
-	undo := fs.Bool("undo", false, "unarchive")
+	undo := fs.Bool("undo", false, undoes)
 	pos, err := parseInterspersed(fs, args)
 	if err != nil || len(pos) != 1 {
-		fmt.Fprintf(stderr, "usage: %s archive <file> [--undo] [--json]\n", name.Binary)
+		fmt.Fprintf(stderr, "usage: %s %s <file> [--undo] [--json]\n", name.Binary, cmd)
 		return exitUsage
 	}
 	c, code := daemonFor(*asJSON, stdout, stderr)
@@ -74,17 +87,16 @@ func cmdArchive(args []string, stdout, stderr io.Writer) int {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	path := absPath(pos[0])
-	if err := c.Archive(ctx, path, !*undo); err != nil {
+	if err := set(c, ctx, path, !*undo); err != nil {
 		return failWith(*asJSON, stdout, stderr, err)
 	}
 	if *asJSON {
-		writeJSON(stdout, map[string]any{"path": path, "archived": !*undo})
+		writeJSON(stdout, map[string]any{"path": path, key: !*undo})
 		return exitOK
 	}
 	if *undo {
-		fmt.Fprintf(stdout, "%s is no longer archived\n", pos[0])
-	} else {
-		fmt.Fprintf(stdout, "%s is archived; lists hide it unless you show archived documents\n", pos[0])
+		on = off
 	}
+	fmt.Fprintf(stdout, on, pos[0])
 	return exitOK
 }

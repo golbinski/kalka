@@ -49,6 +49,9 @@ type PublishResult struct {
 	// NewID: the document had the id of one that was deleted for the
 	// team, so it is published as a new one.
 	NewID bool `json:"new_id,omitempty"`
+	// MarkEnded: the body changed, so the plan is no longer marked as
+	// implemented.
+	MarkEnded bool `json:"mark_ended,omitempty"`
 	// keys are the kalka_ keys a Meta release changed.
 	keys []string
 }
@@ -308,6 +311,12 @@ func (d *Node) releaseLocked(f *store.File, doc *bp.Document, h *held, personal 
 			return res, false, errors.New("nothing changes: the properties already have these values")
 		}
 	}
+	// Implemented is said of the approved text: a release that changes the
+	// body ends the mark, and a first release has none (spec 6.8).
+	ended := marked(doc) && (!released || head.Entry.Rev != doc.Rev())
+	if ended {
+		doc.DeleteFrontmatter(bp.KeyImplemented)
+	}
 	// A domain release takes up every decision not stamped yet: that
 	// release is the version the adopted items carry (spec 6.21).
 	if doc.IsDomain() {
@@ -362,8 +371,9 @@ func (d *Node) releaseLocked(f *store.File, doc *bp.Document, h *held, personal 
 	if err != nil {
 		return res, errors.Is(err, fsutil.ErrChanged), err
 	}
-	res = PublishResult{Path: path, Team: teamName, Version: v, keys: metaKeys}
 	d.keepSnapshots(h, path, doc)
+	path = d.place(h, path, homeOf(f.Doc))
+	res = PublishResult{Path: path, Team: teamName, Version: v, MarkEnded: ended, keys: metaKeys}
 	trust := merge.Trusted(team, id, entriesOf(doc))
 	for _, en := range entriesOf(doc) {
 		if en.Valid() && !trust(en) {
@@ -373,6 +383,23 @@ func (d *Node) releaseLocked(f *store.File, doc *bp.Document, h *held, personal 
 	d.logf("published %s to %s as version %d", path, teamName, v)
 	d.pushTeam(h.dir.Team)
 	return res, false, nil
+}
+
+// marked: the plan is marked as implemented.
+func marked(doc *bp.Document) bool {
+	_, ok := doc.Implemented()
+	return ok
+}
+
+// markEnds reports whether the next release of the team document at path
+// takes its mark away: its body is not the released one's.
+func (d *Node) markEnds(path string, doc *bp.Document) bool {
+	h, err := d.heldAt(path)
+	if err != nil || !marked(doc) {
+		return false
+	}
+	head, ok := merge.Releases(entriesOf(doc), doc.KalkaID(), h.team()).Head()
+	return ok && head.Entry.Rev != doc.Rev()
 }
 
 // errBusy: the document stayed locked for LockWait.

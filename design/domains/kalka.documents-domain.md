@@ -14,6 +14,10 @@ What kalka records about a document, as opposed to what the document says: the `
 term kalka key: A frontmatter key starting with kalka_, written only by kalka
   form kalka keys
 
+term implemented plan: An approved plan that its owner marked as built, once, at the end; it stays as it was approved and tells why the system is as it is
+  form implemented plans
+  see blueprint
+
 term seed: A small document for an idea split off a growing one, kept until someone turns it into a blueprint
   form seeds
   alias backlog item
@@ -72,6 +76,9 @@ invariant hand-edit-refused: A release over a hand-edited kalka key is refused
 
 invariant open-proposals-hold: A domain with open proposals does not move to another team
   why the proposer's plan would point at a domain whose owner can no longer decide
+
+invariant implemented-is-approved: A plan marked as implemented has the text that was approved; a release that changes its body takes the mark away
+  why the plan tells what was agreed and built, and what comes next is a new plan
 
 invariant decided-by-owner: Only the domain owner adopts or declines a proposed item, and only once
 

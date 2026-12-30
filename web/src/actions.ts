@@ -23,6 +23,7 @@ export const ACTIONS = {
   'doc.move': 'Move to another team… (kalka move)',
   'doc.delete': 'Delete for the team…, Take over and delete… (kalka delete)',
   'doc.export': 'Export to the issue… (kalka export)',
+  'doc.implemented': 'Mark as implemented…, Take the implemented mark away (kalka implemented)',
   'doc.archive': 'Archive, Unarchive (kalka archive)',
   'doc.approve': 'Approve vN (kalka approve)',
   'domain.propose': 'Propose change… on a domain (kalka propose)',

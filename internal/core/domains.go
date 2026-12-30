@@ -461,7 +461,7 @@ func (d *Node) blueprintsOf(dom *bp.Document) map[string]*bp.Document {
 func (d *Node) usedBy(dom *bp.Document) []Crumb {
 	var out []Crumb
 	for _, in := range d.Store.List() {
-		if in.Domain != "" || in.ParseError != "" || in.Duplicate || in.Archived {
+		if in.Domain != "" || in.ParseError != "" || in.Duplicate || in.Archived || in.Implemented != "" {
 			continue
 		}
 		f, err := d.Store.Load(in.Path)

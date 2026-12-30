@@ -149,8 +149,7 @@ func (d *Node) settleLocked(h *held, id string, arrived bool) {
 		}
 		head, _ := ch.Head()
 		d.logf("%s shows version %d again, the latest that counts", f.Path, head.Release.Version)
-		_, was := f.Doc.Archived()
-		d.placeArchived(h, f.Path, was)
+		d.place(h, f.Path, homeOf(f.Doc))
 		return
 	}
 }

@@ -34,6 +34,7 @@
     { "command": "trash copies", "class": "workflow", "action": "copies.restore" },
     { "command": "export", "class": "workflow", "action": "doc.export" },
     { "command": "archive", "class": "workflow", "action": "doc.archive" },
+    { "command": "implemented", "class": "workflow", "action": "doc.implemented" },
     { "command": "comment", "class": "workflow", "action": "entry.add" },
     { "command": "seed", "class": "workflow", "action": "seed.create" },
     { "command": "seed backlink", "class": "workflow", "action": "seed.backlink" },

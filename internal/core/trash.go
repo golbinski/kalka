@@ -453,7 +453,7 @@ func (d *Node) asNew(doc *bp.Document) (*bp.Document, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, k := range []string{bp.KeyTeam, bp.KeyVersion, bp.KeyArchived, bp.KeyMovedTo} {
+	for _, k := range []string{bp.KeyTeam, bp.KeyVersion, bp.KeyArchived, bp.KeyImplemented, bp.KeyMovedTo} {
 		doc.DeleteFrontmatter(k)
 	}
 	doc.SetFrontmatter(name.FrontmatterID, newUUID())

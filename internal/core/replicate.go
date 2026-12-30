@@ -1025,11 +1025,11 @@ func (d *Node) applyReplica(h *held, from string, off syncproto.TeamDoc) (bool, 
 			return refuse(in.Title(), err.Error())
 		}
 		d.keepSnapshots(h, path, doc)
-		wasArchived := false
+		was := ""
 		if live != nil {
-			_, wasArchived = live.Doc.Archived()
+			was = homeOf(live.Doc)
 		}
-		path = d.placeArchived(h, path, wasArchived)
+		path = d.place(h, path, was)
 		d.settleLocked(h, id, false)
 		d.notePushed(id)
 		d.dropPending(h, id)

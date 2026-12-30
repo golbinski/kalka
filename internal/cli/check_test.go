@@ -279,6 +279,8 @@ func TestCheckUnguardedChange(t *testing.T) {
 
 // A condition that nothing makes true is a question, and no fault; said at
 // the start it is none.
+//
+// kalka: kalka.language#assumption-is-said
 func TestCheckAssumed(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "plan.md")
 	body := "# Hand over\n\n```trace\nlane code\n\nstep A1: A call is handed over to the connection\n  next A2\n" +

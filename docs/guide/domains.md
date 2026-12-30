@@ -109,9 +109,26 @@ L1  A member gets at most one email a day about the same loan
 
 In the app, the rule on the domain's page lists the same steps, and each opens its trace.
 
-kalka lists the steps that say they guard the rule. It does not notice when one of them goes away.
+kalka lists the steps that say they guard the rule, in plans that are not implemented or archived. It does not notice when one of them goes away.
 
-## 7. Bigger domains
+## 7. Keep it true
+
+The domain is the design of your system: what holds, whichever plan brought it. A plan is over when it is built. So a domain also says, in prose, what cannot be a rule: what this part is for, how it fits with the others, what you decided against.
+
+When a plan is built, mark it, and look whether the domain's text is still true:
+
+```diff
+ ---
+ kalka_parent: library
++kalka_implemented: 2026-03-02T09:00:00Z
+ ---
+```
+
+In a team, `kalka implemented <file>` writes that line. The plan then stands apart, under *Implemented*, and keeps its text: it tells why the system is as it is. An agent can draft the change to the domain; its owner decides.
+
+Do not put a trace into a domain. It follows the code, and is soon out of date. Plans are the place for it.
+
+## 8. Bigger domains
 
 Domains can have domains above them, `library.reservations` below `library`, and a plan can suggest a change to one: see [Domain documents](../writing-blueprints.md#domain-documents). In a team, domain documents also have versions ([Documents](../documents.md)).
 

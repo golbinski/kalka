@@ -481,4 +481,8 @@ var all = []Rule{
 		Meaning: "An entry was written against an earlier text of the body.",
 		Why:     "Tells the reader the plan changed since the comment.",
 		Wrong:   "(nothing is wrong)", Right: "(reply if the change answers it)"},
+	{Name: ImplementedTimeInvalid, ID: "DOC43", Severity: Warning,
+		Meaning: "`kalka_implemented:` is not a UTC time; the plan is not treated as implemented.",
+		Why:     "The time says since when the plan is built, and the tree lists it apart by that key.",
+		Wrong:   "kalka_implemented: yes", Right: "kalka_implemented: 2026-11-20T10:00:00Z"},
 }

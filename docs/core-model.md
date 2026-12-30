@@ -453,6 +453,7 @@ The model names a few things the documents leave implicit:
 | `issue-invalid` | `DOC13` | warning | administrative | Frontmatter. |
 | `issue-plugin-unknown` | `DOC14` | note | administrative | Frontmatter. |
 | `archive-time-invalid` | `DOC15` | warning | administrative | Frontmatter. |
+| `implemented-time-invalid` | `DOC43` | warning | administrative | Frontmatter. |
 | `not-published` | `DOC16` | note | administrative | Frontmatter. |
 | `parent-not-found` | `DOC17` | error | reader-dependent | A document is not here. |
 | `parent-cycle` | `DOC18` | error | model | Section 3, facts: of plans, and of domains. |

@@ -85,6 +85,10 @@ type DocView struct {
 	Export *ExportState       `json:"export,omitempty"`
 	// Archived is when the document was archived (kalka_archived).
 	Archived string `json:"archived,omitempty"`
+	// Implemented is when the plan was marked as built (kalka_implemented);
+	// MarkEnds: its body has edits not released, which end the mark.
+	Implemented string `json:"implemented,omitempty"`
+	MarkEnds    bool   `json:"mark_ends,omitempty"`
 	// Approval is a team document's approval state (spec 6.18), computed
 	// over the entries that count; nil for one that has none.
 	Approval *bp.Approval `json:"approval,omitempty"`
@@ -369,6 +373,10 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 	}
 	if t, ok := doc.Archived(); ok {
 		v.Archived = t.UTC().Format(time.RFC3339)
+	}
+	if t, ok := doc.Implemented(); ok {
+		v.Implemented = t.UTC().Format(time.RFC3339)
+		v.MarkEnds = snapshot == 0 && d.markEnds(path, doc)
 	}
 	if snapshot == 0 {
 		v.Plan = d.planView(path, doc)

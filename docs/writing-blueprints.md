@@ -246,6 +246,16 @@ A `walkthrough` block tells one way through a trace as a story, stop by stop, in
 
 [Explain it step by step](guide/walkthrough.md) shows how to write one, and [the language](language.md#76-walkthrough) lists every line of it.
 
+## When it is built
+
+An approved plan that is built gets one mark: *Mark as implemented…* in the document's menu, or `kalka implemented <file>`. In a repository, write `kalka_implemented: <UTC time>` into its frontmatter, in a commit.
+
+- **The text stays as it was approved.** Keep the `change` lines, the `ref` lines and `base_sha`: they show the code of that time, and tell why the system is as it is. A release that changes the text ends the mark. What comes next is a new plan.
+- **Look at the domain.** The rules that hold from now on belong there, and its prose has to be true again: see [what a domain is for](#what-a-domain-is-for).
+- **It is no progress report.** There is nothing between approved and implemented, and a plan nobody marks is simply an approved plan. For a plan that was given up or replaced, use *Archive*.
+
+An implemented plan stands apart in the tree, and `kalka context` does not give it to an agent as the present state.
+
 ## Describing a system that exists
 
 The same documents describe a system as it is: [Describe an existing system](guide/existing-system.md).
@@ -253,6 +263,20 @@ The same documents describe a system as it is: [Describe an existing system](gui
 ## Domain documents
 
 A domain document (`kalka_kind: domain`) holds a team's shared language and what must always hold. Blueprints rest on one released version of it, named in their `kalka_parent: <team>/<domain>@v<N>`, and kalka links their text against that version. In a repository there are no released versions, teams or owners: `kalka_parent: <domain>` names the domain as it is in the same commit, for a blueprint and for a subdomain, and a change to it is reviewed in a pull request. A domain document says what holds, in the domain's words; it points at no code (a step `ref` in it is `ref-in-domain`, SYNTAX19). Code references belong to the blueprints, which pin the commit they were written against.
+
+### What a domain is for
+
+A domain is the design of the system. A plan says how the system gets from one state to the next, and is over when it is built. What holds stays in the domain:
+
+- **The words**, in glossary blocks.
+- **The rules**, in invariants blocks.
+- **In prose, what cannot be a rule:** what this part is for, how it fits with the others, and what was decided against, with the reason.
+
+When a plan is implemented, somebody looks whether that prose is still true. An agent can draft the change; the domain's owner releases it, and in a repository the pull request reviews it.
+
+**Write no trace in a domain.** The language allows it, but a trace follows the code and is soon out of date. A plan is the place for it.
+
+### How domains are written
 
 **The domain tree.** Domains form a tree: a root domain, its subdomains, theirs and so on. The tree may span teams: a product team's subdomain can pin a domain team's node, `kalka_parent: platform/library@v2`. Where nodes of two teams on your paths share a name, write references with the team, `platform/library#L1` (`domain-needs-team`, MODEL11). A name is a path, `library.reservations`, and starts with its parent's name. A subdomain pins its parent's version:
 

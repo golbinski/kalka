@@ -250,7 +250,8 @@ func (f *Folder) add(path string) {
 			f.children[p] = append(f.children[p], rel)
 			f.files[rel] = path
 		}
-		if _, archived := doc.Archived(); !archived {
+		_, archived := doc.Archived()
+		if _, implemented := doc.Implemented(); !archived && !implemented {
 			f.plans = append(f.plans, check.Held{Doc: rel, File: path, Docs: f})
 		}
 	}

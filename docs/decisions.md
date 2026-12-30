@@ -106,6 +106,8 @@ Decisions taken where the design left a choice, with the reason.
 60. **Copies are counted in days this computer has seen.** One day at most is counted between two looks at the clock. A computer that was off for a month, or a clock set a year forward, takes no text away early. A text may stay longer than the setting says.
 61. **A key is made once.** A new key by itself looks like a repair and is a loss: the teams know the old one, and nobody notices until the first refused sync. So kalka stops and asks.
 62. **A whole folder that is gone is asked about.** One missing file is a mistake most of the time. A missing folder may be a drive that is not connected, or a team somebody wants to be rid of.
+63. **Implemented is a mark, not a state to keep.** A plan nobody marks stays *approved*, and that is true. So the mark needs no upkeep, there is nothing between the two, and nothing waits for it. kalka does not look at the code: whether a plan is built is for a person to say, or for an agent that built it.
+64. **The plan stays, the domain changes.** An implemented plan keeps its `change` lines and the commit it was written against, because rewriting it as a description would lose what it was for, and would have to be repeated with every later change. What holds is in the domain. So a release that changes the plan's body ends the mark, and `kalka context` and the list of who guards a rule leave the plan out.
 
 ### Future work
 

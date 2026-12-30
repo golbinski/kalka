@@ -31,6 +31,7 @@ are signed by nothing.
 | `kalka_created` | RFC 3339 UTC | seed | no | `seed` | — |
 | `kalka_issue` | `<scheme>:<payload>` | blueprint, seed | yes | `meta --issue`, *Properties…* | — |
 | `kalka_archived` | RFC 3339 UTC | all | no | `archive`, *Archive* | — |
+| `kalka_implemented` | RFC 3339 UTC | blueprint | no | `implemented`, *Mark as implemented…*; in a repository, a commit | — |
 | `kalka_format` | positive integer, absent means 1 | all | yes | written by hand only when a newer format needs it | A format this kalka does not read shows the typed blocks as code (`format-unknown`, DOC04) |
 | `kalka_moved_to` | `<team>/<kalka_id>` | all, on a tombstone stub | no | `move` | Only with the move's release |
 
@@ -106,6 +107,7 @@ stateDiagram-v2
     Edited: Unreleased edits
     Approved: Approved vN
     Archived: Archived (in archive/)
+    Implemented: Implemented (in implemented/)
     Tomb: Tombstone
     Seed: Seed
     Note --> Tracked: kalka track / Track…
@@ -120,6 +122,9 @@ stateDiagram-v2
     Seed --> Live: kalka promote
     Live --> Archived: kalka archive
     Archived --> Live: kalka archive --undo
+    Approved --> Implemented: kalka implemented / Mark as implemented…
+    Implemented --> Approved: kalka implemented --undo
+    Implemented --> Edited: edit the file (its release ends the mark)
     Live --> Tomb: kalka delete / Delete for the team
     Live --> Tomb: kalka move (the source)
 ```
@@ -181,6 +186,7 @@ so the order entries arrive in changes nothing.
     <team>-team.log          the signed team log
     *.md                     team documents, at any depth (found by kalka_id)
     archive/                 archived documents (moved back on unarchive)
+    implemented/             plans marked as built (moved back on undo)
     .kalka/
       snapshots/             released versions, the plan only:
         <kalka_id>.zip         one archive per document, v<N>.md inside (default)
@@ -208,5 +214,6 @@ back: no state is computed from them and they are never sent.
 - Location decides scope: a document belongs to the team whose folder it lies
   in, or to Personal.
 - Within a team folder files may be moved into subfolders freely, except that
-  kalka moves an archived document into `archive/` and back out on unarchive.
+  kalka moves an archived document into `archive/` and an implemented plan into
+  `implemented/`, and back out when that ends.
 - Snapshots are never indexed, listed or linked as documents.

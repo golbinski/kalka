@@ -115,8 +115,8 @@ Only the released version goes: with edits not yet released, release first.
 
 ## Archive
 
-Once the work lives in Jira, *Archive* (offered after the export, under More,
-or `kalka archive <file>`) hides the blueprint from the tree. It
+For a plan that was abandoned or superseded, *Archive* (under More, or
+`kalka archive <file>`) hides the blueprint from the tree. It
 still replicates and opens from links; *Show archived* lists it again, and
 *Unarchive* (`kalka archive --undo <file>`) brings it back. A team blueprint is moved into the team's `archive/` folder when archived, and back when unarchived. Archiving is a
 change to the plan, so its owner makes it, released as the next version.

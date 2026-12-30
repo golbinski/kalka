@@ -521,6 +521,9 @@ func cmdRelease(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	fmt.Fprintf(stdout, "released version %d of %s; it replicates to the members of %s\n", r.Version, r.Path, r.Team)
+	if r.MarkEnded {
+		fmt.Fprintln(stdout, "it is no longer marked as implemented: this version changes its text")
+	}
 	return exitOK
 }
 

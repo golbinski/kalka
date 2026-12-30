@@ -2,6 +2,7 @@
 kalka_parent: [kalka.language]
 repo: golbinski/kalka
 base_sha: 46e519ca638e9a360817810ec37e2c1c5b8e8824
+kalka_implemented: 2026-12-30T11:20:00Z
 ---
 
 # Ask about a condition that nothing makes true

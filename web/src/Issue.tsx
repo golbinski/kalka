@@ -69,6 +69,62 @@ export function archiveRole(doc: Doc): '' | 'owner' | 'take-over' {
   return doc.role === 'owner' ? 'owner' : ''
 }
 
+/** implementRole: who can mark the plan as built, or take the mark away. It is
+ * offered for an approved plan without edits that says what it changes. */
+export function implementRole(doc: Doc): '' | 'owner' | 'take-over' {
+  if (!doc.team?.held || doc.team.unreleased || doc.archived || doc.seed) return ''
+  const changes = (doc.traces ?? []).some((t) => (t.nodes ?? []).some((s) => s.change))
+  if (!doc.implemented && (doc.approval?.state !== 'approved' || !changes)) return ''
+  return archiveRole(doc)
+}
+
+/** ImplementedDialog says what the mark means before it is released. */
+export function ImplementedDialog({ doc, takeOver, onClose, onDone }: { doc: Doc; takeOver: boolean; onClose: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const mark = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      await api.implement(doc.rel, true, takeOver)
+      onDone()
+    } catch (e) {
+      setErr((e as Error).message)
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal title="Mark as implemented" busy={busy} onClose={onClose}>
+      <p>
+        The plan is built. It leaves the list for every member and stands under <b>Implemented</b>, as it was approved.
+      </p>
+      <p>Is the text of its domain still true? A rule that holds from now on belongs there, and so does what changed around it.</p>
+      <p className="muted small">
+        {takeOver && 'You become its owner first. '}Releases version {doc.team!.version + 1}; the approval stays. kalka does not look at the code.
+      </p>
+      {err && <p className="error-text">{err}</p>}
+      <div className="row end">
+        <button type="button" onClick={onClose} disabled={busy}>
+          Cancel
+        </button>
+        <button type="button" className="primary" {...act('doc.implemented')} disabled={busy} onClick={mark}>
+          Mark as implemented
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
+/** MarkEndsNote says before a release that it ends the mark. */
+export function MarkEndsNote({ doc }: { doc: Doc }) {
+  if (!doc.mark_ends) return null
+  return (
+    <p className="small warn-text">
+      This version changes the text of an implemented plan, so it is no longer marked as implemented. For what comes next, write a new plan.
+    </p>
+  )
+}
+
 /** ExportButton opens the export dialog; disabled with the reason when it cannot. */
 export function ExportButton({ doc, reload }: { doc: Doc; reload: () => void }) {
   const [open, setOpen] = useState(false)

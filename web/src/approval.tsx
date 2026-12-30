@@ -8,6 +8,7 @@ import { api, type Approval, type ApproveResult, type Doc, type ProposeLine } fr
 import { ErrorConfirm } from './Diagnostics'
 import { confirmable, ruleText } from './diag'
 import { ownNodes, unrealized } from './Goals'
+import { MarkEndsNote } from './Issue'
 import { Modal } from './Modal'
 import { plural } from './util'
 
@@ -250,6 +251,7 @@ export function ApproveDialog({ doc, takeOver, onClose, onDone }: { doc: Doc; ta
           )}
         </div>
         {edits && <ErrorConfirm doc={doc} verb="Release" />}
+        {edits && <MarkEndsNote doc={doc} />}
         {err && <p className="error-text">{err}</p>}
         <div className="row">
           <button type="submit" className="primary" {...act('doc.approve')} disabled={busy}>

@@ -116,7 +116,7 @@ func (d *Node) revive(h *held, id string, in *bp.Document) bool {
 	if last != nil && last.PlanHash() == doc.PlanHash() {
 		_ = os.Remove(copyPath) // all of it is in the file again
 	}
-	path = d.placeArchived(h, path, false)
+	path = d.place(h, path, "")
 	by := ""
 	for _, e := range entriesOf(stub) {
 		if r, ok := e.Release(); ok && r.Deleted && r.Plan == stub.PlanHash() {

@@ -101,8 +101,9 @@ func TestGuards(t *testing.T) {
 	put("d.md", "kalka_parent: loans", strings.Replace(own, "invariants\n", "invariants\nfor loans\n", 1)+step("C1", "guards N1")+step("C2", "guards loans#N1"))
 	// Another team's domain of the name.
 	put("e.md", "kalka_parent: archive/loans@v1", step("C1", "guards archive/loans#N1"))
-	// Not listed: archived, and a trace that was not read.
+	// Not listed: archived or implemented, and a trace that was not read.
 	put("f.md", "kalka_parent: loans\nkalka_archived: 2026-01-02T03:04:05Z", step("C1", "guards loans#N1"))
+	put("done.md", "kalka_parent: loans\nkalka_implemented: 2026-01-02T03:04:05Z", step("C1", "guards loans#N1"))
 	put("g.md", "kalka_parent: loans", step("C1", "guards loans#N1", "next C9"))
 	// A plan node above, and a story that has an N1 of its own.
 	put("epic.md", "kalka_id: "+epic+"\nkalka_parent: loans", own)

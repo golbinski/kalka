@@ -35,18 +35,20 @@ func TestIssueRules(t *testing.T) {
 		}
 		var out []string
 		for _, p := range d.Problems() {
-			if slices.Contains([]string{"issue-invalid", "issue-plugin-unknown", "archive-time-invalid"}, p.Rule) {
+			if slices.Contains([]string{"issue-invalid", "issue-plugin-unknown", "archive-time-invalid", "implemented-time-invalid"}, p.Rule) {
 				out = append(out, p.Rule+":"+string(p.Severity))
 			}
 		}
 		return strings.Join(out, ",")
 	}
 	for fm, want := range map[string]string{
-		"kalka_issue: jira:DEV-123":            "",
-		"kalka_issue: DEV-123":                 "issue-invalid:warning",
-		"kalka_issue: tracker:DEV-123":         "issue-plugin-unknown:note",
-		"kalka_archived: yes":                  "archive-time-invalid:warning",
-		"kalka_archived: 2026-11-20T10:00:00Z": "",
+		"kalka_issue: jira:DEV-123":               "",
+		"kalka_issue: DEV-123":                    "issue-invalid:warning",
+		"kalka_issue: tracker:DEV-123":            "issue-plugin-unknown:note",
+		"kalka_archived: yes":                     "archive-time-invalid:warning",
+		"kalka_archived: 2026-11-20T10:00:00Z":    "",
+		"kalka_implemented: yes":                  "implemented-time-invalid:warning",
+		"kalka_implemented: 2026-11-20T10:00:00Z": "",
 	} {
 		if got := rules(fm); got != want {
 			t.Errorf("%s: %q, want %q", fm, got, want)

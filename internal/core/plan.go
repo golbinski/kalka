@@ -149,7 +149,7 @@ func (s storeDocs) Children(id string) []*bp.Document {
 func (s storeDocs) Plans() ([]check.Held, bool) {
 	var out []check.Held
 	for _, in := range s.d.Store.List() {
-		if in.Domain != "" || in.ParseError != "" || in.Duplicate || in.Archived || !in.Kalka {
+		if in.Domain != "" || in.ParseError != "" || in.Duplicate || in.Archived || in.Implemented != "" || !in.Kalka {
 			continue
 		}
 		if f, err := s.d.Store.Load(in.Path); err == nil && !f.Doc.IsDomain() {

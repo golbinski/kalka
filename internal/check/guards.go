@@ -40,7 +40,7 @@ type Held struct {
 }
 
 // Planner lists the plans held: no domain document, no duplicate and none
-// that is archived. read is false when no place was read that would hold
+// that is archived or implemented. read is false when no place was read that would hold
 // them, so that nobody takes an empty list for an answer.
 type Planner interface {
 	Plans() (plans []Held, read bool)

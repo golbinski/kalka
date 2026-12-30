@@ -95,24 +95,43 @@ func (d *Daemon) mountReleases(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /api/archive", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
-			Path     string `json:"path"`
-			Archived bool   `json:"archived"`
-			TakeOver bool   `json:"take_over"` // a team owner becomes the owner first (7.4)
+			ownKeyRequest
+			Archived bool `json:"archived"`
 		}
-		if err := api.ReadBody(r, &q); err != nil {
-			api.Fail(w, http.StatusBadRequest, err)
-			return
-		}
-		archive := d.Archive
-		if q.TakeOver {
-			archive = d.TakeOverArchive
-		}
-		if err := archive(q.Path, q.Archived); err != nil {
-			api.Fail(w, http.StatusBadRequest, err)
-			return
-		}
-		api.WriteJSON(w, http.StatusOK, map[string]bool{"archived": q.Archived})
+		serveOwnKey(w, r, &q, func() error { return q.do(q.Archived, d.Archive, d.TakeOverArchive) }, func() any { return map[string]bool{"archived": q.Archived} })
 	})
+	mux.HandleFunc("POST /api/implemented", func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			ownKeyRequest
+			Implemented bool `json:"implemented"`
+		}
+		serveOwnKey(w, r, &q, func() error { return q.do(q.Implemented, d.Implement, d.TakeOverImplement) }, func() any { return map[string]bool{"implemented": q.Implemented} })
+	})
+}
+
+// ownKeyRequest asks for a key the owner sets once: archived, implemented.
+type ownKeyRequest struct {
+	Path     string `json:"path"`
+	TakeOver bool   `json:"take_over"` // a team owner becomes the owner first (7.4)
+}
+
+func (q ownKeyRequest) do(on bool, own, takeOver func(string, bool) error) error {
+	if q.TakeOver {
+		return takeOver(q.Path, on)
+	}
+	return own(q.Path, on)
+}
+
+func serveOwnKey(w http.ResponseWriter, r *http.Request, q any, act func() error, answer func() any) {
+	err := api.ReadBody(r, q)
+	if err == nil {
+		err = act()
+	}
+	if err != nil {
+		api.Fail(w, http.StatusBadRequest, err)
+		return
+	}
+	api.WriteJSON(w, http.StatusOK, answer())
 }
 
 // mountMeta serves the kalka_ keys.
@@ -199,6 +218,12 @@ func (c *Client) Delete(ctx context.Context, path string) error {
 // Archive archives or unarchives a blueprint (spec 10.5).
 func (c *Client) Archive(ctx context.Context, path string, archived bool) error {
 	return c.do(ctx, http.MethodPost, "/api/archive", map[string]any{"path": path, "archived": archived}, nil)
+}
+
+// Implement marks an approved plan as implemented, or takes the mark away
+// (spec 6.8).
+func (c *Client) Implement(ctx context.Context, path string, implemented bool) error {
+	return c.do(ctx, http.MethodPost, "/api/implemented", map[string]any{"path": path, "implemented": implemented}, nil)
 }
 
 // Approve releases unreleased edits and approves the latest release

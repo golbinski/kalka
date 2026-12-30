@@ -521,6 +521,7 @@ function Details({ d, issues, undated, self, shared, at }: { d: TreeDoc; issues?
     ...(b.new ? [`${b.new} new since you last looked`] : []),
     ...(b.unreleased ? [mine ? 'Edits not released yet' : 'Edited here, not released'] : []),
     ...(b.archived ? ['Archived'] : []),
+    ...(b.implemented ? [`Implemented ${ago(b.implemented)}`] : []),
   ]
   return (
     <div ref={box} id="tree-details" role="tooltip" className="tree-details" style={{ left: at.x, top }}>

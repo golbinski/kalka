@@ -301,6 +301,17 @@ func TestContextSiblings(t *testing.T) {
 	if !slices.Equal(diff, []string{"  - parent#G1: claimed by this document (AC1); also claimed by DEV-124 AC1 (draft)."}) {
 		t.Errorf("a change of claims changed %q", diff)
 	}
+	// An implemented sibling is not the present state; its claims still count.
+	done := team + "kalka_issue: jira:DEV-124\nkalka_implemented: 2026-01-02T03:04:05Z\n"
+	planDoc(t, dir, "sib.md", sibID, epicID, done, "Sibling", goals("goal AC1: Refused at the desk\n  realizes parent#G2\n  realizes parent#G1\n"))
+	if md := run(); strings.Contains(md, "DEV-124") || !strings.Contains(md, "parent#G2: claimed by this document (AC2); also claimed by 1 implemented plan.") || !strings.Contains(md, "1 implemented plan below DEV-100 left out: built, and not the present state.") {
+		t.Errorf("an implemented sibling:\n%s", md)
+	}
+	// As the parent it is read.
+	planDoc(t, dir, "epic.md", epicID, "", team+"kalka_issue: jira:DEV-100\nkalka_implemented: 2026-01-02T03:04:05Z\n", "Epic", goals(epicGoals))
+	if md := run(); !strings.Contains(md, "parent#G2") {
+		t.Errorf("an implemented parent:\n%s", md)
+	}
 	// A focus in Personal gets no sibling lines.
 	f := docfolder.New(dir)
 	md := check.Context("mine.md", parseFile(t, filepath.Join(dir, "mine.md")), check.Options{Docs: f}, false).Markdown()

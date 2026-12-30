@@ -17,7 +17,7 @@ import { MemberSelect, useMembers } from './Members'
 import { Modal } from './Modal'
 import { attestedText } from './scope'
 import { TransferDialog } from './Transfer'
-import { archiveRole } from './Issue'
+import { archiveRole, ImplementedDialog, implementRole, MarkEndsNote } from './Issue'
 import { ApproveDialog, approveRole, approveVersion } from './approval'
 import { AdoptFromDialog, AskDomainsDialog, Foundings, ProposeDialog, Proposals } from './Proposals'
 import { KeyEditsNote, PropertiesDialog, TrackDialog, canEditProperties, untracked } from './Properties'
@@ -68,6 +68,7 @@ export function DocHeader({ doc, activity, reload, onSeed, onPublish }: { doc: D
   const errors = doc.problems.some((p) => p.severity === 'blocking')
   const [agent, setAgent] = useState(false)
   const [whatIf, setWhatIf] = useState(false)
+  const [marking, setMarking] = useState(false)
   const more: MenuItem[] = []
   // Approve vN: the owner's release of the approved version (spec 6.18).
   const approver = approveRole(doc)
@@ -93,6 +94,17 @@ export function DocHeader({ doc, activity, reload, onSeed, onPublish }: { doc: D
   }
   if (!readOnly(doc)) more.push({ label: 'Earlier copies…', sub: 'the text as it was on other days', onSelect: () => setCopies(true) })
   const archiver = dm?.viewing ? '' : archiveRole(doc)
+  const implementer = dm?.viewing ? '' : implementRole(doc)
+  if (implementer) {
+    const over = implementer === 'take-over'
+    more.push({
+      label: (doc.implemented ? 'Take the implemented mark away' : over ? 'Take over and mark as implemented…' : 'Mark as implemented…') + (doc.implemented && over ? ' (take over)' : ''),
+      sub: doc.implemented ? 'list it with the plans still to be built' : 'it is built: list it under Implemented',
+      sep: true,
+      action: 'doc.implemented',
+      onSelect: () => (doc.implemented ? run(() => api.implement(doc.rel, false, over)) : setMarking(true)),
+    })
+  }
   if (archiver) {
     const undo = !!doc.archived
     more.push({
@@ -102,7 +114,7 @@ export function DocHeader({ doc, activity, reload, onSeed, onPublish }: { doc: D
         : archiver === 'take-over'
           ? 'you become its owner, then archive it'
           : 'abandoned or superseded: hide it from the lists; it still replicates',
-      sep: true,
+      sep: !implementer,
       action: 'doc.archive',
       onSelect: () => run(() => api.archive(doc.rel, !undo, archiver === 'take-over')),
     })
@@ -129,6 +141,11 @@ export function DocHeader({ doc, activity, reload, onSeed, onPublish }: { doc: D
           </span>
         )}
         {doc.archived && <span className="badge">archived</span>}
+        {doc.implemented && (
+          <span className="badge" title={localTime(doc.implemented)}>
+            implemented
+          </span>
+        )}
         {dm?.viewing ? <a href={docHref(doc.rel)}>Back to the current version</a> : null}
         <span className="grow" />
         {st.primary === 'release' && panel !== 'release' && (
@@ -190,6 +207,7 @@ export function DocHeader({ doc, activity, reload, onSeed, onPublish }: { doc: D
           }}
         >
           <ErrorConfirm doc={doc} verb="Release" />
+          <MarkEndsNote doc={doc} />
           <div className="row">
             <input autoFocus className="release-note" placeholder="What changed (optional)" aria-label="Release note" value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
             <button type="submit" className="primary" {...act('doc.release')} disabled={busy}>
@@ -203,6 +221,17 @@ export function DocHeader({ doc, activity, reload, onSeed, onPublish }: { doc: D
         </form>
       )}
       <KeyEditsNote doc={doc} reload={reload} />
+      {marking && (
+        <ImplementedDialog
+          doc={doc}
+          takeOver={implementer === 'take-over'}
+          onClose={() => setMarking(false)}
+          onDone={() => {
+            setMarking(false)
+            reload()
+          }}
+        />
+      )}
       {props === 'properties' && (
         <PropertiesDialog
           doc={doc}
@@ -238,6 +267,7 @@ export function DocHeader({ doc, activity, reload, onSeed, onPublish }: { doc: D
               : 'As a team owner you choose the next owner; the current owner is not asked.'}
           </span>
           <MemberSelect members={members} value={to} onChange={setTo} exclude={t.releaser && !t.disputed && !t.text_missing ? [t.releaser] : []} label="New owner" />
+          {handoff && <MarkEndsNote doc={doc} />}
           {handoff ? (
             <button type="submit" className="primary" {...act('doc.handoff')} disabled={busy || !to}>
               Make owner
@@ -269,6 +299,7 @@ export function DocHeader({ doc, activity, reload, onSeed, onPublish }: { doc: D
             You become its owner first, then {panel === 'take-release' ? 'release the plan as you have it.' : 'delete it for every member.'} This is
             recorded in the team's history.
           </span>
+          {panel === 'take-release' && <MarkEndsNote doc={doc} />}
           {panel === 'take-release' ? (
             <button type="button" className="primary" {...act('doc.release')} disabled={busy} onClick={() => run(() => api.release(doc.rel, '', [], true))}>
               Take over and release

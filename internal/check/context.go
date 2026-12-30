@@ -118,11 +118,14 @@ type ClaimGroup struct {
 	Of ContextDoc `json:"of"`
 	// Parent: the goals are the direct parent's (parent#<id>); otherwise
 	// the focus's own.
-	Parent bool           `json:"parent,omitempty"`
-	Goals  []GoalClaims   `json:"goals"`
-	Others int            `json:"others"`
-	Looked bool           `json:"others_looked_for"`
-	byKey  []*bp.Document // the children listed
+	Parent bool         `json:"parent,omitempty"`
+	Goals  []GoalClaims `json:"goals"`
+	Others int          `json:"others"`
+	// Implemented counts the implemented plans left out: they are not the
+	// present state.
+	Implemented int            `json:"implemented,omitempty"`
+	Looked      bool           `json:"others_looked_for"`
+	byKey       []*bp.Document // the children listed
 }
 
 // GoalClaims is one goal with the focus's items and the other documents
@@ -131,6 +134,8 @@ type GoalClaims struct {
 	Goal string   `json:"goal"`
 	Here []string `json:"here,omitempty"`
 	Also []Claim  `json:"also"`
+	// Implemented counts the implemented plans that realize it too.
+	Implemented int `json:"implemented,omitempty"`
 }
 
 // Claim is another document's items realizing a goal.
@@ -494,23 +499,24 @@ func (x *ctx) claims(here map[string][]string) {
 	looked := x.searched()
 	if parent := x.parent(); parent != nil && len(here) > 0 && x.o.Docs != nil {
 		grp := ClaimGroup{Of: x.docOf(parent), Parent: true, Goals: []GoalClaims{}, Looked: looked}
-		sibs := x.teamChildren(parent)
+		sibs, done := x.teamChildren(parent)
+		grp.Implemented = len(done)
 		for _, g := range parent.Goals() {
 			ids, ok := here[g.ID]
 			if !ok {
 				continue
 			}
-			grp.Goals = append(grp.Goals, x.goalClaims(&grp, bp.ParentRef+"#"+g.ID, g.ID, ids, sibs))
+			grp.Goals = append(grp.Goals, x.goalClaims(&grp, bp.ParentRef+"#"+g.ID, g.ID, ids, sibs, done))
 		}
 		grp.Others = len(sibs) - len(grp.byKey)
 		x.c.Gaps.Claims = append(x.c.Gaps.Claims, grp)
 	}
 	if hasGoal(x.doc) && x.o.Docs != nil && x.doc.KalkaID() != "" {
-		kids := x.teamChildren(x.doc)
-		if len(kids) == 0 {
+		kids, done := x.teamChildren(x.doc)
+		if len(kids)+len(done) == 0 {
 			return
 		}
-		grp := ClaimGroup{Of: x.c.Focus.ContextDoc, Goals: []GoalClaims{}, Looked: looked}
+		grp := ClaimGroup{Of: x.c.Focus.ContextDoc, Goals: []GoalClaims{}, Implemented: len(done), Looked: looked}
 		for _, g := range x.doc.Goals() {
 			var own []string
 			for _, c := range x.doc.GoalClaims() {
@@ -518,8 +524,8 @@ func (x *ctx) claims(here map[string][]string) {
 					own = append(own, c.ID)
 				}
 			}
-			gc := x.goalClaims(&grp, g.ID, g.ID, own, kids)
-			if len(gc.Also) > 0 {
+			gc := x.goalClaims(&grp, g.ID, g.ID, own, kids, done)
+			if len(gc.Also) > 0 || gc.Implemented > 0 {
 				grp.Goals = append(grp.Goals, gc)
 			}
 		}
@@ -528,9 +534,9 @@ func (x *ctx) claims(here map[string][]string) {
 	}
 }
 
-// teamChildren are d's children in the focus's team, the focus left out.
-func (x *ctx) teamChildren(d *bp.Document) []*bp.Document {
-	var out []*bp.Document
+// teamChildren are d's children in the focus's team, without the focus, and
+// apart those implemented: an old plan is not the present state.
+func (x *ctx) teamChildren(d *bp.Document) (out, implemented []*bp.Document) {
 	for _, c := range children(x.o.Docs, d.KalkaID()) {
 		if c == x.doc || strings.EqualFold(c.KalkaID(), x.doc.KalkaID()) {
 			continue
@@ -538,20 +544,19 @@ func (x *ctx) teamChildren(d *bp.Document) []*bp.Document {
 		if c.IsDomain() || personal(c) || !strings.EqualFold(c.Team(), x.doc.Team()) {
 			continue
 		}
+		if _, done := c.Implemented(); done {
+			implemented = append(implemented, c)
+			continue
+		}
 		out = append(out, c)
 	}
-	return out
+	return out, implemented
 }
 
-func (x *ctx) goalClaims(grp *ClaimGroup, name, id string, here []string, kids []*bp.Document) GoalClaims {
+func (x *ctx) goalClaims(grp *ClaimGroup, name, id string, here []string, kids, done []*bp.Document) GoalClaims {
 	gc := GoalClaims{Goal: name, Here: here, Also: []Claim{}}
 	for _, k := range kids {
-		var items []string
-		for _, c := range k.GoalClaims() {
-			if c.Ref == bp.ParentRef+"#"+id && !slices.Contains(items, c.ID) {
-				items = append(items, c.ID)
-			}
-		}
+		items := claimsOf(k, id)
 		if len(items) == 0 {
 			continue
 		}
@@ -560,7 +565,29 @@ func (x *ctx) goalClaims(grp *ClaimGroup, name, id string, here []string, kids [
 			grp.byKey = append(grp.byKey, k)
 		}
 	}
+	for _, k := range done {
+		if len(claimsOf(k, id)) > 0 {
+			gc.Implemented++
+		}
+	}
 	return gc
+}
+
+func implementedPlans(n int) string {
+	if n == 1 {
+		return "1 implemented plan"
+	}
+	return fmt.Sprintf("%d implemented plans", n)
+}
+
+// claimsOf are the items of a child that realize its parent's goal id.
+func claimsOf(child *bp.Document, id string) (items []string) {
+	for _, c := range child.GoalClaims() {
+		if c.Ref == bp.ParentRef+"#"+id && !slices.Contains(items, c.ID) {
+			items = append(items, c.ID)
+		}
+	}
+	return items
 }
 
 // unclaimed are the direct parent's goals nothing claims, only when its
@@ -966,7 +993,14 @@ func (c AgentContext) Markdown() string {
 				}
 				parts = append(parts, fmt.Sprintf("%s %s %s (%s)", verb, a.Doc.Ref(), strings.Join(a.Items, ", "), a.Doc.State))
 			}
-			if g.Parent && len(gc.Also) == 0 {
+			if gc.Implemented > 0 {
+				verb := "also claimed by"
+				if len(parts) == 0 {
+					verb = "claimed by"
+				}
+				parts = append(parts, verb+" "+implementedPlans(gc.Implemented))
+			}
+			if g.Parent && len(gc.Also)+gc.Implemented == 0 {
 				parts = append(parts, "no other child claims it")
 			}
 			fmt.Fprintf(&b, "  - %s: %s.\n", gc.Goal, strings.Join(parts, "; "))
@@ -984,6 +1018,9 @@ func (c AgentContext) Markdown() string {
 			fmt.Fprintf(&b, "  - 1 other child of %s.\n", of)
 		default:
 			fmt.Fprintf(&b, "  - %d other children of %s.\n", g.Others, of)
+		}
+		if g.Implemented > 0 {
+			fmt.Fprintf(&b, "  - %s below %s left out: built, and not the present state.\n", implementedPlans(g.Implemented), of)
 		}
 	}
 	if u := c.Gaps.Unclaimed; u != nil {

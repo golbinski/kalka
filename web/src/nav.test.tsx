@@ -8,7 +8,7 @@ import { api, type BlueprintInfo, type Doc, type DomainRow, type SeedRow, type T
 import { DocBar } from './DocNav'
 import { sectionOf, sectionOfRow } from './section'
 import { TreeBeside, TreeOver, type TreeProps } from './Tree'
-import { loadClosed, loadHidden, matching, pathTo, rowHref, rowsOf, saveClosed, saveHidden, severalDomains, treeOf, type TreeInput, type TreeNode } from './treeModel'
+import { loadClosed, loadHidden, matching, pathTo, rowHref, rowsOf, saveClosed, saveHidden, severalDomains, treeOf, IMPLEMENTED, type TreeInput, type TreeNode } from './treeModel'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -55,6 +55,21 @@ describe('the rows of the tree', () => {
     expect(shape([row('b10.md'), row('b2.md'), row('A.md'), row('s.md', { seed: true }), ...domainFiles], { domains })).toEqual(['Blueprints(A b2 b10)', 'Seeds(s)', 'Domains(Delivery(Night))'])
     expect(shape([row('b.md')])).toEqual(['Blueprints(b)'])
     expect(shape([row('old.md', { activity: '2026-11-02T10:00:00Z' }), row('new.md', { activity: '2026-11-03T10:00:00Z' })], { sort: 'activity' })).toEqual(['Blueprints(new old)'])
+  })
+  it('lists the plans that are built apart, latest first, and an archived one with the archived', () => {
+    const done = (day: string) => ({ implemented: `2026-11-${day}T10:00:00Z` })
+    const list = [b('epic', undefined, done('02')), b('open', 'epic'), b('a', 'epic', done('01')), b('z', 'epic', done('03')), b('old', undefined, { ...done('04'), archived: true })]
+    expect(shape(list)).toEqual(['Blueprints(open)', 'Implemented(z epic a)'])
+    expect(shape(list, { archived: true })).toEqual(['Blueprints(old open)', 'Implemented(z epic a)'])
+    // Closed at first, and it stays as the person left it.
+    const kept = new Map<string, string>()
+    const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) }
+    expect(rowsOf(treeOf({ scope: TEAM, list }), loadClosed(TEAM, storage)).map((r) => r.node.label)).toEqual(['Blueprints', 'open', 'Implemented'])
+    saveClosed(TEAM, new Set(), storage)
+    expect([...loadClosed(TEAM, storage)]).toEqual([])
+    saveClosed(TEAM, new Set([IMPLEMENTED]), storage)
+    expect([...loadClosed(TEAM, storage)]).toEqual([IMPLEMENTED])
+    expect(kept.size).toBe(0)
   })
   it('puts a plan under the plan above it, and a subdomain under its domain', () => {
     expect(shape([b('leaf', 'story'), b('story', 'EPIC'), b('epic'), b('alone', 'not-here')])).toEqual(['Blueprints(alone epic(story(leaf)))'])
@@ -234,7 +249,7 @@ describe('the tree', () => {
     await act(async () => host.querySelectorAll<HTMLElement>('button.tree-twist')[1].click())
     expect(names()).not.toContain('kid')
     // Another scope has its own.
-    expect([...loadClosed('personal')]).toEqual([])
+    expect([...loadClosed('personal')]).toEqual([IMPLEMENTED])
     expect([...loadClosed(TEAM)]).toEqual(['epic'])
   })
   it('filters, also with the keyboard alone, and shows all again on Escape', async () => {
@@ -368,10 +383,10 @@ describe('what is remembered', () => {
     }
     const broken = { getItem: no, setItem: no, removeItem: no }
     expect(loadHidden(broken)).toBe(false)
-    expect([...loadClosed(TEAM, broken)]).toEqual([])
+    expect([...loadClosed(TEAM, broken)]).toEqual([IMPLEMENTED])
     expect(() => saveHidden(true, broken)).not.toThrow()
     expect(() => saveClosed(TEAM, new Set(['a']), broken)).not.toThrow()
     const odd = { ...broken, getItem: () => '{"a":1}' }
-    expect([...loadClosed(TEAM, odd)]).toEqual([])
+    expect([...loadClosed(TEAM, odd)]).toEqual([IMPLEMENTED])
   })
 })

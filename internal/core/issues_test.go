@@ -524,7 +524,7 @@ func TestArchiveFolder(t *testing.T) {
 	if err := courier.d.Archive(p, true); err != nil {
 		t.Fatal(err)
 	}
-	if p = must(courier.teamFile(id)); filepath.Dir(p) != archiveDir(h) {
+	if p = must(courier.teamFile(id)); filepath.Dir(p) != filepath.Join(h.dir.Dir, archiveDir) {
 		t.Fatalf("not moved to archive/: %s", p)
 	}
 	// Moved out by hand, it stays where it was put, archived.

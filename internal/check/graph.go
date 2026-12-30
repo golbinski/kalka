@@ -48,6 +48,7 @@ const (
 	MarkDivergence   = "divergence:"  // prefix: a trace divergence, by class
 	MarkNotHere      = "not-here"     // a placeholder
 	MarkArchived     = "archived"     //
+	MarkImplemented  = "implemented"  //
 	MarkGoalPrefix   = "state:"       // prefix: a goal state
 	MarkDeviation    = "deviation"    // a deviation entry on the item
 	MarkUnseenPrefix = "new:"         // prefix: entries not seen yet (app only)
@@ -285,6 +286,9 @@ func (b *graphBuilder) card(d *bp.Document, id, band string) {
 	}
 	if _, ok := d.Archived(); ok {
 		n.Markers = append(n.Markers, MarkArchived)
+	}
+	if _, ok := d.Implemented(); ok {
+		n.Markers = append(n.Markers, MarkImplemented)
 	}
 	if band != "domain" {
 		n.Approval = b.o.approval(d)

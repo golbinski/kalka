@@ -50,6 +50,7 @@ GET /api/trash/text
 POST /api/copies/restore
 POST /api/folder/look
 POST /api/folder/use
+POST /api/implemented
 POST /api/trash/delete
 POST /api/trash/restore
 GET /api/teams/{team}

@@ -1,6 +1,7 @@
 package blueprint
 
-// The issue a blueprint addresses, archiving, and the exported entry
+// The issue a blueprint addresses, archiving, the mark of an implemented
+// plan, and the exported entry
 // (spec 6.2, 6.5, 10.5). Only two things about a tracker are ever in the
 // file: the kalka_issue key the author writes, and the exported entries
 // an export by the user writes. Everything a plugin tells about an issue
@@ -20,8 +21,9 @@ import (
 
 // Frontmatter keys.
 const (
-	KeyIssue    = name.Product + "_issue"
-	KeyArchived = name.Product + "_archived"
+	KeyIssue       = name.Product + "_issue"
+	KeyArchived    = name.Product + "_archived"
+	KeyImplemented = name.Product + "_implemented"
 )
 
 // KindExported records an export of a released version (spec 10.5).
@@ -67,16 +69,20 @@ func (d *Document) Issue() (IssueRef, bool) {
 }
 
 // Archived reports a valid `kalka_archived:` and when it was archived.
-func (d *Document) Archived() (time.Time, bool) {
-	v := d.get(KeyArchived)
-	if v == "" {
+func (d *Document) Archived() (time.Time, bool) { return d.timeOf(KeyArchived) }
+
+// Implemented reports a valid `kalka_implemented:` and when the plan was
+// marked. A domain document has no such mark.
+func (d *Document) Implemented() (time.Time, bool) {
+	if d.IsDomain() {
 		return time.Time{}, false
 	}
-	t, err := time.Parse(time.RFC3339, v)
-	if err != nil {
-		return time.Time{}, false
-	}
-	return t, true
+	return d.timeOf(KeyImplemented)
+}
+
+func (d *Document) timeOf(key string) (time.Time, bool) {
+	t, err := time.Parse(time.RFC3339, d.get(key))
+	return t, err == nil
 }
 
 // Archive writes `kalka_archived:` with the time; Unarchive removes it.
@@ -97,7 +103,25 @@ func Unarchive(d *Document) error {
 	return nil
 }
 
-// issueProblems checks kalka_issue and kalka_archived. Neither needs a
+// Implement writes `kalka_implemented:` with the time; Unimplement removes it.
+func Implement(d *Document, at time.Time) error {
+	if _, ok := d.Implemented(); ok {
+		return fmt.Errorf("this plan is already marked as implemented")
+	}
+	d.SetFrontmatter(KeyImplemented, at.UTC().Format(TimeLayout))
+	return nil
+}
+
+// Unimplement removes `kalka_implemented:`, also a malformed one.
+func Unimplement(d *Document) error {
+	if d.get(KeyImplemented) == "" {
+		return fmt.Errorf("this plan is not marked as implemented")
+	}
+	d.DeleteFrontmatter(KeyImplemented)
+	return nil
+}
+
+// issueProblems checks kalka_issue, kalka_archived and kalka_implemented. None needs a
 // plugin, so kalka check stays deterministic (spec 6.17).
 func (d *Document) issueProblems() []Problem {
 	var out []Problem
@@ -111,6 +135,11 @@ func (d *Document) issueProblems() []Problem {
 	if v := d.get(KeyArchived); v != "" {
 		if _, ok := d.Archived(); !ok {
 			out = append(out, NewProblem(rules.ArchiveTimeInvalid, d.fm.KeyLine(KeyArchived), fmt.Sprintf("`kalka_archived:` must be a UTC time such as 2026-11-20T10:00:00Z (have %q); kalka writes it when you archive", v)))
+		}
+	}
+	if v := d.get(KeyImplemented); v != "" && !d.IsDomain() {
+		if _, ok := d.Implemented(); !ok {
+			out = append(out, NewProblem(rules.ImplementedTimeInvalid, d.fm.KeyLine(KeyImplemented), fmt.Sprintf("`kalka_implemented:` must be a UTC time such as 2026-11-20T10:00:00Z (have %q)", v)))
 		}
 	}
 	return out

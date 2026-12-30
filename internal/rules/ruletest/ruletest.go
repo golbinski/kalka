@@ -10,7 +10,7 @@ import (
 )
 
 var parts = map[string][]string{
-	"file":      {FrontmatterNotClosed, FormatUnknown, KalkaIDInvalid, OwnerMissing, OwnerInvalid, ParentInvalid, DomainNameInvalid, DomainNameReserved, DomainVersionInvalid, DomainKeyOnBlueprint, IssueInvalid, IssuePluginUnknown, ArchiveTimeInvalid, NotPublished},
+	"file":      {FrontmatterNotClosed, FormatUnknown, KalkaIDInvalid, OwnerMissing, OwnerInvalid, ParentInvalid, DomainNameInvalid, DomainNameReserved, DomainVersionInvalid, DomainKeyOnBlueprint, IssueInvalid, IssuePluginUnknown, ArchiveTimeInvalid, ImplementedTimeInvalid, NotPublished},
 	"log":       {FileUnreadable, BodyNotClosed, SecondReviewLog, LogTextUnparsed, EntryEdited, EntryRepeated, EntryTooLarge, EntryNotClosed, EntryHeadingLevel, CommentOnRemoved, CommentOnEarlierVersion},
 	"block":     {ForeignFormat, TabInBlock, WrongIndentation, CommentInBlock, WordAfterKind, BlockEmpty, UnknownKeyword, KeywordNotLowercase, ColonAfterKeyword, KeywordMisplaced, KeywordRepeated, HeaderIncomplete, AttributeWithoutItem, ValueMissing, ValueNotAllowed, NameInvalid, ReferenceWithSpaces, NameUsedTwice},
 	"trace":     {RefInvalid, TraceWithoutHeading, StepBeforeLane, NoSteps, LaneEmpty, LaneNameInvalid, TooManyLanes, ManySteps, TooManySteps, TextTooLong, NameUsedTwice, NamesDifferInCase, UnknownStep, ChangesUnknownTerm, ReferenceRepeated, EdgeAcrossLanes, NextToItself, NextCycle, BackGoesForward, LaneDisconnected, NextUnlabelled, BackUnlabelled, ConditionTextRepeated, ConditionWithoutText, ConditionRequiredAndEnsured, ConditionEndedAndEnsured, RealizesNotAbove, RealizesRedundant, StepWithoutWhy},

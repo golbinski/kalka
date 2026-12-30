@@ -76,6 +76,7 @@ const MARKER_WORDS: Record<string, string> = {
   inconsistent: 'inconsistent ancestor versions on two paths',
   'not-here': 'not here',
   archived: 'archived',
+  implemented: 'implemented',
 }
 
 /** openIn are the open items in words, each finding of a step once, as the
@@ -274,6 +275,7 @@ function Card({ c, n, issue, dim }: { c: Ctx; n: GraphNode; issue?: IssueView; d
       </span>
     ),
     mark('archived') && <span key="a" className="tbadge outline">archived</span>,
+    mark('implemented') && <span key="i" className="tbadge outline">implemented</span>,
     mark('ambiguous') && <span key="m" className="tbadge div">ambiguous</span>,
     mark('inconsistent') && <span key="v" className="tbadge div">inconsistent versions</span>,
     mark('block-errors') && <span key="b" className="tbadge danger">block errors</span>,

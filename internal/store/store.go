@@ -105,6 +105,9 @@ type Info struct {
 	Issue string `json:"issue,omitempty"`
 	// Archived: a valid kalka_archived; lists hide it by default.
 	Archived bool `json:"archived,omitempty"`
+	// Implemented is when the plan was marked as built (kalka_implemented);
+	// lists show it apart.
+	Implemented string `json:"implemented,omitempty"`
 	// New is how many comments and deviations by others the user has not
 	// seen (filled in by core for the lists).
 	New int `json:"new,omitempty"`
@@ -367,6 +370,9 @@ func (s *Store) refresh(p string) (changed, external bool) {
 			info.Issue = r.String()
 		}
 		_, info.Archived = d.Archived()
+		if t, ok := d.Implemented(); ok {
+			info.Implemented = t.UTC().Format(time.RFC3339)
+		}
 		for _, it := range d.Items() {
 			if e := it.Entry; e != nil {
 				info.Entries++

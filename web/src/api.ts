@@ -284,6 +284,8 @@ export interface BlueprintInfo {
   issue?: string
   /** Archived: lists hide it unless asked to show archived ones. */
   archived?: boolean
+  /** When the plan was marked as built: the tree lists it apart. */
+  implemented?: string
   /** A team document's approval state (spec 6.18), and the version approved. */
   approval?: Approval['state']
   approved_version?: number
@@ -802,6 +804,10 @@ export interface Doc {
   export?: ExportState
   /** When it was archived. */
   archived?: string
+  /** When the plan was marked as built. */
+  implemented?: string
+  /** Its body has edits not released; releasing them ends that mark. */
+  mark_ends?: boolean
   /** A team document's approval state (spec 6.18). */
   approval?: Approval
   /** The document's place in the plan graph (spec 6.18); absent outside it. */
@@ -1180,6 +1186,8 @@ export interface PublishResult {
   local_only: number
   /** The file had the id of a deleted document, and is a new one now. */
   new_id?: boolean
+  /** The body changed, so the plan is no longer marked as implemented. */
+  mark_ended?: boolean
 }
 export interface Refusal {
   kalka_id: string
@@ -1527,6 +1535,8 @@ export const api = {
     call<AgentContextResult>('GET', '/api/context?path=' + encodeURIComponent(path) + (full ? '&full=1' : '')),
   issues: (of = '') => listed<IssuesView>('/api/issues', of),
   exportDoc: (path: string) => call<ExportResult>('POST', '/api/export', { path }),
+  implement: (path: string, implemented: boolean, takeOver = false) =>
+    call<{ implemented: boolean }>('POST', '/api/implemented', { path, implemented, take_over: takeOver }),
   archive: (path: string, archived: boolean, takeOver = false) => call<{ archived: boolean }>('POST', '/api/archive', { path, archived, take_over: takeOver }),
   transfers: (team = '') => call<TransferView[]>('GET', '/api/transfers' + scope(team)),
   startTransfer: (path: string, team: string, mode: 'copy' | 'move', takeOver = false) =>

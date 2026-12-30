@@ -115,6 +115,6 @@ invariant app-and-cli: Every workflow has a control in the app and a command in 
 invariant restart-is-asked: kalka restarts for an update only when a person asked for it
   why a window that closes on its own takes away what somebody is writing
 
-invariant no-upkeep: Nothing kalka shows depends on someone keeping a status current after approval
-  why a status nobody updates is a lie that looks like a fact
+invariant no-upkeep: Nothing kalka shows becomes untrue because nobody kept a status current after approval
+  why a status nobody updates is a lie that looks like a fact; a plan that nobody marked as implemented is still approved, and that is what kalka says
 ```

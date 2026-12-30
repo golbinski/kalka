@@ -96,6 +96,7 @@ const (
 	IssueInvalid            = "issue-invalid"
 	IssuePluginUnknown      = "issue-plugin-unknown"
 	ArchiveTimeInvalid      = "archive-time-invalid"
+	ImplementedTimeInvalid  = "implemented-time-invalid"
 	NotPublished            = "not-published"
 	ParentNotFound          = "parent-not-found"
 	ParentCycle             = "parent-cycle"

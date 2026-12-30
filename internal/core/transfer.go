@@ -198,6 +198,7 @@ func (d *Node) buildOffer(src, dst *held, doc *bp.Document, mode string) (*bp.Do
 	nd.SetFrontmatter(name.FrontmatterID, newID)
 	nd.SetFrontmatter(name.FrontmatterOwner, addr.Canonical(d.self.Email))
 	nd.SetFrontmatter(bp.KeyTeam, dst.dir.Name)
+	nd.DeleteFrontmatter(bp.KeyImplemented) // it begins there as a draft
 	trust := merge.Trusted(src.team(), id, entriesOf(doc))
 	var hist []*bp.Entry
 	var items []*bp.Item

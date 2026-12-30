@@ -57,6 +57,12 @@ function faultsOf(b: BlueprintInfo, reason?: string): string[] {
   return out
 }
 
+/** built: marked as implemented; an archived plan is only archived. */
+const built = (b: BlueprintInfo) => !!b.implemented && !b.archived
+
+/** IMPLEMENTED is the part of the plans that are built, closed at first. */
+export const IMPLEMENTED = 'part:implemented'
+
 const nodeKey = (b: BlueprintInfo) => (b.kalka_id && !b.duplicate ? b.kalka_id.toLowerCase() : b.rel)
 export const titleOf = (b: BlueprintInfo) => b.title || b.rel
 const when = (b: BlueprintInfo) => b.activity ?? b.modified
@@ -83,7 +89,7 @@ function nest(docs: TreeDoc[], parent: (d: TreeDoc) => TreeDoc | undefined): Tre
 }
 const docNode = (d: TreeDoc): TreeNode => ({ key: nodeKey(d.info), label: titleOf(d.info), doc: d, under: [] })
 
-/** treeOf is the whole tree: Blueprints, Seeds and Domains, without the
+/** treeOf is the whole tree: Blueprints, Implemented, Seeds and Domains, without the
  * parts that are empty. */
 export function treeOf(x: TreeInput): TreeNode[] {
   const waits = new Set((x.waiting ?? []).flatMap((w) => (w.path ? [w.path] : [])))
@@ -106,13 +112,15 @@ export function treeOf(x: TreeInput): TreeNode[] {
     .sort((a, b) => by(a, b) || titleOf(a.info).localeCompare(titleOf(b.info), undefined, { numeric: true, sensitivity: 'base' }) || a.info.rel.localeCompare(b.info.rel))
   const of = (s: Section) => docs.filter((d) => d.section === s)
   const domainDocs = of('domains')
+  const blueprints = of('list')
+  const done = blueprints.filter((d) => built(d.info)).sort((a, b) => b.info.implemented!.localeCompare(a.info.implemented!))
+  const part = (s: Section, under: TreeNode[]): TreeNode => ({ key: 'part:' + s, label: SECTION_LABEL[s], under })
   return [
-    { section: 'list' as const, under: plans(of('list'), x, domainDocs) },
-    { section: 'seeds' as const, under: of('seeds').map(docNode) },
-    { section: 'domains' as const, under: domainTree(domainDocs) },
-  ]
-    .filter((p) => p.under.length > 0)
-    .map((p) => ({ key: 'part:' + p.section, label: SECTION_LABEL[p.section], under: p.under }))
+    part('list', plans(blueprints.filter((d) => !built(d.info)), x, domainDocs)),
+    { key: IMPLEMENTED, label: 'Implemented', under: done.map(docNode) },
+    part('seeds', of('seeds').map(docNode)),
+    part('domains', domainTree(domainDocs)),
+  ].filter((p) => p.under.length > 0)
 }
 
 function plans(docs: TreeDoc[], x: TreeInput, domains: TreeDoc[]): TreeNode[] {
@@ -179,7 +187,7 @@ export function severalDomains(list: BlueprintInfo[], domains: DomainRow[]): boo
       name = d.extends
     }
   }
-  return new Set(list.filter((b) => !b.archived && !b.domain && !b.seed).flatMap((b) => (b.domains ?? []).map(top))).size > 1
+  return new Set(list.filter((b) => !b.archived && !built(b) && !b.domain && !b.seed).flatMap((b) => (b.domains ?? []).map(top))).size > 1
 }
 
 /** matching keeps the rows a filter names, by title, file, issue or owner,
@@ -236,17 +244,25 @@ type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 const closedKey = (scope: string) => 'kalka.tree-closed.' + scope
 const sortKey = (scope: string) => 'kalka.tree-sort.' + scope
 
+// Implemented is closed until the person opens it, so being open is what is
+// kept of it.
+const OPENED = 'open:' + IMPLEMENTED
+
 export function loadClosed(scope: string, storage?: Store): Set<string> {
   try {
     const v: unknown = JSON.parse((storage ?? globalThis.localStorage).getItem(closedKey(scope)) ?? '[]')
-    return new Set(Array.isArray(v) ? v.filter((k) => typeof k === 'string') : [])
+    const keys = new Set<string>(Array.isArray(v) ? v.filter((k) => typeof k === 'string') : [])
+    if (!keys.delete(OPENED)) keys.add(IMPLEMENTED)
+    return keys
   } catch {
-    return new Set()
+    return new Set([IMPLEMENTED])
   }
 }
 
 export function saveClosed(scope: string, closed: ReadonlySet<string>, storage?: Store) {
-  keep(closedKey(scope), closed.size > 0 ? JSON.stringify([...closed]) : '', storage)
+  const keys = [...closed].filter((k) => k !== IMPLEMENTED)
+  if (!closed.has(IMPLEMENTED)) keys.push(OPENED)
+  keep(closedKey(scope), keys.length > 0 ? JSON.stringify(keys) : '', storage)
 }
 
 export function loadSort(scope: string, storage?: Store): SortBy {

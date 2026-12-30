@@ -204,4 +204,5 @@ Is the **document** in order: its frontmatter, parents, versions, proposals and 
 | `entry-heading-level` | `DOC40` | warning | Headings inside an entry must be level 4 or deeper. |
 | `comment-on-removed` | `DOC41` | warning | An entry is anchored to a section, trace step or invariant that is no longer in the body. |
 | `comment-on-earlier-version` | `DOC42` | note | An entry was written against an earlier text of the body. |
+| `implemented-time-invalid` | `DOC43` | warning | `kalka_implemented:` is not a UTC time; the plan is not treated as implemented. |
 

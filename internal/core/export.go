@@ -223,12 +223,43 @@ func exportSummary(doc *bp.Document, p exportPlan, by string, at time.Time) stri
 	return b.String()
 }
 
+// ownKey is a key the owner sets once and may take away again: archived or
+// implemented. It changes only frontmatter, so it keeps an approval.
+type ownKey struct {
+	key, on, off string // on and off say it in the release's note
+	act          string // "archive", "mark as implemented"
+	set          func(*bp.Document, time.Time) error
+	unset        func(*bp.Document) error
+	// allow says what else must hold to set it.
+	allow func(d *Node, path string, doc *bp.Document) error
+}
+
+var archivedKey = ownKey{key: bp.KeyArchived, on: "archived", off: "unarchived", act: "archive", set: bp.Archive, unset: bp.Unarchive}
+
+var implementedKey = ownKey{key: bp.KeyImplemented, on: "implemented", off: "no longer implemented", act: "mark as implemented", set: bp.Implement, unset: bp.Unimplement,
+	allow: func(d *Node, path string, doc *bp.Document) error {
+		if d.approvalAt(path, doc).State != bp.ApprovalApproved {
+			return errors.New("only an approved plan is marked as implemented: approve it first")
+		}
+		return nil
+	}}
+
 // Archive archives or unarchives a blueprint or seed (spec 10.5), for
-// plans abandoned or superseded: the owner writes or removes
-// kalka_archived and, for a team document, releases the change, as for
-// any plan edit. It changes only frontmatter, so it keeps an approval. A team owner acting on
-// someone else's document takes it over first (7.4).
+// plans abandoned or superseded.
 func (d *Node) Archive(path string, archived bool) error {
+	return d.setOwn(path, archivedKey, archived)
+}
+
+// Implement marks an approved plan as implemented, or takes the mark away
+// (spec 6.8). kalka does not look at the code: the owner says so.
+func (d *Node) Implement(path string, implemented bool) error {
+	return d.setOwn(path, implementedKey, implemented)
+}
+
+// setOwn has the owner write or remove k and, for a team document, releases
+// the change, as for any plan edit. A team owner acting on someone else's
+// document takes it over first (7.4).
+func (d *Node) setOwn(path string, k ownKey, on bool) error {
 	for attempt := 0; ; attempt++ {
 		f, err := d.Store.Load(d.resolve(path))
 		if err != nil {
@@ -239,39 +270,46 @@ func (d *Node) Archive(path string, archived bool) error {
 			return err
 		}
 		if doc.IsDomain() {
-			return errors.New("a domain document is not archived: blueprints name its versions")
+			return fmt.Errorf("a domain document is not %s: blueprints name its versions", k.on)
 		}
 		if !d.ownsAt(f.Path, doc) {
-			return &Error{Kind: KindNotOwner, Msg: fmt.Sprintf("only the owner (%s) can archive this blueprint; a team owner takes it over first", doc.Owner())}
+			return &Error{Kind: KindNotOwner, Msg: fmt.Sprintf("only the owner (%s) can %s this blueprint; a team owner takes it over first", doc.Owner(), k.act)}
 		}
-		// Archiving releases the file: other edits must not ride along.
+		shared := false
 		if doc.KalkaID() != "" {
-			if _, ok := d.teamDirAt(f.Path); ok {
-				if ts := d.teamDocState(f.Path, doc); ts != nil && ts.Held && ts.Unrel {
-					return errors.New("the plan has edits that are not released: release them first, then archive")
+			_, shared = d.teamDirAt(f.Path)
+		}
+		// The change releases the file: other edits must not ride along.
+		if shared {
+			if ts := d.teamDocState(f.Path, doc); ts != nil && ts.Held && ts.Unrel {
+				if !on {
+					return errors.New("the plan has edits that are not released: release them first")
 				}
+				return fmt.Errorf("the plan has edits that are not released: release them first, then %s", k.act)
+			}
+		}
+		if on && k.allow != nil {
+			if err := k.allow(d, f.Path, doc); err != nil {
+				return err
 			}
 		}
 		change := func(doc *bp.Document) ([]string, error) {
-			if archived {
-				return []string{bp.KeyArchived}, bp.Archive(doc, d.now())
+			if on {
+				return []string{k.key}, k.set(doc, d.now())
 			}
-			return []string{bp.KeyArchived}, bp.Unarchive(doc)
+			return []string{k.key}, k.unset(doc)
 		}
-		note := map[bool]string{true: "archived", false: "unarchived"}[archived]
+		note := k.off
+		if on {
+			note = k.on
+		}
 		// A team document: the change is released, as kalka's own.
-		if doc.KalkaID() != "" {
-			if _, ok := d.teamDirAt(f.Path); ok {
-				r, err := d.release(f.Path, relOpts{mode: modeRelease, note: note, edit: change})
-				if err != nil {
-					return err
-				}
-				if h, err := d.heldAt(r.Path); err == nil {
-					d.placeArchived(h, r.Path, !archived)
-				}
-				d.logf("%s %s", note, f.Path)
-				return nil
+		if shared {
+			if _, err := d.release(f.Path, relOpts{mode: modeRelease, note: note, edit: change}); err != nil {
+				return err
 			}
+			d.logf("%s %s", note, f.Path)
+			return nil
 		}
 		if _, err = change(doc); err != nil {
 			return err
@@ -288,30 +326,40 @@ func (d *Node) Archive(path string, archived bool) error {
 	}
 }
 
-// archiveDir is the team's archive folder, the only one that is kalka's.
-func archiveDir(h *held) string { return filepath.Join(h.dir.Dir, "archive") }
+// The team's folders that are kalka's, by the key that leads there.
+const (
+	archiveDir     = "archive"
+	implementedDir = "implemented"
+)
 
-// placeArchived moves a team document on an archive or unarchive event
-// (was is the state before): into <team>/archive/ from wherever it lies,
-// and back to the team folder's root from there on unarchive. kalka never
+// homeOf is the folder of the team a document's keys name, "" for none.
+func homeOf(doc *bp.Document) string {
+	if doc.IsDomain() {
+		return ""
+	}
+	if _, ok := doc.Archived(); ok {
+		return archiveDir
+	}
+	if _, ok := doc.Implemented(); ok {
+		return implementedDir
+	}
+	return ""
+}
+
+// place moves a team document when its keys changed where it belongs (was is
+// homeOf before): into <team>/archive/ or <team>/implemented/ from wherever
+// it lies, and back to the team folder's root from there. kalka never
 // enforces a place afterwards: the key is the only truth, and a file
 // moved by hand stays put. It returns the document's path.
-func (d *Node) placeArchived(h *held, path string, was bool) string {
+func (d *Node) place(h *held, path, was string) string {
 	f, err := d.Store.Load(path)
-	if err != nil || f.Doc.IsDomain() {
+	if err != nil {
 		return path
 	}
-	_, now := f.Doc.Archived()
-	if now == was {
+	now, dir := homeOf(f.Doc), filepath.Dir(path)
+	dst := filepath.Join(h.dir.Dir, now)
+	if now == was || dir == dst || now == "" && dir != filepath.Join(h.dir.Dir, was) {
 		return path
-	}
-	in := filepath.Dir(path) == archiveDir(h)
-	dst := archiveDir(h)
-	switch {
-	case now && in, !now && !in:
-		return path
-	case !now:
-		dst = h.dir.Dir
 	}
 	np, err := d.Store.Move(f, dst, f.Doc)
 	if err != nil {
@@ -325,6 +373,15 @@ func (d *Node) placeArchived(h *held, path string, was bool) string {
 // TakeOverArchive is Archive by a team owner on someone else's document:
 // a reassignment to the actor, then the archive (spec 7.4).
 func (d *Node) TakeOverArchive(path string, archived bool) error {
+	return d.takeOver(path, func() error { return d.Archive(path, archived) })
+}
+
+// TakeOverImplement is Implement by a team owner on someone else's document.
+func (d *Node) TakeOverImplement(path string, implemented bool) error {
+	return d.takeOver(path, func() error { return d.Implement(path, implemented) })
+}
+
+func (d *Node) takeOver(path string, then func() error) error {
 	need, err := d.needsTakeOver(path)
 	if err != nil {
 		return err
@@ -334,5 +391,5 @@ func (d *Node) TakeOverArchive(path string, archived bool) error {
 			return err
 		}
 	}
-	return d.Archive(path, archived)
+	return then()
 }

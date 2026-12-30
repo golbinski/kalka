@@ -2,6 +2,7 @@
 kalka_parent: [kalka.language]
 repo: golbinski/kalka
 base_sha: e8f99e32fbaf9d47341c455f35a770a045dfd320
+kalka_implemented: 2026-12-30T11:20:00Z
 ---
 
 # List the tests a plan asks for

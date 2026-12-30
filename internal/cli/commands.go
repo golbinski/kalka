@@ -113,6 +113,7 @@ var commands = []command{
 	}},
 	{"export", ClassWorkflow, plain(cmdExport)},
 	{"archive", ClassWorkflow, plain(cmdArchive)},
+	{"implemented", ClassWorkflow, plain(cmdImplemented)},
 }
 
 func commandByName(n string) (command, bool) {
