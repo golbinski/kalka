@@ -339,10 +339,14 @@ func TestOneNoticeForMany(t *testing.T) {
 		got <- ns
 	}()
 	drafts, _ := filepath.Glob(n.path("personal/*.md"))
+	// At once, for kalka: a look of its own between two deletions on a slow
+	// disk would tell of the first ones alone.
+	n.d.keep.looking.Lock()
 	for _, p := range drafts {
 		os.Remove(p)
 	}
 	n.write("personal/stays.md", "# Stays\n")
+	n.d.keep.looking.Unlock()
 	n.lookNow()
 	n.d.bus.Publish(BusEvent{Type: "done"})
 	if ns := <-got; kinds(ns) != NoticeTrashed || len(ns[0].Trash) != 50 {
