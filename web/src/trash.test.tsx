@@ -228,7 +228,7 @@ describe('Recent notices', () => {
     vi.spyOn(api, 'trash').mockResolvedValue([item(), item({ id: 'c3', can_restore: false })])
     const notice = (id: string) => ({ kind: 'trashed', title: '', message: `${id} was deleted`, trash: [id], at: '2026-12-20T10:00:00Z' })
     const restore = vi.fn()
-    await show(<Needs idle={null} reloadKey={0} notices={[notice('a1'), notice('b2'), notice('c3')]} onRestore={restore} />)
+    await show(<Needs idle={null} reloadKey={0} notices={[notice('a1'), notice('b2'), notice('c3')]} onUndo={() => {}} onRestore={restore} />)
     expect(buttons('Restore')).toHaveLength(1)
     await click(buttons('Restore')[0])
     expect(restore).toHaveBeenCalledWith(['a1'], '#/t/personal/trash')

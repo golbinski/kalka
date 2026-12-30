@@ -19,10 +19,12 @@ import (
 // fakeTracker is an issue tracker plugin for jira: issues, with the
 // state an export changes, so idempotency can be checked.
 type fakeTracker struct {
-	mu        sync.Mutex
-	caps      plugin.Capabilities
-	titles    map[string]string // issue key -> title; others are not found
-	offline   bool
+	mu      sync.Mutex
+	caps    plugin.Capabilities
+	titles  map[string]string // issue key -> title; others are not found
+	offline bool
+	// closed: issue key -> its outcome, for issues that are closed.
+	closed    map[string]string
 	metaCalls int
 	exportErr string
 
@@ -78,6 +80,9 @@ func (f *fakeTracker) IssueMeta(_ context.Context, _ string, issues []string) ([
 		}
 		m := plugin.IssueMeta{Issue: is, OK: true, Title: title, URL: "https://parcels.example/browse/" + is, Type: "Story",
 			Status: &plugin.IssueStatus{Name: "In Progress", Category: plugin.CategoryInProgress}}
+		if o, ok := f.closed[is]; ok {
+			m.Status, m.Outcome = &plugin.IssueStatus{Name: "Closed", Category: plugin.CategoryDone}, o
+		}
 		if f.caps.CanHierarchy() {
 			m.Parents = []plugin.IssueParent{{Issue: "DEV-90", Title: "Failed-delivery handling", Type: "Epic"}}
 		}

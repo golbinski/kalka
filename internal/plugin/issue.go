@@ -44,7 +44,7 @@ type ExportCaps struct {
 }
 
 // Fields are the normalized issue fields a plugin may fill.
-var Fields = []string{"status", "type", "assignee", "labels", "sprint"}
+var Fields = []string{"status", "type", "assignee", "labels", "sprint", "outcome"}
 
 // MaxParents caps the parent chain (spec 10.3): nearest first.
 const MaxParents = 5
@@ -100,6 +100,12 @@ func (c Capabilities) clean() Capabilities {
 	return c
 }
 
+// Outcomes of a closed issue. A tracker that does not say, says nothing.
+const (
+	OutcomeDone    = "done"    // the work is done
+	OutcomeDropped = "dropped" // closed, and nobody will do it
+)
+
 // IssueStatus is a status with its normalized category.
 type IssueStatus struct {
 	Name     string `json:"name"`
@@ -117,13 +123,15 @@ type IssueParent struct {
 // IssueMeta is a plugin's answer for one issue. It is shown to the
 // local user only: never written into a blueprint, never sent to peers.
 type IssueMeta struct {
-	Issue    string        `json:"issue"`
-	OK       bool          `json:"ok"`
-	Error    string        `json:"error,omitempty"`
-	Title    string        `json:"title,omitempty"`
-	URL      string        `json:"url,omitempty"`
-	Type     string        `json:"type,omitempty"`
-	Status   *IssueStatus  `json:"status,omitempty"`
+	Issue  string       `json:"issue"`
+	OK     bool         `json:"ok"`
+	Error  string       `json:"error,omitempty"`
+	Title  string       `json:"title,omitempty"`
+	URL    string       `json:"url,omitempty"`
+	Type   string       `json:"type,omitempty"`
+	Status *IssueStatus `json:"status,omitempty"`
+	// Outcome is done or dropped, of a closed issue only.
+	Outcome  string        `json:"outcome,omitempty"`
 	Assignee string        `json:"assignee,omitempty"`
 	Labels   []string      `json:"labels,omitempty"`
 	Sprint   string        `json:"sprint,omitempty"`
@@ -386,6 +394,10 @@ func cleanMeta(r IssueMeta, c Capabilities) IssueMeta {
 		default:
 			r.Status.Category = CategoryTodo
 		}
+	}
+	closed := r.Status != nil && r.Status.Category == CategoryDone
+	if !declared["outcome"] || !closed || r.Outcome != OutcomeDone && r.Outcome != OutcomeDropped {
+		r.Outcome = ""
 	}
 	if !c.CanHierarchy() {
 		r.Parents = nil

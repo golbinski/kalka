@@ -158,9 +158,14 @@ export interface WaitingSummary {
   teams: { team: string; name: string; count: number }[]
 }
 
+export interface TicketOrder {
+  on: boolean
+  all?: boolean
+}
+
 // WaitingItem is one waiting item (spec 11.3).
 export interface WaitingItem {
-  kind: 'transfer' | 'handed' | 'disputed' | 'owner-gone' | 'proposal' | 'founding' | 'team-gone'
+  kind: 'transfer' | 'handed' | 'disputed' | 'owner-gone' | 'proposal' | 'founding' | 'ticket' | 'team-gone'
   team: string
   team_name: string
   at: string
@@ -178,6 +183,9 @@ export interface WaitingItem {
   /** A transfer: copy or move, and the team it comes from. */
   mode?: 'copy' | 'move'
   from?: string
+  /** A ticket: what it asks, and why that cannot be done yet. */
+  ask?: 'mark' | 'archive' | 'unmark'
+  blocked?: string
   /** The id in the Trash of a team whose folder is gone. */
   trash?: string
   message: string
@@ -210,6 +218,8 @@ export interface Settings {
   auto_update?: boolean
   /** Released versions as one zip per document (default) or plain files (spec 6.19). */
   snapshot_zip?: boolean
+  /** Mark each of my plans as implemented when its ticket is done (spec 6.8). */
+  mark_when_done?: boolean
   /** Keep copies for: a number of days, "forever" or "off". */
   keep_copies?: string
   /** Confirms a shorter time, which removes copies. */
@@ -300,6 +310,8 @@ export interface IssueMeta {
   url?: string
   type?: string
   status?: { name: string; category: 'todo' | 'in_progress' | 'done' }
+  /** Of a closed issue, when the tracker says. */
+  outcome?: 'done' | 'dropped'
   assignee?: string
   labels?: string[]
   sprint?: string
@@ -881,6 +893,9 @@ export interface Doc {
   /** The issue kalka_issue names, and whether you can export to it (spec 10.5). */
   issue?: IssueView
   export?: ExportState
+  /** The owner's standing order: mark this plan when its ticket is done; all:
+   * the one for every plan is on. */
+  ticket?: TicketOrder
   /** When it was archived. */
   archived?: string
   /** When the plan was marked as built. */
@@ -1630,6 +1645,10 @@ export const api = {
   exportDoc: (path: string) => call<ExportResult>('POST', '/api/export', { path }),
   implement: (path: string, implemented: boolean, takeOver = false) =>
     call<{ implemented: boolean; domains?: ProposeLine[] }>('POST', '/api/implemented', { path, implemented, take_over: takeOver }),
+  /** The standing order for one plan: mark it when its ticket is done. */
+  orderMark: (path: string, on: boolean) => call<{ ok: boolean }>('POST', '/api/ticket', { path, on }),
+  /** Puts off what a plan's ticket asks, until the ticket changes. */
+  ticketLater: (path: string) => call<{ ok: boolean }>('POST', '/api/ticket', { path, later: true }),
   /** A domain's owner says for a plan that it is built. */
   implementedFor: (domain: string, plan: string, implemented: boolean) => call<{ implemented: boolean }>('POST', '/api/implemented-for', { domain, plan, implemented }),
   /** An empty plan takes the link away. */

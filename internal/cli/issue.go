@@ -74,10 +74,18 @@ func cmdImplemented(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "print JSON")
 	undo := fs.Bool("undo", false, "take the mark away")
+	when := fs.String("when-done", "", "have kalka mark it when its ticket is done: on or off")
+	later := fs.Bool("not-now", false, "put off what its ticket asks, until the ticket changes")
 	plan := fs.String("plan", "", "say it for this plan, as the owner of the domain named")
 	pos, err := parseInterspersed(fs, args)
-	if err != nil || len(pos) != 1 {
-		fmt.Fprintf(stderr, "usage: %s implemented <file> [--undo] [--json]\n       %s implemented <domain> --plan <blueprint> [--undo] [--json]\n", name.Binary, name.Binary)
+	ways := 0
+	for _, set := range []bool{*undo || *plan != "", *when != "", *later} {
+		if set {
+			ways++
+		}
+	}
+	if err != nil || len(pos) != 1 || ways > 1 || *when != "" && *when != "on" && *when != "off" {
+		fmt.Fprintf(stderr, "usage: %[1]s implemented <file> [--undo | --when-done on|off | --not-now] [--json]\n       %[1]s implemented <domain> --plan <blueprint> [--undo] [--json]\n", name.Binary)
 		return exitUsage
 	}
 	c, code := daemonFor(*asJSON, stdout, stderr)
@@ -102,6 +110,28 @@ func cmdImplemented(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	path := absPath(pos[0])
+	if *when != "" || *later {
+		out, said := map[string]any{"path": path, "not_now": true}, pos[0]+": its ticket is asked about again when it changes"
+		if *later {
+			err = c.TicketLater(ctx, path)
+		} else {
+			on := *when == "on"
+			err = c.OrderMark(ctx, path, on)
+			out, said = map[string]any{"path": path, "when_done": on}, "kalka marks "+pos[0]+" as implemented when its ticket is done"
+			if !on {
+				said = "kalka asks before it marks " + pos[0] + " as implemented"
+			}
+		}
+		if err != nil {
+			return failWith(*asJSON, stdout, stderr, err)
+		}
+		if *asJSON {
+			writeJSON(stdout, out)
+			return exitOK
+		}
+		fmt.Fprintln(stdout, said)
+		return exitOK
+	}
 	told, err := c.Implement(ctx, path, !*undo)
 	if err != nil {
 		return failWith(*asJSON, stdout, stderr, err)

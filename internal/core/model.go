@@ -84,8 +84,11 @@ type DocView struct {
 	Transfer *TransferInfo `json:"transfer,omitempty"`
 	// Issue is the issue kalka_issue names, as the reader's plugin knows
 	// it, and Export whether the reader can export to it (spec 10.5).
-	Issue  *resolve.IssueView `json:"issue,omitempty"`
-	Export *ExportState       `json:"export,omitempty"`
+	Issue *resolve.IssueView `json:"issue,omitempty"`
+	// Ticket is the owner's standing order for this plan, while its issue
+	// can be asked about.
+	Ticket *TicketOrder `json:"ticket,omitempty"`
+	Export *ExportState `json:"export,omitempty"`
 	// Archived is when the document was archived (kalka_archived).
 	Archived string `json:"archived,omitempty"`
 	// Implemented is when the plan was marked as built (kalka_implemented);
@@ -401,6 +404,7 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 		v.Issue = d.issueView(doc, rel)
 		if d.project == nil {
 			v.Export = d.exportState(path, doc, v.Issue)
+			v.Ticket = d.ticketOrder(path, doc, v.Issue != nil && v.Issue.Caps != nil && v.Issue.Caps.Meta)
 		}
 	}
 	if t, ok := doc.Archived(); ok {

@@ -10,7 +10,9 @@ What Jira says about an issue is fetched by your own kalka, with your own
 credentials, and kept on your machine only. It is never written into the
 blueprint and never sent to your teammates: each of them sees the issue as
 their own Jira account does, or only its key if they have no plugin set up.
-Nothing in Jira comes back into a blueprint.
+Nothing in Jira comes back into a blueprint. If you want it, a ticket that is
+done makes kalka mark your plan as implemented; see
+[When the ticket is closed](#when-the-ticket-is-closed).
 
 ## Name the issue in the blueprint
 
@@ -112,6 +114,52 @@ the same comment; a comment someone deleted in Jira is written anew. A failed
 export changes nothing in the blueprint.
 
 Only the released version goes: with edits not yet released, release first.
+
+## When the ticket is closed
+
+Once an hour, and when it starts, kalka looks at the tickets of the approved
+team blueprints you own. When one was closed, it asks you in *Needs you*:
+
+| The ticket was closed | kalka asks |
+|---|---|
+| and the work is done | Mark the plan as implemented? |
+| and Jira does not say why | Mark the plan as implemented? |
+| without being done | Archive the plan? |
+
+If the ticket is opened again later, kalka asks whether to take the mark away.
+*Not now* puts a question off until the ticket changes. Only the plan's owner
+is asked.
+
+**Have it marked without a question.** Choose *Mark as implemented when DEV-123
+is done* in the plan's menu, or after you approve it. For all your plans it is
+a switch in **Settings → Plugins**. Or:
+
+```
+kalka implemented redelivery.md --when-done on
+kalka settings --mark-when-done on
+```
+
+kalka then marks the plan when Jira says that the work is done, tells you, and
+offers *Undo*. After an undo the same ticket does not mark the plan again. In
+every other case it still asks: when Jira does not say why the ticket was
+closed, or when the plan has a text nobody approved.
+
+The choice stays on your computer. If the plan gets another owner, they decide
+for themselves.
+
+**How kalka knows that the work is done.** A closed status does not say it, but
+Jira's *resolution* often does. The plugin's settings have two lists of names:
+
+| | To begin with |
+|---|---|
+| Resolutions that mean done | Done, Fixed, Resolved, Completed |
+| Resolutions that mean not done | Won't do, Won't fix, Duplicate, Cannot reproduce, Incomplete, Declined |
+
+If your site uses other names, or another language, change the lists. Upper and
+lower case do not matter. Many closed tickets have no resolution: in a
+team-managed project nobody can set it by hand, and in a company-managed one
+the workflow has to. Then kalka asks. An administrator can have Jira set it
+with an automation rule.
 
 ## Archive
 

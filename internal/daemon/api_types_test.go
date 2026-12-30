@@ -120,6 +120,7 @@ var apiTypes = map[string]apiType{
 	"TeamDep":           {of: core.TeamDep{}},
 	"DepsView":          {of: core.DepsView{}},
 	"TeamDocState":      {of: core.TeamDocState{}},
+	"TicketOrder":       {of: core.TicketOrder{}},
 	"ReassignResult":    {of: core.ReassignResult{}},
 	"PublishAs":         {of: core.PublishAs{}},
 	"MetaChange":        {of: core.Meta{}, unused: []string{"kind", "name"}},

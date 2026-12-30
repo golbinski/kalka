@@ -9,6 +9,7 @@ import { ErrorConfirm } from './Diagnostics'
 import { confirmable, ruleText } from './diag'
 import { ownNodes, unrealized } from './Goals'
 import { MarkEndsNote } from './Issue'
+import { WhenDone } from './Issue'
 import { Modal } from './Modal'
 import { plural } from './util'
 
@@ -101,6 +102,8 @@ export function ApproveDialog({ doc, takeOver, onClose, onDone }: { doc: Doc; ta
   const [attach, setAttach] = useState<'' | 'done' | 'failed'>('')
   const heading = (slug: string) => doc.headings.find((h) => h.slug === slug)?.text ?? slug
   const issue = doc.issue
+  // Asked once: with the order given already there is nothing to ask.
+  const canOrder = !!doc.ticket && !doc.ticket.on
   const canAttach = !!issue && !!issue.caps?.export
   const submit = async (ev: React.FormEvent) => {
     ev.preventDefault()
@@ -110,7 +113,7 @@ export function ApproveDialog({ doc, takeOver, onClose, onDone }: { doc: Doc; ta
       const r = await api.approve(doc.rel, note, [...picked], takeOver)
       const missed = notAsked(r.proposed)
       setSkipped(missed)
-      if (missed.length === 0 && (!canAttach || !r.changed)) {
+      if (missed.length === 0 && ((!canAttach && !canOrder) || !r.changed)) {
         onDone()
         return
       }
@@ -158,6 +161,7 @@ export function ApproveDialog({ doc, takeOver, onClose, onDone }: { doc: Doc; ta
             <span className="muted small">The export sends the approved version with your own credentials for the tracker and records it in the review log.</span>
           </p>
         )}
+        {canOrder && done.changed && <WhenDone doc={doc} path={done.path} />}
         {err && attach !== 'failed' && <p className="error-text">{err}</p>}
         {attach === 'failed' && <p className="error-text">The export failed: {err}. The approval stands; you can export later from the document bar.</p>}
         <div className="row end">

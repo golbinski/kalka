@@ -190,6 +190,7 @@ func (d *Node) release(path string, o relOpts) (PublishResult, error) {
 		res.NewID = asNew
 		unlock()
 		if err == nil && res.MarkEnded {
+			d.markTaken(f.Doc.KalkaID())
 			res.Domains = d.TellDomains(res.Path, false)
 		}
 		if again && attempt < 3 {

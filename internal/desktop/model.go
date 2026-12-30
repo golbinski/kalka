@@ -233,7 +233,7 @@ func NoticeHash(n core.Notice) string {
 		return ""
 	case n.Kind == core.NoticeJoinDone:
 		return team
-	case n.Kind == core.NoticeTransfer:
+	case n.Kind == core.NoticeTransfer || n.Kind == core.NoticeTicket:
 		return "#/needs"
 	}
 	return team + "team"

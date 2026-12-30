@@ -4,7 +4,7 @@
 // reader's own plugin; with none, only the key from the frontmatter.
 import { useState } from 'react'
 import { act } from './actions'
-import { api, type Doc, type ExportResult, type IssueView, type ProposeLine } from './api'
+import { api, type Doc, type ExportResult, type IssueView, type ProposeLine, type WaitingItem } from './api'
 import { Modal } from './Modal'
 import { ToldLines } from './Pending'
 import { STATUS_LABEL } from './groups'
@@ -129,6 +129,66 @@ export function ImplementedDialog({ doc, takeOver, onClose, onDone }: { doc: Doc
         </button>
       </div>
     </Modal>
+  )
+}
+
+const DO = { mark: 'Mark as implemented', archive: 'Archive', unmark: 'Take the mark away' }
+
+/** TicketButtons answer what a ticket asks in Needs you (spec 11.3). */
+export function TicketButtons({ it, onDone, onError, onWarn }: { it: WaitingItem; onDone: () => void; onError: (m: string) => void; onWarn: (m: string) => void }) {
+  const [busy, setBusy] = useState(false)
+  const run = async (f: () => Promise<unknown>) => {
+    setBusy(true)
+    try {
+      await f()
+      onDone()
+    } catch (e) {
+      onError((e as Error).message)
+    }
+    setBusy(false)
+  }
+  const answer = async () => {
+    if (it.ask === 'archive') return api.archive(it.path!, true)
+    const missed = ((await api.implement(it.path!, it.ask === 'mark')).domains ?? []).filter((l) => l.skipped)
+    if (missed.length) onWarn(`Not told yet: ${missed.map((l) => `${l.domain ?? l.node} (${l.skipped})`).join(', ')}. Its owner can say it there, or open the plan and ask again: More, Ask the domains again.`)
+  }
+  return (
+    <>
+      {!it.blocked && (
+        <button type="button" className="primary" {...act(it.ask === 'archive' ? 'doc.archive' : 'doc.implemented')} disabled={busy} onClick={() => run(answer)}>
+          {DO[it.ask!]}
+        </button>
+      )}
+      <button type="button" {...act('ticket.later')} disabled={busy} onClick={() => run(() => api.ticketLater(it.path!))}>
+        Not now
+      </button>
+    </>
+  )
+}
+
+/** WhenDone gives or ends the standing order for one plan. */
+export function WhenDone({ doc, path }: { doc: Doc; path: string }) {
+  const [on, setOn] = useState(!!doc.ticket?.on)
+  const [err, setErr] = useState('')
+  if (!doc.ticket || !doc.issue) return null
+  const set = (v: boolean) => {
+    setOn(v)
+    setErr('')
+    api.orderMark(path, v).catch((e: Error) => {
+      setOn(!v)
+      setErr(e.message)
+    })
+  }
+  return (
+    <>
+      <label className="check">
+        <input type="checkbox" checked={on} {...act('doc.order')} onChange={(e) => set(e.target.checked)} />
+        <span>
+          Mark as implemented when {doc.issue.payload} is done <span className="muted small">(otherwise kalka asks you then)</span>
+        </span>
+      </label>
+      {err && <p className="error-text">{err}</p>}
+    </>
   )
 }
 

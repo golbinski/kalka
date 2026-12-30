@@ -362,7 +362,7 @@ func TestSettingsOps(t *testing.T) {
 		return v
 	}
 	v := call(t, map[string]any{"protocol": 2, "op": "settings"})
-	if state(v) != "needs-setup" || len(v["fields"].([]any)) != 4 {
+	if state(v) != "needs-setup" || len(v["fields"].([]any)) != 6 {
 		t.Fatalf("before: %v", v)
 	}
 	res := apply(t, map[string]any{"site": srv.URL + "/", "email": "ewa@parcels.example"}, map[string]string{"token": "atl-token-0123456789"})
@@ -455,5 +455,50 @@ func TestSprintFieldCachedApart(t *testing.T) {
 	fields, _ := os.ReadFile(filepath.Join(dir, fieldsFile))
 	if strings.Contains(string(cfg), "customfield") || !strings.Contains(string(fields), "customfield_10020") {
 		t.Fatalf("config %s\nfields %s", cfg, fields)
+	}
+}
+
+// What a closed issue's resolution says, by the two lists of the settings.
+// Without a resolution, as in a team-managed project, it says nothing, and an
+// open issue has no outcome even if a resolution was left on it.
+func TestOutcome(t *testing.T) {
+	f, srv := newFakeJira(t)
+	setup(t, srv)
+	outcome := func(resolution any, category string) any {
+		f.mu.Lock()
+		f.issues["DEV-140"]["resolution"] = resolution
+		f.issues["DEV-140"]["status"] = map[string]any{"name": "X", "statusCategory": map[string]any{"key": category}}
+		f.mu.Unlock()
+		res := call(t, map[string]any{"protocol": 2, "op": "issue_meta", "issues": []string{"DEV-140"}})
+		return res["results"].([]any)[0].(map[string]any)["outcome"]
+	}
+	is := func(name string) any { return map[string]any{"name": name} }
+	for _, c := range []struct {
+		resolution any
+		category   string
+		want       any
+	}{
+		{is("Done"), "done", "done"},
+		{is("fixed"), "done", "done"},
+		{is("Won't Do"), "done", "dropped"},
+		{is("Won’t do"), "done", "dropped"},
+		{is("Duplicate"), "done", "dropped"},
+		{is("Delivered"), "done", nil},
+		{nil, "done", nil},
+		{is("Done"), "indeterminate", nil},
+	} {
+		if got := outcome(c.resolution, c.category); got != c.want {
+			t.Errorf("%v, %s: %v, want %v", c.resolution, c.category, got, c.want)
+		}
+	}
+	if res := apply(t, map[string]any{"done": "Delivered", "dropped": ""}, nil); res["ok"] != true {
+		t.Fatalf("apply: %v", res)
+	}
+	if outcome(is("Delivered"), "done") != "done" || outcome(is("Done"), "done") != nil || outcome(is("Duplicate"), "done") != nil {
+		t.Fatal("the lists of the settings are not used")
+	}
+	res := apply(t, map[string]any{"dropped": "Rejected, delivered"}, nil)
+	if fe, _ := res["field_errors"].(map[string]any); res["ok"] != false || fe["dropped"] == nil {
+		t.Fatalf("one name on both lists: %v", res)
 	}
 }

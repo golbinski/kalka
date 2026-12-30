@@ -93,7 +93,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, tweak func(*c
 		_ = enc.Encode(map[string]any{"protocol": protocol, "name": "jira", "version": version, "schemes": []string{"jira"},
 			"capabilities": map[string]any{"resolve": true, "issue": map[string]any{
 				"meta": true, "hierarchy": true,
-				"fields": []string{"status", "type", "assignee", "labels", "sprint"},
+				"fields": []string{"status", "type", "assignee", "labels", "sprint", "outcome"},
 				"export": map[string]bool{"attachment": true, "comment": true},
 			}, "settings": map[string]bool{"apply": true, "clear": true}}})
 		return 0

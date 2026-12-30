@@ -9,6 +9,7 @@ import { api, type Join, type Notice, type TransferView, type Unread, type Waiti
 import { MemberSelect, useMembers } from './Members'
 import { shortName, waitingRows, type WaitingRow } from './scope'
 import { Quiet } from './Start'
+import { TicketButtons } from './Issue'
 import { AcceptButton, DeclineButton } from './Transfer'
 import { GoneButtons, useTrash } from './Trash'
 import { docHref, localTime, plural, warningOf } from './util'
@@ -19,6 +20,7 @@ export function Needs({
   trashTick = 0,
   notices,
   onRestore,
+  onUndo,
   idle,
 }: {
   reloadKey: number
@@ -26,6 +28,8 @@ export function Needs({
   notices: (Notice & { at: string })[]
   /** Brings the rows of the Trash with these ids back. */
   onRestore: (ids: string[], href: string) => void
+  /** Takes the mark away that a standing order set. */
+  onUndo: (path: string) => void
   /** Shown when nothing needs you. */
   idle: ReactNode
 }) {
@@ -140,6 +144,14 @@ export function Needs({
               return (
                 <li key={i}>
                   <span className="muted">{localTime(n.at)}</span> {href ? <a href={href}>{n.message}</a> : n.message}
+                  {n.kind === 'marked' && n.path && (
+                    <>
+                      {' '}
+                      <button type="button" {...act('doc.implemented')} onClick={() => onUndo(n.path!)}>
+                        Undo
+                      </button>
+                    </>
+                  )}
                   {ids.length > 0 && (
                     <>
                       {' '}
@@ -175,7 +187,7 @@ function NeedsCard({ r, onDone, onError, onWarn }: { r: WaitingRow; onDone: () =
         <div>{r.text}</div>
         <div className="muted small">
           {localTime(r.at)}
-          {r.by && !['handed', 'proposal', 'founding'].includes(it.kind) && <> · {r.by}</>}
+          {r.by && !['handed', 'proposal', 'founding', 'ticket'].includes(it.kind) && <> · {r.by}</>}
           {it.kind === 'owner-gone' && ' · nobody can release it until it has an owner'}
         </div>
       </div>
@@ -186,6 +198,7 @@ function NeedsCard({ r, onDone, onError, onWarn }: { r: WaitingRow; onDone: () =
         {r.buttons.includes('choose') && it.path && (
           <ChooseOwner path={it.path} team={it.team_name} first={it.candidates} exclude={it.kind === 'owner-gone' && it.by ? [it.by] : []} onDone={onDone} onError={onError} onWarn={onWarn} />
         )}
+        {r.buttons.includes('ticket') && it.path && <TicketButtons it={it} onDone={onDone} onError={onError} onWarn={onWarn} />}
         {r.buttons.includes('open') && r.href && (
           <a className={r.buttons.length === 1 ? 'button' : ''} href={r.href}>
             Open

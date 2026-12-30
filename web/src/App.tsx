@@ -45,7 +45,7 @@ import { UpdateBanner, Updating } from './Updating'
 import { folderID, folderScope, openedFrom, scopeHref, setOpenPlace, useRoute } from './util'
 import { About, ProjectNote, type Viewer } from './Viewer'
 
-type Toast = { id: number; text: string; href: string; restore?: string[] }
+type Toast = { id: number; text: string; href: string; restore?: string[]; undo?: string }
 
 /** App is kalka's page. viewer is set where kalka itself runs in the browser. */
 export function App({ viewer }: { viewer?: Viewer }) {
@@ -133,12 +133,12 @@ export function App({ viewer }: { viewer?: Viewer }) {
   // A dialog belongs to the document it was opened on.
   useEffect(() => setSeedFor(null), [docKey])
 
-  const toast = (text: string, href = '', restore?: string[]) => {
+  const toast = (text: string, href = '', restore?: string[], undo?: string) => {
     const id = Date.now() + Math.random()
-    setToasts((t) => [...t, { id, text, href, restore }])
+    setToasts((t) => [...t, { id, text, href, restore, undo }])
     if (restore) setTrashTick((n) => n + 1)
     // One with a button stays long enough to reach it.
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), restore ? 30000 : 8000)
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), restore || undo ? 30000 : 8000)
   }
   const restoreAll = async (ids: string[], href: string) => {
     setToasts((l) => l.filter((x) => !x.restore?.some((id) => ids.includes(id))))
@@ -154,6 +154,18 @@ export function App({ viewer }: { viewer?: Viewer }) {
     }
     toast(failed || (done === 1 ? 'Restored.' : `Restored ${done} documents.`), href)
     setTrashTick((n) => n + 1)
+  }
+
+  // undoMark takes the mark away that a standing order set (spec 6.8).
+  const undoMark = async (path: string) => {
+    setToasts((l) => l.filter((x) => x.undo !== path))
+    setNotices((l) => l.filter((x) => x.kind !== 'marked' || x.path !== path))
+    try {
+      await api.implement(path, false)
+      toast('No longer marked as implemented. Its ticket does not mark it again.')
+    } catch (e) {
+      toast((e as Error).message)
+    }
   }
 
   const trash = useTrash(scope, trashTick, !!scope && !inFolder && !status?.setup && status !== null).items?.length ?? 0
@@ -199,6 +211,8 @@ export function App({ viewer }: { viewer?: Viewer }) {
   }, [])
   const [update, setUpdate] = useState<UpdateStatus | null>(null)
   const loadUpdate = useCallback(() => void (aloneRef.current || api.update().then(setUpdate, () => {})), [])
+  const readRef = useRef(read)
+  readRef.current = read
   const loadDoc = useCallback(async () => {
     const { key, path, version } = docRef.current
     if (!path) return
@@ -210,7 +224,18 @@ export function App({ viewer }: { viewer?: Viewer }) {
       // What is on screen is read (Needs you, spec 11.3).
       if (!version && !aloneRef.current && !folderRef.current) api.markRead(path).catch(() => {})
     } catch (e) {
-      if (docRef.current.key === key) setDocErr((e as Error).message)
+      if (docRef.current.key !== key) return
+      // Its file moved, for one because the plan was marked by itself: go
+      // where the document is now, in the same view.
+      const last = readRef.current
+      if (last?.key === key && last.doc.kalka_id && !version && !aloneRef.current && !folderRef.current) {
+        const now = await api.blueprints().then((l) => l.find((b) => b.kalka_id === last.doc.kalka_id), () => undefined)
+        if (docRef.current.key !== key) return
+        // An address written by hand may have its slashes as they are.
+        const from = [encodeURIComponent(path), path].find((x) => location.hash.includes(x))
+        if (now && now.rel !== path && from) return location.replace(location.hash.replace(from, encodeURIComponent(now.rel)))
+      }
+      setDocErr((e as Error).message)
     }
   }, [])
   // The state of the open project folder: its name, or why it cannot be read.
@@ -322,7 +347,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
             const n = data as Notice
             if (!n) break
             setNotices((l) => [{ ...n, at: new Date().toISOString() }, ...l].slice(0, 10))
-            if (!notifyNotice(n)) toast(n.message, noticeHref(n), n.kind === 'trashed' && n.trash?.length ? n.trash : undefined)
+            if (!notifyNotice(n)) toast(n.message, noticeHref(n), n.kind === 'trashed' && n.trash?.length ? n.trash : undefined, n.kind === 'marked' ? n.path : undefined)
             break
           }
           case 'teams':
@@ -599,7 +624,8 @@ export function App({ viewer }: { viewer?: Viewer }) {
                         reloadKey={teamTick}
                         trashTick={trashTick}
                         notices={notices}
-                        onRestore={restoreAll}
+                        onUndo={undoMark}
+          onRestore={restoreAll}
                         idle={list && !away && <Begin scope={scope} empty={list.length === 0} status={status} team={team} />}
                       />
                     )}
@@ -642,6 +668,15 @@ export function App({ viewer }: { viewer?: Viewer }) {
               </a>
               <button type="button" {...act('trash.restore')} onClick={() => restoreAll(t.restore!, t.href)}>
                 Restore
+              </button>
+            </div>
+          ) : t.undo ? (
+            <div className="toast with-button" key={t.id}>
+              <a href={t.href} onClick={() => setToasts((l) => l.filter((x) => x.id !== t.id))}>
+                {t.text}
+              </a>
+              <button type="button" {...act('doc.implemented')} onClick={() => undoMark(t.undo!)}>
+                Undo
               </button>
             </div>
           ) : t.href ? (

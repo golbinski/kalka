@@ -248,6 +248,7 @@ type settingsView struct {
 	KeepRunningOnClose bool `json:"keep_running_on_close"`
 	AutoUpdate         bool `json:"auto_update"`
 	SnapshotZip        bool `json:"snapshot_zip"`
+	MarkWhenDone       bool `json:"mark_when_done"`
 	Paused             bool `json:"paused"`
 	StartAtLogin       bool `json:"start_at_login"`
 	// KeepCopies is a number of days, "forever" or "off".
@@ -267,12 +268,13 @@ func cmdSettings(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	keep := fs.String("keep-running", "", "keep kalka running when the window closes: on or off")
 	auto := fs.String("auto-update", "", "install updates automatically: on or off")
 	zipped := fs.String("snapshot-zip", "", "store released versions as one zip per document: on or off")
+	done := fs.String("mark-when-done", "", "mark each of your plans as implemented when its ticket is done: on or off")
 	copies := fs.String("keep-copies", "", "how long copies of your texts are kept: a number of days, forever or off")
 	yes := fs.Bool("yes", false, "with --keep-copies: do not ask before copies are removed")
 	rdv := fs.String("rendezvous", "", "switch the rendezvous server: a wss:// or https:// address, or peerjs-cloud")
 	force := fs.Bool("force", false, "with --rendezvous: switch although the server does not answer")
 	use := func() int {
-		fmt.Fprintf(stderr, "usage: %s settings [--notifications on|off] [--keep-running on|off] [--auto-update on|off] [--snapshot-zip on|off] [--keep-copies <days>|forever|off [--yes]] [--rendezvous <url|peerjs-cloud> [--force]] [--json]\n", name.Binary)
+		fmt.Fprintf(stderr, "usage: %s settings [--notifications on|off] [--keep-running on|off] [--auto-update on|off] [--snapshot-zip on|off] [--mark-when-done on|off] [--keep-copies <days>|forever|off [--yes]] [--rendezvous <url|peerjs-cloud> [--force]] [--json]\n", name.Binary)
 		return exitUsage
 	}
 	pos, err := parseInterspersed(fs, args)
@@ -283,7 +285,7 @@ func cmdSettings(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	for _, f := range []struct {
 		v   string
 		dst **bool
-	}{{*notes, &in.Notifications}, {*keep, &in.KeepRunningOnClose}, {*auto, &in.AutoUpdate}, {*zipped, &in.SnapshotZip}} {
+	}{{*notes, &in.Notifications}, {*keep, &in.KeepRunningOnClose}, {*auto, &in.AutoUpdate}, {*zipped, &in.SnapshotZip}, {*done, &in.MarkWhenDone}} {
 		switch f.v {
 		case "":
 		case "on", "off":
@@ -317,7 +319,7 @@ func cmdSettings(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return code
 		}
 	}
-	change := in.Notifications != nil || in.KeepRunningOnClose != nil || in.AutoUpdate != nil || in.SnapshotZip != nil || in.KeepCopies != nil
+	change := in.Notifications != nil || in.KeepRunningOnClose != nil || in.AutoUpdate != nil || in.SnapshotZip != nil || in.MarkWhenDone != nil || in.KeepCopies != nil
 	var set daemon.Settings
 	live := true
 	if change {
@@ -364,7 +366,7 @@ func cmdSettings(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		rendezvous = cfg.Rendezvous
 	}
 	v := settingsView{Rendezvous: rendezvous, Daemon: live, Notifications: isOn(set.Notifications), KeepRunningOnClose: isOn(set.KeepRunningOnClose), AutoUpdate: isOn(set.AutoUpdate),
-		SnapshotZip: isOn(set.SnapshotZip), Paused: isOn(set.Paused), StartAtLogin: isOn(set.StartAtLogin)}
+		SnapshotZip: isOn(set.SnapshotZip), MarkWhenDone: isOn(set.MarkWhenDone), Paused: isOn(set.Paused), StartAtLogin: isOn(set.StartAtLogin)}
 	if set.KeepCopies != nil {
 		v.KeepCopies = *set.KeepCopies
 	}
@@ -378,8 +380,8 @@ func cmdSettings(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		return "off"
 	}
-	fmt.Fprintf(stdout, "notifications  %s\nkeep running   %s\nauto update    %s\nsnapshot zip   %s\npaused         %s\nstart at login %s\n",
-		word(v.Notifications), word(v.KeepRunningOnClose), word(v.AutoUpdate), word(v.SnapshotZip), word(v.Paused), word(v.StartAtLogin))
+	fmt.Fprintf(stdout, "notifications  %s\nkeep running   %s\nauto update    %s\nsnapshot zip   %s\nmark when done %s\npaused         %s\nstart at login %s\n",
+		word(v.Notifications), word(v.KeepRunningOnClose), word(v.AutoUpdate), word(v.SnapshotZip), word(v.MarkWhenDone), word(v.Paused), word(v.StartAtLogin))
 	keptFor := v.KeepCopies
 	if days, err := daemon.ParseKeep(keptFor); err == nil && days > 0 {
 		keptFor += " days"

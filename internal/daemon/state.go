@@ -36,6 +36,9 @@ type State struct {
 	// KeepCopies is how long copies are kept (spec 14.2): a number of
 	// days, "forever" or "off". Absent, it is core.KeepDays.
 	KeepCopies string `yaml:"keep_copies,omitempty"`
+	// MarkWhenDone: the standing order to mark each of the user's plans as
+	// implemented when its ticket is done (spec 6.8). Off at first.
+	MarkWhenDone bool `yaml:"mark_when_done,omitempty"`
 	// UpdateNoticed is the version whose "ready" notice was raised (spec 24.2).
 	UpdateNoticed string `yaml:"update_noticed,omitempty"`
 	// LastVersion is the kalka that ran here last (spec 24.3).
@@ -139,6 +142,7 @@ type Settings struct {
 	KeepRunningOnClose *bool `json:"keep_running_on_close,omitempty"`
 	AutoUpdate         *bool `json:"auto_update,omitempty"`
 	SnapshotZip        *bool `json:"snapshot_zip,omitempty"`
+	MarkWhenDone       *bool `json:"mark_when_done,omitempty"`
 	// KeepCopies is a number of days, "forever" or "off". A change that
 	// removes copies there are needs Yes; without it the answer says how
 	// many (kind needs-yes).
@@ -177,7 +181,7 @@ func (d *Daemon) Settings() Settings {
 	st := d.set.st
 	d.set.mu.Unlock()
 	out := Settings{Paused: ptr(d.Paused()), Notifications: ptr(on(st.Notifications)),
-		KeepRunningOnClose: ptr(on(st.KeepRunningOnClose)), AutoUpdate: ptr(on(st.AutoUpdate)), SnapshotZip: ptr(on(st.SnapshotZip)), CloseNoticeShown: ptr(st.CloseNoticeShown),
+		KeepRunningOnClose: ptr(on(st.KeepRunningOnClose)), AutoUpdate: ptr(on(st.AutoUpdate)), SnapshotZip: ptr(on(st.SnapshotZip)), CloseNoticeShown: ptr(st.CloseNoticeShown), MarkWhenDone: ptr(st.MarkWhenDone),
 		AutostartInitialized: ptr(st.AutostartInitialized), KeepCopies: ptrTo(keepText(st.KeepDays()))}
 	if a := d.opts.Autostart; a != nil {
 		out.StartAtLoginAvailable = true
@@ -194,7 +198,7 @@ func (d *Daemon) Settings() Settings {
 // start at login, which the system's entry decides, is left out.
 func (s State) Settings() Settings {
 	return Settings{Paused: ptr(s.Paused), Notifications: ptr(on(s.Notifications)),
-		KeepRunningOnClose: ptr(on(s.KeepRunningOnClose)), AutoUpdate: ptr(on(s.AutoUpdate)), SnapshotZip: ptr(on(s.SnapshotZip)), CloseNoticeShown: ptr(s.CloseNoticeShown),
+		KeepRunningOnClose: ptr(on(s.KeepRunningOnClose)), AutoUpdate: ptr(on(s.AutoUpdate)), SnapshotZip: ptr(on(s.SnapshotZip)), CloseNoticeShown: ptr(s.CloseNoticeShown), MarkWhenDone: ptr(s.MarkWhenDone),
 		AutostartInitialized: ptr(s.AutostartInitialized), KeepCopies: ptrTo(keepText(s.KeepDays()))}
 }
 
@@ -253,6 +257,9 @@ func (d *Daemon) Apply(in Settings) (Settings, error) {
 	if in.SnapshotZip != nil {
 		st.SnapshotZip = ptr(*in.SnapshotZip)
 	}
+	if in.MarkWhenDone != nil {
+		st.MarkWhenDone = *in.MarkWhenDone
+	}
 	if in.KeepCopies != nil {
 		st.KeepCopies = keepText(keep)
 	}
@@ -272,6 +279,7 @@ func (d *Daemon) Apply(in Settings) (Settings, error) {
 	}
 	d.SetNotifications(on(st.Notifications))
 	d.Store.SetSnapshotZip(on(st.SnapshotZip))
+	d.SetMarkWhenDone(st.MarkWhenDone)
 	if in.KeepCopies != nil {
 		if err := d.SetKeepCopies(keep); err != nil {
 			return Settings{}, fmt.Errorf("the copies: %w", err)

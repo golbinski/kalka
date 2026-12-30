@@ -106,6 +106,17 @@ export function DocHeader({ doc, activity, reload, onSeed, onPublish }: { doc: D
       onSelect: () => (doc.implemented ? run(() => api.implement(doc.rel, false, over)) : setMarking(true)),
     })
   }
+  if (doc.ticket && doc.issue && !dm?.viewing) {
+    const on = doc.ticket.on
+    more.push({
+      label: `Mark as implemented when ${doc.issue.payload} is done`,
+      sub: on ? (doc.ticket.all ? 'on, as for all your plans; choose it to be asked for this one' : 'on; choose it to be asked instead') : 'off: kalka asks you then',
+      checked: on,
+      sep: !implementer,
+      action: 'doc.order',
+      onSelect: () => run(() => api.orderMark(doc.rel, !on)),
+    })
+  }
   if (archiver) {
     const undo = !!doc.archived
     more.push({
@@ -115,7 +126,7 @@ export function DocHeader({ doc, activity, reload, onSeed, onPublish }: { doc: D
         : archiver === 'take-over'
           ? 'you become its owner, then archive it'
           : 'abandoned or superseded: hide it from the lists; it still replicates',
-      sep: !implementer,
+      sep: !implementer && !doc.ticket,
       action: 'doc.archive',
       onSelect: () => run(() => api.archive(doc.rel, !undo, archiver === 'take-over')),
     })

@@ -38,6 +38,7 @@ describe('an address', () => {
 
 const wire = {
   empty: false,
+  moved: '', // where a.md of the team went
   list: undefined as object[] | undefined,
   waiting: [] as object[],
   asked: [] as string[],
@@ -51,7 +52,7 @@ const doc = (title: string, scope: string, role: string) => ({
 const answers = (path: string): unknown => {
   const [, folder, rest] = path.match(/^\/p\/([^/]+)(\/.*)$/) ?? ['', '', path]
   if (rest === '/api/status') return folder ? wire.folder.body : { email: 'ida@library.example', online: true, folder: '/x', rendezvous: 'peerjs-cloud' }
-  if (rest.startsWith('/api/doc?')) return folder ? doc('In the folder', 'project', 'reader') : doc('In the team', 'lending', 'viewer')
+  if (rest.startsWith('/api/doc?')) return folder ? doc('In the folder', 'project', 'reader') : { ...doc('In the team', 'lending', 'viewer'), kalka_id: 'k1', rel: wire.moved || 'a.md' }
   if (rest === '/api/plugins') return { dirs: {}, plugins: [] }
   if (rest === '/api/agents') return { tools: [] }
   if (rest.startsWith('/api/waiting')) return wire.waiting
@@ -82,13 +83,14 @@ describe('the window', () => {
     window.innerWidth = 1200
     wire.asked = []
     wire.empty = false
+    wire.moved = ''
     wire.list = undefined
     wire.waiting = []
     wire.folder = { status: 200, body: { project: { name: 'depot', dir: '/work/depot' } } }
     setBackend({
       send: async (method, path) => {
         wire.asked.push(method + ' ' + path)
-        const code = path === `/p/${A}/api/status` ? wire.folder.status : path.startsWith('/p/' + B) ? 404 : 200
+        const code = path === `/p/${A}/api/status` ? wire.folder.status : path.startsWith('/p/' + B) || (wire.moved && path.startsWith('/api/doc?path=a.md')) ? 404 : 200
         return { status: code, text: JSON.stringify(code === 404 ? { error: 'unknown', kind: 'project-unknown' } : answers(path)) }
       },
       events: (on, onState) => {
@@ -111,6 +113,17 @@ describe('the window', () => {
     vi.unstubAllGlobals()
   })
   const scope = () => host.querySelector('.switcher-button')!.textContent
+
+  it('follows the open document when its file moves', async () => {
+    await go('#/trace/a.md/1')
+    wire.moved = 'implemented/a.md'
+    wire.list = [{ path: '/x/implemented/a.md', rel: wire.moved, kalka_id: 'k1', title: 'A', entries: 0, errors: 0, modified: '2026-11-01T10:00:00Z' }]
+    await act(async () => wire.tell('folder', '{}'))
+    await settle()
+    await settle()
+    expect(location.hash).toBe('#/trace/implemented%2Fa.md/1')
+    expect(host.querySelector('.error-box')).toBeNull()
+  })
 
   it('changes to a folder and back without loading the page again', async () => {
     expect(scope()).toContain('depot')

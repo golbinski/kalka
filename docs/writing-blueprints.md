@@ -253,6 +253,7 @@ An approved plan that is built gets one mark: *Mark as implemented…* in the do
 - **The text stays as it was approved.** Keep the `change` lines, the `ref` lines and `base_sha`: they show the code of that time, and tell why the system is as it is. A release that changes the text ends the mark. What comes next is a new plan.
 - **Look at the domain.** The rules that hold from now on belong there, and its prose has to be true again: see [what a domain is for](#what-a-domain-is-for).
 - **Its rules stop being pending.** In a team, what a domain adopted from the plan is *pending implementation* until then. The mark tells the domain, and lists a domain it could not reach.
+- **The ticket can remind you.** When the ticket of your plan is closed, kalka asks whether to mark the plan. You can also have it marked without a question: see [When the ticket is closed](jira.md#when-the-ticket-is-closed).
 - **It is no progress report.** There is nothing between approved and implemented, and a plan nobody marks is simply an approved plan. For a plan that was given up or replaced, use *Archive*.
 
 An implemented plan stands apart in the tree, and `kalka context` does not give it to an agent as the present state.

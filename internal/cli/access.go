@@ -144,6 +144,7 @@ func openViews(asJSON bool, stdout, stderr io.Writer) (*views, int) {
 		return nil, failWith(asJSON, stdout, stderr, err)
 	}
 	n.SetSeen(func() map[string]string { return st.Seen })
+	n.SetMarkWhenDone(st.MarkWhenDone)
 	n.SeeGone()
 	return &views{n: n}, exitOK
 }

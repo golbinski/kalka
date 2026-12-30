@@ -54,6 +54,7 @@ POST /api/folder/look
 POST /api/folder/use
 POST /api/implemented
 POST /api/implemented-for
+POST /api/ticket
 POST /api/trash/delete
 POST /api/trash/restore
 GET /api/teams/{team}

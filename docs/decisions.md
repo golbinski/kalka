@@ -111,6 +111,9 @@ Decisions taken where the design left a choice, with the reason.
 65. **Pending is computed, and from the domain's log alone.** Written into the text, it would be one more thing to keep true. Read from the plan, it would differ between a member who holds it and one who does not. So marking a plan writes a signed entry into the domain, and the links and proposals there name the plan's owner, whose word counts.
 66. **No goal becomes a rule by itself.** Many goals are nothing others have to keep, and a rule is often said in other words than the wish. kalka shows the goals where the items are decided, and a person adds the rule.
 67. **The list of hand edits asks for nothing.** The release dialog could demand a plan for every edit. Most edits belong to none, and people would then pick any. An item can be linked at any time, also after the release.
+68. **A tracker may remind, and only an order lets it mark.** The owner forgets to mark a plan, and the ticket knows. But a tracker is not under review and everybody can close a ticket. So kalka asks, unless the owner said beforehand that a done ticket is enough. The mark is then the owner's own.
+69. **Closed is not done.** A ticket is also closed when nobody will do the work. Plugins may say which it was, and kalka asks when they do not. It never guesses from the name of a status.
+70. **Undo ends the order for that plan.** Otherwise the same ticket would set the mark again an hour later. The order for the other plans stays.
 
 ### Future work
 

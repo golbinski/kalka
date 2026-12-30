@@ -108,7 +108,7 @@ describe('Settings', () => {
       'general: Email, Folder, Check setup, Notifications, Start at login, Install updates automatically, Version',
       'sync: Pause sync, Server',
       'storage: Keep copies for, Keep released versions in one archive per document',
-      'plugins: kalka-plugin-jira, kalka-plugin-gh',
+      'plugins: Mark my plans as implemented when their ticket is done, kalka-plugin-jira, kalka-plugin-gh',
       'agents: Claude Code, Check files after each edit, Agent guide',
     ])
     // What warns is in sight, not behind More.

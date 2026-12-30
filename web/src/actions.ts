@@ -29,6 +29,8 @@ export const ACTIONS = {
   'domain.propose': 'Propose change… on a domain (kalka propose)',
   'domain.found': 'Found it, Decline… on a request to found a subdomain (kalka found)',
   'domain.adopt': 'Decide… on a proposal: adopt or decline its items; Adopt from a blueprint… (kalka adopt, adopt --from)',
+  'doc.order': 'Mark as implemented when the ticket is done (kalka implemented --when-done)',
+  'ticket.later': 'Not now, on a question of a ticket in Needs you (kalka implemented --not-now)',
   'domain.link': 'Link to a plan…, Unlink, and Belongs to a plan in the release dialog (kalka link)',
   'transfer.accept': 'Accept a transfer (kalka transfer accept)',
   'transfer.decline': 'Decline a transfer (kalka transfer decline)',

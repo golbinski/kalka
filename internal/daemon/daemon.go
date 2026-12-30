@@ -136,6 +136,7 @@ func New(opts Options) (*Daemon, error) {
 	}
 	n.SetNotifications(on(st.Notifications))
 	n.Store.SetSnapshotZip(on(st.SnapshotZip))
+	n.SetMarkWhenDone(st.MarkWhenDone)
 	token := opts.Token
 	if token == "" {
 		tok := make([]byte, 32)

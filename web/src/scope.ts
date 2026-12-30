@@ -137,7 +137,7 @@ export function teamSlug(input: string): string {
     .replace(/-+$/, '')
 }
 
-export type WaitingButton = 'accept' | 'decline' | 'open' | 'choose' | 'restore' | 'delete'
+export type WaitingButton = 'accept' | 'decline' | 'open' | 'choose' | 'restore' | 'delete' | 'ticket'
 
 /** Needs you's groups: what only you can decide, and what became yours. */
 export type WaitingGroup = 'decide' | 'yours'
@@ -163,6 +163,7 @@ const KIND_LABEL: Record<WaitingItem['kind'], string> = {
   'owner-gone': 'No owner',
   proposal: 'Proposal',
   founding: 'New subdomain',
+  ticket: 'Ticket',
   'team-gone': 'Folder gone',
 }
 
@@ -176,7 +177,7 @@ export function waitingRows(items: WaitingItem[]): WaitingRow[] {
   return items.map((it) => {
     const doc = it.kind !== 'transfer' && it.target.startsWith('#/doc/')
     const buttons: WaitingButton[] =
-      it.kind === 'team-gone' ? ['restore', 'delete'] : it.kind === 'transfer' ? ['accept', 'decline'] : it.kind === 'disputed' || it.kind === 'owner-gone' ? ['choose', 'open'] : ['open']
+      it.kind === 'ticket' ? ['ticket', 'open'] : it.kind === 'team-gone' ? ['restore', 'delete'] : it.kind === 'transfer' ? ['accept', 'decline'] : it.kind === 'disputed' || it.kind === 'owner-gone' ? ['choose', 'open'] : ['open']
     return {
       key: it.kind + ':' + (it.transfer ?? it.proposal ?? it.kalka_id ?? it.path ?? it.title),
       group: it.kind === 'handed' ? 'yours' : 'decide',

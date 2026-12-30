@@ -105,6 +105,7 @@ type Node struct {
 	// issues caches what trackers say about the issues blueprints name
 	// (spec 10.5), in the configuration folder.
 	issues *resolve.Issues
+	tix    *tickets
 	read   *readMarks
 	teams  *teams
 	repl   *replication
@@ -221,6 +222,7 @@ func newNodeOn(opts Options, key ed25519.PrivateKey, st *store.Store, keep *keep
 		rdv:   cfg.Rendezvous, srv: srv, cloud: cfg.Rendezvous == config.PeerJSCloud,
 		Store: st, keep: keep, bus: newBus(), refs: resolve.NewRefs(opts.Plugins, now),
 		issues:   resolve.NewIssues(opts.Plugins, now, opts.ConfigDir, func(f string, a ...any) { fmt.Fprintf(log, f+"\n", a...) }),
+		tix:      newTickets(opts.ConfigDir),
 		teams:    newTeams(opts.ConfigDir),
 		repl:     newReplication(),
 		presence: map[string]presence{},
@@ -281,6 +283,7 @@ func (d *Node) Run(ctx context.Context) error {
 	d.work, d.stopping = work, ctx
 	d.refs.SetContext(ctx) // plugin calls end with the daemon
 	d.issues.SetContext(ctx)
+	d.issues.OnFetched(func() { d.background(d.readTickets) })
 	d.seedNotices()
 	d.read.All() // the first start reads what is held as read
 	d.background(func() {
@@ -296,6 +299,8 @@ func (d *Node) Run(ctx context.Context) error {
 	wg.Add(2)
 	go func() { defer wg.Done(); d.watchFolder(ctx) }()
 	go func() { defer wg.Done(); d.expireOthers(); d.keepLoop(ctx) }()
+	wg.Add(1)
+	go func() { defer wg.Done(); d.ticketLoop(ctx) }()
 	sig.Add(1)
 	go func() { defer sig.Done(); d.network(ctx, work) }()
 	if !d.opts.manualReplication {

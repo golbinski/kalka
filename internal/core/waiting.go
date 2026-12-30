@@ -26,6 +26,7 @@ const (
 	WaitDisputed  = "disputed"   // ownership disputed, for team owners
 	WaitOwnerGone = "owner-gone" // the owner is no longer a member, for team owners
 	WaitProposal  = "proposal"   // an open proposal on a domain you own
+	WaitTicket    = "ticket"     // the ticket of a plan you own was closed, or opened again
 	WaitTeamGone  = "team-gone"  // the folder of a team is gone: bring it back or not
 	WaitFounding  = "founding"   // an open request to found a subdomain, for team owners
 )
@@ -54,6 +55,10 @@ type WaitingItem struct {
 	Mode    string `json:"mode,omitempty"`
 	From    string `json:"from,omitempty"`
 	Message string `json:"message"`
+	// Ask is what the ticket asks: mark, archive or unmark; Blocked says
+	// why that cannot be done before something else.
+	Ask     string `json:"ask,omitempty"`
+	Blocked string `json:"blocked,omitempty"`
 	// Trash is the id in the Trash of a team whose folder is gone.
 	Trash string `json:"trash,omitempty"`
 
@@ -189,6 +194,9 @@ func (d *Node) docWaiting(h *held, teamOwner bool, id string, td teamDoc) []Wait
 		out = append(out, it)
 	}
 	out = append(out, d.proposed(td.doc, ch, base)...)
+	if it, ok := d.ticketWaiting(td.path, td.doc, base); ok {
+		out = append(out, it)
+	}
 	if !teamOwner {
 		return out
 	}

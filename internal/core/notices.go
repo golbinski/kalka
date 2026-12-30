@@ -27,6 +27,8 @@ const (
 	NoticeTrashed  = "trashed"      // drafts were deleted and are in the Trash
 	NoticePutBack  = "put-back"     // team files were deleted and are back
 	NoticeWrapped  = "wrapped"      // a team file got its keys and its review back
+	NoticeTicket   = "ticket"       // the ticket of a plan you own was closed, or opened again
+	NoticeMarked   = "marked"       // a plan of yours was marked, by your standing order
 	NoticeMissing  = "missing"      // a team file is gone and waits for a teammate
 )
 

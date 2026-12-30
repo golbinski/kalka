@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/golbinski/kalka/internal/api"
@@ -100,6 +101,24 @@ func (d *Daemon) mountReleases(mux *http.ServeMux) {
 		}
 		serveOwnKey(w, r, &q, func() error { return q.do(q.Archived, d.Archive, d.TakeOverArchive) }, func() any { return map[string]bool{"archived": q.Archived} })
 	})
+	mux.HandleFunc("POST /api/ticket", func(w http.ResponseWriter, r *http.Request) {
+		var q ticketRequest
+		err := api.ReadBody(r, &q)
+		switch {
+		case err != nil:
+		case (q.On != nil) == q.Later:
+			err = errors.New("give on, or later")
+		case q.Later:
+			err = d.TicketLater(q.Path)
+		default:
+			err = d.OrderMark(q.Path, *q.On)
+		}
+		if err != nil {
+			api.Fail(w, http.StatusBadRequest, err)
+			return
+		}
+		api.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
 	mux.HandleFunc("POST /api/implemented", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
 			ownKeyRequest
@@ -115,6 +134,14 @@ func (d *Daemon) mountReleases(mux *http.ServeMux) {
 			return err
 		}, func() any { return map[string]any{"implemented": q.Implemented, "domains": told} })
 	})
+}
+
+// ticketRequest is about the ticket of one plan: On gives or ends the
+// standing order for it, Later puts off what the ticket asks.
+type ticketRequest struct {
+	Path  string `json:"path"`
+	On    *bool  `json:"on,omitempty"`
+	Later bool   `json:"later,omitempty"`
 }
 
 // ownKeyRequest asks for a key the owner sets once: archived, implemented.
@@ -226,6 +253,17 @@ func (c *Client) Delete(ctx context.Context, path string) error {
 // Archive archives or unarchives a blueprint (spec 10.5).
 func (c *Client) Archive(ctx context.Context, path string, archived bool) error {
 	return c.do(ctx, http.MethodPost, "/api/archive", map[string]any{"path": path, "archived": archived}, nil)
+}
+
+// OrderMark gives or ends the standing order to mark the plan at path when
+// its ticket is done.
+func (c *Client) OrderMark(ctx context.Context, path string, on bool) error {
+	return c.do(ctx, http.MethodPost, "/api/ticket", ticketRequest{Path: path, On: &on}, nil)
+}
+
+// TicketLater puts off what the ticket of the plan at path asks.
+func (c *Client) TicketLater(ctx context.Context, path string) error {
+	return c.do(ctx, http.MethodPost, "/api/ticket", ticketRequest{Path: path, Later: true}, nil)
 }
 
 // Implement marks an approved plan as implemented, or takes the mark away

@@ -42,6 +42,7 @@ type issueMeta struct {
 	URL      string        `json:"url,omitempty"`
 	Type     string        `json:"type,omitempty"`
 	Status   *issueStatus  `json:"status,omitempty"`
+	Outcome  string        `json:"outcome,omitempty"`
 	Assignee string        `json:"assignee,omitempty"`
 	Labels   []string      `json:"labels,omitempty"`
 	Sprint   string        `json:"sprint,omitempty"`
@@ -222,7 +223,7 @@ func (c *client) issueMeta(ctx context.Context, st *store, keys []string) ([]iss
 		return out, nil
 	}
 	sprint := c.sprintField(ctx, st)
-	fields := []string{"summary", "status", "issuetype", "assignee", "labels", "parent", "updated"}
+	fields := []string{"summary", "status", "issuetype", "assignee", "labels", "parent", "updated", "resolution"}
 	if sprint != "" {
 		fields = append(fields, sprint)
 	}
@@ -286,6 +287,9 @@ func (c *client) issueMeta(ctx context.Context, st *store, keys []string) ([]iss
 		}
 		if json.Unmarshal(is.Fields["status"], &status) == nil && status.Name != "" {
 			m.Status = &issueStatus{Name: status.Name, Category: category(status.Category.Key)}
+		}
+		if m.Status != nil && m.Status.Category == "done" {
+			m.Outcome = st.outcome(is.obj("resolution").Name)
 		}
 		m.Assignee = is.obj("assignee").DisplayName
 		_ = json.Unmarshal(is.Fields["labels"], &m.Labels)

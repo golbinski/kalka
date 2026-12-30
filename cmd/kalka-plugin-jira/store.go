@@ -28,10 +28,64 @@ type siteConfig struct {
 	Site   string `json:"site"`
 	Flavor string `json:"flavor"`
 	Email  string `json:"email,omitempty"`
+	// Done and Dropped are the names of the resolutions that say so,
+	// separated by commas; nil is the list to begin with.
+	Done    *string `json:"done,omitempty"`
+	Dropped *string `json:"dropped,omitempty"`
 	// TokenIn is "keychain" when the system holds the token, "file"
 	// when Token below holds it.
 	TokenIn string `json:"token_in"`
 	Token   string `json:"token,omitempty"`
+}
+
+// The resolutions to begin with: those Jira sets up on Cloud and Data Center,
+// and those of older sites. "Cannot reproduce" and the like end an issue
+// without any work done.
+const (
+	doneNames    = "Done, Fixed, Resolved, Completed"
+	droppedNames = "Won't do, Won't fix, Duplicate, Cannot reproduce, Incomplete, Declined"
+)
+
+func (c *siteConfig) doneList() string    { return listOf(c.Done, doneNames) }
+func (c *siteConfig) droppedList() string { return listOf(c.Dropped, droppedNames) }
+
+func listOf(set *string, def string) string {
+	if set == nil {
+		return def
+	}
+	return *set
+}
+
+// plain is a resolution's name as names are compared: sites write "Won't Do"
+// and "Won’t do".
+func plain(name string) string {
+	return strings.ToLower(strings.TrimSpace(strings.ReplaceAll(name, "’", "'")))
+}
+
+func onList(list, name string) bool {
+	for n := range strings.SplitSeq(list, ",") {
+		if plain(n) == plain(name) {
+			return true
+		}
+	}
+	return false
+}
+
+// outcome is what a closed issue's resolution says: done, dropped, or
+// nothing for a name on neither list, or none. A closed issue often has
+// none: a team-managed project has no such field to set.
+func (s *store) outcome(resolution string) string {
+	c, err := s.load()
+	if err != nil || strings.TrimSpace(resolution) == "" {
+		return ""
+	}
+	switch {
+	case onList(c.doneList(), resolution):
+		return "done"
+	case onList(c.droppedList(), resolution):
+		return "dropped"
+	}
+	return ""
 }
 
 // fieldsFile caches each site's sprint field id. It is apart from

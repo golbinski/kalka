@@ -2761,6 +2761,10 @@ a.toast:hover {
   border: 1px solid var(--line);
   border-radius: 10px;
 }
+.needs-card > .row {
+  flex-shrink: 0;
+  max-width: 100%;
+}
 .needs-card.quiet {
   background: transparent;
   border-style: dashed;

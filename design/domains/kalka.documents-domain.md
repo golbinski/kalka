@@ -53,6 +53,12 @@ term adoption: Taking a proposed item into a domain: a decision, then the domain
 
 term pending implementation: Said of an item of a domain from its adoption until the plan that brought or changed it is marked as implemented
 
+term outcome: What a tracker says of a closed ticket, done or dropped; nothing when it does not say
+  form outcomes
+
+term standing order: The owner's word that kalka marks a plan as implemented once its ticket is done, for one plan or for all of the owner's
+  form standing orders
+
 term linked item: An item of a domain that its owner says belongs to a plan, though no proposal of the plan brought it
   form linked items
 
@@ -91,6 +97,11 @@ invariant pending-from-the-log: Whether an item of a domain is pending implement
   why a member who does not hold the plan must not see another state than one who does
 
 invariant links-by-owner: Only the domain's owner says that an item belongs to a plan, and only of an approved one
+
+invariant order-is-the-owners: Only a standing order of the document's owner lets the state of a ticket change a document, and only the mark as implemented
+  why a tracker is not under review, and a plan is
+
+invariant order-is-local: A standing order is kept on its owner's computer and ends when the document gets another owner
 
 invariant text-is-kept: A text that kalka has seen in the blueprint folder is not gone before the time the person set is over
   why a draft has no version control behind it, and people and agents delete by mistake

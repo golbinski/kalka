@@ -47,6 +47,6 @@ export function noticeHref(n: Notice): string {
   if (n.kind === 'trashed') return '#/t/personal/trash'
   if (!n.team) return ''
   if (n.kind === 'join-done') return team
-  if (n.kind === 'transfer') return '#/needs'
+  if (n.kind === 'transfer' || n.kind === 'ticket') return '#/needs'
   return team + 'team'
 }

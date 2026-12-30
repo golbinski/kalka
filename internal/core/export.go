@@ -261,6 +261,9 @@ func (d *Node) Implement(path string, implemented bool) ([]ProposeLine, error) {
 	if err := d.setOwn(path, implementedKey, implemented); err != nil {
 		return nil, err
 	}
+	if !implemented {
+		d.markTaken(id)
+	}
 	if f, err := d.Store.Find(id); id != "" && err == nil && f != nil {
 		path = f.Path // the mark moves the file
 	}

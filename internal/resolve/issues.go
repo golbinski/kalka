@@ -89,6 +89,7 @@ type Issues struct {
 	file    string // "" keeps the cache in memory only
 	ctx     context.Context
 	logf    func(string, ...any)
+	fetched func() // see OnFetched
 
 	mu       sync.Mutex
 	entries  map[string]*issueEntry // scheme + "\x00" + payload
@@ -127,6 +128,32 @@ func NewIssues(p Plugins, now func() time.Time, configDir string, logf func(stri
 // SetContext gives the context plugin calls run in: they end with it. It is
 // set before the first look.
 func (c *Issues) SetContext(ctx context.Context) { c.ctx = ctx }
+
+// OnFetched has f run after each answer of a tracker, whoever asked. It is
+// set before the first look.
+func (c *Issues) OnFetched(f func()) { c.fetched = f }
+
+// Known is the last answer of the tracker about an issue, without asking
+// anything; fresh when it need not be asked again yet. There is none while no
+// plugin for the scheme is installed.
+func (c *Issues) Known(r bp.IssueRef) (m *plugin.IssueMeta, at time.Time, fresh bool) {
+	if c.plugins == nil {
+		return nil, time.Time{}, false
+	}
+	c.mu.Lock()
+	if e := c.entries[issueKey(r)]; e != nil && e.Meta != nil {
+		m, at = e.Meta, e.Fetched
+		fresh = e.Error == "" && c.now().Sub(e.Fetched) <= IssueTTL
+	}
+	c.mu.Unlock()
+	if m == nil {
+		return nil, time.Time{}, false
+	}
+	if _, err := c.plugins.Find(r.Scheme); err != nil {
+		return nil, time.Time{}, false
+	}
+	return m, at, fresh
+}
 
 func issueKey(r bp.IssueRef) string { return r.Scheme + "\x00" + r.Payload }
 
@@ -278,6 +305,9 @@ func (c *Issues) fetch(scheme string, batch []string, gen uint64, done func()) {
 	c.mu.Unlock()
 	if err != nil && c.logf != nil {
 		c.logf("issue metadata for %s: %v", scheme, err)
+	}
+	if err == nil && c.fetched != nil {
+		c.fetched()
 	}
 	if done != nil {
 		done()

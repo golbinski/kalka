@@ -98,6 +98,10 @@ func fields(cfg *siteConfig, stored bool) []map[string]any {
 		email,
 		{"id": "token", "kind": "secret", "label": "API token", "required": true, "set": stored,
 			"help": "Jira Cloud: an API token from id.atlassian.com, Security, API tokens. Data Center: a personal access token from your profile."},
+		{"id": "done", "kind": "text", "label": "Resolutions that mean done", "value": cfg.doneList(),
+			"help": "Separated by commas. kalka reads from them whether a closed issue was done. For a closed issue with another resolution, or with none, it asks you."},
+		{"id": "dropped", "kind": "text", "label": "Resolutions that mean not done", "value": cfg.droppedList(),
+			"help": "Separated by commas. An issue closed with one of these was given up, and kalka asks whether to archive its plan."},
 	}
 }
 
@@ -120,7 +124,7 @@ func applySettings(st *store, values map[string]any, secrets map[string]string, 
 	}
 	cfg := &siteConfig{Flavor: Cloud}
 	if old != nil && err == nil {
-		cfg = &siteConfig{Site: old.Site, Flavor: old.Flavor, Email: old.Email}
+		cfg = &siteConfig{Site: old.Site, Flavor: old.Flavor, Email: old.Email, Done: old.Done, Dropped: old.Dropped}
 		if cfg.Flavor == "" {
 			cfg.Flavor = Cloud
 		}
@@ -148,6 +152,17 @@ func applySettings(st *store, values map[string]any, secrets map[string]string, 
 	}
 	if cfg.Flavor == DataCenter {
 		cfg.Email = ""
+	}
+	if v, ok := str("done"); ok {
+		cfg.Done = &v
+	}
+	if v, ok := str("dropped"); ok {
+		cfg.Dropped = &v
+	}
+	for n := range strings.SplitSeq(cfg.droppedList(), ",") {
+		if plain(n) != "" && onList(cfg.doneList(), n) {
+			fe["dropped"] = strings.TrimSpace(n) + " is on both lists"
+		}
 	}
 	if cfg.Site == "" {
 		fe["site"] = "enter your Jira site, such as https://example.atlassian.net"
