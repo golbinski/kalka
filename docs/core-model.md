@@ -629,7 +629,7 @@ The files are in `formal/alloy/`, with the names of this document; `make formal`
 | K13 | `K13` | 5 of each of layers 0 and 1, and Term | holds |
 | K14 | `K14` | 5 of each of layers 0 to 2 but Goal | holds |
 
-Alloy 6.2.0, 2026-12-24, all 104 commands.
+Alloy 6.2.0, 2026-12-30, all 104 commands.
 
 No check found a counterexample. As a control, the check of K7(a) finds one when `realizes-redundant` counts removed steps too.
 
