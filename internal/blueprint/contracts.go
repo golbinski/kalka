@@ -244,7 +244,7 @@ func starts(t *Trace) map[string]bool {
 }
 
 // contractDivergences are the contract classes that need only the block:
-// unestablished, dropped and partly-reached (docs/trace.md 5.5).
+// unestablished, dropped, assumed and partly-reached (docs/trace.md 5.5).
 func contractDivergences(t *Trace) []Divergence {
 	g := newGraph(t)
 	preds, start := predecessors(t), starts(t)
@@ -299,6 +299,27 @@ func contractDivergences(t *Trace) []Divergence {
 			}
 			if len(missing) > 0 {
 				add(DivDropped, m.ID, r, t.Lanes[l], nil, missing...)
+			}
+		}
+	}
+	// Assumed: a condition that only the outside can make true, at the first
+	// step that a route comes to from a start that does not say it. Where it
+	// was ended on the way the step is unestablished, and that says it.
+	type fact struct{ lane, cond string }
+	asked := map[fact]bool{}
+	for i := range t.Nodes {
+		s := &t.Nodes[i]
+		if !s.Live() || start[s.ID] {
+			continue
+		}
+		for _, c := range s.Requires {
+			if asked[fact{s.Lane, c}] || !in[s.ID][c] || !slices.Contains(takes[s.Lane], c) {
+				continue
+			}
+			before := walk(preds[s.ID], preds, func(string) bool { return false })
+			if from := g.pick(func(id string) bool { return before[id] && start[id] && !slices.Contains(t.Node(id).Requires, c) }); len(from) > 0 {
+				asked[fact{s.Lane, c}] = true
+				add(DivAssumed, s.ID, from, s.Lane, nil, c)
 			}
 		}
 	}

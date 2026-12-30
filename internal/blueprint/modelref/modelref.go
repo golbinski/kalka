@@ -553,6 +553,21 @@ func (m *model) contracts() []Record {
 				Route: m.best(0, func(r []int) bool { return r[len(r)-1] == e && plain(r) }, plain)})
 		}
 	}
+	// assumed: c is wanted at a step that is no start, and going back from it
+	// along any edge one comes to a start that does not name c. The first such
+	// step of the lane that is not unestablished is asked.
+	any := m.next.or(m.back).closure()
+	asked := map[string]bool{}
+	for i, s := range steps {
+		for _, c := range unique(s.Requires) {
+			silent := m.set(func(p int) bool { return start[p] && any[p][i] && !slices.Contains(steps[p].Requires, c) })
+			gap := slices.ContainsFunc(out, func(r Record) bool { return r.Class == "unestablished" && r.Node == s.ID && r.Names[0] == c })
+			if key := s.Lane + " " + c; m.live[i] && m.assumed(m.lane(i), c) && !start[i] && silent.some() && !gap && !asked[key] {
+				asked[key] = true
+				out = append(out, Record{Class: "assumed", Node: s.ID, Nodes: m.ids(silent), Lane: s.Lane, Names: []string{c}})
+			}
+		}
+	}
 	return out
 }
 

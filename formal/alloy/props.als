@@ -44,7 +44,7 @@ pred quiet {
 pred noDivergence {
   no implementation_only[R] and no unrealized[R] and no merged[R] and no expanded[R]
   no scattered[R] and no reordered[R] and no skipped[R]
-  no unestablished and no dropped[R] and no unguarded_change and no partly_reached
+  no unestablished and no dropped[R] and no unguarded_change and no partly_reached and no assumedAt
 }
 
 ---- K5: every rule can fire, and can stay silent ----
@@ -115,6 +115,7 @@ run K5_unestablished { valid and some unestablished } for 3 but 4 Step, 6 Id, 6 
 run K5_dropped { valid and some dropped[R] } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
 run K5_unguarded_change { valid and some unguarded_change } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
 run K5_partly_reached { valid and some partly_reached } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
+run K5_assumed { valid and some assumedAt } for 3 but 4 Step, 6 Id, 6 Word, 4 Int, 3 seq expect 1
 run K5_many_steps { valid and some many_steps } for 1 but 21 Step, 21 Id, 6 Int, 1 seq expect 1
 
 ---- K6: a trace without a warning, for each number of lanes ----
@@ -239,6 +240,16 @@ run K16_unestablished_added { valid and some unestablished - unestablishedBy[str
   for 1 but 6 Step, 7 Id, 1 Lane, 1 Cond, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 0 Stop, 4 Int, 1 seq expect 1
 run K16_partly_reached_added { valid and some partly_reached - partlyReachedBy[straight] }
   for 1 but 6 Step, 7 Id, 1 Lane, 0 Cond, 0 Term, 0 Invariant, 1 Goal, 0 Retire, 0 Use, 0 BareRef, 0 Stop, 4 Int, 1 seq expect 1
+
+---- K19: a question about an assumption has an answer ----
+
+check K19_apart { valid implies no assumedAt & unestablished }
+  for 1 but 6 Step, 7 Id, 1 Lane, 1 Cond, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 0 Stop, 4 Int, 1 seq expect 0
+check K19_answered { valid implies all c: Cond | start in requires.c implies no assumedAt.c }
+  for 1 but 6 Step, 7 Id, 1 Lane, 1 Cond, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 0 Stop, 4 Int, 1 seq expect 0
+-- Assumed, and ended on the way: why the first needs to be said.
+run K19_ended { valid and some s: live - start, c: Cond | c in assumed[s] and s->c in unestablished }
+  for 1 but 6 Step, 7 Id, 1 Lane, 1 Cond, 0 Term, 0 Invariant, 0 Goal, 0 Retire, 0 Use, 0 BareRef, 0 Stop, 4 Int, 1 seq expect 1
 
 ---- K12 to K14: the hierarchy ----
 

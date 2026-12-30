@@ -389,6 +389,8 @@ func plainly(t *bp.Trace, d bp.Divergence) (says, about string) {
 		return "No step below does this any more", t.Node(d.Node).Text
 	case bp.DivPartlyReached:
 		return "One way through now ends without a goal", ""
+	case bp.DivAssumed:
+		return d.Node + " `requires` this, and no step makes it true", conditionTexts(t, d.Names)
 	}
 	for _, c := range bp.Classes {
 		if c.Name == d.Class {

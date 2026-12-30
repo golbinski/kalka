@@ -176,6 +176,15 @@ describe('findings in the keywords of the file', () => {
     // One that ends what was not true is no reason.
     expect(said([{ ...s1, ends: ['returned'] }, s2, s4], [{ step: 'S1' }, next('S4')])).toContain('S1 → S4 gets there without it. S2')
     expect(divCard(trace, d[1]).text).toBe('B2 `ensures` notified. In code, B2 is realized by C2 step C2, and no step of these `ensures` it.')
+    const assumed: Divergence = { class: 'assumed', node: 'B2', nodes: ['B1'], lane: 'business', names: ['queued'] }
+    expect(divCard(trace, assumed)).toEqual({
+      head: 'assumed queued · B2',
+      title: 'step B2',
+      text: 'A question: B2 `requires` queued (the title has an open reservation), and no step of lane business makes it true. Is a step missing? If it is true before the lane begins, write `requires queued` on B1.',
+    })
+    expect(divCard(trace, { ...assumed, nodes: ['B1', 'B3'] }).text).toContain('on B1 and B3, on each of them.')
+    expect(contractLines({ ...trace, divergences: [assumed] }, trace.nodes![1], false).map((l) => l.keyword + ' ' + l.value)).toEqual(['requires queued'])
+    expect(highlightOf(trace, assumed)).toMatchObject({ question: true, nodes: new Set(['B2', 'B1']), conditions: new Set(['queued']) })
     expect(divCard(trace, d[3]).text).toBe('A question: on B1 → C4, no step `realizes` a goal. Is that intended?')
   })
 })

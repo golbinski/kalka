@@ -228,7 +228,8 @@ Use the same documents. Goals say what the system does for its users, invariants
 - `dropped`: a promise (`ensures`) that no lower step keeps. `unestablished`: a `requires` that some route does not make true.
 - `unguarded-change`: a step changes a term an invariant mentions and does not guard it.
 - `merged`, `scattered`, `reordered`, `skipped`: the work is split or ordered another way.
-- `partly-reached`: a route ends without any goal. Often right, as when nobody is waiting.
+- `partly-reached`: a route ends without any goal. Often right.
+- `assumed`: no step makes a `requires` true. Look for the missing step first; only then write it at the start.
 
 `kalka what-if <file>` lists, for each step, what the plan says and four questions: what if it is `missing`, `unwanted` or runs twice, `mistimed`, or stops `halfway`? Write down only answers that change the plan.
 

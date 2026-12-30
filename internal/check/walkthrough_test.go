@@ -127,6 +127,18 @@ func TestWithoutGuard(t *testing.T) {
 	}
 }
 
+// A question that comes with taking a step away is told, as any finding.
+func TestWithoutAsks(t *testing.T) {
+	d := parsed(t, "", fenced("trace", "lane code\nstep A1: A call comes in\n  next A2\nstep A2: The connection closes\n  ends held\n  next A3\nstep A3: The call runs on\n  requires held: the call holds the connection\n")+
+		fenced("walkthrough", "stop V1: It closes\n  says The connection goes away.\n  shows A2\n  without A2\n"))
+	s := check.Document(d, check.Options{}).Walkthroughs[0].Stops[0]
+	if got := finds(s); got != "A3 assumed held: no step of lane code makes it true" {
+		t.Error(got)
+	} else if f := s.Finds[0]; f.Says != "A3 `requires` this, and no step makes it true" || f.About != "the call holds the connection" {
+		t.Errorf("%+v", f)
+	}
+}
+
 func TestStopReferences(t *testing.T) {
 	for ref, want := range map[string]string{
 		"shards#S9": "unknown-invariant stop W3: shows shards#S9: shards has no invariant S9",

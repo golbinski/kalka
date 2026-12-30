@@ -59,13 +59,15 @@ export const CLASSES = {
   dropped: 'A step `ensures` a condition that no step below that `realizes` it `ensures`.',
   'unguarded-change': 'A step `changes` a term that an invariant mentions, and does not name it in `guards`.',
   'partly-reached': 'A route ends without passing a step that `realizes` a goal. A question, not a fault.',
+  assumed: 'A step `requires` a condition that no step of its lane `ensures`, and a start does not say so. A question, not a fault.',
   unresolved: 'The `ref` of the step is missing or could not be opened.',
   stale: 'What the `ref` points at changed since the plan was written.',
 } as const
 export type DivergenceClass = keyof typeof CLASSES
 
-/** The class that asks and finds no fault. */
-export const QUESTION: DivergenceClass = 'partly-reached'
+/** The classes that ask and find no fault. */
+const QUESTIONS: ReadonlySet<string> = new Set<DivergenceClass>(['partly-reached', 'assumed'])
+export const isQuestion = (c: string) => QUESTIONS.has(c)
 
 /** The class that is no finding: a lane with more detail is what it is for.
  * It is said where its step is selected, and nowhere else. */
@@ -104,6 +106,6 @@ export const COMPARES = 'kalka compares names and follows the arrows. ' + JUDGE
 /** tally counts findings, by their class. */
 export function tally(classes: string[]): { places: number; questions: number } {
   const found = classes.filter((c) => c !== QUIET)
-  const questions = found.filter((c) => c === QUESTION).length
+  const questions = found.filter(isQuestion).length
   return { places: found.length - questions, questions }
 }

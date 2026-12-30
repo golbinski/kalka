@@ -27,6 +27,7 @@ var Classes = []Class{
 	{DivDropped, "A step `ensures` a condition that no step below that `realizes` it `ensures`."},
 	{DivUnguardedChange, "A step `changes` a term that an invariant mentions, and does not name it in `guards`."},
 	{DivPartlyReached, "A route ends without passing a step that `realizes` a goal. A question, not a fault."},
+	{DivAssumed, "A step `requires` a condition that no step of its lane `ensures`, and a start does not say so. A question, not a fault."},
 	{DivUnresolved, "The `ref` of the step is missing or could not be opened."},
 	{DivStale, "What the `ref` points at changed since the plan was written."},
 }
@@ -47,7 +48,7 @@ func (d Divergence) Text() string {
 
 // OfContracts reports whether the class is one of docs/trace.md 5.5.
 func (d Divergence) OfContracts() bool {
-	return slices.Contains([]string{DivUnestablished, DivDropped, DivUnguardedChange, DivPartlyReached}, d.Class)
+	return slices.Contains([]string{DivUnestablished, DivDropped, DivUnguardedChange, DivPartlyReached, DivAssumed}, d.Class)
 }
 
 // Quiet reports whether the divergence is no finding: a lane with more
@@ -55,7 +56,7 @@ func (d Divergence) OfContracts() bool {
 func (d Divergence) Quiet() bool { return d.Class == DivExpanded }
 
 // Question reports whether the divergence asks and finds no fault.
-func (d Divergence) Question() bool { return d.Class == DivPartlyReached }
+func (d Divergence) Question() bool { return d.Class == DivPartlyReached || d.Class == DivAssumed }
 
 func (d Divergence) words() (says, about string) {
 	names := strings.Join(d.Names, ", ")
@@ -103,6 +104,8 @@ func (d Divergence) words() (says, about string) {
 		}
 	case DivPartlyReached:
 		return RouteText(d.Route) + " ends without a goal", ""
+	case DivAssumed:
+		return "no step of lane " + d.Lane + " makes it true", names
 	}
 	return d.Detail, ""
 }

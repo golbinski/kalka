@@ -55,6 +55,7 @@ const (
 	DivDropped         = "dropped"
 	DivUnguardedChange = "unguarded-change"
 	DivPartlyReached   = "partly-reached"
+	DivAssumed         = "assumed"
 
 	DivUnresolved = "unresolved"
 	DivStale      = "stale"

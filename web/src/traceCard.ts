@@ -6,14 +6,14 @@
 import type { Doc, RouteStep, Trace, TraceNode } from './api'
 import { phraseKey } from './glossary'
 import { CARD_W, groupDivs, type Grouped } from './traceLayout'
-import { plain, QUESTION, QUIET, type Keyword } from './words'
+import { isQuestion, plain, QUIET, type Keyword } from './words'
 
 /** The classes that depend on this reader's plugins. */
 export const NEUTRAL = new Set(['unresolved', 'stale'])
 
 /** loud is a finding that needs attention: neither a question nor about a
  * link that this reader could not open. */
-export const loud = (d: { class: string }) => !NEUTRAL.has(d.class) && d.class !== QUESTION && d.class !== QUIET
+export const loud = (d: { class: string }) => !NEUTRAL.has(d.class) && !isQuestion(d.class) && d.class !== QUIET
 
 /** Finding is a divergence in words: its class, what it is about, and a
  * sentence that uses the keywords, marked as `code`. */
@@ -98,6 +98,8 @@ export function finding(d: Grouped, t?: Trace, short = false): Finding {
     }
     case 'partly-reached':
       return f(`${route} ends without a goal`)
+    case 'assumed':
+      return f(`no step of lane ${d.lane} makes it true`, names.join(', '))
     case 'stale':
       return f('`ref` changed')
     case 'unresolved':
@@ -137,6 +139,8 @@ export function contractLines(t: Trace, n: TraceNode, all: boolean, termOf: (val
       switch (d.class) {
         case 'unestablished':
           return d.names?.[0] === v && ((k === 'requires' && d.node === n.id) || (k === 'ends' && n.change !== 'removed' && !!d.nodes?.includes(n.id)))
+        case 'assumed':
+          return k === 'requires' && d.node === n.id && d.names?.[0] === v
         case 'dropped':
           return k === 'ensures' && d.node === n.id && !!d.names?.includes(v)
         case 'unguarded-change': {

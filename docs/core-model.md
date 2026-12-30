@@ -319,6 +319,10 @@ unguarded-change  = { s: live, i: effective[s.block.holder] - s.guards |
 partly-reached    = let p = { s: live | s.lane = first and some s.reachesGoal } |
                     { e: end - p | some p and some s: start - p | s.lane = first and
                         e in s.*((Step - p) <: (next + back) :> (Step - p)) }
+
+assumed           = { s: live - start, c: s.requires & s.lane.assumed & s.established |
+                      some p: start | c not in p.requires and s in p.^(next + back) }
+                    of each lane and c, the first s of the block
 ```
 
 *In words, in the same order:*
@@ -327,8 +331,9 @@ partly-reached    = let p = { s: live | s.lane = first and some s.reachesGoal } 
 - **dropped:** a step has realizers in a lane, and none of them ensures something the step ensures.
 - **unguarded-change:** a step changes a term that an invariant it can name mentions, and does not guard it.
 - **partly-reached:** an end of the first lane that some route from a start comes to, round loops too, without passing a live step that reaches any goal. A block whose first lane reaches no goal has none.
+- **assumed:** a condition is taken from outside, and a start that leads to a step requiring it does not say so. A question.
 
-The first three are empty for a block where no step uses `requires`, `ensures`, `ends` or `changes`. The last one reads the flow and the goals only, so any block can have it.
+All but *partly-reached* are empty for a block where no step uses `requires`, `ensures`, `ends` or `changes`. That one reads the flow and the goals only, so any block can have it.
 
 ```text
 condition_text_repeated         a condition written with a text twice
@@ -533,7 +538,7 @@ Checked by: (b) and (c) argued, since no divergence reads `why` or a label; (a) 
 | reordered | both | It may add the first inversion, or a pair in the right order, which ends one. |
 | skipped | both | A direct link past a lane adds one; a link to a step of that lane may close one. |
 | dropped | both | The first realizer in a lane makes the question arise; one that ensures the condition answers it. |
-| unestablished, unguarded-change, partly-reached | unchanged | They do not read links between steps. |
+| unestablished, unguarded-change, partly-reached, assumed | unchanged | They do not read links between steps. |
 
 *In words:* it is safe to tell a reviewer that adding a missing link removes *unrealized*; it is not safe to say it can add nothing else.
 Checked by: argued; Alloy, each "only" as a check and each "both" by an example of either.
@@ -559,13 +564,17 @@ Checked by: argued, since no formula of sections 3 to 6 but the one set of names
 Checked by: Go, on 1000 random lanes of up to 8 steps, with loops and steps that end conditions, against a definition by routes (`TestEstablishedIsAllRoutes`); Alloy, which cannot compute a greatest solution, in two parts: `established` is a solution, and every solution is contained in it. It is the classic result that the greatest solution of a distributive analysis is the meet over all paths.
 A check of this kind shows that two descriptions agree, not that they describe the right thing: while both said that `back` edges take no part, K11 held, and a plan whose loop used up a condition had no finding.
 
-**K16. Loops only add findings.** Every *unestablished* and *partly-reached* record that the `next` edges alone give is there with the `back` edges too, with at least the same steps; a trace without `back` has the same records either way; and no other class reads `back`.
+**K16. Loops only add findings.** Every *unestablished* and *partly-reached* record that the `next` edges alone give is there with the `back` edges too, with at least the same steps; a trace without `back` has the same records either way; and no other class reads `back` but *assumed*, where a loop may bring a question or put *unestablished* in its place.
 *In words:* a loop can break a promise, never mend one.
 Checked by: argued: more edges make more routes, and both classes ask for one bad route. Go (`TestLoopsOnlyAdd`); Alloy, for the two classes.
 
 **K17. A record's route shows its problem.** Each record of *unestablished* and *partly-reached* has a `route`, and no other record has one. The route begins at a start of the lane, and every step follows the one before it by the edge that is named. For *unestablished*, walking along it with what each step ensures and ends arrives at `s` without `c`; for *partly-reached*, it stops at `s`, an end, and passes no live step that reaches a goal.
 *In words:* the example kalka gives is a real one.
 Checked by: Go, by walking the route of every record of 3000 random traces (`TestRoutesShowTheProblem`). That it is the first of all such routes, by the order of trace.md, 5.5, is part of K4: `modelref` finds it in another way. Not in Alloy: that such a route exists is what the formulas of section 6 say.
+
+**K19. A question about an assumption has an answer.** *assumed* and *unestablished* never share a step and a condition, and where every start of a lane names C in `requires`, there is no *assumed* record for C.
+*In words:* kalka says one thing about one need, and is content when the plan says what it takes for granted.
+Checked by: argued: *assumed* asks for `s.established`, and for a start that does not name C. Go, on random traces (`TestAssumedIsAnswered`); Alloy, for the steps the first is taken from.
 
 ### The hierarchy
 
@@ -606,7 +615,7 @@ The files are in `formal/alloy/`, with the names of this document; `make formal`
 | Property | Command | Scope | Result |
 |---|---|---|---|
 | K5 | `K5_*_alone` (22), `K5_parent_cycle_domain`, `K5_next_to_itself` | 3 of each, 4 Step | each error rule fires with all others kept; not `parent-cycle` of domains and `next-to-itself`, as K5 says |
-| K5 | the other `K5_*` (33) | 3 of each, 4 Step; 5 Step for *scattered*, 21 for `many-steps` | each warning, note and divergence fires in a valid structure |
+| K5 | the other `K5_*` (34) | 3 of each, 4 Step; 5 Step for *scattered*, 21 for `many-steps` | each warning, note and divergence fires in a valid structure |
 | K5 | `K5_silent` | 4 of each, 6 Step | a structure with something of every kind and no finding exists |
 | K6 | `K6_1` to `K6_5` | 1 Block, 1 to 5 Lane, 2 Step in each | found for each number |
 | K7 (a) | `K7a`, `K7a_reordered` | 6 Step, 4 Lane; 7 Step | holds; the reordered record the text speaks of exists |
@@ -615,11 +624,12 @@ The files are in `formal/alloy/`, with the names of this document; `make formal`
 | K8 | `K8_*_added`, `K8_*_removed` | 7 Step, 4 Lane | an example of each direction exists for the four classes marked both |
 | K11 | `K11_solution`, `K11_greatest`, `K11_not_empty`, `K11_smaller` | 6 Step, 1 Lane, 1 Cond | holds; each condition is computed on its own, so one is enough; a smaller solution exists, so which one is meant has to be said |
 | K16 | `K16_unestablished`, `K16_partly_reached`, `K16_without_back`, `K16_*_added` | 6 Step, 1 Lane, 1 Cond, 1 Goal | holds; an example where a loop adds a record exists for each |
+| K19 | `K19_apart`, `K19_answered`, `K19_ended` | 6 Step, 1 Lane, 1 Cond | holds; a structure exists where an assumed condition is ended on the way, so that the step is *unestablished* and not *assumed* |
 | K12 | `K12` | 5 of each of layers 0 and 1 | holds |
 | K13 | `K13` | 5 of each of layers 0 and 1, and Term | holds |
 | K14 | `K14` | 5 of each of layers 0 to 2 but Goal | holds |
 
-Alloy 6.2.0, 2026-12-24, all 100 commands.
+Alloy 6.2.0, 2026-12-24, all 104 commands.
 
 No check found a counterexample. As a control, the check of K7(a) finds one when `realizes-redundant` counts removed steps too.
 

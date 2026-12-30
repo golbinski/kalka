@@ -277,6 +277,26 @@ func TestCheckUnguardedChange(t *testing.T) {
 	}
 }
 
+// A condition that nothing makes true is a question, and no fault; said at
+// the start it is none.
+func TestCheckAssumed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "plan.md")
+	body := "# Hand over\n\n```trace\nlane code\n\nstep A1: A call is handed over to the connection\n  next A2\n" +
+		"step A2: A goodbye takes the connection off the list\n  next A3\nstep A3: The call runs on\n  requires held: the call holds the connection\n```\n"
+	for text, want := range map[string]string{
+		body: "plan.md:10: question: step A3: assumed held: no step of lane code makes it true\n",
+		strings.Replace(body, "  next A2\n", "  next A2\n  requires held\n", 1): "",
+	} {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		code, out, errs := runCLI("check", path)
+		if code != checkClean || strings.TrimPrefix(out, filepath.Dir(path)+string(filepath.Separator)) != want {
+			t.Errorf("%d: %s%s, want %s", code, out, errs, want)
+		}
+	}
+}
+
 // A step carried out by several steps is listed only with --verbose, and a
 // route without a goal is a question.
 func TestCheckExpandedAndQuestion(t *testing.T) {

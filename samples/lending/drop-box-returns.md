@@ -29,7 +29,6 @@ step B1: A member returns a copy at the drop box
   change modified
 step B2: The first member in the queue is told a copy is kept for them
   requires returned
-  requires waiting: a member has a hold on the title
   ensures told: the member knows the copy is kept for them
   realizes G1
 step B3: The copy goes back on the shelf

@@ -51,6 +51,10 @@ term condition: A named fact in a trace that one step ensures and another requir
   form conditions
   see step
 
+term assumption: A condition that a lane takes from outside: a step of it requires it and no step of it ensures it
+  form assumptions
+  see condition
+
 term contract: What a step says it needs, makes true, makes untrue and modifies: its requires, ensures, ends and changes lines
   form contracts
   see condition
@@ -111,6 +115,9 @@ invariant story-claims-nothing: A walkthrough changes no other finding about its
 
 invariant computed-states: Claimed, unclaimed and every other state of an item are computed from what is written, never written down
   why a written state goes stale the day after it is written
+
+invariant assumption-is-said: What a lane takes from outside is said at its start, or asked about
+  why a step that was forgotten looks the same as something that was true before
 
 invariant fix-named: Every diagnostic names its rule, with the id behind it, and says what to write instead
 

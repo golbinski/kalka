@@ -116,7 +116,7 @@ func TestProgramIsModel(t *testing.T) {
 		return
 	}
 	// The random traces reach every class and every rule compared.
-	for _, k := range strings.Fields("implementation-only unrealized merged expanded scattered reordered skipped unestablished dropped unguarded-change partly-reached") {
+	for _, k := range strings.Fields("implementation-only unrealized merged expanded scattered reordered skipped unestablished dropped unguarded-change partly-reached assumed") {
 		if classes[k] < 20 {
 			t.Errorf("%s: only %d records", k, classes[k])
 		}
@@ -308,7 +308,7 @@ func TestConservativeExtension(t *testing.T) {
 		_, want := read(t, document(plain))
 		graph := slices.DeleteFunc(all, func(r Record) bool {
 			switch r.Class {
-			case "unestablished", "dropped", "unguarded-change":
+			case "unestablished", "dropped", "unguarded-change", "assumed":
 				return true
 			}
 			return false
@@ -339,6 +339,12 @@ func TestLoopsOnlyAdd(t *testing.T) {
 		}
 		for _, r := range without {
 			i := slices.IndexFunc(with, func(o Record) bool { return same(o, r) && (r.Class != "reordered" || slices.Equal(o.Nodes, r.Nodes)) })
+			// With a loop the step of a question may be unestablished instead.
+			if i < 0 && r.Class == "assumed" && slices.ContainsFunc(with, func(o Record) bool {
+				return o.Class == "unestablished" && o.Node == r.Node && slices.Equal(o.Names, r.Names) || o.Class == "assumed" && o.Lane == r.Lane && slices.Equal(o.Names, r.Names)
+			}) {
+				continue
+			}
 			// The starts and ends of the lane are the same, so a record only
 			// gains steps.
 			if i < 0 || slices.ContainsFunc(r.Nodes, func(n string) bool { return !slices.Contains(with[i].Nodes, n) }) {
@@ -347,7 +353,7 @@ func TestLoopsOnlyAdd(t *testing.T) {
 		}
 		for _, r := range with {
 			if !slices.ContainsFunc(without, func(o Record) bool { return same(o, r) && slices.Equal(o.Nodes, r.Nodes) }) {
-				if r.Class != "unestablished" && r.Class != "partly-reached" {
+				if r.Class != "unestablished" && r.Class != "partly-reached" && r.Class != "assumed" {
 					t.Fatalf("seed %d: a loop changes %v\n%s", seed, r, document(tr))
 				}
 				added[r.Class]++
@@ -356,6 +362,45 @@ func TestLoopsOnlyAdd(t *testing.T) {
 	}
 	if seeds >= 3000 && (added["unestablished"] < 20 || added["partly-reached"] < 2) {
 		t.Errorf("loops added only %v", added)
+	}
+}
+
+// K19: a question about an assumed condition is never asked where the step is
+// unestablished, and not where every start of the lane says the condition.
+func TestAssumedIsAnswered(t *testing.T) {
+	t.Parallel()
+	asked := 0
+	for seed := range int64(seeds) {
+		tr := inBlockOrder(generate(seeded(seed)))
+		_, records := read(t, document(tr))
+		for _, r := range records {
+			if r.Class != "assumed" {
+				continue
+			}
+			asked++
+			if slices.ContainsFunc(records, func(o Record) bool {
+				return o.Class == "unestablished" && o.Node == r.Node && slices.Equal(o.Names, r.Names)
+			}) {
+				t.Fatalf("seed %d: %v is unestablished too\n%s", seed, r, document(tr))
+			}
+			said := clone(tr)
+			for i := range said.Steps {
+				s := &said.Steps[i]
+				if s.Lane == r.Lane && !slices.ContainsFunc(tr.Steps, func(p Step) bool {
+					return slices.ContainsFunc(p.Next, func(e Edge) bool { return e.To == s.ID })
+				}) && !slices.Contains(s.Requires, r.Names[0]) {
+					s.Requires = append(s.Requires, r.Names[0])
+				}
+			}
+			if _, after := read(t, document(said)); slices.ContainsFunc(after, func(o Record) bool {
+				return o.Class == "assumed" && o.Lane == r.Lane && slices.Equal(o.Names, r.Names)
+			}) {
+				t.Fatalf("seed %d: %v is asked although every start says it\n%s", seed, r, document(said))
+			}
+		}
+	}
+	if seeds >= 3000 && asked < 20 {
+		t.Errorf("asked only %d times", asked)
 	}
 }
 

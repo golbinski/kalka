@@ -611,6 +611,7 @@ export type DivClass =
   | 'dropped'
   | 'unguarded-change'
   | 'partly-reached'
+  | 'assumed'
 
 /** A step on a route, and the keyword of the edge that leads to it. */
 export interface RouteStep {

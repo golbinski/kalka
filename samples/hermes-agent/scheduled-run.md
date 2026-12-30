@@ -87,6 +87,7 @@ lane code
 
 step H1: Find a job that is due
   ref gh:cron/jobs.py#L3212-L3214
+  requires scheduled
   next H3: it is a little late
   next H2: it is later than its grace time
 step H2: Move the job on to its next occurrence

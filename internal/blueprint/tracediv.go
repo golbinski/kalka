@@ -277,7 +277,7 @@ func divergences(t *Trace) []Divergence {
 
 // classOrder is the order of the classes of docs/trace.md 5.2 and 5.5.
 var classOrder = []string{DivImplementationOnly, DivUnrealized, DivMerged, DivExpanded, DivScattered, DivReordered, DivSkipped,
-	DivUnestablished, DivDropped, DivUnguardedChange, DivPartlyReached}
+	DivUnestablished, DivDropped, DivUnguardedChange, DivPartlyReached, DivAssumed}
 
 // InFlowOrder sorts divergences as docs/trace.md 5.5 lists them: by the
 // block position of the step, then by class, then by lane. What is equal in

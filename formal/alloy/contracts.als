@@ -54,6 +54,10 @@ fun partlyReachedBy[e: Step -> Step]: set Step {  -- the ends
       and x in s.*((Step - reaching) <: e :> (Step - reaching)) }
 }
 fun partly_reached: set Step { partlyReachedBy[flow] }
+-- The steps the document takes the first of: this model has no order of the block.
+fun assumedAt: Step -> Cond {
+  { s: live - start, c: s.requires & assumed[s] & s.established | some p: start | c not in p.requires and s in p.^flow }
+}
 fun condition_without_text: set Cond { { c: Cond | no c.text } }
 fun condition_required_and_ensured: set Step { { s: Step | some s.requires & s.ensures } }
 fun condition_ended_and_ensured: set Step { { s: Step | some s.ends & s.ensures } }

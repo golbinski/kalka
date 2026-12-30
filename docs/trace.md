@@ -133,7 +133,7 @@ With loops, several sets can satisfy these lines, and the greatest are meant. Be
 
 So a condition is in IN[S] exactly when on every route from a start to S it is made true, by a live step that ensures it or because the lane assumes it, and no live step after that ends it, however often the route goes round a loop. A step's own `ensures` never meets its own `requires` (`condition-required-and-ensured`, MODEL30). A step may require a condition and end it, as one that uses up what an earlier step prepared; one that ends and ensures the same condition leaves it true (`condition-ended-and-ensured`, MODEL31). Only what a step says counts: kalka does not guess that a condition ends.
 
-**Assumptions.** assumed(L) is the set of conditions that some live step of lane L requires and no step of L ensures, removed or not: what the lane takes from outside. What only a removed step made true does not come from outside, so without that step it is `unestablished`. It holds where the lane starts, until a step ends it. An assumption is not a divergence. It is shown with the trace, per lane, under "Assumes", and in `kalka context`.
+**Assumptions.** assumed(L) is the set of conditions that some live step of lane L requires and no step of L ensures, removed or not: what the lane takes from outside. What only a removed step made true does not come from outside, so without that step it is `unestablished`. It holds where the lane starts, until a step ends it. A lane says so by naming the condition with `requires` at its start. Where it does not, the assumption may as well be a step that was forgotten, and kalka asks: **assumed**, section 5.5. Said or not, it is shown with the trace, per lane, under "Assumes", and in `kalka context`.
 
 **`changes`.** Names a term of the glossary on the document's knowledge path, by the term, a form or an alias (language.md, 7.4), qualified as `<domain>#<term>` where two domains define the word. A value that names no term is warning `changes-unknown-term` (MODEL08). `changes` says which things a step modifies; `change` says what the plan does to the step.
 
@@ -224,7 +224,7 @@ Divergences are computed from a valid block. An author cannot declare or suppres
 | `node` | The node the divergence is reported on. |
 | `nodes` | The other nodes involved, in the order the class defines. |
 | `lane` | For classes that compare two lanes, the other lane. |
-| `names` | For *unestablished*, *dropped* and *unguarded-change* (5.5), what the record is about: conditions, or an invariant and the terms changed. |
+| `names` | For *unestablished*, *dropped*, *unguarded-change* and *assumed* (5.5), what the record is about: conditions, or an invariant and the terms changed. |
 | `statement` | For *unguarded-change*, what the invariant says. |
 | `route` | For *unestablished* and *partly-reached*, one route on which it happens (5.5): a list of `step`, each but the first with `by`, the keyword of the edge that leads to it, `next` or `back`. |
 | `detail` | The same in words, or a reader-dependent class's reason. |
@@ -330,6 +330,9 @@ for s in live, i in the invariants s could name in guards, i not in guards(s):
 if a live node of the first lane names a goal in realizes:
     for e in the ends of the first lane with a route from a start to e
              that passes no live node naming a goal:             partly-reached(e, first such route to e)
+for s in live, no start, c in requires(s) and in assumed[lane(s)] and in IN[s]:
+    N = the starts that do not name c in requires, with a route to s
+    if N not empty, and nothing was reported for lane(s) and c:  assumed(s, N, lane(s), c)
 
 sort all records, keeping the order of equals, by:
     position of node, class, position of lane
@@ -343,7 +346,7 @@ for partly-reached, over steps, never entering a live node that names a goal
 
 ### 5.5 Contract classes
 
-These say whether what a step promises is carried through the flow and down to the code. The first three arise only from `requires`, `ensures`, `ends` and `changes`; **partly-reached** reads the flow and the goals, so any trace can have it. Three of them depend only on the block. **unguarded-change** also reads the glossary and the invariants of the knowledge path, at the versions pinned: every reader who holds those documents computes the same list, and one who does not has no such record and a diagnostic saying what is missing (`domain-not-here`, DOC24; `parent-not-found`, DOC17; or `plans-not-here`, DOC23).
+These say whether what a step promises is carried through the flow and down to the code. The first three arise only from `requires`, `ensures`, `ends` and `changes`; **partly-reached** reads the flow and the goals, so any trace can have it. **assumed** arises from `requires` alone. All but one of them depend only on the block. **unguarded-change** also reads the glossary and the invariants of the knowledge path, at the versions pinned: every reader who holds those documents computes the same list, and one who does not has no such record and a diagnostic saying what is missing (`domain-not-here`, DOC24; `parent-not-found`, DOC17; or `plans-not-here`, DOC23).
 
 **unestablished.** A live step S requires a condition C that is not in IN[S]: on some route to S nothing establishes C, or a step ends it. One record per (S, C): `node` = S, `names` = [C], `nodes` = the steps from which some route reaches S without passing, before S, a live step that ensures C: the starts, unless the lane assumes C, and the live steps before S that end C, together in block order. S itself is one of them when it ends C and a loop leads from it back to it: the next time round, C is gone.
 
@@ -352,6 +355,8 @@ These say whether what a step promises is carried through the flow and down to t
 **unguarded-change.** A live step S that `changes` a term which the statement of an invariant I mentions, by its name or a form, and that does not name I in `guards`. I is any invariant `guards` could name: the document's own, `parent#<id>`, and `<domain>#<id>` on its domain path. An item of a `for` block counts with the text the plan gives it, in place of the text the node has, and an invariant the plan or a plan node above `retires` does not count. One record per (S, I): `node` = S, `names` = [I, then the terms]. For one S, the document's own invariants come first, then those of the plan nodes above, nearest first, then those of the domain nodes, root first.
 
 **partly-reached.** A route of the first lane, from a start to an end, that passes no live step that names a goal in `realizes`. Where no live step of the first lane names a goal, there is no record. Routes through removed nodes count; a removed node reaches nothing. A route may go round a loop, and so come to an end by a way that no `next` edges alone make. One record per end such a route comes to: `node` = that end, with no `nodes` and no `names`; an end is any step with no `next`, a removed one included, so this record alone may be on a removed node. It is a question for the reviewer, not a fault: a branch such as "nobody is waiting" may rightly end without a goal. Which goal a route reaches makes no difference, so goals that are the arms of a branch make no record; `kalka what-if` asks about each.
+
+**assumed.** A condition C that lane L assumes (section 3), where the lane does not say so at its start. S is the first live step in the block that requires C, is no start, and can be reached, round loops too, from a start of L that does not name C in `requires`. One record per (L, C): `node` = S, `nodes` = those starts, `lane` = L, `names` = [C]. A step where C is *unestablished*, because a step on the way ended it, is passed over: that record says more. It is a question, not a fault. There are three answers: add the step that makes C true; or write `requires C` at each of those starts, when it is true before the lane begins; or take the `requires` away, when the label of an edge says it already. `requires` at a start is never asked about.
 
 **The route.** Each record of *unestablished* and *partly-reached* carries one route of the lane, an example of the problem and not a list of all routes. It begins at a start and follows `next` and `back` edges.
 
@@ -701,11 +706,12 @@ step C4: Show the desk who was told
 Divergences:
 
 - `dropped:B1[C1]@code` (no code step says where the copy goes: *shelved*)
+- `assumed:B2[B1]@business` (no step of the lane says where *queued* comes from; here the label of the edge to `B2` does, so the line could go)
 - `partly-reached:B3` (when nobody waits, the route ends without a goal; here, rightly)
 - `implementation-only:C4`
 - `unestablished:C4[C1]` (*notified* holds only on the arm through `C2`)
 
-The business lane assumes *queued*: no step of it establishes that the title has a reservation. With `changes loan` on `C1`, and an invariant "A copy is on at most one loan at a time" on the document's knowledge path, `C1` would also be an unguarded-change until it `guards` that invariant.
+The business lane assumes *queued*: no step of it establishes that the title has a reservation, and its start does not say so. With `changes loan` on `C1`, and an invariant "A copy is on at most one loan at a time" on the document's knowledge path, `C1` would also be an unguarded-change until it `guards` that invariant.
 
 ### 8.8 A condition that ends
 

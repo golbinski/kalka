@@ -20,7 +20,7 @@ import { ASSUME_LINE, CARD_W, groupDivs, layout, type Edge, type Grouped, type L
 import { ruleText } from './diag'
 import { termDef } from './markdown'
 import { plural, scrollWithin, traceHref } from './util'
-import { attentionText, CHANGE, COMPARES, JUDGE, KEYWORDS, NO_FINDINGS, QUESTION, QUIET, READING, tally, type Keyword } from './words'
+import { attentionText, CHANGE, COMPARES, JUDGE, KEYWORDS, isQuestion, NO_FINDINGS, QUIET, READING, tally, type Keyword } from './words'
 
 // FindingText is a finding: its class, what it is about, and why, in the
 // words of the file. A question and what depends on this reader are quiet.
@@ -66,14 +66,16 @@ export interface Highlight {
   tags: Map<string, Tag[]>
   /** A condition is followed: nothing here needs attention. */
   follow?: boolean
-  route?: { edges: Set<string>; question: boolean }
+  /** What is picked asks, and finds no fault. */
+  question?: boolean
+  route?: { edges: Set<string> }
 }
 
 const edgeKey = (from: string, to: string, back: boolean) => [from, back ? 'back' : 'next', to].join(' ')
 
 export function highlightOf(t: Trace, d: Grouped): Highlight {
-  const about = d.class === 'unestablished' || d.class === 'dropped' ? (d.names ?? []) : []
-  const lit: Highlight = { nodes: new Set([d.node, ...(d.nodes ?? [])]), conditions: new Set(about), tags: new Map() }
+  const about = d.class === 'unestablished' || d.class === 'dropped' || d.class === 'assumed' ? (d.names ?? []) : []
+  const lit: Highlight = { nodes: new Set([d.node, ...(d.nodes ?? [])]), conditions: new Set(about), tags: new Map(), question: isQuestion(d.class) }
   if (!d.route) return lit
   const tag = (id: string, k: Tag) => lit.tags.set(id, [...(lit.tags.get(id) ?? []), k])
   if (d.class === 'unestablished') {
@@ -83,7 +85,7 @@ export function highlightOf(t: Trace, d: Grouped): Highlight {
     else for (const id of elsewhere) tag(id, 'ensures')
   }
   lit.nodes = new Set(d.route.map((s) => s.step))
-  lit.route = { edges: new Set(d.route.slice(1).map((s, i) => edgeKey(d.route![i].step, s.step, s.by === 'back'))), question: d.class === QUESTION }
+  lit.route = { edges: new Set(d.route.slice(1).map((s, i) => edgeKey(d.route![i].step, s.step, s.by === 'back'))) }
   return lit
 }
 
@@ -175,7 +177,7 @@ function NodeCard({
   const n = p.node
   const ref = n.ref ? doc.refs[n.ref] : undefined
   const tags = lit?.tags.get(n.id) ?? []
-  const cls = ['tnode', card.findings.some(loud) ? 'div' : '', n.change ? 'chg-' + n.change : '', selected ? 'selected' : '', lit?.nodes.has(n.id) ? 'hl' + (lit.follow ? ' follow' : lit.route?.question ? ' question' : '') : '', dim ? 'dim' : '']
+  const cls = ['tnode', card.findings.some(loud) ? 'div' : '', n.change ? 'chg-' + n.change : '', selected ? 'selected' : '', lit?.nodes.has(n.id) ? 'hl' + (lit.follow ? ' follow' : lit.question ? ' question' : '') : '', dim ? 'dim' : '']
     .filter(Boolean)
     .join(' ')
   // The whole card can be clicked, a finding on it for that finding; the
@@ -285,7 +287,7 @@ export function TraceDiagram({
   const near = useMemo(() => selected && chain(t, selected), [t, selected])
   const route = lit?.route
   const wire = (e: Edge) => {
-    if (route) return 'twire is-' + e.kind + (e.kind !== 'realizes' && route.edges.has(edgeKey(e.from, e.to, e.kind === 'back')) ? ' route' + (route.question ? ' question' : '') : ' off')
+    if (route) return 'twire is-' + e.kind + (e.kind !== 'realizes' && route.edges.has(edgeKey(e.from, e.to, e.kind === 'back')) ? ' route' + (lit.question ? ' question' : '') : ' off')
     const lights = on && (e.kind === 'realizes' ? on.has(e.from) && on.has(e.to) : e.from === active || e.to === active)
     return 'twire is-' + e.kind + (lights ? ' on' : on ? ' off' : '')
   }
@@ -568,6 +570,11 @@ export function divCard(t: Trace, d: Grouped, doc?: Doc): { head: string; title:
     }
     case 'partly-reached':
       return card(`A question: on ${routeText(d.route ?? [])}, no step \`realizes\` a goal. Is that intended?`)
+    case 'assumed': {
+      const c = (d.names ?? [])[0] ?? ''
+      const many = (d.nodes ?? []).length > 1
+      return card(`A question: ${id} \`requires\` ${withText(t, c)}, and no step of lane ${d.lane} makes it true. Is a step missing? If it is true before the lane begins, write \`requires ${c}\` on ${and(d.nodes ?? [])}${many ? ', on each of them' : ''}.`)
+    }
     case 'stale':
       return card(`What the \`ref\` points at changed since this plan was written.${d.detail ? ' ' + d.detail : ''}`)
     default:
