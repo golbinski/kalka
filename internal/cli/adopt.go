@@ -77,6 +77,10 @@ func cmdPropose(args []string, stdout, stderr io.Writer) int {
 func printProposed(w io.Writer, lines []core.ProposeLine) {
 	for _, l := range lines {
 		switch {
+		case l.Mark && l.Skipped != "":
+			fmt.Fprintf(w, "%s: not told: %s\n", l.Domain, l.Skipped)
+		case l.Mark:
+			fmt.Fprintf(w, "%s: told\n", l.Domain)
 		case l.Proposal != "" && l.Re != "":
 			fmt.Fprintf(w, "for %s: proposed %d items to %s (%s), superseding %s\n", l.Node, l.Items, l.Domain, l.Proposal[:12], l.Re[:12])
 		case l.Proposal != "":
@@ -159,6 +163,13 @@ func cmdAdopt(args []string, stdout, stderr io.Writer) int {
 	}
 	for _, s := range r.Stale {
 		fmt.Fprintf(stdout, "  note: %s\n", s)
+	}
+	if len(r.Goals) > 0 {
+		fmt.Fprintln(stdout, "the plan's goals, to read once:")
+		for _, g := range r.Goals {
+			fmt.Fprintf(stdout, "  %s: %s\n", g.ID, g.Text)
+		}
+		fmt.Fprintf(stdout, "  a rule that is missing for one: add it by hand before the release and link it (`%s link`), or the plan's owner puts it in a for block\n", name.Binary)
 	}
 	fmt.Fprintln(stdout, "the adopted items are unreleased edits: review them, then release the domain")
 	return exitOK

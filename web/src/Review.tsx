@@ -12,7 +12,8 @@ import { attestedBadge, shortName } from './scope'
 import { DiagnosticsPanel } from './Diagnostics'
 import { DocHeader } from './DocHeader'
 import { GoalsBlock, ownNodes } from './Goals'
-import { CommentButton, GlossaryBlock, InvariantBlock, InvariantsPanel, LinkContext, linkerOf, showItem, TermsPanel, UsedByPanel, useLink } from './Aids'
+import { CommentButton, GlossaryBlock, InvariantBlock, InvariantsPanel, LinkContext, linkerOf, showItem, TermsPanel, UsedByPanel, ImplementedPanel, useLink } from './Aids'
+import { PendingLine, ReloadContext } from './Pending'
 import { KindIcon } from './icons'
 import { docHref, localTime, plural } from './util'
 import { inProject, readOnly as isReadOnly } from './readonly'
@@ -318,6 +319,7 @@ export function EntryCard({
   if (e.kind === 'approved' && e.approved) return <ApprovalLine e={e} />
   if (e.valid && e.proposal) return <ProposalLine e={e} />
   if (e.valid && e.decision) return <DecisionLine e={e} />
+  if (e.pending) return <PendingLine e={e} />
   if (e.kind === 'budded' && e.budded_seed) return <SeedLine e={e} />
   if (e.incorporated_in && !unfolded) {
     return (
@@ -697,6 +699,7 @@ export function Review({
 
   const contents = <Contents doc={doc} bySlug={bySlug} replies={replies} general={general.filter((e) => e.kind === 'comment' || e.kind === 'deviation').length} orphaned={orphaned.length} />
   return (
+    <ReloadContext.Provider value={reload}>
     <LinkContext.Provider value={link}>
     <div className="review-wrap" onClick={followItem} onKeyDown={followItem}>
     <RefLayer doc={doc} className="review">
@@ -719,6 +722,7 @@ export function Review({
           <InvariantsPanel doc={doc} open={!narrow} />
           <TermsPanel doc={doc} open={!narrow} />
           <UsedByPanel doc={doc} open={!narrow} />
+          <ImplementedPanel doc={doc} />
         </div>
       </aside>
       <div className="doc-text" ref={text}>
@@ -778,6 +782,7 @@ export function Review({
     </RefLayer>
     </div>
     </LinkContext.Provider>
+    </ReloadContext.Provider>
   )
 }
 

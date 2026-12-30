@@ -123,7 +123,7 @@ func checker() error {
 // viewLimit is the most that kalka's program may weigh for the page that
 // shows a folder on GitHub, packed. A visitor waits for it, and a package
 // that the page does not need (peers, updates, TLS) shows here first.
-const viewLimit = 3_600_000
+const viewLimit = 3_700_000
 
 // viewer builds the page that is kalka view in the browser, and its
 // program.

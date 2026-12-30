@@ -105,7 +105,15 @@ func (d *Daemon) mountReleases(mux *http.ServeMux) {
 			ownKeyRequest
 			Implemented bool `json:"implemented"`
 		}
-		serveOwnKey(w, r, &q, func() error { return q.do(q.Implemented, d.Implement, d.TakeOverImplement) }, func() any { return map[string]bool{"implemented": q.Implemented} })
+		var told []core.ProposeLine
+		serveOwnKey(w, r, &q, func() (err error) {
+			act := d.Implement
+			if q.TakeOver {
+				act = d.TakeOverImplement
+			}
+			told, err = act(q.Path, q.Implemented)
+			return err
+		}, func() any { return map[string]any{"implemented": q.Implemented, "domains": told} })
 	})
 }
 
@@ -222,8 +230,12 @@ func (c *Client) Archive(ctx context.Context, path string, archived bool) error 
 
 // Implement marks an approved plan as implemented, or takes the mark away
 // (spec 6.8).
-func (c *Client) Implement(ctx context.Context, path string, implemented bool) error {
-	return c.do(ctx, http.MethodPost, "/api/implemented", map[string]any{"path": path, "implemented": implemented}, nil)
+func (c *Client) Implement(ctx context.Context, path string, implemented bool) ([]core.ProposeLine, error) {
+	var v struct {
+		Domains []core.ProposeLine `json:"domains"`
+	}
+	err := c.do(ctx, http.MethodPost, "/api/implemented", map[string]any{"path": path, "implemented": implemented}, &v)
+	return v.Domains, err
 }
 
 // Approve releases unreleased edits and approves the latest release

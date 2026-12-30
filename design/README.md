@@ -20,7 +20,7 @@ This README is not listed by `kalka view`: it has no `kalka_` key and no typed b
 The folder is only worth reading while it is true, so it changes with the code: whoever changes kalka, a person or an agent, changes it in the same pull request. [AGENTS.md](../AGENTS.md) has the rule in full:
 
 1. A new feature, or a change to how something works, starts with its plan here: goals, a trace, and `guards` for the rules it must keep. `kalka check --domain design design` and `kalka what-if` ask about it before the code does.
-2. Before changing how something works, read its domain.
+2. Before changing how something works, read its domain, and with `kalka invariants` find the plans its rules come from.
 3. A new word or rule goes into its domain document in the commit that brings it, and one that is no longer true leaves it.
 4. Once built, a plan gets `kalka_implemented` and keeps its `change` lines and `base_sha`. A short section at its end says what came out differently, and the rules that hold from now on are in the domain.
 5. A repair, a refactoring or a change to the documentation needs no plan, unless it changes a word or a rule of a domain.

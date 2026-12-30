@@ -61,7 +61,10 @@ type Proposal struct {
 	SourceID      string `json:"source_id,omitempty"`
 	SourceVersion int64  `json:"source_version,omitempty"`
 	SourcePlan    string `json:"source_plan,omitempty"`
-	Re            string `json:"re,omitempty"`
+	// SourceOwner is the plan's owner, when somebody else wrote the
+	// proposal: the domain's owner, for an approved plan (kalka adopt --from).
+	SourceOwner string `json:"source_owner,omitempty"`
+	Re          string `json:"re,omitempty"`
 	// Found is set on a request to found the new node Target
 	// (<team>/<domain>): the parent version it extends, as a pin.
 	Found string         `json:"found,omitempty"`
@@ -69,7 +72,7 @@ type Proposal struct {
 }
 
 var (
-	proposalHeadRe = regexp.MustCompile(`^proposal · target:(\S+) · source:(?:direct|([a-z0-9][a-z0-9-]{0,62})/([0-9a-f-]{1,64})@v([1-9][0-9]{0,17}) · plan:([0-9a-f]{64}))$`)
+	proposalHeadRe = regexp.MustCompile(`^proposal · target:(\S+) · source:(?:direct|([a-z0-9][a-z0-9-]{0,62})/([0-9a-f-]{1,64})@v([1-9][0-9]{0,17}) · plan:([0-9a-f]{64})(?: · owner:(\S+@\S+))?)$`)
 	itemRe         = regexp.MustCompile(`^item · (invariant|term) · (\S.*?) · (new|change|retire)(?: · base:v([1-9][0-9]{0,17}))? · hash:([0-9a-f]{16})$`)
 	reRe           = regexp.MustCompile(`^re: ([0-9a-f]{32})$`)
 	foundRe        = regexp.MustCompile(`^found: (\S+@v[1-9][0-9]{0,17})$`)
@@ -82,6 +85,9 @@ func (p Proposal) Body() string {
 		fmt.Fprintf(&b, "proposal · target:%s · source:direct", p.Target)
 	} else {
 		fmt.Fprintf(&b, "proposal · target:%s · source:%s/%s@v%d · plan:%s", p.Target, p.SourceTeam, p.SourceID, p.SourceVersion, p.SourcePlan)
+		if p.SourceOwner != "" {
+			b.WriteString(" · owner:" + p.SourceOwner)
+		}
 	}
 	if p.Re != "" {
 		b.WriteString("\nre: " + p.Re)
@@ -115,7 +121,7 @@ func (e *Entry) Proposal() (Proposal, bool) {
 	}
 	p := Proposal{Target: m[1], Direct: m[2] == ""}
 	if !p.Direct {
-		p.SourceTeam, p.SourceID, p.SourcePlan = m[2], strings.ToLower(m[3]), m[5]
+		p.SourceTeam, p.SourceID, p.SourcePlan, p.SourceOwner = m[2], strings.ToLower(m[3]), m[5], m[6]
 		p.SourceVersion, _ = strconv.ParseInt(m[4], 10, 64)
 	}
 	rest := lines[1:]
@@ -495,4 +501,4 @@ func (d *Document) FileProposals() []ProposalState {
 }
 
 // errAdoptionKind refuses proposal and decision entries written by hand.
-var errAdoptionKind = errors.New("proposal and decision entries are written by approving a blueprint, kalka propose and kalka adopt, not by hand")
+var errAdoptionKind = errors.New("proposal, decision, linked and implemented entries are written by kalka: approve a blueprint, or use kalka propose, adopt, link and implemented")

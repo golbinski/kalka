@@ -48,7 +48,10 @@ type AgentContext struct {
 	// TermsLeftOut are the names of the terms on the domain path that are
 	// not printed: an agent asks for one with --term.
 	TermsLeftOut []string `json:"terms_left_out"`
-	Problems     []string `json:"problems,omitempty"`
+	// Pending are the items of a domain that is the document itself, and
+	// that the code does not keep yet.
+	Pending  []PendingItem `json:"pending,omitempty"`
+	Problems []string      `json:"problems,omitempty"`
 	// traces counts the document's, so that one of several is named.
 	traces int
 }
@@ -195,6 +198,8 @@ type InvariantLine struct {
 	// or changed) and the node it is for.
 	Kind string `json:"kind,omitempty"`
 	For  string `json:"for,omitempty"`
+	// Pending: the domain says it, and the code does not keep it yet.
+	Pending *Pending `json:"pending,omitempty"`
 }
 
 // DomainPathCtx is one domain path at the pinned versions, root first.
@@ -217,6 +222,14 @@ type ContextTerm struct {
 	Forms      []string      `json:"forms,omitempty"`
 	See        []string      `json:"see,omitempty"`
 	Rules      []bp.TermRule `json:"rules,omitempty"`
+	// Pending: the domain says it, and the code does not do so yet.
+	Pending *Pending `json:"pending,omitempty"`
+}
+
+// PendingItem is an item of a domain that is the focus itself.
+type PendingItem struct {
+	Name    string  `json:"name"`
+	Pending Pending `json:"pending"`
 }
 
 // ctx is one context being built.
@@ -226,6 +239,8 @@ type ctx struct {
 	o    Options
 	lens Lens
 	full bool
+	// items says what is known of domain items beyond their text.
+	items *Standings
 }
 
 // Context builds the agent context of doc (file is how it is named):
@@ -237,7 +252,7 @@ func Context(file string, doc *bp.Document, o Options, full bool) AgentContext {
 	if full {
 		c.Mode = ContextFull
 	}
-	x := &ctx{c: &c, doc: doc, o: o, lens: LensOf(doc, o), full: full}
+	x := &ctx{c: &c, doc: doc, o: o, lens: LensOf(doc, o), full: full, items: NewStandings(o.Domains, o.Docs)}
 	x.focus(file)
 	x.notHere()
 	chain := x.goals()
@@ -247,7 +262,29 @@ func Context(file string, doc *bp.Document, o Options, full bool) AgentContext {
 	x.planInvariants()
 	x.domainInvariants()
 	x.terms()
+	x.ownPending()
 	return c
+}
+
+// ownPending are the pending items of a domain that is the focus.
+func (x *ctx) ownPending() {
+	if !x.doc.IsDomain() {
+		return
+	}
+	add := func(name string) {
+		if p := x.items.Of(x.doc, name, 0).Pending; p != nil {
+			x.c.Pending = append(x.c.Pending, PendingItem{name, *p})
+		}
+	}
+	for _, v := range x.doc.Invariants() {
+		add(v.ID)
+	}
+	for _, t := range x.doc.Glossary() {
+		add(t.Term)
+	}
+	for _, r := range x.items.Retired(x.doc, 0) {
+		x.c.Pending = append(x.c.Pending, PendingItem{r.Name, r.Pending})
+	}
 }
 
 // docOf names a plan document with how current it is.
@@ -749,7 +786,9 @@ func (x *ctx) domainInvariants() {
 			}
 			shown[k] = true
 			for _, v := range n.Invariants() {
-				dp.Invariants = append(dp.Invariants, x.line(label+"#"+v.ID, k, v))
+				l := x.line(label+"#"+v.ID, k, v)
+				l.Pending = x.items.Of(n, v.ID, n.DomainVersion()).Pending
+				dp.Invariants = append(dp.Invariants, l)
 			}
 		}
 		if !x.doc.IsDomain() && x.o.Domains != nil {
@@ -847,7 +886,9 @@ func (x *ctx) terms() {
 			t.Rules = slices.DeleteFunc(slices.Clone(t.Rules), func(r bp.TermRule) bool { return !strings.Contains(r.Ref, "#") })
 		}
 		if used[i] || x.full {
-			x.c.Terms = append(x.c.Terms, termOf(t))
+			ct := termOf(t)
+			ct.Pending = x.pendingTerm(t)
+			x.c.Terms = append(x.c.Terms, ct)
 		} else if !slices.Contains(x.c.TermsLeftOut, t.Term) {
 			x.c.TermsLeftOut = append(x.c.TermsLeftOut, t.Term)
 		}
@@ -862,12 +903,24 @@ func termOf(t bp.Term) ContextTerm {
 	return ContextTerm{Ref: ref, Term: t.Term, Definition: t.Definition, Aliases: t.Aliases, Rules: t.Rules}
 }
 
+// pendingTerm is whether a domain's term is pending implementation.
+func (x *ctx) pendingTerm(t bp.Term) *Pending {
+	if t.Domain == "" {
+		return nil
+	}
+	n, _ := x.lens.Domains.LookupNode(t.Domain)
+	if n == nil || n == x.doc {
+		return nil
+	}
+	return x.items.Of(n, t.Term, n.DomainVersion()).Pending
+}
+
 // TermContext is one term doc is read against, its domain path's or a
 // plan's, named by the term, a
 // form or an alias, qualified or not (--term): its definition, forms,
 // aliases and see, and the invariants that narrow it.
 func TermContext(doc *bp.Document, o Options, name string) (ContextTerm, error) {
-	x := &ctx{doc: doc, o: o, lens: LensOf(doc, o)}
+	x := &ctx{doc: doc, o: o, lens: LensOf(doc, o), items: NewStandings(o.Domains, o.Docs)}
 	terms := x.pathTerms()
 	if !doc.IsDomain() && len(x.lens.Domains.Paths) == 0 {
 		terms = GlossaryOf(doc, x.lens.Domains).Terms // the plan's
@@ -902,6 +955,7 @@ func TermContext(doc *bp.Document, o Options, name string) (ContextTerm, error) 
 	}
 	t := termOf(hits[0])
 	t.Forms, t.See = hits[0].Forms, hits[0].See
+	t.Pending = x.pendingTerm(hits[0])
 	return t, nil
 }
 
@@ -913,6 +967,9 @@ func TermMarkdown(t ContextTerm) string {
 		b.WriteString(AuthorityNote[0] + "\n\n")
 	}
 	fmt.Fprintf(&b, "%s: %s\n\n", t.Term, t.Definition)
+	if t.Pending != nil {
+		fmt.Fprintf(&b, "- %s\n", t.Pending.Text())
+	}
 	if len(t.Forms) > 0 {
 		fmt.Fprintf(&b, "- form: %s\n", strings.Join(t.Forms, ", "))
 	}
@@ -1092,12 +1149,23 @@ func (c AgentContext) Markdown() string {
 		}
 	}
 
+	if len(c.Pending) > 0 {
+		b.WriteString("## Not in the code yet\n\n")
+		for _, p := range c.Pending {
+			fmt.Fprintf(&b, "- %s: %s\n", p.Name, p.Pending.Text())
+		}
+		b.WriteString("\n")
+	}
+
 	if len(c.Terms) > 0 || len(c.TermsLeftOut) > 0 {
 		b.WriteString("## Terms used\n\n")
 		for _, t := range c.Terms {
 			fmt.Fprintf(&b, "- %s: %s", t.Ref, t.Definition)
 			if len(t.Aliases) > 0 {
 				fmt.Fprintf(&b, " (alias: %s)", strings.Join(t.Aliases, ", "))
+			}
+			if t.Pending != nil {
+				fmt.Fprintf(&b, " (%s)", t.Pending.Text())
 			}
 			b.WriteString("\n")
 		}
@@ -1167,6 +1235,9 @@ func writeInvariant(b *strings.Builder, l InvariantLine, plan bool) {
 	}
 	if len(l.RemovedGuards) > 0 {
 		notes = append(notes, "guarded by "+strings.Join(l.RemovedGuards, ", ")+", which the plan removes")
+	}
+	if l.Pending != nil {
+		notes = append(notes, l.Pending.Text())
 	}
 	if l.ChangedBy != "" {
 		notes = append(notes, "as "+l.ChangedBy+" changes it")

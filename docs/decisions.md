@@ -108,6 +108,9 @@ Decisions taken where the design left a choice, with the reason.
 62. **A whole folder that is gone is asked about.** One missing file is a mistake most of the time. A missing folder may be a drive that is not connected, or a team somebody wants to be rid of.
 63. **Implemented is a mark, not a state to keep.** A plan nobody marks stays *approved*, and that is true. So the mark needs no upkeep, there is nothing between the two, and nothing waits for it. kalka does not look at the code: whether a plan is built is for a person to say, or for an agent that built it.
 64. **The plan stays, the domain changes.** An implemented plan keeps its `change` lines and the commit it was written against, because rewriting it as a description would lose what it was for, and would have to be repeated with every later change. What holds is in the domain. So a release that changes the plan's body ends the mark, and `kalka context` and the list of who guards a rule leave the plan out.
+65. **Pending is computed, and from the domain's log alone.** Written into the text, it would be one more thing to keep true. Read from the plan, it would differ between a member who holds it and one who does not. So marking a plan writes a signed entry into the domain, and the links and proposals there name the plan's owner, whose word counts.
+66. **No goal becomes a rule by itself.** Many goals are nothing others have to keep, and a rule is often said in other words than the wish. kalka shows the goals where the items are decided, and a person adds the rule.
+67. **The list of hand edits asks for nothing.** The release dialog could demand a plan for every edit. Most edits belong to none, and people would then pick any. An item can be linked at any time, also after the release.
 
 ### Future work
 

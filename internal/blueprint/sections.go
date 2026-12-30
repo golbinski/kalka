@@ -75,7 +75,7 @@ func Append(d *Document, kind, author string, at time.Time, anchor, re, quote, b
 	if kind == KindApproved {
 		return nil, errors.New("approved entries are created by approving the document (kalka approve), not written by hand")
 	}
-	if kind == KindProposal || kind == KindDecision {
+	if kind == KindProposal || kind == KindDecision || kind == KindLinked || kind == KindImplemented {
 		return nil, errAdoptionKind
 	}
 	anchor = strings.TrimPrefix(strings.TrimSpace(anchor), "§")

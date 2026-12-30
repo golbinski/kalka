@@ -42,6 +42,25 @@ type Row struct {
 	GuardedBy []Guard `json:"guarded_by"`
 	// Gaps name what the checks found missing: unguarded.
 	Gaps []string `json:"gaps"`
+	// Standing is, for a domain's invariant, which plans brought it and
+	// whether the code keeps it yet (AddStanding).
+	Standing
+}
+
+// AddStanding puts the standing of domain items into the rows of doc: its own
+// when it is a domain, as at version at (0 as it stands), else those it names.
+func (s *Standings) AddStanding(rows []Row, doc *bp.Document, c DomainContext, at int64) {
+	for i, r := range rows {
+		switch {
+		case r.Domain == "" && doc.IsDomain():
+			rows[i].Standing = s.Of(doc, r.ID, at)
+		case r.Domain != "" && r.Domain != bp.ParentRef && r.Resolved:
+			ref, _ := bp.ParseInvRef(r.Ref)
+			if n, _ := c.Lookup(ref.Team, ref.Domain); n != nil {
+				rows[i].Standing = s.Of(n, r.ID, n.DomainVersion())
+			}
+		}
+	}
 }
 
 // Matrix is the invariants matrix of doc, read against the domain paths

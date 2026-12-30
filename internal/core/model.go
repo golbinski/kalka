@@ -50,6 +50,9 @@ type DocView struct {
 	Glossary check.Glossary `json:"glossary"`
 	// BlockTerms are the terms its own glossary blocks define, by line.
 	BlockTerms []bp.Term `json:"block_terms,omitempty"`
+	// TermStanding says, by <domain>#<term>, which plans a domain's term
+	// comes from and whether the code keeps it yet.
+	TermStanding map[string]check.Standing `json:"term_standing,omitempty"`
 	// Scope is "personal" or the name of the team whose folder holds the
 	// file; Mismatch says why a file's location and team: disagree, or why
 	// a file in a team's folder is not shared (spec 14).
@@ -168,6 +171,22 @@ type EntryView struct {
 	// reads them (spec 6.21).
 	Proposal *EntryProposal `json:"proposal,omitempty"`
 	Decision *bp.Decision   `json:"decision,omitempty"`
+	// Pending is a linked or an implemented entry as the core reads it.
+	Pending *EntryPending `json:"pending,omitempty"`
+}
+
+// EntryPending is a parsed linked or implemented entry, with the plan it
+// names when that is held here; Ignored says why it does not count, when it
+// does not.
+type EntryPending struct {
+	// Item is a linked entry's, "" in an implemented one.
+	Item string `json:"item,omitempty"`
+	// Undone: unlinked, or no longer implemented.
+	Undone    bool   `json:"undone,omitempty"`
+	Plan      string `json:"plan,omitempty"` // its kalka_id
+	PlanRel   string `json:"plan_rel,omitempty"`
+	PlanTitle string `json:"plan_title,omitempty"`
+	Ignored   string `json:"ignored,omitempty"`
 }
 
 // EntryProposal is a parsed proposal entry, with the blueprint it comes
@@ -229,6 +248,9 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 	if check.Guardable(doc) {
 		check.FindGuards(storeDomains{d}, d.docsAt(path)).AddGuards(v.Invariants, doc)
 	}
+	items := check.NewStandings(storeDomains{d}, d.docsAt(path))
+	items.AddStanding(v.Invariants, doc, res.Context, snapshot)
+	v.TermStanding = items.OfTerms(doc, v.Glossary, res.Context, snapshot)
 	if v.Headings == nil {
 		v.Headings = []bp.Heading{}
 	}
@@ -281,6 +303,9 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 		v.Role = RoleReviewer // a kept version is read only
 		v.Domain, _ = d.domainInfo(path, mustLive(d, path, doc), snapshot)
 	}
+	if v.Domain != nil {
+		v.Domain.Retired = items.Retired(doc, snapshot)
+	}
 	v.DomainRefs = d.domainRefs(doc)
 	var th *held
 	var att *merge.Attestation
@@ -306,6 +331,7 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 		}
 	}
 	rev := doc.Rev()
+	var ignored map[string]string
 	for _, it := range doc.Items() {
 		e := it.Entry
 		if e == nil {
@@ -356,6 +382,12 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 		}
 		if dec, ok := e.Decision(); ok {
 			ev.Decision = &dec
+		}
+		if e.Kind == bp.KindLinked || e.Kind == bp.KindImplemented {
+			if ignored == nil {
+				ignored = doc.FileItems().Ignored
+			}
+			ev.Pending = d.entryPending(e, ignored[e.ID])
 		}
 		if id, title, ok := e.Budded(); ok {
 			ev.BuddedSeed, ev.BuddedTitle = id, title

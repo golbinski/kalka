@@ -155,6 +155,18 @@ one not resolved does not move (`open-proposals`). A request to found a
 subdomain is decided by `kalka found` and resolved at once: the new document
 stamps its items with its own first release.
 
+An adopted item is not built yet. Until its plan is marked as implemented it
+is **pending implementation**, read from the domain's log:
+
+| What the plan did | What the domain shows until the plan is implemented |
+|---|---|
+| a new item | *pending implementation*, by the plan |
+| a changed item | the same, and the text that holds until then |
+| a retired item | it is gone from the text, and listed as *retirement pending implementation* |
+
+An item the owner changed by hand shows nothing, unless it is linked to a plan.
+In a project folder nothing is ever pending.
+
 ## 4. The review log
 
 The log is the section `## Review log`. Entries are appended, never edited;
@@ -171,8 +183,10 @@ it, and identified by a hash of its content. The kinds:
 | `exported` | `kalka export` | Signed; a line in the version history |
 | `proposal` | approving a blueprint, `kalka propose` | Signed; a domain document's log, or for a founding request the log the target team replicates |
 | `decision` | the domain owner (`kalka adopt`), or an owner of the target team (`kalka found`) | It answers a proposal held, its author is the owner the cited release names (or a team owner, for a founding), and it is the first such |
+| `linked` | the domain owner (`kalka link`, the release dialog) | Its author is the owner the cited release names; for one item the latest link or decision counts |
+| `implemented` | the plan's owner (`kalka implemented`), or the domain owner for a plan (`--plan`) | Its author is the plan's owner as the log knows them, or the domain owner the cited release names; for one plan the highest version counts |
 
-`proposal` and `decision`, like `release` and `approved`, are written only by
+`proposal`, `decision`, `linked` and `implemented`, like `release` and `approved`, are written only by
 kalka: `kalka comment` and the comment box refuse them. Every state above is
 computed from the entries that count, by the same function on every member,
 so the order entries arrive in changes nothing.

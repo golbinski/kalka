@@ -267,6 +267,7 @@ export function termDef(t: Term, alias = false): string {
   if (t.domain) def += ` — ${t.domain}`
   if ((t.rules ?? []).length > 0) def += '\nInvariants that mention it:'
   for (const r of t.rules ?? []) def += `\n${r.ref}: ${r.statement}${r.changed ? ' (as the plan changes it)' : ''}`
+  if (t.note) def += '\n' + t.note
   return def
 }
 

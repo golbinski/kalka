@@ -4,6 +4,7 @@
 // blueprints.
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { api, type Affected, type Doc, type Entry, type Guard, type InvariantRow, type Term } from './api'
+import { ItemStanding, pendingText, termStanding } from './Pending'
 import { ruleText } from './diag'
 import { isFrom, Matcher, phraseKey } from './glossary'
 import { goalNodes } from './goalTree'
@@ -87,6 +88,12 @@ function GuardedElsewhere({ r }: { r: InvariantRow }) {
   )
 }
 
+/** withPending adds to a term's hover that the code does not keep it yet. */
+function withPending(doc: Doc, t: Term): Term {
+  const p = t.domain ? termStanding(doc, t.term, t.domain)?.pending : undefined
+  return p ? { ...t, note: pendingText(p) } : t
+}
+
 /** linkerOf links the glossary the daemon resolved, and every item a
  * reference may name: the invariants of the matrix, the goals of the
  * plan view (own, and those above as parent#), and the trace steps and
@@ -97,7 +104,7 @@ export function linkerOf(doc: Doc): Linker {
   for (const r of doc.invariants) {
     const origin = r.domain ? `domain ${r.domain}${r.by ? `, as “${r.by}” changes it` : ''}` : r.ref.startsWith('parent#') ? 'a plan node above' : r.for ? `this document, for ${r.for}` : 'this document'
     const state = !r.resolved ? 'not found' : r.gaps.includes('unguarded') ? 'not guarded' : ownGuards(r).length > 0 ? `guarded by ${ownGuards(r).map(guardName).join(', ')}` : undefined
-    const text = (r.statement ?? '') + (r.was ? `\nThe domain says: ${r.was}` : '')
+    const text = (r.statement ?? '') + (r.was ? `\nThe domain says: ${r.was}` : '') + (r.pending ? '\n' + pendingText(r.pending) : '')
     items.set(r.ref, { kind: 'invariant', text, origin, state })
     for (const name of r.also ?? []) items.set(name, { kind: 'invariant', text, origin, state, card: r.ref })
   }
@@ -125,7 +132,7 @@ export function linkerOf(doc: Doc): Linker {
       items.set(c.name, { kind: 'condition', text: c.text ?? 'no text yet', origin: `trace ${t.index + 1}, condition`, href: traceHref(doc.rel, t.index) + '?node=' + encodeURIComponent(c.node) })
     }
   }
-  const terms = doc.glossary.state === 'held' && doc.glossary.terms.length > 0 ? new Matcher(doc.glossary.terms) : undefined
+  const terms = doc.glossary.state === 'held' && doc.glossary.terms.length > 0 ? new Matcher(doc.glossary.terms.map((t) => withPending(doc, t))) : undefined
   return { terms, items }
 }
 
@@ -274,7 +281,7 @@ export function InvariantsPanel({ doc, open }: { doc: Doc; open: boolean }) {
     <SideFold icon="invariant" tone="domain" name="Invariants" count={gaps > 0 ? `${rows.length}, ${gaps} with gaps` : rows.length} open={gaps > 0 || (open && !doc.domain)}>
       {rows.map((r) => {
         const n = notesOn(doc.entries, invAnchor(r))
-        const more = [guardText(r), r.domain ? '' : guardCount(doc, r), n > 0 ? plural(n, 'comment') : ''].filter(Boolean)
+        const more = [guardText(r), r.domain ? '' : guardCount(doc, r), n > 0 ? plural(n, 'comment') : '', r.pending ? 'pending implementation' : ''].filter(Boolean)
         return (
           <div key={r.ref} className="side-row" id={'row-' + invElementId(r.ref)}>
             <button type="button" className="link item-id" onClick={() => showInvariant(r.ref)}>
@@ -373,6 +380,22 @@ export function UsedByPanel({ doc, open }: { doc: Doc; open: boolean }) {
   )
 }
 
+/** ImplementedPanel lists the implemented plans below a domain, or with a for
+ * block for it, the latest first: how its rules came to be so. */
+export function ImplementedPanel({ doc }: { doc: Doc }) {
+  const plans = doc.domain?.implemented ?? []
+  if (plans.length === 0) return null
+  return (
+    <SideFold icon="blueprint" tone="blueprint" name="Implemented plans" title="Plans built that stand below this domain, or have a for block for it" count={plans.length} open={false}>
+      {plans.map((p) => (
+        <div key={p.doc} className="side-row">
+          <a href={docHref(p.doc!)}>{p.title}</a> <small>{p.implemented!.slice(0, 10)}</small>
+        </div>
+      ))}
+    </SideFold>
+  )
+}
+
 /** InvariantBlock draws an invariants block of the body as rows, each a
  * comment anchor; a block with errors stays code. */
 export function InvariantBlock({
@@ -407,6 +430,7 @@ export function InvariantBlock({
               {forText(r) && <div>{forText(r)}</div>}
               {r.was && <div>The domain says: {r.was}</div>}
               {ownGuards(r).length > 0 && <div>{guardText(r)}</div>}
+              {doc.domain && <ItemStanding doc={doc} name={r.id} s={r} />}
               <GuardedElsewhere r={r} />
               <Gaps r={r} />
               {n > 0 && <div>{plural(n, 'comment')}</div>}
@@ -436,6 +460,7 @@ export function GlossaryBlock({ doc, line, end, source }: { doc: Doc; line: numb
             {t.for && <small><Kw k="for" /> {t.for}</small>}
             {(t.aliases ?? []).length > 0 && <small><Kw k="alias" /> {t.aliases!.join(', ')}</small>}
             {(t.see ?? []).length > 0 && <small><Kw k="see" /> {t.see!.join(', ')}</small>}
+            {doc.domain && <ItemStanding doc={doc} name={t.term} s={termStanding(doc, t.term)} />}
             {(t.rules ?? []).length > 0 && (
               <small>
                 Invariants that mention it:{' '}

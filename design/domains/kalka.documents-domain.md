@@ -6,7 +6,7 @@ kalka_parent: kalka
 
 # Documents
 
-What kalka records about a document, as opposed to what the document says: the `kalka_` keys, the kinds, the one relation between documents, their life from draft to tombstone, and how a domain takes in what plans propose. The full description is [docs/documents.md](../../docs/documents.md).
+What kalka records about a document, as opposed to what the document says: the `kalka_` keys, the kinds, the one relation between documents, their life from draft to tombstone, and how a domain takes in what plans propose and says what of it is not built yet. The full description is [docs/documents.md](../../docs/documents.md).
 
 ## Glossary
 
@@ -51,6 +51,11 @@ term decision: The domain owner's one answer to a proposal, per item adopted or 
 term adoption: Taking a proposed item into a domain: a decision, then the domain's next release
   form adopted
 
+term pending implementation: Said of an item of a domain from its adoption until the plan that brought or changed it is marked as implemented
+
+term linked item: An item of a domain that its owner says belongs to a plan, though no proposal of the plan brought it
+  form linked items
+
 term copy: The text of a document as kalka on this computer last saw it, kept outside the blueprint folder to bring the text back
   form copies
 
@@ -81,6 +86,11 @@ invariant implemented-is-approved: A plan marked as implemented has the text tha
   why the plan tells what was agreed and built, and what comes next is a new plan
 
 invariant decided-by-owner: Only the domain owner adopts or declines a proposed item, and only once
+
+invariant pending-from-the-log: Whether an item of a domain is pending implementation is read from the domain's log alone, and is the same for every member
+  why a member who does not hold the plan must not see another state than one who does
+
+invariant links-by-owner: Only the domain's owner says that an item belongs to a plan, and only of an approved one
 
 invariant text-is-kept: A text that kalka has seen in the blueprint folder is not gone before the time the person set is over
   why a draft has no version control behind it, and people and agents delete by mistake

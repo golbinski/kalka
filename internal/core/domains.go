@@ -49,6 +49,14 @@ type DomainInfo struct {
 	Proposals  []ProposalView `json:"proposals,omitempty"`
 	CanPropose bool           `json:"can_propose,omitempty"`
 	CanAdopt   bool           `json:"can_adopt,omitempty"`
+	// Retired are the items the domain has no more while the code still
+	// keeps them; Implemented the implemented plans that stand below this
+	// domain or have a for block for it, latest first; Since those of the plans
+	// standing on it that were implemented after its latest release, for its
+	// owner.
+	Retired     []check.Retired `json:"retired,omitempty"`
+	Implemented []check.Origin  `json:"implemented,omitempty"`
+	Since       []Crumb         `json:"implemented_since,omitempty"`
 }
 
 // ProposalView is a proposal on a domain as the view shows it: its state,
@@ -59,6 +67,8 @@ type ProposalView struct {
 	Open        bool   `json:"open"`
 	SourceRel   string `json:"source_rel,omitempty"`
 	SourceTitle string `json:"source_title,omitempty"`
+	// Goals are the plan's, to read when an open one is decided.
+	Goals []GoalText `json:"goals,omitempty"`
 }
 
 // DomainRefView is one domain a blueprint names in kalka_parent (spec 6.12).
@@ -94,6 +104,9 @@ type DomainRow struct {
 	Extends string `json:"extends,omitempty"`
 }
 
+// notComments are the kinds kalka writes into a domain's log.
+var notComments = []string{bp.KindRelease, bp.KindProposal, bp.KindDecision, bp.KindLinked, bp.KindImplemented}
+
 // Domains lists the domain documents held here.
 func (d *Node) Domains() []DomainRow {
 	out := []DomainRow{}
@@ -124,7 +137,7 @@ func (d *Node) Domains() []DomainRow {
 			r.You = r.Owner != "" && bp.SameEmail(r.Owner, d.self.Email)
 			inc := incorporated(ch)
 			for _, e := range entriesOf(f.Doc) {
-				if e.Valid() && e.Kind != bp.KindRelease && e.ReplyTo() == "" && inc[e.ID] == 0 {
+				if e.Valid() && !slices.Contains(notComments, e.Kind) && e.ReplyTo() == "" && inc[e.ID] == 0 {
 					r.Open++
 				}
 			}
@@ -176,6 +189,8 @@ func (d *Node) domainInfo(live string, doc *bp.Document, viewing int64) (*Domain
 		di.Children = append(di.Children, bp.NodeName(c.Team(), c.DomainName()))
 	}
 	di.UsedBy = d.usedBy(doc)
+	items := check.NewStandings(sd, d.docsAt(live))
+	di.Implemented = items.ImplementedPlans(doc)
 	h, err := d.heldAt(live)
 	if err != nil || h.dir.Name != doc.Team() {
 		return di, nil
@@ -190,12 +205,18 @@ func (d *Node) domainInfo(live string, doc *bp.Document, viewing int64) (*Domain
 		di.CanPropose = h.isMember(d.self.Email, d.pub)
 		head, _ := ch.Head()
 		di.CanAdopt = di.Owner != "" && bp.SameEmail(di.Owner, d.self.Email) && bp.SameEmail(head.Release.Owner, d.self.Email)
+		if di.CanAdopt {
+			di.Since = d.implementedSince(doc, head.Entry.Timestamp)
+		}
 		for _, s := range doc.FileProposals() {
 			if s.Proposal.Found != "" {
 				continue // a founding request: Foundings lists it
 			}
 			v := ProposalView{ProposalState: s, Outcome: s.Outcome(), Open: s.Open()}
 			if id := s.Proposal.SourceID; id != "" {
+				if v.Open {
+					v.Goals = d.goalsOf(id, s.Proposal.SourceVersion)
+				}
 				if f, err := d.Store.Find(id); err == nil && f != nil {
 					v.SourceRel, v.SourceTitle = d.rel(f.Path), f.Doc.Title()
 				}

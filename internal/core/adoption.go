@@ -42,6 +42,9 @@ type ProposeLine struct {
 	UpToDate bool `json:"up_to_date,omitempty"`
 	// Founding is set when the proposal is a request to found the node.
 	Founding bool `json:"founding,omitempty"`
+	// Mark is set when the line is not about a proposal, but about telling
+	// the domain whether the plan is implemented.
+	Mark bool `json:"mark,omitempty"`
 }
 
 // domainTarget is the live domain document a proposal goes to, in a team
@@ -158,7 +161,13 @@ func (d *Node) approvedBy(path string, doc *bp.Document, owner bool) (int64, str
 // unchanged is not proposed again. Approving calls it; `kalka propose
 // --blueprint` runs it again.
 func (d *Node) ProposeFrom(path string) ([]ProposeLine, error) {
-	return d.proposeFrom(path, true, "", d.writeProposal)
+	lines, err := d.proposeFrom(path, true, "", d.writeProposal)
+	// The mark, for a domain that was not told: a plan whose text changed
+	// since is not approved any more, and still tells it.
+	if told := d.tellDomains(path, false, false); len(told) > 0 {
+		return append(lines, told...), nil
+	}
+	return lines, err
 }
 
 // unproposed are the for nodes of the approved blueprint at path that
@@ -166,17 +175,21 @@ func (d *Node) ProposeFrom(path string) ([]ProposeLine, error) {
 // with the reason. It writes nothing; none when the local user is not who
 // proposes it.
 func (d *Node) unproposed(path string, doc *bp.Document) []ProposeLine {
-	if len(doc.ForNodes()) == 0 || doc.IsDomain() {
+	if doc.IsDomain() {
 		return nil
+	}
+	told := d.tellDomains(path, false, true)
+	if len(doc.ForNodes()) == 0 {
+		return told
 	}
 	lines, err := d.proposeFrom(path, true, "", func(_ *domainTarget, p bp.Proposal, line ProposeLine, _ string) ProposeLine {
 		line.Items, line.UpToDate, line.Founding = len(p.Items), len(p.Items) == 0, p.Found != ""
 		return line
 	})
 	if err != nil {
-		return nil
+		return told
 	}
-	return slices.DeleteFunc(lines, func(l ProposeLine) bool { return l.UpToDate })
+	return append(slices.DeleteFunc(lines, func(l ProposeLine) bool { return l.UpToDate }), told...)
 }
 
 // proposeFrom proposes the blueprint's for nodes, or only the one whose
@@ -206,6 +219,9 @@ func (d *Node) proposeFrom(path string, owner bool, only string, put putProposal
 	}
 	ctx := check.Document(doc, check.Options{Domains: storeDomains{d}, Docs: d.docsAt(f.Path)}).Context
 	src := bp.Proposal{SourceTeam: h.dir.Name, SourceID: strings.ToLower(f.Doc.KalkaID()), SourceVersion: version, SourcePlan: plan}
+	if by := d.releasedBy(h, f.Doc, version); !bp.SameEmail(by, d.self.Email) {
+		src.SourceOwner = by
+	}
 	lines := []ProposeLine{}
 	for _, fn := range doc.ForNodes() {
 		line := ProposeLine{Node: fn.Ref}
@@ -463,6 +479,8 @@ type AdoptResult struct {
 	Declined []string          `json:"declined"`
 	// Stale names change items whose target changed since their base.
 	Stale []string `json:"stale,omitempty"`
+	// Goals are the plan's, to read beside its items.
+	Goals []GoalText `json:"goals,omitempty"`
 }
 
 // Adopt writes the domain owner's decision on a proposal and merges the
@@ -557,7 +575,14 @@ func (d *Node) Adopt(req AdoptRequest) (AdoptResult, error) {
 	res.Path, res.Decision = t.path, e.ID
 	res.Outcome = bp.ProposalState{Proposal: st.Proposal, Decision: &dec}.Outcome()
 	d.logf("decided %s on %s: %s", short(st.ID), d.rel(t.path), res.Outcome)
-	return res, nil
+	if p := st.Proposal; !p.Direct {
+		res.Goals = d.goalsOf(p.SourceID, p.SourceVersion)
+		if len(adopted) > 0 {
+			// Adopted after the plan was marked: said with the decision.
+			err = d.sayIfMarked(t, bp.PlanRef{Team: p.SourceTeam, ID: p.SourceID, Version: p.SourceVersion}, dec.On)
+		}
+	}
+	return res, err
 }
 
 // AdoptSource is an approved blueprint held here with items for a domain
@@ -568,6 +593,7 @@ type AdoptSource struct {
 	Title   string            `json:"title"`
 	Version int64             `json:"version"`
 	Items   []bp.ProposalItem `json:"items"`
+	Goals   []GoalText        `json:"goals,omitempty"`
 }
 
 // AdoptSources lists what AdoptFrom can start from for the domain document
@@ -592,7 +618,7 @@ func (d *Node) AdoptSources(path string) ([]AdoptSource, error) {
 		// A refusal means that there is nothing to adopt from it.
 		_, _ = d.proposeFrom(in.Path, false, f.Doc.Team()+"/"+f.Doc.DomainName(), func(_ *domainTarget, p bp.Proposal, line ProposeLine, _ string) ProposeLine {
 			if p.Found == "" && len(p.Items) > 0 {
-				out = append(out, AdoptSource{KalkaID: b.Doc.KalkaID(), Rel: in.Rel, Title: b.Doc.Title(), Version: p.SourceVersion, Items: p.Items})
+				out = append(out, AdoptSource{KalkaID: b.Doc.KalkaID(), Rel: in.Rel, Title: b.Doc.Title(), Version: p.SourceVersion, Items: p.Items, Goals: d.goalsOf(b.Doc.KalkaID(), p.SourceVersion)})
 			}
 			return line
 		})

@@ -30,12 +30,14 @@ GET /api/copies
 GET /api/copies/text
 GET /api/doc
 GET /api/doctor
+GET /api/domain-edits
 GET /api/domain-impact
 GET /api/domains
 GET /api/events
 GET /api/graph
 GET /api/issues
 GET /api/joins
+GET /api/link/plans
 GET /api/plugins
 GET /api/plugins/{scheme}/settings
 GET /api/projects
@@ -51,6 +53,7 @@ POST /api/copies/restore
 POST /api/folder/look
 POST /api/folder/use
 POST /api/implemented
+POST /api/implemented-for
 POST /api/trash/delete
 POST /api/trash/restore
 GET /api/teams/{team}
@@ -73,6 +76,7 @@ POST /api/found
 POST /api/handoff
 POST /api/joins
 POST /api/joins/preview
+POST /api/link
 POST /api/meta
 POST /api/open-external
 POST /api/open-folder

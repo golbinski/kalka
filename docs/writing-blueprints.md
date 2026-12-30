@@ -252,6 +252,7 @@ An approved plan that is built gets one mark: *Mark as implemented…* in the do
 
 - **The text stays as it was approved.** Keep the `change` lines, the `ref` lines and `base_sha`: they show the code of that time, and tell why the system is as it is. A release that changes the text ends the mark. What comes next is a new plan.
 - **Look at the domain.** The rules that hold from now on belong there, and its prose has to be true again: see [what a domain is for](#what-a-domain-is-for).
+- **Its rules stop being pending.** In a team, what a domain adopted from the plan is *pending implementation* until then. The mark tells the domain, and lists a domain it could not reach.
 - **It is no progress report.** There is nothing between approved and implemented, and a plan nobody marks is simply an approved plan. For a plan that was given up or replaced, use *Archive*.
 
 An implemented plan stands apart in the tree, and `kalka context` does not give it to an agent as the present state.
@@ -273,6 +274,8 @@ A domain is the design of the system. A plan says how the system gets from one s
 - **In prose, what cannot be a rule:** what this part is for, how it fits with the others, and what was decided against, with the reason.
 
 When a plan is implemented, somebody looks whether that prose is still true. An agent can draft the change; the domain's owner releases it, and in a repository the pull request reviews it.
+
+**Which goals become rules.** Ask of each goal of a plan: does somebody else have to keep this later? "A member never gets two emails about one loan" is a goal before and a rule after, so put the rule into a `for` block, where it is reviewed with the plan. "The list shows the last ten loans" is nothing others must keep. kalka shows the goals to the domain's owner, and makes no rule of them.
 
 **Write no trace in a domain.** The language allows it, but a trace follows the code and is soon out of date. A plan is the place for it.
 

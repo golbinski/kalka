@@ -1,14 +1,16 @@
 package cli
 
-// kalka export, archive and implemented (spec 6.8, 10.5, 12.1).
+// kalka export, archive, implemented and link (spec 6.8, 6.21, 10.5, 12.1).
 
 import (
 	"context"
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"time"
 
+	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/daemon"
 	"github.com/golbinski/kalka/internal/name"
 	"github.com/golbinski/kalka/internal/plugin"
@@ -64,10 +66,101 @@ func cmdArchive(args []string, stdout, stderr io.Writer) int {
 }
 
 // cmdImplemented is `kalka implemented <file> [--undo]`: the owner says that
-// an approved plan is built (spec 6.8).
+// an approved plan is built (spec 6.8), and `kalka implemented <domain> --plan
+// <blueprint> [--undo]`: a domain's owner says it for a plan whose owner
+// cannot tell the domain (6.21).
 func cmdImplemented(args []string, stdout, stderr io.Writer) int {
-	return setOwnKey("implemented", "implemented", "take the mark away", (*daemon.Client).Implement,
-		"%s is marked as implemented; it stands under Implemented\n", "%s is no longer marked as implemented\n", args, stdout, stderr)
+	fs := flag.NewFlagSet("implemented", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	asJSON := fs.Bool("json", false, "print JSON")
+	undo := fs.Bool("undo", false, "take the mark away")
+	plan := fs.String("plan", "", "say it for this plan, as the owner of the domain named")
+	pos, err := parseInterspersed(fs, args)
+	if err != nil || len(pos) != 1 {
+		fmt.Fprintf(stderr, "usage: %s implemented <file> [--undo] [--json]\n       %s implemented <domain> --plan <blueprint> [--undo] [--json]\n", name.Binary, name.Binary)
+		return exitUsage
+	}
+	c, code := daemonFor(*asJSON, stdout, stderr)
+	if c == nil {
+		return code
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if *plan != "" {
+		if err := c.ImplementedFor(ctx, heldPath(pos[0]), heldPath(*plan), !*undo); err != nil {
+			return failWith(*asJSON, stdout, stderr, err)
+		}
+		if *asJSON {
+			writeJSON(stdout, map[string]any{"domain": pos[0], "plan": *plan, "implemented": !*undo})
+			return exitOK
+		}
+		if *undo {
+			fmt.Fprintf(stdout, "in %s, the items of %s are pending implementation again\n", pos[0], *plan)
+		} else {
+			fmt.Fprintf(stdout, "in %s, the items of %s are implemented\n", pos[0], *plan)
+		}
+		return exitOK
+	}
+	path := absPath(pos[0])
+	told, err := c.Implement(ctx, path, !*undo)
+	if err != nil {
+		return failWith(*asJSON, stdout, stderr, err)
+	}
+	if *asJSON {
+		writeJSON(stdout, map[string]any{"path": path, "implemented": !*undo, "domains": told})
+		return exitOK
+	}
+	if *undo {
+		fmt.Fprintf(stdout, "%s is no longer marked as implemented\n", pos[0])
+	} else {
+		fmt.Fprintf(stdout, "%s is marked as implemented; it stands under Implemented\n", pos[0])
+	}
+	printProposed(stdout, told)
+	return exitOK
+}
+
+// heldPath is a file's absolute path, or the argument as it is: a domain's
+// name, a document's id.
+func heldPath(arg string) string {
+	if _, err := os.Stat(arg); err == nil {
+		return absPath(arg)
+	}
+	return arg
+}
+
+// cmdLink is `kalka link <domain> <item> --plan <blueprint>`, or --none: the
+// domain's owner says which plan an item changed by hand belongs to.
+func cmdLink(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("link", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	asJSON := fs.Bool("json", false, "print JSON")
+	plan := fs.String("plan", "", "the approved blueprint the item belongs to")
+	none := fs.Bool("none", false, "the item belongs to no plan")
+	pos, err := parseInterspersed(fs, args)
+	if err != nil || len(pos) != 2 || (*plan != "") == *none {
+		fmt.Fprintf(stderr, "usage: %s link <domain> <item> --plan <blueprint> [--json]\n       %s link <domain> <item> --none [--json]\n", name.Binary, name.Binary)
+		return exitUsage
+	}
+	c, code := daemonFor(*asJSON, stdout, stderr)
+	if c == nil {
+		return code
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	r, err := c.Link(ctx, heldPath(pos[0]), pos[1], heldPath(*plan))
+	if err != nil {
+		return failWith(*asJSON, stdout, stderr, err)
+	}
+	if *asJSON {
+		writeJSON(stdout, r)
+		return exitOK
+	}
+	if *none {
+		fmt.Fprintf(stdout, "%s belongs to no plan\n", r.Item)
+	} else {
+		fmt.Fprintf(stdout, "%s belongs to “%s” (%s)\n", r.Item, r.Plan, map[string]string{bp.CaseNew: "new", bp.CaseChange: "changed", bp.CaseRetire: "retired"}[r.Case])
+	}
+	return exitOK
 }
 
 func setOwnKey(cmd, key, undoes string, set func(*daemon.Client, context.Context, string, bool) error, on, off string, args []string, stdout, stderr io.Writer) int {

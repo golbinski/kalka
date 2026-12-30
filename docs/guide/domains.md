@@ -109,6 +109,8 @@ L1  A member gets at most one email a day about the same loan
 
 In the app, the rule on the domain's page lists the same steps, and each opens its trace.
 
+When a plan brought or changed the rule in a `for` block, both also name that plan, and when it was implemented. That is where to read why the rule is there.
+
 kalka lists the steps that say they guard the rule, in plans that are not implemented or archived. It does not notice when one of them goes away.
 
 ## 7. Keep it true
@@ -125,6 +127,10 @@ When a plan is built, mark it, and look whether the domain's text is still true:
 ```
 
 In a team, `kalka implemented <file>` writes that line. The plan then stands apart, under *Implemented*, and keeps its text: it tells why the system is as it is. An agent can draft the change to the domain; its owner decides.
+
+**A rule that is not built yet.** In a repository a rule goes into the domain in the commit that builds it, and stands in the plan's `for` block until then. So what the domain says is built. In a team the domain's owner adopts the rules of an approved plan before the code exists. Until the plan is marked as implemented, such a rule says *pending implementation*, and a changed one also says what holds until then.
+
+**A rule added by hand.** While adopting a plan, its owner may add a rule that the plan only has as a goal. The release dialog asks which plan it belongs to. You can leave that empty, and say it later: *Link to a plan…* on the rule, or `kalka link`.
 
 Do not put a trace into a domain. It follows the code, and is soon out of date. Plans are the place for it.
 

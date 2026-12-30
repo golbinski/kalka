@@ -81,6 +81,7 @@ var commands = []command{
 	{"meta", ClassWorkflow, plain(cmdMeta)},
 	{"propose", ClassWorkflow, plain(cmdPropose)},
 	{"adopt", ClassWorkflow, plain(cmdAdopt)},
+	{"link", ClassWorkflow, plain(cmdLink)},
 	{"found", ClassWorkflow, plain(cmdFound)},
 	{"track", ClassWorkflow, plain(cmdTrack)},
 	{"approve", ClassWorkflow, plain(cmdApprove)},

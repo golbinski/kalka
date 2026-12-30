@@ -3356,6 +3356,77 @@ button.item-id {
   font-size: 14px;
   color: var(--muted);
 }
+.item-from {
+  font-size: 14px;
+  color: var(--muted);
+}
+.item-from ul {
+  margin: 2px 0;
+}
+.pending-note {
+  margin: 4px 0;
+  color: var(--text);
+}
+.item-row,
+.gloss-entry,
+.retired-item {
+  position: relative;
+}
+.menu.item-acts {
+  position: absolute;
+  left: calc(100% + 2px);
+  top: 8px;
+  opacity: 0;
+}
+.item-row .menu.item-acts {
+  top: 38px;
+}
+.retired-item .menu.item-acts {
+  left: auto;
+  right: 0;
+}
+:is(.item-row, .gloss-entry, .retired-item):hover .item-acts,
+.item-acts:focus-within {
+  opacity: 1;
+}
+.item-acts > button {
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+}
+@media (hover: none) {
+  .menu.item-acts {
+    opacity: 0.45;
+  }
+}
+.narrow .menu.item-acts {
+  left: auto;
+  right: 0;
+}
+.narrow .item-row .menu.item-acts {
+  top: 6px;
+}
+.retired-item {
+  border-top: 1px solid var(--line);
+  padding: 6px 0;
+}
+.hand-edit {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px 0;
+}
+.hand-edit select {
+  max-width: 60%;
+}
+.plan-goals h4 {
+  margin: 12px 0 4px;
+}
 .guard-plans {
   margin-top: 4px;
   overflow-wrap: anywhere;

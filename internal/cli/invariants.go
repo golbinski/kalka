@@ -29,6 +29,9 @@ type invariantsOutput struct {
 	// Diagnostics are check's invariant rules (I…) and domain-not-here when the
 	// domain version is not here.
 	Diagnostics []bp.Problem `json:"diagnostics"`
+	// Retired are the items the domain has no more, while the plan that
+	// retired them is not implemented.
+	Retired []check.Retired `json:"retired,omitempty"`
 }
 
 // cmdInvariants prints a document's invariants matrix; it exits as check
@@ -61,6 +64,9 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 	guards := check.FindGuards(folder.Tree(), folder)
 	out := invariantsOutput{File: paths[0], Invariants: check.Matrix(doc, res.Context, folder), PlansRead: guards.Read(), PlansIn: folder.Part(), Diagnostics: []bp.Problem{}}
 	guards.AddGuards(out.Invariants, doc)
+	standings := check.NewStandings(folder.Tree(), folder)
+	standings.AddStanding(out.Invariants, doc, res.Context, 0)
+	out.Retired = standings.Retired(doc, 0)
 	if res.Context.Nodes() > 0 {
 		out.Domain = res.Glossary.Ref
 	}
@@ -95,16 +101,56 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 			if r.Was != "" {
 				fmt.Fprintf(stdout, "    the domain says: %s\n", r.Was)
 			}
+			printStanding(stdout, r.Standing, *domain)
 			printGuards(stdout, r, *domain, out.PlansRead || !check.Guardable(doc), part)
 			if len(r.Gaps) > 0 {
 				fmt.Fprintf(stdout, "    gaps: %s: no step of this plan guards it\n", strings.Join(r.Gaps, ", "))
 			}
+		}
+		for _, r := range out.Retired {
+			fmt.Fprintf(stdout, "%s\n    %s\n", r.Name, r.Pending.Text())
 		}
 		for _, p := range out.Diagnostics {
 			check.PrintProblem(stdout, paths[0], p)
 		}
 	}
 	return n.exit(false)
+}
+
+// printStanding says whether an item is built, and which plans it comes from.
+func printStanding(w io.Writer, s check.Standing, folder string) {
+	if s.Pending != nil {
+		fmt.Fprintf(w, "    %s\n", s.Pending.Text())
+	}
+	if len(s.From) == 0 {
+		return
+	}
+	fmt.Fprintln(w, "    from:")
+	for _, o := range s.From {
+		fmt.Fprintf(w, "      %s\n", originText(o, folder))
+	}
+}
+
+// originText is one plan an item comes from: what it did, its title, whether it
+// is built and where it is held.
+func originText(o check.Origin, folder string) string {
+	did := map[string]string{bp.CaseNew: "brought by ", bp.CaseChange: "changed by ", bp.CaseRetire: "retired by "}[o.Case]
+	t := did + o.Name()
+	switch {
+	case o.Linked && o.Case == bp.CaseNew:
+		t += ", added at the adoption"
+	case o.Linked:
+		t += ", by hand at the adoption"
+	}
+	if len(o.Implemented) >= 10 {
+		t += ", implemented " + o.Implemented[:10]
+	} else {
+		t += ", not implemented"
+	}
+	if o.Doc != "" {
+		t += " (" + fileIn(folder, o.Doc) + ")"
+	}
+	return t
 }
 
 // printGuards lists the steps that guard an invariant: on one line when the

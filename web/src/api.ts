@@ -374,6 +374,8 @@ export interface ProposeLine {
   re?: string
   skipped?: string
   up_to_date?: boolean
+  /** The line is about telling the domain whether the plan is implemented. */
+  mark?: boolean
 }
 
 export interface ExportState {
@@ -440,6 +442,19 @@ export interface Entry {
   incorporated_in?: number
   /** A release entry as the daemon read it (spec 20.4). */
   release?: { version: number; plan: string; owner: string; deleted?: boolean; incorporates?: number; note?: string }
+  /** A linked or an implemented entry as the daemon read it (spec 6.21). */
+  pending?: {
+    /** Of a linked entry. */
+    item?: string
+    /** Unlinked, or no longer implemented. */
+    undone?: boolean
+    /** Its kalka_id. */
+    plan?: string
+    plan_rel?: string
+    plan_title?: string
+    /** Why it does not count, when it does not. */
+    ignored?: string
+  }
   /** An exported entry as the daemon read it (spec 10.5). */
   exported?: Exported
   /** An approved entry as the daemon read it (spec 6.18); ignored says why it does not count. */
@@ -524,6 +539,8 @@ export interface Term {
   domain?: string
   /** Invariants on the path whose statements mention it, named as the document names them: a domain's, a plan's above (parent#), its own. changed: the plan's text of a domain's. */
   rules?: { ref: string; statement: string; changed?: boolean }[]
+  /** Not the daemon's: what the page adds to its hover. */
+  note?: string
 }
 
 /** The glossary a document is linked against. */
@@ -577,6 +594,66 @@ export interface InvariantRow {
   /** The document's own steps, then those of the other plans held. */
   guarded_by: Guard[]
   gaps: 'unguarded'[]
+  /** For a domain's: see Standing. */
+  pending?: Pending
+  from?: Origin[]
+}
+
+/** A plan as the reader can find it: title and doc are missing when it is not here. */
+export interface PlanSeen {
+  kalka_id?: string
+  team?: string
+  version?: number
+  title?: string
+  doc?: string
+}
+
+/** An item of a domain that the code does not keep yet (spec 6.21). */
+export interface Pending {
+  case: 'new' | 'change' | 'retire'
+  plan: PlanSeen
+  /** What holds until the plan is implemented. */
+  until?: string
+  /** The domain's version that has it, when that is not here. */
+  until_not_here?: number
+}
+
+/** A plan that brought, changed or retired an item. */
+export interface Origin {
+  kalka_id?: string
+  team?: string
+  version?: number
+  title?: string
+  doc?: string
+  /** Missing in a project folder. */
+  case?: 'new' | 'change' | 'retire'
+  /** The owner added it by hand and linked it. */
+  linked?: boolean
+  implemented?: string
+}
+
+/** What is known of a domain's item beyond its text. */
+export interface Standing {
+  pending?: Pending
+  from?: Origin[]
+}
+
+export interface GoalText {
+  id: string
+  text: string
+}
+
+/** An approved plan an item can be linked to. */
+export interface PlanChoice {
+  kalka_id: string
+  title: string
+  adopted?: boolean
+}
+
+/** What a release of a domain carries that no plan brought. */
+export interface DomainEdits {
+  edits: { name: string; kind: string; case: 'new' | 'change' | 'retire'; plan?: string }[]
+  plans: PlanChoice[]
 }
 
 /** One check of kalka doctor (spec 12.5). */
@@ -780,6 +857,8 @@ export interface Doc {
   glossary: Glossary
   /** The terms its own glossary blocks define, by line. */
   block_terms?: Term[]
+  /** By <domain>#<term>: which plans it comes from, and whether the code keeps it. */
+  term_standing?: Record<string, Standing>
   duplicate?: boolean
   /** "personal" or the name of the team whose folder holds the file. */
   scope: string
@@ -1019,6 +1098,12 @@ export interface DomainInfo {
   proposals?: ProposalView[]
   can_propose?: boolean
   can_adopt?: boolean
+  /** Items the domain has no more while the code still keeps them. */
+  retired?: { kind?: string; name: string; pending: Pending }[]
+  /** Implemented plans that stand below it, or have a for block for it, latest first. */
+  implemented?: Origin[]
+  /** For its owner: the plans on it implemented after its latest release. */
+  implemented_since?: Crumb[]
 }
 
 /** One item a proposal carries: new, a change of a domain item, or its retirement. */
@@ -1049,6 +1134,8 @@ export interface ProposalView {
     source_team?: string
     source_id?: string
     source_version?: number
+    /** The plan's owner, when somebody else wrote the proposal. */
+    source_owner?: string
     re?: string
     /** A request to found target (<team>/<domain>), extending this parent version. */
     found?: string
@@ -1064,6 +1151,8 @@ export interface ProposalView {
   open: boolean
   source_rel?: string
   source_title?: string
+  /** The plan's, to read when it is decided. */
+  goals?: GoalText[]
 }
 
 /** An approved blueprint with items for a domain that were not proposed. */
@@ -1073,6 +1162,7 @@ export interface AdoptSource {
   title: string
   version: number
   items: ProposalItem[]
+  goals?: GoalText[]
 }
 export interface AdoptResult {
   path: string
@@ -1081,6 +1171,7 @@ export interface AdoptResult {
   adopted: Record<string, string>
   declined: string[]
   stale?: string[]
+  goals?: GoalText[]
 }
 /** One domain a blueprint names in kalka_parent (spec 6.12). */
 export interface DomainRefView {
@@ -1188,6 +1279,8 @@ export interface PublishResult {
   new_id?: boolean
   /** The body changed, so the plan is no longer marked as implemented. */
   mark_ended?: boolean
+  /** The domains told so. */
+  domains?: ProposeLine[]
 }
 export interface Refusal {
   kalka_id: string
@@ -1536,7 +1629,13 @@ export const api = {
   issues: (of = '') => listed<IssuesView>('/api/issues', of),
   exportDoc: (path: string) => call<ExportResult>('POST', '/api/export', { path }),
   implement: (path: string, implemented: boolean, takeOver = false) =>
-    call<{ implemented: boolean }>('POST', '/api/implemented', { path, implemented, take_over: takeOver }),
+    call<{ implemented: boolean; domains?: ProposeLine[] }>('POST', '/api/implemented', { path, implemented, take_over: takeOver }),
+  /** A domain's owner says for a plan that it is built. */
+  implementedFor: (domain: string, plan: string, implemented: boolean) => call<{ implemented: boolean }>('POST', '/api/implemented-for', { domain, plan, implemented }),
+  /** An empty plan takes the link away. */
+  link: (domain: string, item: string, plan: string) => call<unknown>('POST', '/api/link', { domain, item, plan }),
+  linkPlans: (path: string) => call<PlanChoice[]>('GET', '/api/link/plans?path=' + encodeURIComponent(path)),
+  domainEdits: (path: string) => call<DomainEdits>('GET', '/api/domain-edits?path=' + encodeURIComponent(path)),
   archive: (path: string, archived: boolean, takeOver = false) => call<{ archived: boolean }>('POST', '/api/archive', { path, archived, take_over: takeOver }),
   transfers: (team = '') => call<TransferView[]>('GET', '/api/transfers' + scope(team)),
   startTransfer: (path: string, team: string, mode: 'copy' | 'move', takeOver = false) =>

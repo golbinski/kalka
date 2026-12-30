@@ -4,8 +4,9 @@
 // reader's own plugin; with none, only the key from the frontmatter.
 import { useState } from 'react'
 import { act } from './actions'
-import { api, type Doc, type ExportResult, type IssueView } from './api'
+import { api, type Doc, type ExportResult, type IssueView, type ProposeLine } from './api'
 import { Modal } from './Modal'
+import { ToldLines } from './Pending'
 import { STATUS_LABEL } from './groups'
 import { localTime } from './util'
 
@@ -82,17 +83,33 @@ export function implementRole(doc: Doc): '' | 'owner' | 'take-over' {
 export function ImplementedDialog({ doc, takeOver, onClose, onDone }: { doc: Doc; takeOver: boolean; onClose: () => void; onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [told, setTold] = useState<ProposeLine[] | null>(null)
   const mark = async () => {
     setBusy(true)
     setErr('')
     try {
-      await api.implement(doc.rel, true, takeOver)
-      onDone()
+      const lines = (await api.implement(doc.rel, true, takeOver)).domains ?? []
+      // Only what could not be told needs a word.
+      if (!lines.some((l) => l.skipped)) return onDone()
+      setTold(lines)
+      setBusy(false)
     } catch (e) {
       setErr((e as Error).message)
       setBusy(false)
     }
   }
+  if (told)
+    return (
+      <Modal title="Marked as implemented" onClose={onDone}>
+        <p>A domain that was not told still says that what the plan brought is pending. Its owner can say it there, or you ask again later: More, Ask the domains again.</p>
+        <ToldLines lines={told} />
+        <div className="row end">
+          <button type="button" className="primary" onClick={onDone}>
+            Done
+          </button>
+        </div>
+      </Modal>
+    )
   return (
     <Modal title="Mark as implemented" busy={busy} onClose={onClose}>
       <p>

@@ -32,30 +32,30 @@ func TestImplemented(t *testing.T) {
 		return ok
 	}
 
-	if err := courier.d.Implement(path(), true); err == nil || !strings.Contains(err.Error(), "approve it first") {
+	if _, err := courier.d.Implement(path(), true); err == nil || !strings.Contains(err.Error(), "approve it first") {
 		t.Fatalf("a draft was marked: %v", err)
 	}
 	if _, err := courier.d.Approve(path(), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	courier.replicate(depot)
-	if err := depot.d.Implement(must(depot.teamFile(id)), true); KindOf(err) != KindNotOwner {
+	if _, err := depot.d.Implement(must(depot.teamFile(id)), true); KindOf(err) != KindNotOwner {
 		t.Fatalf("a member marked it: %v", err)
 	}
 	courier.edit("redelivery.md", "the next day", "the same evening")
-	if err := courier.d.Implement(path(), true); err == nil || !strings.Contains(err.Error(), "not released") {
+	if _, err := courier.d.Implement(path(), true); err == nil || !strings.Contains(err.Error(), "not released") {
 		t.Fatalf("marked over edits: %v", err)
 	}
 	courier.edit("redelivery.md", "the same evening", "the next day")
 
 	// Marked: the next version, still approved, in implemented/ everywhere.
-	if err := courier.d.Implement(path(), true); err != nil {
+	if _, err := courier.d.Implement(path(), true); err != nil {
 		t.Fatal(err)
 	}
 	if v := courier.head(id).Release.Version; v != 2 || !marked(courier) || approvalText(t, courier, id) != "approved v1" {
 		t.Fatalf("marked: v%d, %v, %q", v, marked(courier), approvalText(t, courier, id))
 	}
-	if err := courier.d.Implement(path(), true); err == nil {
+	if _, err := courier.d.Implement(path(), true); err == nil {
 		t.Fatal("marked twice")
 	}
 	courier.replicate(depot)
@@ -72,7 +72,7 @@ func TestImplemented(t *testing.T) {
 	}
 
 	// Undone, and back at the root here and there.
-	if err := courier.d.Implement(path(), false); err != nil {
+	if _, err := courier.d.Implement(path(), false); err != nil {
 		t.Fatal(err)
 	}
 	courier.replicate(depot)
@@ -81,7 +81,7 @@ func TestImplemented(t *testing.T) {
 	}
 
 	// A change of the body is announced, and ends the mark.
-	if err := courier.d.Implement(path(), true); err != nil {
+	if _, err := courier.d.Implement(path(), true); err != nil {
 		t.Fatal(err)
 	}
 	view := func() DocView {
@@ -120,14 +120,14 @@ func TestImplementedTakenOver(t *testing.T) {
 		t.Fatal(err)
 	}
 	courier.replicate(depot)
-	if err := depot.d.TakeOverImplement(must(depot.teamFile(id)), true); err != nil {
+	if _, err := depot.d.TakeOverImplement(must(depot.teamFile(id)), true); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := depot.teamDoc(id).Implemented(); !ok || !bp.SameEmail(depot.teamDoc(id).Owner(), depot.email) {
 		t.Fatalf("not marked: %s", depot.teamDoc(id).Bytes())
 	}
 	depot.write("delivery.md", "---\nkalka_kind: domain\nkalka_domain: delivery\n---\n# Delivery\n")
-	if err := depot.d.Implement(depot.path("delivery.md"), true); err == nil {
+	if _, err := depot.d.Implement(depot.path("delivery.md"), true); err == nil {
 		t.Fatal("a domain document was marked")
 	}
 }

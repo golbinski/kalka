@@ -224,7 +224,11 @@ func (d *Node) createFounded(th *held, st *bp.ProposalState, node string, ids ma
 		return "", "", nil, err
 	}
 	// Its own record: the request as it was, answered.
-	p, err := bp.NewProposal(doc, me, d.now(), st.Proposal, d.signerIn(th))
+	own := st.Proposal
+	if own.SourceOwner == "" && !bp.SameEmail(st.Author, me) {
+		own.SourceOwner = addr.Canonical(st.Author)
+	}
+	p, err := bp.NewProposal(doc, me, d.now(), own, d.signerIn(th))
 	if err != nil {
 		return "", "", nil, err
 	}
@@ -237,6 +241,17 @@ func (d *Node) createFounded(th *held, st *bp.ProposalState, node string, ids ma
 	}
 	if err := doc.AddEntry(dec); err != nil {
 		return "", "", nil, err
+	}
+	if src := st.Proposal; d.isMarked(src.SourceTeam, src.SourceID) {
+		// Built already: the first release, by this owner, makes it count.
+		x := bp.Implemented{Plan: bp.PlanRef{Team: src.SourceTeam, ID: src.SourceID, Version: src.SourceVersion}, On: 1}
+		e, err := bp.NewImplemented(doc, me, d.now(), x, d.signerIn(th))
+		if err == nil {
+			err = doc.AddEntry(e)
+		}
+		if err != nil {
+			return "", "", nil, err
+		}
 	}
 	path, err := d.Store.CreateIn(filepath.Join(d.Store.Dir(), store.PersonalDir), doc, node+"-domain")
 	if err != nil {

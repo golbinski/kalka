@@ -140,6 +140,8 @@ func usage(w io.Writer) {
   %[1]s trash copies <file> [--restore <date>]   the earlier copies of a document
   %[1]s export <file> [--json]   send the released version to its kalka_issue (attachment and comment)
   %[1]s implemented <file> [--undo] [--json]   mark an approved plan as built: it leaves the list and stands under Implemented
+  %[1]s implemented <domain> --plan <blueprint> [--undo]   the domain's owner says so for a plan whose owner cannot tell the domain
+  %[1]s link <domain> <item> --plan <blueprint> | --none [--json]   the plan an item changed by hand belongs to
   %[1]s archive <file> [--undo] [--json]   hide a blueprint from lists, or show it again
   %[1]s domains [--team <t>] [--json]   list the team domain documents held here
   %[1]s agents [--json]       whether Claude Code and Copilot CLI are connected to kalka's agent guide
@@ -149,7 +151,7 @@ func usage(w io.Writer) {
   %[1]s version [--json]
 
 Commands that act through kalka (team changes, join, publish, release, handoff,
-reassign, delete, trash restore|delete, copy, move, transfer, promote, meta, track, export, implemented, archive, waiting --seen, settings with an
+reassign, delete, trash restore|delete, copy, move, transfer, promote, meta, track, export, implemented, link, archive, waiting --seen, settings with an
 option (--rendezvous alone writes config.yaml when kalka is not running), pause, resume) start it in the background when it is not running;
 --no-start or %[2]s=1 makes them fail with kind "not-running" instead. Views (status,
 teams, team members|log|invites, waiting, seeds, transfers, domains, trash, settings, plugins,

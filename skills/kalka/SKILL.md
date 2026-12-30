@@ -198,6 +198,7 @@ invariant L1: A copy is on at most one loan at a time
 - A blueprint names the domains it rests on: `kalka_parent: library.loans`, or a list.
 - **In a repository** a domain has no version, team or owner and is named by its name alone. **In a team** it is released in numbered versions and pinned: `kalka_parent: lending/library.loans@v2`.
 - To change a domain from a plan, start an `invariants` or `glossary` block with `for library.loans`; an item with an existing name changes it, a new name adds, `retires L1` removes. The domain's owner adopts or declines when the plan is approved.
+- Ask of each goal: does somebody else have to keep this later? Then put the rule into such a block.
 
 ## Several documents
 
@@ -215,13 +216,13 @@ base_sha: 3f9c2a1
 
 ## Describing a system that exists
 
-Goals say what the system does for its users, invariants what its code really keeps, and the trace has no `change` lines. Check every invariant against the code; one that holds only sometimes is not an invariant. Put weaknesses in prose under their own heading. A trace shows order, not time: say in prose when a step runs in the background.
+Goals say what the system does for its users, invariants what its code really keeps, and the trace has no `change` lines. Check every invariant against the code; one that holds only sometimes is not an invariant. Put weaknesses in prose. A trace shows order, not time.
 
 ## Checking
 
 `kalka check <file or folder> [--domain <folder>] [--json]`. Exit code 0 clean, 1 errors, 2 warnings only. `blocking` and `error`: fix. `warning`: fix or say why it stays. `unchecked`: something is not here, point `--domain` at it. `note`: for information. `kalka check --explain <name>` explains any of them.
 
-**Divergences** are not diagnostics. Read each as a question; if it is meant, let the text or `why` explain it.
+**Divergences** are not diagnostics. If one is meant, let the text or `why` explain it.
 
 - `unrealized`: nothing below does this step. `implementation-only`: a lower step serves none above.
 - `dropped`: a promise (`ensures`) that no lower step keeps. `unestablished`: a `requires` that some route does not make true.
@@ -234,13 +235,13 @@ Goals say what the system does for its users, invariants what its code really ke
 
 ## Working on a plan
 
-1. `kalka context <file>`: the goals above, the invariants that bind it, the terms, what is missing. `--term <word>` for one term.
-2. Before you write code for a plan, run `kalka tests <file>` and write a test for each entry, the changed ones first, named after what happens, plan and route in a comment. Check `Always` in every test. Add the edge cases your code brings. An entry you cannot test is unclear in the plan: say so.
-3. In a team, only the owner (`kalka_owner`) edits the body and releases (`kalka release`) and approves (`kalka approve`). Everyone else writes entries: `kalka comment <file> --anchor <heading-slug>#<name> -m "…"`, and `--kind deviation` where the code departs from the plan.
+1. `kalka context <file>`: the goals above, the invariants that bind it, the terms, what is missing. `--term <word>` for one term. A rule *pending implementation* is not in the code yet.
+2. Before you write code for a plan, run `kalka tests <file>` and write a test for each entry, the changed ones first, named after what happens, plan and route in a comment. Check `Always` in every test. Add your code's edge cases. An entry you cannot test is unclear in the plan: say so.
+3. In a team, only the owner (`kalka_owner`) edits the body and releases (`kalka release`) and approves (`kalka approve`). Others write entries: `kalka comment <file> --anchor <heading-slug>#<name> -m "…"`, and `--kind deviation` where the code departs from the plan.
 4. The `## Review log` is signed and append-only. Never edit it, nor the `kalka_` keys kalka wrote.
-5. When an approved plan is built, its owner runs `kalka implemented <file>`; in a repository, write `kalka_implemented: <UTC time>`. Its text stays. Then read its domain, and draft what is no longer true for its owner.
+5. When an approved plan is built, its owner runs `kalka implemented <file>`; in a repository, write `kalka_implemented: <UTC time>`. Its text stays. Then draft for its domain what is no longer true.
 6. Work outside the scope becomes a *seed*: `kalka seed <file> --title "…"`.
 
-Useful prose: *Scope*, *Critical sections* (wrong-looking on purpose; do not clean up), *Operations* (failure, what to watch, rollback).
+Useful prose: *Scope*, *Critical sections* (wrong-looking on purpose), *Operations* (failure, rollback).
 
 A team starts with `kalka setup`, `kalka team create <name>`, `kalka team invite <email>`; the other side runs `kalka join <link>`; `kalka publish <file> --team <name>` shares a plan. `kalka view <folder>` shows a folder in the browser, read only.

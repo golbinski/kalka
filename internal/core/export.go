@@ -251,9 +251,20 @@ func (d *Node) Archive(path string, archived bool) error {
 }
 
 // Implement marks an approved plan as implemented, or takes the mark away
-// (spec 6.8). kalka does not look at the code: the owner says so.
-func (d *Node) Implement(path string, implemented bool) error {
-	return d.setOwn(path, implementedKey, implemented)
+// (spec 6.8). kalka does not look at the code: the owner says so. The domains
+// that have something of it are told, and those that could not be are listed.
+func (d *Node) Implement(path string, implemented bool) ([]ProposeLine, error) {
+	id := ""
+	if f, err := d.Store.Load(d.resolve(path)); err == nil {
+		id = f.Doc.KalkaID()
+	}
+	if err := d.setOwn(path, implementedKey, implemented); err != nil {
+		return nil, err
+	}
+	if f, err := d.Store.Find(id); id != "" && err == nil && f != nil {
+		path = f.Path // the mark moves the file
+	}
+	return d.TellDomains(path, implemented), nil
 }
 
 // setOwn has the owner write or remove k and, for a team document, releases
@@ -377,8 +388,13 @@ func (d *Node) TakeOverArchive(path string, archived bool) error {
 }
 
 // TakeOverImplement is Implement by a team owner on someone else's document.
-func (d *Node) TakeOverImplement(path string, implemented bool) error {
-	return d.takeOver(path, func() error { return d.Implement(path, implemented) })
+func (d *Node) TakeOverImplement(path string, implemented bool) (told []ProposeLine, err error) {
+	err = d.takeOver(path, func() error {
+		var err error
+		told, err = d.Implement(path, implemented)
+		return err
+	})
+	return told, err
 }
 
 func (d *Node) takeOver(path string, then func() error) error {

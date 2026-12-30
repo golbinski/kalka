@@ -52,6 +52,8 @@ type PublishResult struct {
 	// MarkEnded: the body changed, so the plan is no longer marked as
 	// implemented.
 	MarkEnded bool `json:"mark_ended,omitempty"`
+	// Domains are the domains told so.
+	Domains []ProposeLine `json:"domains,omitempty"`
 	// keys are the kalka_ keys a Meta release changed.
 	keys []string
 }
@@ -187,6 +189,9 @@ func (d *Node) release(path string, o relOpts) (PublishResult, error) {
 		res, again, err := d.releaseLocked(f, doc, h, personal, teamName, id, o)
 		res.NewID = asNew
 		unlock()
+		if err == nil && res.MarkEnded {
+			res.Domains = d.TellDomains(res.Path, false)
+		}
 		if again && attempt < 3 {
 			continue
 		}

@@ -18,6 +18,7 @@ import { Modal } from './Modal'
 import { attestedText } from './scope'
 import { TransferDialog } from './Transfer'
 import { archiveRole, ImplementedDialog, implementRole, MarkEndsNote } from './Issue'
+import { HandEdits, RetiredItems, SinceLine } from './Pending'
 import { ApproveDialog, approveRole, approveVersion } from './approval'
 import { AdoptFromDialog, AskDomainsDialog, Foundings, ProposeDialog, Proposals } from './Proposals'
 import { KeyEditsNote, PropertiesDialog, TrackDialog, canEditProperties, untracked } from './Properties'
@@ -85,7 +86,7 @@ export function DocHeader({ doc, activity, reload, onSeed, onPublish }: { doc: D
   else if (canEditProperties(doc)) more.push({ label: 'Properties…', sub: 'parents, issue, reference', action: 'doc.meta', onSelect: () => setProps('properties') })
   if (dm?.can_propose) more.push({ label: 'Propose change…', sub: 'new or changed items for its owner to adopt', action: 'domain.propose', onSelect: () => setProposing(true) })
   if (dm?.can_adopt) more.push({ label: 'Adopt from a blueprint…', sub: 'an approved one that was not proposed', action: 'domain.adopt', onSelect: () => setAdopting(true) })
-  if (doc.unproposed?.length) more.push({ label: 'Ask the domains again…', sub: 'something the plan changes was not proposed yet', action: 'domain.propose', onSelect: () => setAsking(true) })
+  if (doc.unproposed?.length) more.push({ label: 'Ask the domains again…', sub: doc.unproposed.every((l) => l.mark) ? 'a domain does not know yet whether the plan is implemented' : 'something the plan changes was not proposed yet', action: 'domain.propose', onSelect: () => setAsking(true) })
   if (st.primary === 'publish' && onPublish) more.push({ label: 'Publish to team…', sub: 'for your teammates to comment on', action: 'doc.publish', onSelect: onPublish })
   if (onSeed && !dm?.viewing && !errors) more.push({ label: 'Split off a seed…', sub: 'park an idea without changing the plan', onSelect: onSeed })
   if (live && (t!.can_act || t!.team_owner) && !t!.disputed && !doc.transfer?.moving_to) {
@@ -321,7 +322,9 @@ export function DocHeader({ doc, activity, reload, onSeed, onPublish }: { doc: D
         </div>
       )}
       {dm?.parent && !dm.viewing && <ParentLine dm={dm} />}
+      <SinceLine doc={doc} />
       <Proposals doc={doc} reload={reload} />
+      <RetiredItems doc={doc} />
       <Foundings doc={doc} reload={reload} />
       {(doc.gaps ?? []).map((g) => (
         <div key={g} className="doc-head-line muted">
@@ -515,7 +518,7 @@ function PrintedDialog({ title, load, onClose, children }: { title: string; load
 // ReleaseDialog releases the next domain version (spec 6.12): a summary
 // and the open comments it incorporates, which then fold.
 function ReleaseDialog({ doc, onClose, onDone }: { doc: Doc; onClose: () => void; onDone: () => void }) {
-  const open = doc.entries.filter((e) => e.valid && e.kind !== 'release' && !e.reply_to && !e.incorporated_in)
+  const open = doc.entries.filter((e) => e.valid && e.kind !== 'release' && !e.proposal && !e.decision && !e.pending && !e.reply_to && !e.incorporated_in)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -569,6 +572,7 @@ function ReleaseDialog({ doc, onClose, onDone }: { doc: Doc; onClose: () => void
         ) : (
           <p className="muted small">No open comments.</p>
         )}
+        <HandEdits doc={doc} />
         <ReleaseImpact doc={doc} />
         <ErrorConfirm doc={doc} verb="Release" />
         {err && <p className="error-text">{err}</p>}

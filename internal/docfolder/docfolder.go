@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -47,7 +48,8 @@ type Folder struct {
 	// so a plan node missing here is missing, not merely not given.
 	searched bool
 	// plans are the documents of no domain, in the order read, and walked
-	// says that a folder was read, where they would be.
+	// says that a folder was read, where they would be. Archived ones are
+	// left out.
 	plans  []check.Held
 	walked bool
 	// dirs are the folders read whole. level counts the steps up from a file
@@ -248,10 +250,9 @@ func (f *Folder) add(path string) {
 		}
 		if p := strings.ToLower(doc.PlanParent()); p != "" {
 			f.children[p] = append(f.children[p], rel)
-			f.files[rel] = path
 		}
-		_, archived := doc.Archived()
-		if _, implemented := doc.Implemented(); !archived && !implemented {
+		f.files[rel] = path
+		if _, archived := doc.Archived(); !archived {
 			f.plans = append(f.plans, check.Held{Doc: rel, File: path, Docs: f})
 		}
 	}
@@ -368,6 +369,12 @@ func (f *Folder) File(d *bp.Document) string { return fromHere(f.files[d]) }
 
 // Plans implements Planner: of two files with one kalka_id, the first.
 func (f *Folder) Plans() ([]check.Held, bool) {
+	all, read := f.EveryPlan()
+	return slices.DeleteFunc(all, func(h check.Held) bool { _, done := h.Doc.Implemented(); return done }), read
+}
+
+// EveryPlan implements check.EveryPlan.
+func (f *Folder) EveryPlan() ([]check.Held, bool) {
 	out := make([]check.Held, 0, len(f.plans))
 	for _, h := range f.plans {
 		h.File = fromHere(h.File)

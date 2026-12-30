@@ -3,8 +3,9 @@
 // from the review log; the page lists them and never computes one.
 import { useEffect, useState } from 'react'
 import { act } from './actions'
-import { api, type AdoptSource, type Doc, type ProposalItem, type ProposalView, type ProposeLine } from './api'
+import { api, type AdoptSource, type Doc, type GoalText, type ProposalItem, type ProposalView, type ProposeLine } from './api'
 import { Modal } from './Modal'
+import { PlanGoals } from './Pending'
 import { docHref, plural } from './util'
 
 /** proposalState words where a proposal stands. */
@@ -123,7 +124,7 @@ function useChoices(items: ProposalItem[]) {
 }
 
 /** AdoptForm decides on items: a proposal's, or a blueprint's. */
-function AdoptForm({ items, send, onClose, onDone, setBusy: tell }: { items: ProposalItem[]; send: (adopt: Record<string, string>, decline: Record<string, string>) => Promise<unknown>; onClose: () => void; onDone: () => void; setBusy: (b: boolean) => void }) {
+function AdoptForm({ items, goals, send, onClose, onDone, setBusy: tell }: { items: ProposalItem[]; goals?: GoalText[]; send: (adopt: Record<string, string>, decline: Record<string, string>) => Promise<unknown>; onClose: () => void; onDone: () => void; setBusy: (b: boolean) => void }) {
   const { fields, answer } = useChoices(items)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -149,6 +150,7 @@ function AdoptForm({ items, send, onClose, onDone, setBusy: tell }: { items: Pro
         Adopted items are written into this domain as unreleased edits; review them, then release. The decision is final: a changed item comes back as a new proposal.
       </p>
       {fields}
+      <PlanGoals goals={goals} />
       {err && <p className="error-text">{err}</p>}
       <div className="row end">
         <button type="button" onClick={onClose} disabled={busy}>
@@ -167,7 +169,7 @@ export function DecideDialog({ doc, p, onClose, onDone }: { doc: Doc; p: Proposa
   const [busy, setBusy] = useState(false)
   return (
     <Modal title="Decide on the proposal" busy={busy} wide onClose={onClose}>
-      <AdoptForm items={p.proposal.items} send={(a, d) => api.adopt(doc.rel, p.id, a, d)} onClose={onClose} onDone={onDone} setBusy={setBusy} />
+      <AdoptForm items={p.proposal.items} goals={p.goals} send={(a, d) => api.adopt(doc.rel, p.id, a, d)} onClose={onClose} onDone={onDone} setBusy={setBusy} />
     </Modal>
   )
 }
@@ -211,7 +213,7 @@ export function AdoptFromDialog({ doc, onClose, onDone }: { doc: Doc; onClose: (
               ))}
             </select>
           </label>
-          <AdoptForm key={id} items={src.items} send={(a, d) => api.adoptFrom(doc.rel, id, a, d)} onClose={onClose} onDone={onDone} setBusy={setBusy} />
+          <AdoptForm key={id} items={src.items} goals={src.goals} send={(a, d) => api.adoptFrom(doc.rel, id, a, d)} onClose={onClose} onDone={onDone} setBusy={setBusy} />
         </>
       )}
       {!src && (
@@ -252,8 +254,8 @@ export function AskDomainsDialog({ doc, onClose, onDone }: { doc: Doc; onClose: 
         <p className="small muted">What the approved plan changes in a domain goes to the domain's owner, who adopts or declines it.</p>
         <ul>
           {lines.map((l) => (
-            <li key={l.node}>
-              <b>{l.domain ?? l.node}</b>: {l.skipped ?? `${plural(l.items ?? 0, 'item')} ${l.proposal ? 'proposed' : 'not proposed yet'}`}
+            <li key={l.node + (l.mark ? ' mark' : '')}>
+              <b>{l.domain ?? l.node}</b>: {l.skipped ?? (l.mark ? (l.proposal ? 'told whether the plan is implemented' : 'does not know yet whether the plan is implemented') : '')}{!l.skipped && !l.mark && `${plural(l.items ?? 0, 'item')} ${l.proposal ? 'proposed' : 'not proposed yet'}`}
             </li>
           ))}
         </ul>
