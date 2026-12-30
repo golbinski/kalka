@@ -1,7 +1,7 @@
 ---
 kalka_parent: [kalka.language]
 repo: golbinski/kalka
-base_sha: 2450a3f14f0efccef14f2e5bb927be6e6a054ba7
+base_sha: 46e519ca638e9a360817810ec37e2c1c5b8e8824
 ---
 
 # Ask about a condition that nothing makes true
@@ -37,24 +37,27 @@ step B3: They read what they read before
 lane code
 
 step C1: Read what each lane assumes: required by a live step, ensured by none
-  ref gh:internal/blueprint/contracts.go#L152-L180
+  ref gh:internal/blueprint/contracts.go#L152-L176
   realizes B1
   ensures known: what the lane assumes is known
   next C2
-step C2: Find the starts that do not say the condition, and the steps a route leads to from there
+step C2: Go back from each step that requires it, to the starts that do not say it
+  ref gh:internal/blueprint/contracts.go#L305-L319
   change new
   realizes B2
   requires known
-  ensures reached: the steps are known that nobody told of the condition
+  ensures unsaid: the starts are known that lead there and do not say it
   next C3
-step C3: Take the first of them that requires it, and is no start and not unestablished
+step C3: Ask at the first step that has such a start, once for each lane and condition
+  ref gh:internal/blueprint/contracts.go#L320-L325
   change new
   realizes B2
-  requires reached
+  requires unsaid
   guards kalka.language#assumption-is-said
   guards kalka.language#same-answer
   next C4
 step C4: List it as a question, which is no fault: exit code 0, and counted apart
+  ref gh:internal/blueprint/finding.go#L53-L59
   change modified
   realizes B2
   realizes B3
