@@ -13,7 +13,7 @@ import (
 
 // reads are the commands a console block of a page may run: they need no
 // setup and write nothing.
-var reads = []string{"check", "context", "graph", "what-if", "invariants"}
+var reads = []string{"check", "context", "graph", "what-if", "tests", "invariants"}
 
 // What the pages of Start and Guide say kalka prints is what it prints. A
 // page's examples are files of one folder, named by the paragraph above

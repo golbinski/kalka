@@ -65,6 +65,10 @@ term divergence: A place where the levels of a trace, or its steps and their con
 
 term what-if: Four fixed questions kalka asks of the steps of a trace, for a person or an agent to answer; no check
 
+term baseline test: One way through the first lane of a trace, with its start, its labels, its end, its goals and the invariants that hold there: the least to test of a plan
+  form baseline tests
+  see trace
+
 term reference: A name of an item, bare in its own document or qualified with parent# or a domain
   form references
 

@@ -98,7 +98,8 @@ language as helps. Terms and invariants that several plans share live in
   requests.
 - **With an agent.** `kalka context <file>` prints the goals above a plan,
   the invariants that bind it, the terms it uses and what is missing.
-  `kalka what-if <file>` lists questions that find what a plan forgot.
+  `kalka what-if <file>` lists questions that find what a plan forgot, and
+  `kalka tests <file>` the least to test when it is built.
   `kalka agents connect claude` teaches the agents of Claude Code to write
   blueprints; Copilot CLI works too.
 - **As a team, with no server that stores anything.** Teammates comment

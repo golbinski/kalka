@@ -48,6 +48,7 @@ var Sections = []Section{
 			{"Write a plan", "docs/guide/write-a-plan.md", "guide/write-a-plan"},
 			{"Read a trace", "docs/guide/read-a-trace.md", "guide/read-a-trace"},
 			{"Ask “what if”", "docs/what-if.md", "guide/what-if"},
+			{"List the tests", "docs/tests.md", "guide/tests"},
 			{"Check plans in CI", "docs/guide/ci.md", "guide/ci"},
 			{"Work with an agent", "docs/agents.md", "guide/agents"},
 			{"Describe an existing system", "docs/guide/existing-system.md", "guide/existing-system"},

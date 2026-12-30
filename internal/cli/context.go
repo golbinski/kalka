@@ -102,6 +102,33 @@ func cmdWhatIf(args []string, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
+// cmdTests is `kalka tests <file>`: the least to test, read from the plan
+// (docs/tests.md). It reads files as what-if does, writes nothing, and the
+// exit code is 0 whenever the file could be read.
+func cmdTests(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("tests", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	asJSON := fs.Bool("json", false, "machine-readable output")
+	domain := fs.String("domain", "", "a document or a folder to read domain versions and plan nodes from (default the local folder)")
+	pos, err := parseInterspersed(fs, args)
+	if err != nil || len(pos) != 1 {
+		fmt.Fprintf(stderr, "usage: %s tests <file> [--domain <file or folder>] [--json]\n", name.Binary)
+		return exitUsage
+	}
+	doc, err := readDocument(pos[0])
+	if err != nil {
+		return failWith(*asJSON, stdout, stderr, err)
+	}
+	folder, _ := checkFolder(*domain, pos, pos, true)
+	l := check.Tests(doc, check.Options{Domains: folder.Tree(), Docs: folder})
+	if *asJSON {
+		writeJSON(stdout, l)
+	} else {
+		fmt.Fprint(stdout, l.Markdown())
+	}
+	return exitOK
+}
+
 // cmdApprove is `kalka approve <file> [-m <note>] [--incorporates <ids>]`:
 // the owner's release of the approved version (spec 6.18). Unreleased
 // edits are released first; with none, the latest release is approved.

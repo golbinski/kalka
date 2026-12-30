@@ -211,6 +211,8 @@ step C2: Send the hold email
     next C5: queue empty
   ```
 
+  A label says what is the case (`nobody waits`), not that something is finished (`done`): it becomes the condition of a [test](tests.md).
+
 - A loop or retry is a `back` on the step where the flow returns, with a label saying when: `back C1: while pages remain`. `next` must never lead back to an earlier step. What a step needs must hold every time round: where the loop ends a condition, a step in it makes it true again, or the loop returns to the step that does.
 - `realizes` names steps in lanes above. In three lanes, link each step to the lane directly above where you can; do not also link it to the top lane.
 - A step of the top lane that reaches a goal names it with `realizes`.

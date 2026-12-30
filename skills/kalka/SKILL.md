@@ -5,11 +5,11 @@ description: Write, check, review and implement kalka documents (Markdown plans 
 
 # kalka
 
-kalka is a tool for reviewing implementation plans before the code is written. A plan, a *blueprint*, is one Markdown file. kalka takes meaning only from the frontmatter and from five kinds of fenced block: `goals`, `invariants`, `glossary`, `trace`, `walkthrough`. Prose is for people. kalka compares names and follows arrows, so the same file gives the same findings everywhere; whether the plan is right is for a person to judge. It does not track progress.
+kalka is a tool for reviewing implementation plans before the code is written. A plan, a *blueprint*, is one Markdown file. kalka takes meaning only from the frontmatter and from five kinds of fenced block: `goals`, `invariants`, `glossary`, `trace`, `walkthrough`. Prose is for people. kalka compares names and follows arrows, so the same file gives the same findings everywhere; whether the plan is right is for a person to judge.
 
 **After every edit to a kalka file, run `kalka check <file>` and fix the errors before you go on.** An error in a trace makes kalka skip the whole trace.
 
-Three ways to use it: in a repository (`kalka check`, `kalka view`; no setup, review in pull requests), with an agent (`kalka context`, `kalka what-if`), and as a team (documents go encrypted from machine to machine; a rendezvous server only introduces them and stores nothing).
+Three ways to use it: in a repository (`kalka check`, `kalka view`; no setup, review in pull requests), with an agent (`kalka context`, `kalka what-if`, `kalka tests`), and as a team (documents go encrypted from machine to machine).
 
 ## The language
 
@@ -102,7 +102,7 @@ A `walkthrough` block tells one way through a trace as a story for people. Each 
 
 ## A whole plan
 
-One file, `notice-bounces.md`, in a repository. A plan needs no other keys than these, and `repo` and `base_sha` only for its code references.
+A plan needs no other keys than these, and `repo` and `base_sha` only for its code references.
 
 `````markdown
 ---
@@ -216,13 +216,13 @@ Leave `base_sha` out when there is no commit to name.
 
 ## Describing a system that exists
 
-Use the same documents. Goals say what the system does for its users, invariants what its code really keeps, and the trace has no `change` lines. Check every invariant against the code; one that holds only sometimes is not an invariant. Put weaknesses and surprises in prose under a heading of their own. A trace shows order, not time: say in prose when a step runs in the background.
+Goals say what the system does for its users, invariants what its code really keeps, and the trace has no `change` lines. Check every invariant against the code; one that holds only sometimes is not an invariant. Put weaknesses and surprises in prose under a heading of their own. A trace shows order, not time: say in prose when a step runs in the background.
 
 ## Checking
 
-`kalka check <file or folder> [--domain <folder>] [--json]`. Exit code 0 clean, 1 errors, 2 warnings only. Each diagnostic has a name and an id: `SYNTAX` (how a block is written), `MODEL` (whether it holds together), `DOC` (frontmatter, versions, log). `blocking` and `error`: fix. `warning`: fix or say why it stays. `unchecked`: something is not here, point `--domain` at it. `note`: for information. `kalka check --explain <name>` explains any of them. A trace with an error is not read at all.
+`kalka check <file or folder> [--domain <folder>] [--json]`. Exit code 0 clean, 1 errors, 2 warnings only. `blocking` and `error`: fix. `warning`: fix or say why it stays. `unchecked`: something is not here, point `--domain` at it. `note`: for information. `kalka check --explain <name>` explains any of them.
 
-**Divergences** are not diagnostics. They say how the lanes differ. Read each as a question; if it is true, leave it and let the text or `why` explain it.
+**Divergences** are not diagnostics. Read each as a question; if it is true, leave it and let the text or `why` explain it.
 
 - `unrealized`: nothing below does this step. `implementation-only`: a lower step serves none above.
 - `dropped`: a promise (`ensures`) that no lower step keeps. `unestablished`: a `requires` that some route does not make true.
@@ -236,9 +236,10 @@ Use the same documents. Goals say what the system does for its users, invariants
 ## Working on a plan
 
 1. `kalka context <file>`: the goals above, the invariants that bind it, the terms, what is missing. `--term <word>` for one term.
-2. In a team, only the owner (`kalka_owner`) edits the body and releases (`kalka release`) and approves (`kalka approve`). Everyone else writes entries: `kalka comment <file> --anchor <heading-slug>#<name> -m "…"`, and `--kind deviation` when the code departed from the plan. `kalka delete` deletes for every member of the team; a draft of your own is deleted like any file.
-3. The `## Review log` is signed and append-only. Never edit it, nor the `kalka_` keys kalka wrote.
-4. Work outside the scope becomes a *seed*: `kalka seed <file> --title "…"`.
+2. Before you write code for a plan, run `kalka tests <file>` and write a test for each entry, the changed ones first. Name it after what happens, with plan and route in a comment. Check `Always` at the end of every test. Then add the edge cases your code brings: sizes, times, errors, threads. An entry you cannot test is unclear in the plan: say so, do not guess.
+3. In a team, only the owner (`kalka_owner`) edits the body and releases (`kalka release`) and approves (`kalka approve`). Everyone else writes entries: `kalka comment <file> --anchor <heading-slug>#<name> -m "…"`, and `--kind deviation` when the code departed from the plan. `kalka delete` deletes for every member of the team.
+4. The `## Review log` is signed and append-only. Never edit it, nor the `kalka_` keys kalka wrote.
+5. Work outside the scope becomes a *seed*: `kalka seed <file> --title "…"`.
 
 Useful prose sections: *Scope*, *Critical sections* (places that look wrong on purpose; do not clean them up), *Operations* (failure, what to watch, rollback).
 
