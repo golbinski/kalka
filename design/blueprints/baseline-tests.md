@@ -1,7 +1,7 @@
 ---
 kalka_parent: [kalka.language]
 repo: golbinski/kalka
-base_sha: 01843fd8475c88a4327214df01c15e9ce2a40295
+base_sha: e8f99e32fbaf9d47341c455f35a770a045dfd320
 ---
 
 # List the tests a plan asks for
@@ -37,26 +37,31 @@ step B3: They read which conditions the plan does not keep, and repair the plan 
 lane code
 
 step C1: Read the document and the versions it rests on, and say which are not here
+  ref gh:internal/check/tests.go#L53-L59
   change new
   realizes B1
   guards kalka.language#not-read-is-said
   next C2
-step C2: Give each edge of the first lane that has none the shortest route over it
+step C2: Give each edge of the first lane that is on no route yet the shortest one over it
+  ref gh:internal/blueprint/ways.go#L95-L122
   change new
   realizes B2
   ensures covered: every edge is on a route
   next C3
 step C3: Drop each route whose edges are all on others
+  ref gh:internal/blueprint/ways.go#L123-L131
   change new
   realizes B2
   requires covered
   guards kalka.language#same-answer
   next C4
 step C4: Tell each route: start, labels, end, goals, and the invariants guarded on it or below it
+  ref gh:internal/check/tests.go#L79-L130
   change new
   realizes B2
   next C5
 step C5: Add the unestablished conditions of all lanes
+  ref gh:internal/check/tests.go#L68-L72
   change new
   realizes B3
 ```
