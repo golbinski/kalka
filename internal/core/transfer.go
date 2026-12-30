@@ -870,6 +870,10 @@ func (d *Node) AcceptTransfer(id, owner string) (TransferView, error) {
 	}
 	h, _ = d.heldTeam(h.dir.Team)
 	d.afterTransfers(h)
+	// The reaction to the log change may be installing it already: its
+	// version is signed when that has ended.
+	d.installs.Lock()
+	d.installs.Unlock()
 	d.logf("accepted the transfer %s into %s, owner %s", p.id, h.dir.Name, owner)
 	v := d.transferView(h, p)
 	v.Status, v.Owner = TransferAccepted, owner
