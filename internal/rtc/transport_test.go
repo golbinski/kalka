@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"errors"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -515,17 +516,18 @@ func TestKalkaRendezvous(t *testing.T) {
 }
 
 // turnPort finds a loopback port free for both TCP and UDP, as TURN
-// listens on both. A port free for TCP alone is not enough on Windows,
-// which reserves port ranges per protocol.
+// listens on both. Windows reserves ranges of ports per protocol and hands
+// out free ones in a row, so the tries are spread over all of them.
 func turnPort(t *testing.T) int {
 	t.Helper()
-	for range 50 {
-		l, err := net.Listen("tcp4", "127.0.0.1:0")
+	for range 200 {
+		port := 20000 + rand.IntN(40000)
+		addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
+		l, err := net.Listen("tcp4", addr)
 		if err != nil {
-			t.Fatal(err)
+			continue
 		}
-		port := l.Addr().(*net.TCPAddr).Port
-		u, err := net.ListenPacket("udp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+		u, err := net.ListenPacket("udp4", addr)
 		l.Close()
 		if err == nil {
 			u.Close()

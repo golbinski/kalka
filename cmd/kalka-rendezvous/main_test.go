@@ -12,6 +12,7 @@ import (
 	"encoding/pem"
 	"io"
 	"math/big"
+	mathrand "math/rand/v2"
 	"net"
 	"net/http"
 	"os"
@@ -186,12 +187,21 @@ func TestRendezvousTLS(t *testing.T) {
 	}
 }
 
-// turnPortFree is a loopback port free for both TCP and UDP.
+// turnPortFree is a loopback port free for both TCP and UDP. Windows
+// reserves ranges of ports and hands out free ones in a row, so the tries
+// are spread over all of them.
 func turnPortFree(t *testing.T) int {
 	t.Helper()
-	for range 50 {
-		p := freePort(t)
-		if u, err := net.ListenPacket("udp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(p))); err == nil {
+	for range 200 {
+		p := 20000 + mathrand.IntN(40000)
+		addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(p))
+		l, err := net.Listen("tcp4", addr)
+		if err != nil {
+			continue
+		}
+		u, err := net.ListenPacket("udp4", addr)
+		l.Close()
+		if err == nil {
 			u.Close()
 			return p
 		}
