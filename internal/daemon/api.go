@@ -16,6 +16,7 @@ import (
 	"github.com/golbinski/kalka/internal/core"
 	"github.com/golbinski/kalka/internal/doctor"
 	"github.com/golbinski/kalka/internal/fsutil"
+	"github.com/golbinski/kalka/internal/reads"
 	"github.com/golbinski/kalka/samples"
 )
 
@@ -74,7 +75,7 @@ func (d *Daemon) Handler() http.Handler {
 
 func (d *Daemon) routes() *http.ServeMux {
 	mux := http.NewServeMux()
-	api.Reads{Node: d.Node, About: d.opts.About, Opened: func(path string) { _, _ = d.MarkSeen(path) }}.Mount(mux)
+	api.Mount(mux, reads.API{Node: d.Node, About: d.opts.About, Opened: func(path string) { _, _ = d.MarkSeen(path) }})
 	mux.HandleFunc("POST /api/entries", d.apiEntry)
 	mux.HandleFunc("POST /api/waiting/seen", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {

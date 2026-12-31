@@ -24,6 +24,7 @@ import (
 
 	"github.com/golbinski/kalka/internal/api"
 	"github.com/golbinski/kalka/internal/core"
+	"github.com/golbinski/kalka/internal/reads"
 	"github.com/golbinski/kalka/internal/resolve"
 	"github.com/golbinski/kalka/samples"
 )
@@ -94,7 +95,7 @@ func (d *Daemon) ServeProject(ctx context.Context, ln net.Listener) error {
 func (d *Daemon) projectRoutes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+openExternal, d.apiOpenExternal)
-	mux.Handle("/api/", api.ReadOnly(api.Reads{Node: d.Node, About: d.opts.About}))
+	mux.Handle("/api/", api.ReadOnly(reads.API{Node: d.Node, About: d.opts.About}))
 	return mux
 }
 
@@ -177,7 +178,7 @@ func (d *Daemon) projectFolder(id string) (*openFolder, error) {
 	if isSamples(d.dir, dir) {
 		n.SetSamples()
 	}
-	f := &openFolder{api: api.ReadOnly(api.Reads{Node: n, About: d.opts.About})}
+	f := &openFolder{api: api.ReadOnly(reads.API{Node: n, About: d.opts.About})}
 	f.ctx, f.stop = context.WithCancel(d.work)
 	if d.projects == nil {
 		d.projects = map[string]*openFolder{}

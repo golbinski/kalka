@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/golbinski/kalka/internal/reads"
 )
 
 // apiRoutes are the routes of the local API (spec 13).
@@ -171,6 +173,11 @@ func TestRoutes(t *testing.T) {
 				return true
 			})
 		}
+	}
+	// The reads are a list that a page in a browser is answered from too.
+	inCode["daemon"] = slices.DeleteFunc(inCode["daemon"], func(p string) bool { return p == "GET ?" })
+	for _, r := range (reads.API{}).Routes() {
+		inCode["daemon"] = append(inCode["daemon"], "GET "+r.Path)
 	}
 	for of, want := range map[string][]string{"daemon": routeList(apiRoutes), "SetupHandler": routeList(setupRoutes), "KeyGoneHandler": routeList(keyRoutes)} {
 		slices.Sort(inCode[of])

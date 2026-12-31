@@ -311,7 +311,8 @@ as a draft, signs its checksums, attests its provenance and publishes it
 | `internal/resolve` | What the reader's plugins said about references and issues |
 | `internal/agents`, `skills` | The connection to Claude Code and Copilot CLI; the agent guide and the review skill |
 | `internal/update` | Updates from GitHub releases, verified against the signed checksums |
-| `internal/api` | What the page asks about documents: read only, no port and no network, so it runs in a browser too |
+| `internal/reads` | What the page asks about documents: read only, no web server and no network, so it runs in a browser too |
+| `internal/api` | The same over HTTP, and what the daemon's other requests are made of |
 | `internal/github`, `internal/ghref`, `internal/ghcli` | Reading a folder and lines of code from GitHub; what a `gh:` reference names; the `gh` program |
 | `internal/daemon`, `internal/cli` | The local HTTP API and the commands |
 | `internal/transport`, `internal/rtc`, `internal/peerjs`, `internal/rendezvous` | The protocol between peers, the WebRTC that carries it, signaling and the server side |

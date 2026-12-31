@@ -4,6 +4,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -16,7 +17,7 @@ const module = "github.com/golbinski/kalka/"
 // TestCoreImports keeps the core free of front ends (spec 4): the core
 // itself serves no HTTP, and nothing it reaches in this module may pull in
 // the UI, popups, the daemon, the CLI or the desktop shell. Nor may it, or
-// the answers to the page built on it (package api), need what only a
+// the answers to the page built on it (package reads), need what only a
 // running daemon has: peers, locks, updates. Both run in a browser too.
 func TestCoreImports(t *testing.T) {
 	banned := []string{
@@ -33,7 +34,7 @@ func TestCoreImports(t *testing.T) {
 		}
 	}
 	seen := map[string]string{} // package -> who imported it
-	queue := []string{module + "internal/core", module + "internal/api"}
+	queue := []string{module + "internal/core", module + "internal/reads"}
 	for len(queue) > 0 {
 		pkg := queue[0]
 		queue = queue[1:]
@@ -50,6 +51,27 @@ func TestCoreImports(t *testing.T) {
 					queue = append(queue, p)
 				}
 			}
+		}
+	}
+}
+
+// TestViewerLeavesOutTheWeb: the program of the page that shows a folder on
+// GitHub asks with the browser's own fetch and serves nobody, and a visitor
+// waits for each package in it.
+func TestViewerLeavesOutTheWeb(t *testing.T) {
+	cmd := exec.Command("go", "list", "-deps", module+"tools/site/view")
+	cmd.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	deps := strings.Fields(string(out))
+	if !slices.Contains(deps, module+"internal/reads") {
+		t.Fatalf("not the viewer's packages: %s", out)
+	}
+	for _, p := range []string{"net/http", "crypto/tls", "crypto/x509"} {
+		if slices.Contains(deps, p) {
+			t.Errorf("the viewer brings %s; go list -deps with GOOS=js GOARCH=wasm shows who imports it", p)
 		}
 	}
 }

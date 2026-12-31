@@ -18,11 +18,11 @@ import (
 	"time"
 
 	"github.com/golbinski/kalka/internal/agents"
-	"github.com/golbinski/kalka/internal/api"
 	"github.com/golbinski/kalka/internal/core"
 	"github.com/golbinski/kalka/internal/doctor"
 	"github.com/golbinski/kalka/internal/lockfile"
 	"github.com/golbinski/kalka/internal/name"
+	"github.com/golbinski/kalka/internal/reads"
 	"github.com/golbinski/kalka/internal/rtc"
 	"github.com/golbinski/kalka/samples"
 )
@@ -70,7 +70,7 @@ type Options struct {
 }
 
 // About is what `kalka version` prints, for the page.
-type About = api.About
+type About = reads.About
 
 // LockFile is the single-daemon lock in the config directory (spec 4.1).
 const LockFile = "daemon.lock"

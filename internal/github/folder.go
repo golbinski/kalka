@@ -113,7 +113,7 @@ var commitRe = regexp.MustCompile(`^[0-9a-f]{40}$`)
 // folder it lies in. It asks the API twice, or once when Ref is a commit.
 func Read(ctx context.Context, c Client, a Address, dir string) (*Folder, error) {
 	r := reader{c: c, asked: a}
-	_, r.signedIn = c.(Login)
+	r.signedIn = c.SignedIn()
 	a, err := r.commit(ctx, a)
 	if err != nil {
 		return nil, err

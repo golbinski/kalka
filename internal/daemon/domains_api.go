@@ -9,7 +9,7 @@ import (
 )
 
 // mountDomains serves exports to issues (spec 10.5); the lists of domains
-// and issues are among api.Reads.
+// and issues are among package reads'.
 func (d *Daemon) mountDomains(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/export", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {

@@ -3,25 +3,23 @@
 // Command view is kalka view in a browser: the program of the site's page
 // that shows a folder of a repository on GitHub, read only (spec 14.1).
 // There is no server. It reads the folder into the page's memory, opens it
-// as `kalka view` opens a folder, and answers the page's requests with the
-// same handler. web/page/kalka.ts is the other side.
+// as `kalka view` opens a folder, and answers the page's requests from the
+// same list of routes. web/page/kalka.ts is the other side.
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"net/url"
 	"path/filepath"
 	"strings"
 	"syscall/js"
 	"time"
 
-	"github.com/golbinski/kalka/internal/api"
 	"github.com/golbinski/kalka/internal/core"
 	"github.com/golbinski/kalka/internal/github"
+	"github.com/golbinski/kalka/internal/reads"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -48,7 +46,7 @@ const patience = time.Minute
 type viewer struct {
 	ctx  context.Context
 	node *core.Node
-	api  http.Handler
+	api  reads.API
 }
 
 type object = map[string]any
@@ -96,34 +94,19 @@ func (v *viewer) open(a []js.Value) (object, error) {
 	}
 	n.SetProjectSource(f.Source())
 	v.node = n
-	v.api = api.ReadOnly(api.Reads{Node: n, About: api.About{Version: version}})
+	v.api = reads.API{Node: n, About: reads.About{Version: version}}
 	go func() { _ = n.RunProject(v.ctx) }()
 	return object{"file": f.File}, nil
 }
 
-// answer is a response kept in memory.
-type answer struct {
-	head http.Header
-	code int
-	body bytes.Buffer
-}
-
-func (w *answer) Header() http.Header         { return w.head }
-func (w *answer) WriteHeader(code int)        { w.code = code }
-func (w *answer) Write(b []byte) (int, error) { return w.body.Write(b) }
-
-// call answers one request of the page: method, path and body.
+// call answers one request of the page: method and address. Its body is
+// for a kalka that writes.
 func (v *viewer) call(a []js.Value) (object, error) {
-	if v.api == nil {
+	if v.node == nil {
 		return nil, errors.New("no folder is open")
 	}
-	r, err := http.NewRequestWithContext(v.ctx, a[0].String(), a[1].String(), strings.NewReader(a[2].String()))
-	if err != nil {
-		return nil, err
-	}
-	w := &answer{head: http.Header{}, code: http.StatusOK}
-	v.api.ServeHTTP(w, r)
-	return object{"status": w.code, "text": w.body.String()}, nil
+	w := v.api.Answer(v.ctx, a[0].String(), a[1].String())
+	return object{"status": w.Status, "text": string(w.JSON())}, nil
 }
 
 // events hands the live updates to a function of the page: their type and
