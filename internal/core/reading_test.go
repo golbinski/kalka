@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/fsutil"
 )
 
 // parsedBy is how many texts f parses.
@@ -198,12 +199,10 @@ func TestOpenedByManyAtOnce(t *testing.T) {
 		})
 	}
 	for i := range 20 {
-		tmp := filepath.Join(dir, ".lend.tmp")
-		if err := os.WriteFile(tmp, []byte(plan([]string{"L1", "L2"}[i%2])), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Rename(tmp, filepath.Join(dir, "lend.md")); err != nil {
-			t.Fatal(err)
+		// Windows replaces no file that is just being read: this tries again.
+		if err := fsutil.WriteAtomic(filepath.Join(dir, "lend.md"), []byte(plan([]string{"L1", "L2"}[i%2])), nil); err != nil {
+			t.Error(err)
+			break
 		}
 	}
 	wg.Wait()
