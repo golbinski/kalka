@@ -1,5 +1,6 @@
 ---
 kalka_parent: [kalka.projects, kalka.documents]
+kalka_implemented: 2026-12-28T12:19:59Z
 repo: golbinski/kalka
 base_sha: 3a688308348546dd297bcd14ff8803b2bf7ca072
 ---
