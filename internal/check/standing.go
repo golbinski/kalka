@@ -103,6 +103,7 @@ type Standings struct {
 	// read: every was asked; walked: a place was read that holds plans.
 	read, walked bool
 	contexts     map[*bp.Document]DomainContext
+	blocks       map[*bp.Document]map[string][]Origin
 }
 
 type domainLog struct {
@@ -113,7 +114,7 @@ type domainLog struct {
 
 // NewStandings reads the logs that ds knows, and the plans of docs.
 func NewStandings(ds Domains, docs Docs) *Standings {
-	return &Standings{ds: ds, docs: docs, logs: map[string]*domainLog{}, contexts: map[*bp.Document]DomainContext{}}
+	return &Standings{ds: ds, docs: docs, logs: map[string]*domainLog{}, contexts: map[*bp.Document]DomainContext{}, blocks: map[*bp.Document]map[string][]Origin{}}
 }
 
 func (s *Standings) log(dom *bp.Document) *domainLog {
@@ -297,22 +298,31 @@ func (s *Standings) byBlock(dom *bp.Document, name string) []Origin {
 	if !ok {
 		return nil
 	}
-	var out []Origin
-	for _, h := range s.every() {
-		for _, f := range s.forDomain(h, dom) {
-			if slices.ContainsFunc(h.Doc.ProposalItems(f.Ref, dom), func(it bp.ProposalItem) bool { return it.Name == own && it.Text == text }) {
-				out = append(out, Origin{PlanSeen: seen(h), Implemented: implementedAt(h.Doc)})
-				break
+	blocks, read := s.blocks[dom]
+	if !read {
+		blocks = map[string][]Origin{}
+		for _, h := range s.every() {
+			has := map[string]bool{}
+			for _, f := range s.forDomain(h, dom) {
+				for _, it := range h.Doc.ProposalItems(f.Ref, dom) {
+					if k := it.Name + "\n" + it.Text; !has[k] {
+						has[k] = true
+						blocks[k] = append(blocks[k], Origin{PlanSeen: seen(h), Implemented: implementedAt(h.Doc)})
+					}
+				}
 			}
 		}
-	}
-	slices.SortStableFunc(out, func(a, b Origin) int {
-		if (a.Implemented == "") != (b.Implemented == "") {
-			return strings.Compare(b.Implemented, a.Implemented)
+		for _, out := range blocks {
+			slices.SortStableFunc(out, func(a, b Origin) int {
+				if (a.Implemented == "") != (b.Implemented == "") {
+					return strings.Compare(b.Implemented, a.Implemented)
+				}
+				return strings.Compare(a.Implemented, b.Implemented)
+			})
 		}
-		return strings.Compare(a.Implemented, b.Implemented)
-	})
-	return out
+		s.blocks[dom] = blocks
+	}
+	return slices.Clone(blocks[own+"\n"+text])
 }
 
 // StandsOn reports whether doc names dom or a domain below it, itself or

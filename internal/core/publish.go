@@ -96,8 +96,8 @@ func (d *Node) Publish(path, teamName, note string) (PublishResult, error) {
 // Release releases the next version of a team document (spec 20.4): the
 // owner's plan as it stands, listing the comments it incorporates. A
 // domain document's `kalka_version:` is raised.
-func (d *Node) Release(path, note string, incorporates []string) (PublishResult, error) {
-	return d.release(path, relOpts{mode: modeRelease, note: note, incorporates: incorporates})
+func (d *Node) Release(path, note string, incorporates []string, links ...ItemLink) (PublishResult, error) {
+	return d.release(path, relOpts{mode: modeRelease, note: note, incorporates: incorporates, links: links})
 }
 
 // Release modes.
@@ -113,7 +113,10 @@ type relOpts struct {
 	team         string
 	note         string
 	incorporates []string
-	owner        string // the owner the release names, for a handoff
+	// links are the plans that items changed by hand belong to: they are
+	// written with the release, or neither is.
+	links []ItemLink
+	owner string // the owner the release names, for a handoff
 	// meta is the kind asked at publish, applied to a Personal document.
 	meta *Meta
 	// edit is kalka's own change of kalka_ keys that the release carries
@@ -358,6 +361,9 @@ func (d *Node) releaseLocked(f *store.File, doc *bp.Document, h *held, personal 
 		d.logf("moved %s into %s", path, teamName)
 		d.pushTeam(h.dir.Team)
 		return PublishResult{Path: path, Team: teamName, Version: head.Release.Version}, false, nil
+	}
+	if err := d.addLinks(&domainTarget{h: h, path: f.Path, doc: doc}, o.links); err != nil {
+		return res, false, err
 	}
 	// Every kind carries its release number (spec 6.2).
 	doc.SetFrontmatter(bp.KeyVersion, strconv.FormatInt(v, 10))

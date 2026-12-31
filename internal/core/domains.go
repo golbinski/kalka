@@ -169,27 +169,27 @@ func incorporated(ch merge.ReleaseChain) map[string]int64 {
 
 // domainInfo describes a domain document for the view; viewing is the
 // snapshot shown, 0 for the live file.
-func (d *Node) domainInfo(live string, doc *bp.Document, viewing int64) (*DomainInfo, map[string]int64) {
+func (r *reading) domainInfo(live string, doc *bp.Document, viewing int64, items *check.Standings) (*DomainInfo, map[string]int64) {
 	if !doc.IsDomain() {
 		return nil, nil
 	}
+	d := r.d
 	di := &DomainInfo{Name: doc.DomainName(), Team: doc.Team(), Versions: d.Store.Snapshots(live), Viewing: viewing}
 	if di.Versions == nil {
 		di.Versions = []int64{}
 	}
-	sd := storeDomains{d}
+	sd := r.domains()
 	if up, ok := doc.DomainParent(); ok {
 		di.Parent = up.String()
 		di.ParentLatest = sd.Latest(doc.Team(), up.Domain)
-		if docs := d.findDomain(doc.Team(), up.Domain); len(docs) > 0 {
+		if docs := r.findDomain(doc.Team(), up.Domain); len(docs) > 0 {
 			di.ParentRel = d.rel(docs[0].Path)
 		}
 	}
 	for _, c := range sd.Children(doc.Team(), doc.DomainName()) {
 		di.Children = append(di.Children, bp.NodeName(c.Team(), c.DomainName()))
 	}
-	di.UsedBy = d.usedBy(doc)
-	items := check.NewStandings(sd, d.docsAt(live))
+	di.UsedBy = r.usedBy(doc)
 	di.Implemented = items.ImplementedPlans(doc)
 	h, err := d.heldAt(live)
 	if err != nil || h.dir.Name != doc.Team() {
@@ -206,7 +206,7 @@ func (d *Node) domainInfo(live string, doc *bp.Document, viewing int64) (*Domain
 		head, _ := ch.Head()
 		di.CanAdopt = di.Owner != "" && bp.SameEmail(di.Owner, d.self.Email) && bp.SameEmail(head.Release.Owner, d.self.Email)
 		if di.CanAdopt {
-			di.Since = d.implementedSince(doc, head.Entry.Timestamp)
+			di.Since = r.implementedSince(doc, head.Entry.Timestamp)
 		}
 		for _, s := range doc.FileProposals() {
 			if s.Proposal.Found != "" {
@@ -217,7 +217,7 @@ func (d *Node) domainInfo(live string, doc *bp.Document, viewing int64) (*Domain
 				if v.Open {
 					v.Goals = d.goalsOf(id, s.Proposal.SourceVersion)
 				}
-				if f, err := d.Store.Find(id); err == nil && f != nil {
+				if f := d.Store.ReadID(id); f != nil {
 					v.SourceRel, v.SourceTitle = d.rel(f.Path), f.Doc.Title()
 				}
 			}
@@ -229,32 +229,33 @@ func (d *Node) domainInfo(live string, doc *bp.Document, viewing int64) (*Domain
 
 // domainRefs resolves each domain a blueprint names in kalka_parent against
 // the domain documents held here, in the order written.
-func (d *Node) domainRefs(doc *bp.Document) []DomainRefView {
+func (r *reading) domainRefs(doc *bp.Document) []DomainRefView {
 	var out []DomainRefView
 	for _, ref := range doc.DomainRefsNamed() {
-		out = append(out, d.domainRef(ref))
+		out = append(out, r.domainRef(ref))
 	}
 	return out
 }
 
-func (d *Node) domainRef(ref bp.DomainRef) DomainRefView {
+func (r *reading) domainRef(ref bp.DomainRef) DomainRefView {
+	d := r.d
 	v := DomainRefView{Ref: ref.String(), Team: ref.Team, Domain: ref.Domain, Version: ref.Version}
 	n := 0
-	for _, t := range d.teamDirs() {
+	for _, t := range r.teamDirs() {
 		if t.Name == ref.Team {
 			n++
 		}
 	}
-	docs := d.findDomain(ref.Team, ref.Domain)
+	docs := r.findDomain(ref.Team, ref.Domain)
 	// Two teams of that name, or two documents claiming the domain (spec 6.12).
 	v.Ambiguous = n > 1 || len(docs) > 1
 	if len(docs) == 0 {
 		return v
 	}
 	in := docs[0]
-	v.Held, v.Rel = true, d.rel(in.Path)
-	f, err := d.Store.Load(in.Path)
-	if err != nil {
+	v.Held, v.Rel = true, in.Rel
+	f := r.file(in.Path)
+	if f == nil {
 		return v
 	}
 	v.Latest = f.Doc.DomainVersion()
@@ -279,13 +280,13 @@ func (d *Node) DocumentAt(ctx context.Context, path string, version int64) (*Doc
 	if version <= 0 {
 		return d.Document(ctx, path)
 	}
-	f, err := d.Store.Load(d.resolve(path))
+	f, err := d.Store.ReadAt(d.resolve(path))
 	if err != nil {
 		return nil, err
 	}
-	snap, err := d.Store.Snapshot(f.Path, version)
-	if err != nil {
-		return nil, err
+	snap := d.reading().version(f, version)
+	if snap == nil {
+		return nil, fmt.Errorf("version %d is not kept here", version)
 	}
 	return d.docView(ctx, f.Path, snap, version)
 }
@@ -296,11 +297,15 @@ func (d *Node) DocumentAt(ctx context.Context, path string, version int64) (*Doc
 // says, or a live document holding that release's plan, or a document
 // with no releases standing for the version it names. A snapshot wins
 // over a live file; between equals, the first path.
-type storeDomains struct{ d *Node }
+type storeDomains struct{ r *reading }
 
 // versions maps each version of team/domain held here to its document.
 func (s storeDomains) versions(team, domain string) map[int64]*bp.Document {
+	if out, ok := s.r.versions[[2]string{team, domain}]; ok {
+		return out
+	}
 	out := map[int64]*bp.Document{}
+	s.r.versions[[2]string{team, domain}] = out
 	snap := map[int64]bool{}
 	put := func(v int64, doc *bp.Document, isSnap bool) {
 		if _, ok := out[v]; ok && (snap[v] || !isSnap) {
@@ -308,9 +313,9 @@ func (s storeDomains) versions(team, domain string) map[int64]*bp.Document {
 		}
 		out[v], snap[v] = doc, isSnap
 	}
-	for _, in := range s.d.findDomain(team, domain) {
-		f, err := s.d.Store.Load(in.Path)
-		if err != nil {
+	for _, in := range s.r.findDomain(team, domain) {
+		f := s.r.file(in.Path)
+		if f == nil {
 			continue
 		}
 		releases := f.Doc.FileReleases()
@@ -326,7 +331,7 @@ func (s storeDomains) versions(team, domain string) map[int64]*bp.Document {
 			case r.Plan == f.Doc.PlanHash():
 				put(r.Version, f.Doc, false)
 			default:
-				if sd, err := s.d.Store.Snapshot(f.Path, r.Version); err == nil && sd.PlanHash() == r.Plan {
+				if sd := s.r.version(f, r.Version); sd != nil && sd.PlanHash() == r.Plan {
 					put(r.Version, sd, true)
 				}
 			}
@@ -335,15 +340,12 @@ func (s storeDomains) versions(team, domain string) map[int64]*bp.Document {
 	// A domain that moved away keeps its versions here: its tombstone
 	// holds the release chain, its snapshots the plans (spec 20.6).
 	for _, m := range s.movedStubs(team, domain) {
-		sn := s.d.Store.SnapshotsAt(m.dir)
 		for _, r := range m.stub.FileReleases() {
 			if r.Deleted {
 				continue
 			}
-			if raw, ok := sn.Get(m.stub.KalkaID(), r.Version); ok && store.PlanHashOf(raw) == r.Plan {
-				if sd, err := bp.Parse(raw); err == nil {
-					put(r.Version, sd, true)
-				}
+			if sd, ok := s.r.d.Store.ReadVersion(m.dir, m.stub.KalkaID(), r.Version); ok && sd.PlanHash() == r.Plan {
+				put(r.Version, sd, true)
 			}
 		}
 	}
@@ -359,19 +361,20 @@ type movedStub struct {
 
 // movedStubs are the tombstones of team/domain with kalka_moved_to.
 func (s storeDomains) movedStubs(team, domain string) []movedStub {
-	var out []movedStub
-	for _, t := range s.d.teamDirs() {
+	k := [2]string{team, domain}
+	out, ok := s.r.moved[k]
+	if ok {
+		return out
+	}
+	defer func() { s.r.moved[k] = out }()
+	for _, t := range s.r.teamDirs() {
 		if t.Name != team {
 			continue
 		}
 		dir := filepath.Join(t.Dir, ".kalka", "tombstones")
 		es, _ := os.ReadDir(dir)
 		for _, e := range es {
-			raw, err := os.ReadFile(filepath.Join(dir, e.Name()))
-			if err != nil {
-				continue
-			}
-			stub, err := bp.Parse(raw)
+			stub, err := s.r.d.Store.ReadTech(filepath.Join(dir, e.Name()))
 			if err == nil && stub.IsDomain() && stub.DomainName() == domain && stub.MovedTo() != "" {
 				out = append(out, movedStub{t.Dir, stub})
 			}
@@ -382,11 +385,11 @@ func (s storeDomains) movedStubs(team, domain string) []movedStub {
 
 // DomainLog implements check.Logs: the live document of team/domain.
 func (s storeDomains) DomainLog(team, domain string) *bp.Document {
-	for _, in := range s.d.findDomain(team, domain) {
+	for _, in := range s.r.findDomain(team, domain) {
 		if in.Duplicate {
 			continue
 		}
-		if f, err := s.d.Store.Load(in.Path); err == nil && f.Doc.IsDomain() {
+		if f := s.r.file(in.Path); f != nil && f.Doc.IsDomain() {
 			return f.Doc
 		}
 	}
@@ -396,7 +399,7 @@ func (s storeDomains) DomainLog(team, domain string) *bp.Document {
 // Moved implements check.Moves: where a domain with no live document
 // here moved, from its tombstone.
 func (s storeDomains) Moved(team, domain string) (string, int64, bool) {
-	for _, in := range s.d.findDomain(team, domain) {
+	for _, in := range s.r.findDomain(team, domain) {
 		if !in.Duplicate {
 			return "", 0, false
 		}
@@ -433,12 +436,12 @@ func (s storeDomains) Latest(team, domain string) int64 {
 // (check.Siblings).
 func (s storeDomains) Children(team, domain string) []*bp.Document {
 	var out []*bp.Document
-	for _, in := range s.d.Store.List() {
+	for _, in := range s.r.all() {
 		if in.Domain == "" || in.Duplicate {
 			continue
 		}
-		f, err := s.d.Store.Load(in.Path)
-		if err != nil {
+		f := s.r.file(in.Path)
+		if f == nil {
 			continue
 		}
 		// Any team's: a subdomain may sit under another team's node.
@@ -462,12 +465,13 @@ func pins(doc, dom *bp.Document) bool {
 // kalka_parent, by path relative to the folder.
 func (d *Node) blueprintsOf(dom *bp.Document) map[string]*bp.Document {
 	out := map[string]*bp.Document{}
-	for _, in := range d.Store.List() {
+	r := d.reading()
+	for _, in := range r.all() {
 		if in.Domain != "" || in.ParseError != "" {
 			continue
 		}
-		f, err := d.Store.Load(in.Path)
-		if err != nil {
+		f := r.file(in.Path)
+		if f == nil {
 			continue
 		}
 		if pins(f.Doc, dom) {
@@ -479,17 +483,17 @@ func (d *Node) blueprintsOf(dom *bp.Document) map[string]*bp.Document {
 
 // usedBy are the held blueprints that name dom's domain in kalka_parent,
 // among one or several, by title.
-func (d *Node) usedBy(dom *bp.Document) []Crumb {
+func (r *reading) usedBy(dom *bp.Document) []Crumb {
 	var out []Crumb
-	for _, in := range d.Store.List() {
+	for _, in := range r.all() {
 		if in.Domain != "" || in.ParseError != "" || in.Duplicate || in.Archived || in.Implemented != "" {
 			continue
 		}
-		f, err := d.Store.Load(in.Path)
-		if err != nil || !pins(f.Doc, dom) {
+		f := r.file(in.Path)
+		if f == nil || !pins(f.Doc, dom) {
 			continue
 		}
-		c := Crumb{KalkaID: f.Doc.KalkaID(), Rel: d.rel(in.Path), Title: f.Doc.Title()}
+		c := Crumb{KalkaID: f.Doc.KalkaID(), Rel: in.Rel, Title: f.Doc.Title()}
 		if r, ok := f.Doc.Issue(); ok {
 			c.Issue = r.String()
 		}
@@ -519,7 +523,7 @@ func (d *Node) DomainImpact(path string) ([]check.Affected, error) {
 	if !f.Doc.IsDomain() {
 		return nil, fmt.Errorf("%s is not a domain document", f.Path)
 	}
-	return check.Impact(f.Doc, d.blueprintsOf(f.Doc), storeDomains{d}), nil
+	return check.Impact(f.Doc, d.blueprintsOf(f.Doc), d.reading().domains()), nil
 }
 
 // findDomain is the domain documents of team/domain held here. In a project

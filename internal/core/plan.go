@@ -5,14 +5,12 @@ package core
 
 import (
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
 	"github.com/golbinski/kalka/internal/check"
-	"github.com/golbinski/kalka/internal/store"
 )
 
 // Crumb is one plan node on the way to a document, or one of its children.
@@ -47,20 +45,16 @@ type MovedChildren struct {
 
 // movedChildren are the children of the plan node id that moved to teams
 // not held here: their tombstones keep the parent, and where they went.
-func (d *Node) movedChildren(id string) []MovedChildren {
+func (r *reading) movedChildren(id string) []MovedChildren {
 	held := map[string]bool{}
-	for _, t := range d.teamDirs() {
+	for _, t := range r.teamDirs() {
 		held[t.Name] = true
 	}
 	count := map[string]int{}
-	for _, t := range d.teamDirs() {
+	for _, t := range r.teamDirs() {
 		stubs, _ := filepath.Glob(filepath.Join(t.Dir, ".kalka", "tombstones", "*.md"))
 		for _, p := range stubs {
-			raw, err := os.ReadFile(p)
-			if err != nil {
-				continue
-			}
-			doc, err := bp.Parse(raw)
+			doc, err := r.d.Store.ReadTech(p)
 			if err != nil || !strings.EqualFold(doc.PlanParent(), id) {
 				continue
 			}
@@ -82,24 +76,19 @@ func (d *Node) movedChildren(id string) []MovedChildren {
 // count in the scope, so a draft does not change a team plan's states.
 // A copy's former id (kalka_from) is not followed.
 type storeDocs struct {
-	d     *Node
+	r     *reading
 	scope string
-	// files are the children read, by path relative to the folder.
-	files map[*bp.Document]string
 }
 
 // File implements check.Filer.
-func (s storeDocs) File(doc *bp.Document) string { return s.files[doc] }
+func (s storeDocs) File(doc *bp.Document) string { return s.r.rels[doc] }
 
-// docsAt is the plan graph seen from the document at path.
-func (d *Node) docsAt(path string) storeDocs {
-	rel, _ := filepath.Rel(d.Store.Dir(), path)
-	return storeDocs{d, store.ScopeOf(rel), map[*bp.Document]string{}}
-}
+// docsAt is the plan graph seen from the document at path, read once.
+func (d *Node) docsAt(path string) storeDocs { return d.reading().docsAt(path) }
 
 func (s storeDocs) ByID(id string) *bp.Document {
 	var here, elsewhere []string
-	for _, in := range s.d.Store.List() {
+	for _, in := range s.r.all() {
 		if !strings.EqualFold(in.KalkaID, id) || in.ParseError != "" {
 			continue
 		}
@@ -119,18 +108,18 @@ func (s storeDocs) ByID(id string) *bp.Document {
 	if len(paths) != 1 {
 		return nil
 	}
-	f, err := s.d.Store.Load(paths[0])
-	if err != nil {
+	f := s.r.file(paths[0])
+	if f == nil {
 		return nil
 	}
-	doc := s.d.released(f.Path, f.Doc)
-	s.files[doc] = s.d.rel(f.Path)
+	doc := s.r.released(f)
+	s.r.rels[doc] = s.r.d.rel(f.Path)
 	return doc
 }
 
 func (s storeDocs) Children(id string) []*bp.Document {
 	var out []*bp.Document
-	for _, in := range s.d.Store.List() {
+	for _, in := range s.r.all() {
 		// Children count in the scope, and in every held team when the
 		// scope is a team: a plan tree may span teams. A Personal draft
 		// never changes a team plan's states.
@@ -138,9 +127,9 @@ func (s storeDocs) Children(id string) []*bp.Document {
 		if !strings.EqualFold(in.Parent, id) || !same || in.Duplicate || in.ParseError != "" {
 			continue
 		}
-		if f, err := s.d.Store.Load(in.Path); err == nil {
-			doc := s.d.released(f.Path, f.Doc)
-			s.files[doc] = in.Rel
+		if f := s.r.file(in.Path); f != nil {
+			doc := s.r.released(f)
+			s.r.rels[doc] = in.Rel
 			out = append(out, doc)
 		}
 	}
@@ -150,39 +139,28 @@ func (s storeDocs) Children(id string) []*bp.Document {
 // EveryPlan implements check.EveryPlan: what is held is always read.
 func (s storeDocs) EveryPlan() ([]check.Held, bool) {
 	var out []check.Held
-	for _, in := range s.d.Store.List() {
+	for _, in := range s.r.all() {
 		if in.Domain != "" || in.ParseError != "" || in.Duplicate || in.Archived || !in.Kalka {
 			continue
 		}
-		if f, err := s.d.Store.Load(in.Path); err == nil && !f.Doc.IsDomain() {
-			out = append(out, check.Held{Doc: s.d.released(f.Path, f.Doc), File: in.Rel, Docs: s.d.docsAt(f.Path)})
+		f := s.r.file(in.Path)
+		if f == nil || f.Doc.IsDomain() {
+			continue
+		}
+		// The list may be a moment behind the file.
+		if _, archived := f.Doc.Archived(); !archived {
+			out = append(out, check.Held{Doc: s.r.released(f), File: in.Rel, Docs: s.r.docsAt(f.Path)})
 		}
 	}
 	return out, true
 }
 
-// released is the document at path as its latest release says (spec
-// 6.19), as docfolder.Folder reads it: itself when its plan is that release's
-// or it has none, else that release's snapshot when kept. A non-owner's
-// stray edits, or the owner's unreleased ones, never reach what others'
-// documents are checked against.
-func (d *Node) released(path string, doc *bp.Document) *bp.Document {
-	r, _, ok := doc.FileRelease()
-	if !ok || r.Deleted || r.Plan == doc.PlanHash() {
-		return doc
-	}
-	if snap, err := d.Store.Snapshot(path, r.Version); err == nil && snap.PlanHash() == r.Plan {
-		return snap
-	}
-	return doc
-}
-
-func (d *Node) crumb(doc *bp.Document) Crumb {
+func (r *reading) crumb(doc *bp.Document) Crumb {
 	c := Crumb{KalkaID: doc.KalkaID(), Title: doc.Title()}
 	if r, ok := doc.Issue(); ok {
 		c.Issue = r.String()
 	}
-	for _, in := range d.Store.List() {
+	for _, in := range r.all() {
 		if in.KalkaID != "" && strings.EqualFold(in.KalkaID, doc.KalkaID()) && !in.Duplicate {
 			c.Rel = in.Rel
 			break
@@ -193,12 +171,12 @@ func (d *Node) crumb(doc *bp.Document) Crumb {
 
 // planView is the plan graph around doc, nil for a document outside it:
 // no parent, no goals and no children.
-func (d *Node) planView(at string, doc *bp.Document) *PlanView {
-	docs := d.docsAt(at)
+func (r *reading) planView(at string, doc *bp.Document) *PlanView {
+	docs := r.docsAt(at)
 	var kids []*bp.Document
 	var moved []MovedChildren
 	if id := doc.KalkaID(); id != "" {
-		kids, moved = docs.Children(id), d.movedChildren(id)
+		kids, moved = docs.Children(id), r.movedChildren(id)
 	}
 	if doc.PlanParent() == "" && len(doc.Goals()) == 0 && len(kids) == 0 && len(moved) == 0 {
 		return nil
@@ -206,12 +184,12 @@ func (d *Node) planView(at string, doc *bp.Document) *PlanView {
 	v := &PlanView{Path: []Crumb{}, Children: []Crumb{}, Moved: moved}
 	path, missing, cycle := check.PlanPath(doc, docs)
 	for _, p := range path {
-		v.Path = append(v.Path, d.crumb(p))
+		v.Path = append(v.Path, r.crumb(p))
 	}
 	v.Missing, v.Cycle = missing, cycle
 	v.Goals = check.GoalTree(doc, docs)
 	for _, k := range kids {
-		c := d.crumb(k)
+		c := r.crumb(k)
 		c.Rel = docs.File(k)
 		v.Children = append(v.Children, c)
 	}
@@ -225,7 +203,8 @@ func (d *Node) AgentContext(path string, full bool) (check.AgentContext, error) 
 	if err != nil {
 		return check.AgentContext{}, err
 	}
-	return check.Context(d.rel(f.Path), f.Doc, check.Options{Domains: storeDomains{d}, Docs: d.docsAt(f.Path), Approval: d.approvalOf}, full), nil
+	r := d.reading()
+	return check.Context(d.rel(f.Path), f.Doc, check.Options{Domains: r.domains(), Docs: r.docsAt(f.Path), Approval: d.approvalOf}, full), nil
 }
 
 // WhatIf is the list of what-if questions of the document at path
@@ -235,5 +214,5 @@ func (d *Node) WhatIf(path string) (check.WhatIfList, error) {
 	if err != nil {
 		return check.WhatIfList{}, err
 	}
-	return check.WhatIf(f.Doc, check.Options{Domains: storeDomains{d}, Docs: d.docsAt(f.Path)}, "")
+	return check.WhatIf(f.Doc, d.reading().options(f.Path), "")
 }

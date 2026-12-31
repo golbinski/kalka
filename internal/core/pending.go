@@ -21,7 +21,7 @@ import (
 // ownedDomain is the domain document at path, for its owner to write to its
 // log, with the latest release.
 func (d *Node) ownedDomain(path, does string) (*domainTarget, merge.Link, error) {
-	f, err := d.Store.Load(d.resolve(path))
+	f, err := d.Store.ReadAt(d.resolve(path))
 	if err != nil {
 		return nil, merge.Link{}, err
 	}
@@ -32,15 +32,22 @@ func (d *Node) ownedDomain(path, does string) (*domainTarget, merge.Link, error)
 	if err != nil {
 		return nil, merge.Link{}, err
 	}
+	head, err := d.ownsDomain(t, does)
+	return t, head, err
+}
+
+// ownsDomain is the latest release of the domain, when it names the local
+// user as its owner.
+func (d *Node) ownsDomain(t *domainTarget, does string) (merge.Link, error) {
 	ch := merge.Releases(entriesOf(t.doc), t.doc.KalkaID(), t.h.team())
 	head, ok := ch.Head()
 	if !ok {
-		return nil, merge.Link{}, errors.New("the domain document has no release yet")
+		return head, errors.New("the domain document has no release yet")
 	}
 	if releaser, _ := nextReleaser(ch, t.doc.Owner()); !bp.SameEmail(releaser, d.self.Email) || !bp.SameEmail(head.Release.Owner, d.self.Email) {
-		return nil, merge.Link{}, &Error{Kind: KindNotOwner, Msg: fmt.Sprintf("only %s, the domain's owner, %s", head.Release.Owner, does)}
+		return head, &Error{Kind: KindNotOwner, Msg: fmt.Sprintf("only %s, the domain's owner, %s", head.Release.Owner, does)}
 	}
-	return t, head, nil
+	return head, nil
 }
 
 // planMark is the released plan at path, for its owner: its latest version and
@@ -64,7 +71,7 @@ func (d *Node) planMark(path string, doc *bp.Document) (p bp.PlanRef, marked, ok
 // takes back what a domain's owner said for the plan. With look it writes
 // nothing and lists what it would write.
 func (d *Node) tellDomains(path string, after, look bool) []ProposeLine {
-	f, err := d.Store.Load(d.resolve(path))
+	f, err := d.Store.ReadAt(d.resolve(path))
 	if err != nil {
 		return nil
 	}
@@ -77,7 +84,7 @@ func (d *Node) tellDomains(path string, after, look bool) []ProposeLine {
 		if in.Domain == "" || in.Duplicate || in.Team == "" || in.ParseError != "" {
 			continue
 		}
-		dom, err := d.Store.Load(in.Path)
+		dom, err := d.Store.Read(in.Path)
 		if err != nil || !dom.Doc.IsDomain() || dom.Doc.KalkaID() == "" {
 			continue
 		}
@@ -216,10 +223,7 @@ func (d *Node) sayIfMarked(t *domainTarget, plan bp.PlanRef, on int64) error {
 		return nil
 	}
 	_, err := d.addDomainEntry(t, nil, func(doc *bp.Document) (*bp.Entry, error) {
-		if m, ok := doc.FileItems().Mark(plan); ok && !m.Withdrawn && m.Plan.Version >= plan.Version {
-			return nil, errSaid
-		}
-		return bp.NewImplemented(doc, addr.Canonical(d.self.Email), d.now(), bp.Implemented{Plan: plan, On: on}, d.signerIn(t.h))
+		return d.saysMarked(doc, t.h, plan, on)
 	})
 	if errors.Is(err, errSaid) {
 		return nil
@@ -227,12 +231,20 @@ func (d *Node) sayIfMarked(t *domainTarget, plan bp.PlanRef, on int64) error {
 	return err
 }
 
+// saysMarked is the entry for sayIfMarked, or errSaid.
+func (d *Node) saysMarked(doc *bp.Document, h *held, plan bp.PlanRef, on int64) (*bp.Entry, error) {
+	if m, ok := doc.FileItems().Mark(plan); ok && !m.Withdrawn && m.Plan.Version >= plan.Version {
+		return nil, errSaid
+	}
+	return bp.NewImplemented(doc, addr.Canonical(d.self.Email), d.now(), bp.Implemented{Plan: plan, On: on}, d.signerIn(h))
+}
+
 var errSaid = errors.New("said already")
 
 // versionsOf reads the released versions of a domain document, newest first,
 // as far as they are kept.
 func (d *Node) versionsOf(t *domainTarget) func(v int64) *bp.Document {
-	ds := storeDomains{d}
+	ds := d.reading().domains()
 	return func(v int64) *bp.Document { return ds.Version(t.h.dir.Name, t.doc.DomainName(), v) }
 }
 
@@ -283,46 +295,11 @@ func (d *Node) Link(path, item, blueprint string) (LinkResult, error) {
 		return res, err
 	}
 	res.Path = t.path
-	k := bp.Link{Item: item, On: head.Release.Version}
-	if blueprint == "" {
-		k.Unlinked = true
-		if len(t.doc.FileItems().From(item, 0)) == 0 {
-			return res, fmt.Errorf("%s belongs to no plan", item)
-		}
-	} else {
-		var b struct {
-			path string
-			doc  *bp.Document
-		}
-		if f, err := d.Store.Find(blueprint); err == nil && f != nil {
-			b.path, b.doc = f.Path, f.Doc
-		} else if f, err := d.Store.Load(d.resolve(blueprint)); err == nil {
-			b.path, b.doc = f.Path, f.Doc
-		} else {
-			return res, fmt.Errorf("no blueprint %s is held here", blueprint)
-		}
-		if b.doc.IsDomain() || b.doc.Team() == "" {
-			return res, fmt.Errorf("%s is not a team's blueprint", d.rel(b.path))
-		}
-		v, _, err := d.approvedBy(b.path, b.doc, false)
-		if err != nil {
-			return res, err
-		}
-		h, err := d.heldAt(b.path)
-		if err != nil {
-			return res, err
-		}
-		k.Owner = d.releasedBy(h, b.doc, v)
-		k.Plan = bp.PlanRef{Team: h.dir.Name, ID: strings.ToLower(b.doc.KalkaID()), Version: v}
-		if k.Item, _, k.Case, k.Base, err = changeOf(t.doc, item, head.Release.Version, d.versionsOf(t)); err != nil {
-			return res, err
-		}
-		from := t.doc.FileItems().From(k.Item, 0)
-		if n := len(from); n > 0 && from[n-1].Linked && from[n-1].Plan == k.Plan && from[n-1].Case == k.Case && from[n-1].Before() == k.Base {
-			return res, fmt.Errorf("%s belongs to “%s” already", k.Item, b.doc.Title())
-		}
-		res.Plan = b.doc.Title()
+	k, title, err := d.linkOf(t, head, item, blueprint)
+	if err != nil {
+		return res, err
 	}
+	res.Plan = title
 	e, err := d.addDomainEntry(t, nil, func(doc *bp.Document) (*bp.Entry, error) {
 		return bp.NewLink(doc, addr.Canonical(d.self.Email), d.now(), k, d.signerIn(t.h))
 	})
@@ -337,11 +314,97 @@ func (d *Node) Link(path, item, blueprint string) (LinkResult, error) {
 	return res, err
 }
 
+// linkOf is what Link writes, and the plan's title.
+func (d *Node) linkOf(t *domainTarget, head merge.Link, item, blueprint string) (k bp.Link, title string, err error) {
+	k = bp.Link{Item: item, On: head.Release.Version}
+	if blueprint == "" {
+		k.Unlinked = true
+		if len(t.doc.FileItems().From(item, 0)) == 0 {
+			return k, "", fmt.Errorf("%s belongs to no plan", item)
+		}
+		return k, "", nil
+	}
+	b := d.Store.ReadID(blueprint)
+	if b == nil {
+		if b, err = d.Store.ReadAt(d.resolve(blueprint)); err != nil {
+			return k, "", fmt.Errorf("no blueprint %s is held here", blueprint)
+		}
+	}
+	if b.Doc.IsDomain() || b.Doc.Team() == "" {
+		return k, "", fmt.Errorf("%s is not a team's blueprint", d.rel(b.Path))
+	}
+	v, _, err := d.approvedBy(b.Path, b.Doc, false)
+	if err != nil {
+		return k, "", err
+	}
+	h, err := d.heldAt(b.Path)
+	if err != nil {
+		return k, "", err
+	}
+	k.Owner = d.releasedBy(h, b.Doc, v)
+	k.Plan = bp.PlanRef{Team: h.dir.Name, ID: strings.ToLower(b.Doc.KalkaID()), Version: v}
+	if k.Item, _, k.Case, k.Base, err = changeOf(t.doc, item, head.Release.Version, d.versionsOf(t)); err != nil {
+		return k, "", err
+	}
+	from := t.doc.FileItems().From(k.Item, 0)
+	if n := len(from); n > 0 && from[n-1].Linked && from[n-1].Plan == k.Plan && from[n-1].Case == k.Case && from[n-1].Before() == k.Base {
+		return k, "", fmt.Errorf("%s belongs to “%s” already", k.Item, b.Doc.Title())
+	}
+	return k, b.Doc.Title(), nil
+}
+
+// ItemLink is the owner's word for one item: the plan it belongs to, by its
+// kalka_id or path, or "" for none.
+type ItemLink struct {
+	Item string `json:"item"`
+	Plan string `json:"plan"`
+}
+
+// addLinks writes into t.doc the entries that Link would, for a release to
+// carry them: all of them, or an error.
+func (d *Node) addLinks(t *domainTarget, links []ItemLink) error {
+	if len(links) == 0 {
+		return nil
+	}
+	if !t.doc.IsDomain() {
+		return fmt.Errorf("%s is not a domain document", d.rel(t.path))
+	}
+	head, err := d.ownsDomain(t, "links an item to a plan")
+	if err != nil {
+		return err
+	}
+	add := func(e *bp.Entry, err error) error {
+		if err != nil {
+			return err
+		}
+		return t.doc.AddEntry(e)
+	}
+	me := addr.Canonical(d.self.Email)
+	for _, l := range links {
+		k, _, err := d.linkOf(t, head, l.Item, l.Plan)
+		if err == nil {
+			err = add(bp.NewLink(t.doc, me, d.now(), k, d.signerIn(t.h)))
+		}
+		if err == nil && !k.Unlinked && d.isMarked(k.Plan.Team, k.Plan.ID) {
+			if err = add(d.saysMarked(t.doc, t.h, k.Plan, k.On)); errors.Is(err, errSaid) {
+				err = nil
+			}
+		}
+		if err != nil {
+			return fmt.Errorf("%s is not linked to its plan, and nothing is released: %w", l.Item, err)
+		}
+	}
+	return nil
+}
+
 // HandEdit is an item that was changed by hand since the last release.
 type HandEdit struct {
 	Name string `json:"name"`
 	Kind string `json:"kind"`
 	Case string `json:"case"`
+	// Now and Was are its text and its text in the last release, "" for none.
+	Now string `json:"now,omitempty"`
+	Was string `json:"was,omitempty"`
 	// Plan is the kalka_id of the plan it is linked to, "" for none.
 	Plan string `json:"plan,omitempty"`
 }
@@ -404,7 +467,7 @@ func (d *Node) DomainEdits(path string) (DomainEdits, error) {
 				continue
 			}
 			seen[key] = true
-			e := HandEdit{Name: n, Kind: cmp.Or(kind, k), Case: bp.CaseChange}
+			e := HandEdit{Name: n, Kind: cmp.Or(kind, k), Case: bp.CaseChange, Now: now, Was: was}
 			switch {
 			case !had:
 				e.Case = bp.CaseNew
@@ -437,19 +500,20 @@ func (d *Node) PlansFor(path string) ([]PlanChoice, error) {
 
 func (d *Node) plansFor(dom *bp.Document, adopted map[string]bool) []PlanChoice {
 	out := []PlanChoice{}
-	for _, in := range d.Store.List() {
+	r := d.reading()
+	for _, in := range r.all() {
 		if in.Team == "" || in.Domain != "" || in.Duplicate || in.ParseError != "" || in.Archived || in.KalkaID == "" {
 			continue
 		}
-		f, err := d.Store.Load(in.Path)
-		if err != nil {
+		f := r.file(in.Path)
+		if f == nil {
 			continue
 		}
 		if a := d.approvalAt(f.Path, f.Doc); a.State != bp.ApprovalApproved && a.State != bp.ApprovalChanged {
 			continue
 		}
 		c := PlanChoice{KalkaID: strings.ToLower(in.KalkaID), Title: cmp.Or(in.Title, in.Rel), Adopted: adopted[strings.ToLower(in.KalkaID)]}
-		if c.Adopted || check.StandsOn(f.Doc, d.docsAt(f.Path), dom) {
+		if c.Adopted || check.StandsOn(f.Doc, r.docsAt(f.Path), dom) {
 			out = append(out, c)
 		}
 	}
@@ -468,12 +532,12 @@ func (d *Node) plansFor(dom *bp.Document, adopted map[string]bool) []PlanChoice 
 // goalsOf are the goals of the plan id at version v, for reading beside its
 // items; none when it is not here.
 func (d *Node) goalsOf(id string, v int64) []GoalText {
-	f, err := d.Store.Find(id)
-	if err != nil || f == nil {
+	f := d.Store.ReadID(id)
+	if f == nil {
 		return nil
 	}
 	doc := f.Doc
-	if snap, err := d.Store.Snapshot(f.Path, v); err == nil {
+	if snap := d.reading().version(f, v); snap != nil {
 		doc = snap
 	}
 	var out []GoalText
@@ -491,13 +555,13 @@ type GoalText struct {
 
 // implementedSince are the plans held that stand on dom and were marked after
 // its latest release.
-func (d *Node) implementedSince(dom *bp.Document, released string) []Crumb {
+func (r *reading) implementedSince(dom *bp.Document, released string) []Crumb {
 	var out []Crumb
-	for _, in := range d.Store.List() {
+	for _, in := range r.all() {
 		if in.Implemented == "" || in.Archived || in.Team == "" || in.Duplicate || in.Domain != "" || in.Implemented <= released {
 			continue
 		}
-		if f, err := d.Store.Load(in.Path); err == nil && check.StandsOn(f.Doc, d.docsAt(f.Path), dom) {
+		if f := r.file(in.Path); f != nil && check.StandsOn(f.Doc, r.docsAt(f.Path), dom) {
 			out = append(out, Crumb{KalkaID: in.KalkaID, Rel: in.Rel, Title: cmp.Or(in.Title, in.Rel)})
 		}
 	}
@@ -514,7 +578,7 @@ func (d *Node) entryPending(e *bp.Entry, ignored string) *EntryPending {
 		out.Undone, out.Plan = x.Withdrawn, x.Plan.ID
 	}
 	if out.Plan != "" {
-		if f, err := d.Store.Find(out.Plan); err == nil && f != nil {
+		if f := d.Store.ReadID(out.Plan); f != nil {
 			out.PlanRel, out.PlanTitle = d.rel(f.Path), f.Doc.Title()
 		}
 	}

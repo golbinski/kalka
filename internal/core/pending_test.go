@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -250,7 +251,7 @@ func TestLinkByHand(t *testing.T) {
 	if err != nil || len(edits.Plans) != 1 || edits.Plans[0].KalkaID != id || edits.Plans[0].Adopted {
 		t.Fatalf("edits %+v %v", edits, err)
 	}
-	if got := fmt.Sprint(edits.Edits); got != "[{L1 invariant change } {L4 invariant new } {L3 invariant retire }]" {
+	if got := fmt.Sprint(edits.Edits); got != "[{L1 invariant change invariant L1: A member has at most six loans invariant L1: A member has at most ten loans } {L4 invariant new invariant L4: The desk sees every loan  } {L3 invariant retire  invariant L3: A copy is on one loan at a time }]" {
 		t.Fatalf("edits %s", got)
 	}
 	for _, item := range []string{"L1", "L4", "L3"} {
@@ -316,6 +317,69 @@ func TestLinkByHand(t *testing.T) {
 	editFile(t, depot, dpath, "renewed at most twice", "renewed once")
 	link("L2", id)
 	want("L2", "")
+}
+
+// Links chosen in the release dialog are written with the release, as Link
+// writes them, or neither is.
+func TestReleaseWithLinks(t *testing.T) {
+	depot, courier, dpath, _ := domainWith(t)
+	_, open, _ := approvedPlan(t, courier, "limits.md", handPlan)
+	bpath, built, _ := approvedPlan(t, courier, "built.md", strings.Replace(handPlan, "Desk limits", "Built", 1))
+	if _, err := courier.d.Implement(bpath, true); err != nil {
+		t.Fatal(err)
+	}
+	courier.replicate(depot)
+	editFile(t, depot, dpath, "at most ten loans", "at most six loans")
+	editFile(t, depot, dpath, "invariant L3: A copy is on one loan at a time", "invariant L4: The desk sees every loan")
+	file := func() string { return string(must2(os.ReadFile(dpath))) }
+	before := file()
+	// said is what the log says of items and plans, without who and when.
+	said := func() string {
+		var out []string
+		for _, e := range entriesOf(must2(depot.d.Store.Load(dpath)).Doc) {
+			if e.Kind == bp.KindLinked || e.Kind == bp.KindImplemented {
+				out = append(out, e.Body)
+			}
+		}
+		return strings.Join(out, "\n")
+	}
+	links := []ItemLink{{"L1", open}, {"L4", built}, {"L3", open}}
+	for _, l := range links {
+		if _, err := depot.d.Link(dpath, l.Item, l.Plan); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := said()
+	if strings.Count(want, "\n") < 3 {
+		t.Fatalf("too little was said: %s", want)
+	}
+
+	if err := os.WriteFile(dpath, []byte(before), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for what, l := range map[string][]ItemLink{
+		"a link that can't be written": {{"L1", open}, {"L9", open}},
+		"no such plan":                 {{"L1", open}, {"L4", "nothing"}},
+		"a link that is not there":     {{"L1", open}, {"L4", ""}},
+	} {
+		if _, err := depot.d.Release(dpath, "", nil, l...); err == nil || !strings.Contains(err.Error(), "nothing is released") {
+			t.Errorf("%s: %v", what, err)
+		}
+		if file() != before {
+			t.Errorf("%s: the file changed", what)
+		}
+	}
+	// A release that is refused links nothing.
+	if _, err := depot.d.Release(dpath, "", []string{"nothing"}, links...); err == nil || file() != before {
+		t.Errorf("refused: %v, and the file changed: %v", err, file() != before)
+	}
+	r, err := depot.d.Release(dpath, "", nil, links...)
+	if err != nil || r.Version != 2 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if got := said(); got != want {
+		t.Errorf("the release said\n%s\nkalka link says\n%s", got, want)
+	}
 }
 
 // Linked to a plan that is marked, and unknown to the domain before.

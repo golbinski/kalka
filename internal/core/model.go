@@ -229,7 +229,7 @@ func (d *Node) resolve(p string) string {
 
 // Document builds the view of one blueprint.
 func (d *Node) Document(ctx context.Context, path string) (*DocView, error) {
-	f, err := d.Store.Load(d.resolve(path))
+	f, err := d.Store.ReadAt(d.resolve(path))
 	if err != nil {
 		return nil, err
 	}
@@ -244,11 +244,12 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 		Rev: doc.Rev(), Sections: doc.Sections(), Headings: doc.Headings(),
 		Entries: []EntryView{},
 	}
-	res := check.Document(doc, check.Options{Domains: storeDomains{d}, Docs: d.docsAt(path)})
+	r := d.reading()
+	res := check.Document(doc, r.options(path))
 	v.Problems, v.Glossary = res.Problems, res.Glossary
 	v.BlockTerms = check.BlockTerms(doc, res.Context)
-	v.Invariants = check.Matrix(doc, res.Context, d.docsAt(path))
-	items := check.NewStandings(storeDomains{d}, d.docsAt(path))
+	v.Invariants = check.Matrix(doc, res.Context, r.docsAt(path))
+	items := check.NewStandings(r.domains(), r.docsAt(path))
 	if check.Guardable(doc) {
 		items.Guards().AddGuards(v.Invariants, doc)
 	}
@@ -301,15 +302,15 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 		}
 	}
 	var incorp map[string]int64
-	v.Domain, incorp = d.domainInfo(path, doc, snapshot)
+	v.Domain, incorp = r.domainInfo(path, doc, snapshot, items)
 	if snapshot > 0 {
 		v.Role = RoleReviewer // a kept version is read only
-		v.Domain, _ = d.domainInfo(path, mustLive(d, path, doc), snapshot)
+		v.Domain, _ = r.domainInfo(path, mustLive(d, path, doc), snapshot, items)
 	}
 	if v.Domain != nil {
 		v.Domain.Retired = items.Retired(doc, snapshot)
 	}
-	v.DomainRefs = d.domainRefs(doc)
+	v.DomainRefs = r.domainRefs(doc)
 	var th *held
 	var att *merge.Attestation
 	if v.Team != nil && v.Team.Held {
@@ -378,7 +379,7 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 		if p, ok := e.Proposal(); ok {
 			ev.Proposal = &EntryProposal{Proposal: p}
 			if p.SourceID != "" {
-				if sf, err := d.Store.Find(p.SourceID); err == nil && sf != nil {
+				if sf := d.Store.ReadID(p.SourceID); sf != nil {
 					ev.Proposal.SourceRel, ev.Proposal.SourceTitle = d.rel(sf.Path), sf.Doc.Title()
 				}
 			}
@@ -394,7 +395,7 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 		}
 		if id, title, ok := e.Budded(); ok {
 			ev.BuddedSeed, ev.BuddedTitle = id, title
-			if sf, err := d.Store.Find(id); err == nil && sf != nil {
+			if sf := d.Store.ReadID(id); sf != nil {
 				ev.BuddedRel = d.rel(sf.Path)
 			}
 		}
@@ -415,7 +416,7 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 		v.MarkEnds = snapshot == 0 && d.markEnds(path, doc)
 	}
 	if snapshot == 0 {
-		v.Plan = d.planView(path, doc)
+		v.Plan = r.planView(path, doc)
 	}
 	if r, ok := doc.Issue(); ok {
 		v.IssueKey = r.Payload
@@ -517,7 +518,7 @@ func (d *Node) AddEntry(req EntryRequest) (*bp.Entry, error) {
 
 // mustLive is the live file at path, or doc when it cannot be read.
 func mustLive(d *Node, path string, doc *bp.Document) *bp.Document {
-	if f, err := d.Store.Load(path); err == nil {
+	if f, err := d.Store.Read(path); err == nil {
 		return f.Doc
 	}
 	return doc

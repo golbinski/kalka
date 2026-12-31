@@ -207,8 +207,8 @@ func (d *Node) releasedOf(path string, doc *bp.Document, ch merge.ReleaseChain) 
 	if !ok || head.Release.Deleted {
 		return nil, false
 	}
-	snap, err := d.Store.Snapshot(path, head.Release.Version)
-	if err != nil || snap.PlanHash() != head.Release.Plan {
+	snap := d.reading().version(&store.File{Path: path, Doc: doc}, head.Release.Version)
+	if snap == nil || snap.PlanHash() != head.Release.Plan {
 		return nil, false
 	}
 	return snap, true

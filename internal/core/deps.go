@@ -79,7 +79,7 @@ func (d *Node) depGraph() (depGraph, map[string]bool) {
 		if in.Team == "" || in.Duplicate || !held[in.Team] || in.Seed {
 			continue
 		}
-		f, err := d.Store.Load(in.Path)
+		f, err := d.Store.Read(in.Path)
 		if err != nil || f.Doc.Deleted() {
 			continue
 		}
@@ -110,7 +110,7 @@ func (d *Node) pinnedTeams(doc *bp.Document) []string {
 			if in.Duplicate {
 				continue
 			}
-			if f, err := d.Store.Load(in.Path); err == nil {
+			if f, err := d.Store.Read(in.Path); err == nil {
 				if up, ok := f.Doc.DomainParent(); ok {
 					node(up.Team, up.Domain)
 				}
@@ -136,7 +136,7 @@ func (d *Node) pinnedTeams(doc *bp.Document) []string {
 			node(r.Team, r.Domain)
 		}
 		if id := doc.PlanParent(); id != "" {
-			if f, err := d.Store.Find(id); err == nil && f != nil {
+			if f := d.Store.ReadID(id); f != nil {
 				walk(f.Doc)
 			}
 		}

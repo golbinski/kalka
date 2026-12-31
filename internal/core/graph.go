@@ -18,13 +18,14 @@ import (
 // Graph is the graph around the document at path, and where the document
 // is held relative to the folder.
 func (d *Node) Graph(path string) (check.Graph, string, error) {
-	f, err := d.Store.Load(d.resolve(path))
+	f, err := d.Store.ReadAt(d.resolve(path))
 	if err != nil {
 		return check.Graph{}, "", err
 	}
-	docs := d.docsAt(f.Path)
+	r := d.reading()
+	docs := r.docsAt(f.Path)
 	o := check.GraphOptions{
-		Options: check.Options{Domains: storeDomains{d}, Docs: docs, Approval: d.approvalOf},
+		Options: check.Options{Domains: r.domains(), Docs: docs, Approval: d.approvalOf},
 		Where: func(doc *bp.Document) check.Where {
 			if doc == f.Doc {
 				return d.graphWhere(doc, d.rel(f.Path))

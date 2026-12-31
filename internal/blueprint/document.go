@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"github.com/yuin/goldmark"
@@ -146,10 +147,15 @@ var (
 	h3Re      = regexp.MustCompile(`^ {0,3}###(?:[ \t]|$)`)
 )
 
+// Parsed counts the texts that were parsed: a test sees that nothing is parsed
+// twice for nothing.
+var Parsed atomic.Int64
+
 // Parse reads a blueprint. It fails only for input that cannot be a
 // blueprint at all (too large, not UTF-8); everything else is reported as a
 // Problem and the document stays usable.
 func Parse(data []byte) (*Document, error) {
+	Parsed.Add(1)
 	if len(data) > MaxFile {
 		return nil, ErrTooLarge
 	}

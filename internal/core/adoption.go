@@ -75,7 +75,7 @@ func (d *Node) domainTargetOf(team, domain string) (*domainTarget, error) {
 		if in.Duplicate || !inDir(h.dir.Dir, in.Path) {
 			continue
 		}
-		f, err := d.Store.Load(in.Path)
+		f, err := d.Store.Read(in.Path)
 		if err == nil && f.Doc.IsDomain() && f.Doc.KalkaID() != "" && !f.Doc.Deleted() {
 			return &domainTarget{h: h, path: f.Path, doc: f.Doc}, nil
 		}
@@ -196,7 +196,7 @@ func (d *Node) unproposed(path string, doc *bp.Document) []ProposeLine {
 // domain is only (<team>/<domain>); owner as for approvedBy. put writes
 // each proposal, or only looks at it.
 func (d *Node) proposeFrom(path string, owner bool, only string, put putProposal) ([]ProposeLine, error) {
-	f, err := d.Store.Load(d.resolve(path))
+	f, err := d.Store.ReadAt(d.resolve(path))
 	if err != nil {
 		return nil, err
 	}
@@ -211,13 +211,13 @@ func (d *Node) proposeFrom(path string, owner bool, only string, put putProposal
 	// The plan as approved: its snapshot when the file moved on.
 	doc := f.Doc
 	if doc.PlanHash() != plan {
-		snap, err := d.Store.Snapshot(f.Path, version)
-		if err != nil {
+		snap := d.reading().version(f, version)
+		if snap == nil {
 			return nil, &Error{Kind: KindNotApproved, Msg: fmt.Sprintf("version %d, the approved one, is not kept here", version)}
 		}
 		doc = snap
 	}
-	ctx := check.Document(doc, check.Options{Domains: storeDomains{d}, Docs: d.docsAt(f.Path)}).Context
+	ctx := check.Document(doc, d.reading().options(f.Path)).Context
 	src := bp.Proposal{SourceTeam: h.dir.Name, SourceID: strings.ToLower(f.Doc.KalkaID()), SourceVersion: version, SourcePlan: plan}
 	if by := d.releasedBy(h, f.Doc, version); !bp.SameEmail(by, d.self.Email) {
 		src.SourceOwner = by

@@ -20,7 +20,7 @@ func (n *node) views(t *testing.T, id string) string {
 	if err != nil || f == nil {
 		t.Fatalf("%s holds no %s", n.email, id)
 	}
-	o := check.Options{Domains: storeDomains{n.d}, Docs: n.d.docsAt(f.Path)}
+	o := n.d.reading().options(f.Path)
 	r := check.Document(f.Doc, o)
 	out, _ := json.Marshal(map[string]any{
 		"check":      r.Problems,

@@ -171,6 +171,7 @@ type Store struct {
 	// snapZip: new snapshot versions are written to one zip per document
 	// (the default), else as plain files (spec 6.19).
 	snapZip atomic.Bool
+	kept    kept
 
 	mu    sync.Mutex
 	index map[string]*Info    // by absolute path
@@ -338,6 +339,7 @@ func (s *Store) refresh(p string) (changed, external bool) {
 			return false, false
 		}
 		delete(s.index, p)
+		s.kept.drop(p)
 		return true, true
 	}
 	h := sha256.Sum256(raw)
@@ -462,12 +464,16 @@ func (s *Store) Load(path string) (*File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", abs, err)
 	}
-	// A change seen here first is announced here: the watch finds nothing
-	// new in the file after this.
+	s.seen(abs)
+	return &File{Path: abs, Raw: raw, Doc: d}, nil
+}
+
+// seen announces a change that a reader sees first: the watch finds nothing
+// new in the file after this.
+func (s *Store) seen(abs string) {
 	if changed, external := s.refresh(abs); changed && external {
 		s.publish(Event{Path: abs, External: true})
 	}
-	return &File{Path: abs, Raw: raw, Doc: d}, nil
 }
 
 // Find returns the file with kalkaID anywhere in the folder, or nil if
@@ -483,7 +489,7 @@ func (s *Store) FindIn(dir, kalkaID string) (*File, error) {
 }
 
 // SeedParent is the document whose budded entry names the seed seedID
-// (spec 6.11), or nil. Of several, the first by path.
+// (spec 6.11), as Read gives it, or nil. Of several, the first by path.
 func (s *Store) SeedParent(seedID string) *File {
 	seedID = strings.ToLower(seedID)
 	s.mu.Lock()
@@ -496,14 +502,16 @@ func (s *Store) SeedParent(seedID string) *File {
 	s.mu.Unlock()
 	slices.Sort(paths)
 	for _, p := range paths {
-		if f, err := s.Load(p); err == nil {
+		if f, err := s.Read(p); err == nil {
 			return f
 		}
 	}
 	return nil
 }
 
-func (s *Store) find(kalkaID, dir string) (*File, error) {
+func (s *Store) find(kalkaID, dir string) (*File, error) { return s.findBy(kalkaID, dir, s.Load) }
+
+func (s *Store) findBy(kalkaID, dir string, load func(string) (*File, error)) (*File, error) {
 	kalkaID = strings.ToLower(kalkaID)
 	paths := s.pathsFor(kalkaID, dir)
 	if len(paths) == 0 {
@@ -513,7 +521,7 @@ func (s *Store) find(kalkaID, dir string) (*File, error) {
 	}
 	var found []*File
 	for _, p := range paths {
-		f, err := s.Load(p)
+		f, err := load(p)
 		if err != nil {
 			continue
 		}
@@ -812,6 +820,7 @@ func (s *Store) dropBelow(dir string) {
 	for p := range s.index {
 		if strings.HasPrefix(p, prefix) {
 			delete(s.index, p)
+			s.kept.drop(p)
 			gone = append(gone, p)
 		}
 	}
@@ -840,12 +849,12 @@ func (s *Store) SnapshotsOf(team string) (Snapshots, bool) {
 	if team == "" || strings.EqualFold(team, PersonalDir) {
 		return Snapshots{}, false
 	}
-	return Snapshots{Dir: SnapshotDir(filepath.Join(s.Dir(), team)), Zip: s.snapZip.Load()}, true
+	return s.SnapshotsAt(filepath.Join(s.Dir(), team)), true
 }
 
 // SnapshotsAt is the snapshot store of the team folder at teamDir.
 func (s *Store) SnapshotsAt(teamDir string) Snapshots {
-	return Snapshots{Dir: SnapshotDir(teamDir), Zip: s.snapZip.Load()}
+	return Snapshots{Dir: SnapshotDir(teamDir), Zip: s.snapZip.Load(), kept: &s.kept}
 }
 
 // snapsFor is the snapshot store and the kalka_id of the live document at
@@ -873,10 +882,8 @@ func (s *Store) snapsFor(live string, doc *bp.Document) (Snapshots, string, bool
 		}
 		s.mu.Unlock()
 		if id == "" {
-			if raw, err := os.ReadFile(live); err == nil {
-				if d, err := bp.Parse(raw); err == nil {
-					id = d.KalkaID()
-				}
+			if f, err := s.Read(live); err == nil {
+				id = f.Doc.KalkaID()
 			}
 		}
 	}

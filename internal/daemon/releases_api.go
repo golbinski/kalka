@@ -35,16 +35,23 @@ func (d *Daemon) mountReleases(mux *http.ServeMux) {
 			Note         string   `json:"note"`
 			Incorporates []string `json:"incorporates"`
 			TakeOver     bool     `json:"take_over"` // a team owner becomes the owner first (7.4)
+			// Links are written with the release, or neither is.
+			Links []core.ItemLink `json:"links"`
 		}
-		if err := api.ReadBody(r, &q); err != nil {
+		err := api.ReadBody(r, &q)
+		if err == nil && q.TakeOver && len(q.Links) > 0 {
+			err = errors.New("only the domain's owner links an item to a plan: take it over first")
+		}
+		if err != nil {
 			api.Fail(w, http.StatusBadRequest, err)
 			return
 		}
-		release := d.Release
+		var res core.PublishResult
 		if q.TakeOver {
-			release = d.TakeOverRelease
+			res, err = d.TakeOverRelease(q.Path, q.Note, q.Incorporates)
+		} else {
+			res, err = d.Release(q.Path, q.Note, q.Incorporates, q.Links...)
 		}
-		res, err := release(q.Path, q.Note, q.Incorporates)
 		if err != nil {
 			api.Fail(w, http.StatusBadRequest, err)
 			return

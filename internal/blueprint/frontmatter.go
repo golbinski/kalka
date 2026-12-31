@@ -103,6 +103,9 @@ var managedKeys = []string{name.FrontmatterID, name.FrontmatterOwner}
 
 func (f *Frontmatter) find(key string) int {
 	for i := 1; i < len(f.Lines)-1; i++ {
+		if !strings.HasPrefix(f.Lines[i], key) {
+			continue
+		}
 		m := fmKeyRe.FindStringSubmatch(content(f.Lines[i]))
 		if m != nil && m[1] == key {
 			return i

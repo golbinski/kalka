@@ -79,7 +79,7 @@ func (d *Node) foundingCheck(path string, doc *bp.Document) error {
 	if err != nil {
 		return nil
 	}
-	ctx := check.Document(doc, check.Options{Domains: storeDomains{d}, Docs: d.docsAt(path)}).Context
+	ctx := check.Document(doc, d.reading().options(path)).Context
 	f := &store.File{Path: path, Doc: doc}
 	for _, fn := range doc.ForNodes() {
 		if n, amb := ctx.LookupNode(fn.Ref); n != nil || amb != nil {
@@ -310,7 +310,7 @@ func (d *Node) foundingViews(doc *bp.Document) []FoundingView {
 		}
 		v := FoundingView{ProposalView: ProposalView{ProposalState: s, Outcome: s.Outcome(), Open: s.Open()}}
 		if id := s.Proposal.SourceID; id != "" {
-			if f, err := d.Store.Find(id); err == nil && f != nil {
+			if f := d.Store.ReadID(id); f != nil {
 				v.SourceRel, v.SourceTitle = d.rel(f.Path), f.Doc.Title()
 			}
 		}

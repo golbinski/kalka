@@ -28,6 +28,8 @@ import (
 type Snapshots struct {
 	Dir string
 	Zip bool
+	// kept, when set, spares unpacking a zip that is still the same.
+	kept *kept
 }
 
 // SnapshotDir is a team folder's snapshot folder.
@@ -71,8 +73,16 @@ func validID(id string) bool {
 	return id != "" && !strings.ContainsAny(id, `/\.:`) && len(id) <= 64
 }
 
-// readZip reads every version in id's zip.
+// readZip reads every version in id's zip. The map may be shared: to change
+// one, unzip.
 func (s Snapshots) readZip(id string) map[int64][]byte {
+	if s.kept == nil {
+		return s.unzip(id)
+	}
+	return s.kept.unpack(s.zipPath(id), func() map[int64][]byte { return s.unzip(id) })
+}
+
+func (s Snapshots) unzip(id string) map[int64][]byte {
 	out := map[int64][]byte{}
 	r, err := zip.OpenReader(s.zipPath(id))
 	if err != nil {
@@ -197,7 +207,7 @@ func (s Snapshots) Put(id string, v int64, raw []byte) error {
 		return err
 	}
 	if s.Zip {
-		vs := s.readZip(id)
+		vs := s.unzip(id)
 		vs[v] = raw
 		if err := s.writeZip(id, vs); err != nil {
 			return err
@@ -246,7 +256,7 @@ func (s Snapshots) removePlain(id string, v int64) error {
 }
 
 func (s Snapshots) removeFromZip(id string, v int64) error {
-	vs := s.readZip(id)
+	vs := s.unzip(id)
 	if _, ok := vs[v]; !ok {
 		return nil
 	}
