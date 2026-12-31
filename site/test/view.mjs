@@ -17,7 +17,7 @@ const folders = {
 const code = Array.from({ length: 5000 }, (_, i) => `line ${i + 1} of the file`).join('\n')
 
 /** imitate answers the page's requests; asked collects them. */
-async function imitate(context, asked) {
+export async function imitate(context, asked) {
   const answer = (route, status, body = '', headers = {}) =>
     route.fulfill({ status, body, headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-ratelimit-reset', ...headers } })
   await context.route('https://api.github.com/**', async (route) => {

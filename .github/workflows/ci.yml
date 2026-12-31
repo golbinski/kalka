@@ -97,6 +97,7 @@ jobs:
             site/package-lock.json
       - run: make site
       - run: make site-test
+      - run: make site-engines
 
   test:
     needs: web

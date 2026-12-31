@@ -48,6 +48,23 @@ func WriteAtomic(path string, data, expect []byte) error {
 	return retry(func() error { return os.Rename(tmp.Name(), path) })
 }
 
+// ReadFile is os.ReadFile. On Windows a file that is just being replaced
+// cannot be read, or is missing, for a moment: it is tried again briefly.
+func ReadFile(path string) ([]byte, error) {
+	b, err := os.ReadFile(path)
+	if runtime.GOOS != "windows" {
+		return b, err
+	}
+	for i := 0; err != nil && i < 5; i++ {
+		if i == 2 && errors.Is(err, os.ErrNotExist) {
+			break // it is gone
+		}
+		time.Sleep(10 * time.Millisecond)
+		b, err = os.ReadFile(path)
+	}
+	return b, err
+}
+
 func retry(f func() error) error {
 	err := f()
 	if runtime.GOOS != "windows" {

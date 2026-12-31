@@ -2,33 +2,11 @@
 // what a reader sees without JavaScript, what Edit loads and does, the
 // search, the keyboard, the dark switch and a narrow screen.
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
-import { readFile, readdir } from 'node:fs/promises'
-import { extname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { readdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { sameAnswers } from './answers.mjs'
+import { at, dist, origin, pace, server } from './serve.mjs'
 import { view } from './view.mjs'
-
-const dist = fileURLToPath(new URL('../dist/', import.meta.url))
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' }
-/** slow, when set, sends a file in pieces: slow(path, body, res) says when. */
-const pace = { slow: null }
-const server = createServer(async (req, res) => {
-  let path = decodeURIComponent(new URL(req.url, 'http://x').pathname)
-  try {
-    if (!path.startsWith('/kalka/') || path.includes('..')) throw new Error('outside')
-    path = path.slice('/kalka/'.length)
-    if (path === '' || path.endsWith('/')) path += 'index.html'
-    const body = await readFile(join(dist, path))
-    if (await pace.slow?.(path, body, res)) return
-    res.writeHead(200, { 'Content-Type': types[extname(path)] ?? 'application/octet-stream' }).end(body)
-  } catch {
-    res.writeHead(404).end()
-  }
-})
-await new Promise((done) => server.listen(0, '127.0.0.1', done))
-const origin = `http://127.0.0.1:${server.address().port}`
-const at = (page) => `${origin}/kalka/${page}`
 
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' })
 const asked = []
@@ -161,6 +139,7 @@ try {
   })
 
   await view({ browser, at, test, trouble, pace })
+  await sameAnswers({ browser, at, test })
 
   await test('nothing is asked of another host, and nothing fails', async () => {
     assert.deepEqual(asked.filter((u) => !u.startsWith(origin + '/') && !/^(data|blob):/.test(u)), [])

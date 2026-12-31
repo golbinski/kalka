@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	bp "github.com/golbinski/kalka/internal/blueprint"
+	"github.com/golbinski/kalka/internal/fsutil"
 )
 
 // kept is what was parsed, so that a text is parsed again only when it has
@@ -104,7 +105,7 @@ func (k *kept) unpack(path string, read func() map[int64][]byte) map[int64][]byt
 // again only when the file has changed. Never change it or an entry of it; for
 // that Load gives one of your own. path is one that List gives.
 func (s *Store) Read(path string) (*File, error) {
-	raw, err := os.ReadFile(path)
+	raw, err := fsutil.ReadFile(path)
 	if err != nil {
 		s.kept.drop(path)
 		return nil, err

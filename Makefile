@@ -1,7 +1,7 @@
 # The web UI is built into internal/ui/dist and embedded by `go build`.
 # Without `make web` the binary works but serves a "UI not built" page.
 
-.PHONY: all web build rendezvous desktop test test-web site site-test formal release clean
+.PHONY: all web build rendezvous desktop test test-web site site-test site-engines formal release clean
 
 all: web build
 
@@ -44,6 +44,12 @@ site:
 # The built site in a browser: Google Chrome, or the program CHROME names.
 site-test:
 	cd site && npm test
+
+# kalka view in the browser in the engines of the others too. It downloads
+# them: Firefox, and WebKit, which is Safari's.
+site-engines:
+	cd site && npx playwright install --with-deps firefox webkit
+	cd site && BROWSERS="chromium firefox webkit" node test/engines.mjs
 
 # The Alloy checks of docs/core-model.md: needs Java and the Alloy jar
 # (formal/README.md), so it is no part of make test.

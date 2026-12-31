@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -189,7 +190,8 @@ func TestOpenedByManyAtOnce(t *testing.T) {
 					return
 				}
 				a, b := len(v.Invariants[0].GuardedBy), len(v.Invariants[1].GuardedBy)
-				if a+b != 7 {
+				// On Windows a file may be missing while it is replaced.
+				if a+b != 7 && (runtime.GOOS != "windows" || a+b != 6) {
 					t.Errorf("%d and %d steps", a, b)
 				}
 			}
@@ -205,4 +207,8 @@ func TestOpenedByManyAtOnce(t *testing.T) {
 		}
 	}
 	wg.Wait()
+	waitFor(t, "the last state", func() bool {
+		v, err := d.Document(t.Context(), filepath.Join(dir, "loans.md"))
+		return err == nil && len(v.Invariants[0].GuardedBy) == 0 && len(v.Invariants[1].GuardedBy) == 7
+	})
 }

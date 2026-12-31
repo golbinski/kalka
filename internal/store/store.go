@@ -330,7 +330,7 @@ func (s *Store) refresh(p string) (changed, external bool) {
 	if ignored(filepath.Base(p), false) {
 		return false, false // a team log is no document
 	}
-	raw, err := os.ReadFile(p)
+	raw, err := fsutil.ReadFile(p)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old := s.index[p]
@@ -456,7 +456,7 @@ func (s *Store) Load(path string) (*File, error) {
 	if !ok {
 		return nil, fmt.Errorf("%s is not inside the blueprint folder %s", path, s.Dir())
 	}
-	raw, err := os.ReadFile(abs)
+	raw, err := fsutil.ReadFile(abs)
 	if err != nil {
 		return nil, err
 	}
