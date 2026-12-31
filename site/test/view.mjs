@@ -174,7 +174,7 @@ export async function view({ browser, at, test, trouble, pace }) {
     await says('?repo=code/repo&path=cmd', 'no plans', 'cmd')
     await says('?repo=../../etc&path=x', 'owner/name')
     // No network: to GitHub, and to the site itself.
-    for (const lost of ['https://api.github.com/**', '**/kalka.wasm.gz']) {
+    for (const lost of ['https://api.github.com/**', '**/kalka.wasm.zst']) {
       const context = await browser.newContext()
       const page = await context.newPage()
       await page.route(lost, (r) => r.abort())
@@ -218,7 +218,7 @@ export async function view({ browser, at, test, trouble, pace }) {
   })
 
   await test('view: a slow line shows how far it is, from before the script to the reading', async () => {
-    const program = 'view/kalka.wasm.gz'
+    const program = 'view/kalka.wasm.zst'
     let sent = 0 // requests for the program
     const gate = () => {
       let open
@@ -230,7 +230,7 @@ export async function view({ browser, at, test, trouble, pace }) {
       if (/^view\/assets\/.*\.js$/.test(path)) await script.shut
       if (path !== program) return false
       sent++
-      res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': body.length })
+      res.writeHead(200, { 'Content-Type': 'application/zstd', 'Content-Length': body.length })
       const cut = [0, 100_000, body.length >> 1, body.length]
       for (const [i, wait] of [null, half, rest].entries()) {
         await wait?.shut
@@ -259,10 +259,10 @@ export async function view({ browser, at, test, trouble, pace }) {
       await going
       await page.getByRole('status').getByText('Loading kalka').waitFor()
       assert.deepEqual(await places(), before, 'nothing jumps')
-      await page.getByText(/^0\.1 of 3\.\d MB$/).waitFor()
+      await page.getByText(/^0\.1 of \d\.\d MB$/).waitFor()
       const first = await bar.evaluate((e) => e.position)
       half.open()
-      await page.getByText(/^1\.\d of 3\.\d MB$/).waitFor()
+      await page.getByText(/^1\.\d of \d\.\d MB$/).waitFor()
       const second = await bar.evaluate((e) => e.position)
       assert(first > 0 && first < 0.05 && second > 0.49 && second < 0.51, `${first} ${second}`)
       rest.open()
@@ -287,7 +287,7 @@ export async function view({ browser, at, test, trouble, pace }) {
   await test('view: a download that breaks off can be tried again', async () => {
     let broken = 0
     pace.slow = async (path, body, res) => {
-      if (path !== 'view/kalka.wasm.gz' || broken++) return false
+      if (path !== 'view/kalka.wasm.zst' || broken++) return false
       res.writeHead(200, { 'Content-Length': body.length })
       res.write(body.subarray(0, 500_000), () => setTimeout(() => res.destroy(), 200))
       return true

@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "fzstd": "0.1.1",
     "highlight.js": "11.12.0",
     "markdown-it": "15.0.3",
     "mermaid": "12.2.0",

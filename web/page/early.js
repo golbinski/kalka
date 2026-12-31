@@ -8,6 +8,6 @@ if (new URLSearchParams(location.search).get('repo')) {
   l.as = 'fetch'
   // As fetch asks, so that the browser uses the one answer.
   l.crossOrigin = 'anonymous'
-  l.href = 'kalka.wasm.gz'
+  l.href = 'kalka.wasm.zst'
   document.head.append(l)
 }

@@ -7,8 +7,6 @@
 package main
 
 import (
-	"bytes"
-	"compress/gzip"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -117,7 +115,7 @@ func styles() error {
 
 // checker builds the WebAssembly program of the live examples.
 func checker() error {
-	return program("./tools/site/wasm", filepath.Join("site", "public", "checker"), "checker.wasm.gz", "", 0)
+	return program("./tools/site/wasm", filepath.Join("site", "public", "checker"), "checker.wasm.zst", "", 0)
 }
 
 // viewLimit is the most that kalka's program may weigh for the page that
@@ -137,7 +135,7 @@ func viewer(version string) error {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("the page of kalka view: %w\n%s", err, out)
 	}
-	return program("./tools/site/view", filepath.Join("site", "public", "view"), "kalka.wasm.gz", version, viewLimit)
+	return program("./tools/site/view", filepath.Join("site", "public", "view"), "kalka.wasm.zst", version, viewLimit)
 }
 
 // program compiles a package to WebAssembly into dir, packed here so that
@@ -158,26 +156,18 @@ func program(pkg, dir, name, version string, limit int) error {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("%s: %w\n%s", pkg, err, out)
 	}
-	raw, err := os.ReadFile(bin)
+	if out, err := exec.Command("node", filepath.Join("tools", "site", "pack.mjs"), bin, bin+".zst").CombinedOutput(); err != nil {
+		return fmt.Errorf("packing %s: %w\n%s", name, err, out)
+	}
+	packed, err := os.ReadFile(bin + ".zst")
 	if err != nil {
 		return err
 	}
-	var packed bytes.Buffer
-	gz, err := gzip.NewWriterLevel(&packed, gzip.BestCompression)
-	if err != nil {
-		return err
+	fmt.Printf("%s: %d bytes packed\n", name, len(packed))
+	if limit > 0 && len(packed) > limit {
+		return fmt.Errorf("%s has %d bytes packed, more than the %d allowed: go list -deps %s shows what came in", name, len(packed), limit, pkg)
 	}
-	if _, err := gz.Write(raw); err != nil {
-		return err
-	}
-	if err := gz.Close(); err != nil {
-		return err
-	}
-	fmt.Printf("%s: %d bytes packed\n", name, packed.Len())
-	if limit > 0 && packed.Len() > limit {
-		return fmt.Errorf("%s has %d bytes packed, more than the %d allowed: go list -deps %s shows what came in", name, packed.Len(), limit, pkg)
-	}
-	if err := put(filepath.Join(dir, name), packed.Bytes()); err != nil {
+	if err := put(filepath.Join(dir, name), packed); err != nil {
 		return err
 	}
 	root, err := exec.Command("go", "env", "GOROOT").Output()

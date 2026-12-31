@@ -3,6 +3,7 @@
 // requests the web UI would send to a kalka on the machine.
 import type { Backend } from '../src/api'
 import { memoryFS } from './memfs'
+import { isPacked, unpacking } from './unpack'
 
 interface Program {
   /** The page's own query for an address on GitHub. */
@@ -77,7 +78,7 @@ export function kalka(): Promise<Program> {
 }
 
 async function load(): Promise<Program> {
-  if (typeof WebAssembly !== 'object' || typeof DecompressionStream !== 'function') throw new NoWebAssembly()
+  if (typeof WebAssembly !== 'object') throw new NoWebAssembly()
   tell({ got: 0, of: 0 })
   // Go's files: its glue takes this filesystem, and has none of its own.
   ;(globalThis as { fs?: unknown }).fs = memoryFS((line) => console.log(line))
@@ -104,12 +105,12 @@ async function load(): Promise<Program> {
 // arriving is the program as it comes in, unpacked, with its pieces
 // counted. It is packed at build time: no server has to do it.
 async function arriving(): Promise<Response> {
-  const r = await fetch(here('kalka.wasm.gz'))
+  const r = await fetch(here('kalka.wasm.zst'))
   if (!r.ok || !r.body) throw new BrokeOff()
   const pieces = r.body.getReader()
   const first = await pieces.read()
-  // Some servers unpack a .gz on the way, and name the packed length.
-  const packed = first.value?.[0] === 0x1f && first.value[1] === 0x8b
+  // A server may unpack the file on the way, and name the packed length.
+  const packed = isPacked(first.value)
   const of = packed && !r.headers.get('content-encoding') ? Number(r.headers.get('content-length')) || 0 : 0
   let got = 0
   let piece = first
@@ -125,7 +126,7 @@ async function arriving(): Promise<Response> {
       piece = await pieces.read()
     },
   })
-  const bytes = packed ? counted.pipeThrough(new DecompressionStream('gzip')) : counted
+  const bytes = packed ? counted.pipeThrough(unpacking()) : counted
   return new Response(bytes, { headers: { 'Content-Type': 'application/wasm' } })
 }
 

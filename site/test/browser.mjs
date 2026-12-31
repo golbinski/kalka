@@ -66,7 +66,7 @@ try {
     await page.keyboard.press('Enter')
     const box = ex.locator('textarea')
     await box.waitFor()
-    assert(asked.some((u) => u.endsWith('checker.wasm.gz')))
+    assert(asked.some((u) => u.endsWith('checker.wasm.zst')))
     const text = await box.inputValue()
     const last = text.lastIndexOf('  requires returned\n') + '  requires returned\n'.length
     await box.fill(text.slice(0, last) + '  ensures told\n' + text.slice(last))

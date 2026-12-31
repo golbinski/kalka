@@ -2,3 +2,7 @@ kalka
 Copyright 2026 Gracjan Olbinski
 
 Licensed under the Apache License, Version 2.0; see LICENSE.
+
+The pages of the documentation site that run kalka in the browser contain
+fzstd, https://github.com/101arrowz/fzstd, Copyright (c) 2020 Arjun Barrett,
+under the MIT License. Its text is beside those pages, in view/licenses.md.

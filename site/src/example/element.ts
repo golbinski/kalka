@@ -1,6 +1,7 @@
 // <kalka-example>: the button Edit of a drawn example. React and the checker
 // are loaded only when it is pressed.
 import type { Checked, ExampleData } from '../../../web/src/Example'
+import { isPacked, unpacking } from '../../../web/page/unpack'
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '')
 
@@ -21,12 +22,11 @@ async function loadChecker(): Promise<Answer> {
     s.onerror = () => failed(new Error('the checker did not load'))
     document.head.append(s)
   })
-  const answer = await fetch(base + '/checker/checker.wasm.gz')
+  const answer = await fetch(base + '/checker/checker.wasm.zst')
   if (!answer.ok || !answer.body) throw new Error('the checker did not load')
   let bytes = await answer.arrayBuffer()
   // A server may have unpacked it already.
-  const head = new Uint8Array(bytes, 0, 2)
-  if (head[0] === 0x1f && head[1] === 0x8b) bytes = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  if (isPacked(new Uint8Array(bytes, 0, 2))) bytes = await new Response(new Blob([bytes]).stream().pipeThrough(unpacking())).arrayBuffer()
   const go = new Go()
   const { instance } = await WebAssembly.instantiate(bytes, go.importObject)
   void go.run(instance)

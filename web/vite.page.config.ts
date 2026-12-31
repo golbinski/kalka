@@ -45,6 +45,8 @@ export default defineConfig({
     outDir,
     emptyOutDir: true,
     sourcemap: false,
+    // The licences of what is packed into the page: fzstd, React and others.
+    license: { fileName: 'licenses.md' },
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 700,
     // The policy allows no request a preload would need.
