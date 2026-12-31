@@ -152,7 +152,11 @@ func program(pkg, dir, name, version string, limit int) error {
 	defer os.RemoveAll(tmp)
 	bin := filepath.Join(tmp, "program.wasm")
 	cmd := exec.Command("go", "build", "-trimpath", "-ldflags=-s -w -X main.version="+version, "-o", bin, pkg)
-	cmd.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm")
+	cmd.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm",
+		// Go's older JSON code, which is smaller. Go may take this setting
+		// away: when the build fails for that reason, delete the line and
+		// accept the size.
+		"GOEXPERIMENT=nojsonv2")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("%s: %w\n%s", pkg, err, out)
 	}
