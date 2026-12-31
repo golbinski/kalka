@@ -6,7 +6,7 @@ Ten sets of plans about code that people use. Each opens in your browser, with t
 |---|---|
 | [Healthchecks](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/healthchecks) | A change that was really made, and undone a year later. kalka finds in its plan what went wrong. Start here: it is small. |
 | [CertMagic](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/certmagic) | A step that can stop halfway, and the question `kalka what-if` asks about it. |
-| [Seastar](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/seastar) | A complex system, where several plans keep one rule together. It has a walkthrough. |
+| [Seastar](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/seastar) | A large system: a tree of domains with 69 rules, and plans for four open feature requests that rest on it. It has a walkthrough. |
 | [AgNesse](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/agnesse) | Two gaps in code as it is today. |
 | [Hermes Agent](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/hermes-agent) | Rules taken from a project's documentation, and two places where its code does not keep them. |
 | [Beads](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/beads) | A plan written before the code was opened. kalka asks three questions, and one of them led to a bug. |

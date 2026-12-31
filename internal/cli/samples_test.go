@@ -135,7 +135,9 @@ func TestRealSamples(t *testing.T) {
 	for dir, want := range map[string]string{
 		"healthchecks": "claim-on-worker.md:23: divergence: step C2: unestablished claimed: not true on C1 → C2",
 		"certmagic":    "get-a-certificate.md:37: question: step C5: partly-reached: C1 → C5 ends without a goal",
-		"seastar": "run-on-another-shard.md:33: divergence: step C2: implementation-only: realizes no step above\n" +
+		"seastar": "answer-requests.md:42: divergence: step C3: unestablished place: not true on C1 → C2 → C4 → C5 → C6 → C7 → back C2 → C3\n" +
+			"move-a-connection.md:113: divergence: step C12: implementation-only: realizes no step above\n" +
+			"run-on-another-shard.md:33: divergence: step C2: implementation-only: realizes no step above\n" +
 			"run-on-another-shard.md:43: divergence: step C4: implementation-only: realizes no step above",
 		"agnesse": "run-a-parallel-suite.md:42: divergence: step C6: unestablished quiet: not true on C1 → C2 → C4 → C5 → C6\n" +
 			"run-a-parallel-suite.md:66: divergence: step S4: unestablished settled: not true on S1 → S3 → S4",

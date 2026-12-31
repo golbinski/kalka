@@ -1,6 +1,6 @@
 ---
 kalka_kind: blueprint
-kalka_parent: shards
+kalka_parent: seastar.shards
 repo: scylladb/seastar
 base_sha: 7cbf032d587ea37b9f4abb23e7635d6af2de88ec
 ---
@@ -44,7 +44,7 @@ step C4: Sender: wake the receiver if it is marked as sleeping
   ref gh:src/core/reactor.cc#L3836-L3847
   why a sleeping shard does not look at its queues
   requires queued
-  guards shards#S1
+  guards seastar.shards#no-lost-message
   next C5
 step C5: Receiver: take the messages from the queue and run them
   realizes B2
@@ -56,12 +56,12 @@ step C6: Receiver: put the message in the queue back, and wake the sender
   realizes B3
   ref gh:src/core/reactor.cc#L3806-L3824
   requires done
-  guards shards#S1
+  guards seastar.shards#no-lost-message
   next C7
 step C7: Sender: hand over the result and free the message
   realizes B3
   ref gh:src/core/reactor.cc#L3879-L3891
   requires done
   ends created
-  guards shards#S2
+  guards seastar.shards#sender-frees-message
 ```

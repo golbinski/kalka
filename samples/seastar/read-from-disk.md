@@ -1,6 +1,6 @@
 ---
 kalka_kind: blueprint
-kalka_parent: shards.disk
+kalka_parent: seastar.disk
 repo: scylladb/seastar
 base_sha: 7cbf032d587ea37b9f4abb23e7635d6af2de88ec
 ---
@@ -50,7 +50,7 @@ step C5: Send the group's requests as long as its budget lasts
   realizes B2
   ref gh:src/core/io_queue.cc#L1684-L1705
   requires priced
-  guards shards.disk#D2
+  guards seastar.disk#within-budget
   back C4: the budget is used up
   next C6: sent
 step C6: Hand the request to the kernel

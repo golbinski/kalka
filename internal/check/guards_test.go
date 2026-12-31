@@ -61,8 +61,9 @@ func guardsOf(t *testing.T, folder, file string) string {
 // The samples: an invariant shows the steps of every plan that guard it.
 func TestGuardsInSamples(t *testing.T) {
 	for _, c := range []struct{ folder, file, want string }{
-		{"seastar", "shards-domain.md", "S1: run-on-another-shard.md C4\nS1: run-on-another-shard.md C6\nS1: sleep-when-idle.md C6\nS2: run-on-another-shard.md C7"},
-		{"seastar", "disk-domain.md", "D1: sleep-when-idle.md C7\nD2: read-from-disk.md C5"},
+		{"seastar", "seastar.shards-domain.md", "no-lost-message: run-on-another-shard.md C4\nno-lost-message: run-on-another-shard.md C6\nno-lost-message: sleep-when-idle.md C6\n" +
+			"sender-frees-message: run-on-another-shard.md C7\ndies-at-home: move-a-connection.md C7\nno-calls-in-a-circle: move-a-connection.md C6"},
+		{"seastar", "seastar.disk-domain.md", "awake-for-budget: sleep-when-idle.md C7\nwithin-budget: read-from-disk.md C5"},
 		{"healthchecks", "alerting-domain.md", "I1: claim-on-main-thread.md C2\nI1: claim-on-worker.md C3\nI1: missed-job.md C5\nI2: missed-job.md C6"},
 		{"library", "holds-on-return.md", "E1: return-creates-hold.md C4"},
 		{"library", "team-lending-library-domain.md", "L1: return-creates-hold.md C1"},

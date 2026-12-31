@@ -8,7 +8,7 @@ Plans of ten projects that people use: what plans look like for real code, and w
 |---|---|---|
 | [healthchecks](healthchecks/README.md) | Alerts that must not be sent twice | what `kalka check` finds in a change that was really made, and undone a year later |
 | [certmagic](certmagic/README.md) | Saving a certificate and its key | the question `kalka what-if` asks about a step that can stop halfway |
-| [seastar](seastar/README.md) | Threads that sleep without missing a message | a complex system: several plans that keep one rule together, and a walkthrough that explains the hard part stop by stop |
+| [seastar](seastar/README.md) | A framework for fast servers, whose threads sleep without missing a message | a large system: a tree of eleven domains with 69 rules, plans for four open feature requests that rest on it, and a walkthrough that explains the hardest part stop by stop |
 | [agnesse](agnesse/README.md) | Test runs that wait for something that never comes | two gaps found in current code, not in its history |
 | [hermes-agent](hermes-agent/README.md) | Scheduled jobs that must run once, not twice and not never | rules taken from a project's documentation, and two places where its code does not keep them |
 | [beads](beads/README.md) | Agents that take work, hand it over, and sometimes die | a plan written before the code was opened: three questions from kalka, and the answers |

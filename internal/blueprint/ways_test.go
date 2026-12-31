@@ -84,7 +84,7 @@ func TestWaysOfManyBranches(t *testing.T) {
 
 // How many tests the samples get.
 func TestWaysOfSamples(t *testing.T) {
-	want := map[string]int{"grpc": 18, "quickfixj": 11, "seastar": 4, "beads": 5, "conan": 5, "hermes-agent": 5, "certmagic": 6, "lending": 4, "library": 2}
+	want := map[string]int{"grpc": 18, "quickfixj": 11, "seastar": 17, "beads": 5, "conan": 5, "hermes-agent": 5, "certmagic": 6, "lending": 4, "library": 2}
 	for dir, n := range want {
 		files, _ := filepath.Glob(filepath.Join("..", "..", "samples", dir, "*.md"))
 		got := 0

@@ -94,7 +94,7 @@ export async function view({ browser, at, test, trouble, pace }) {
     await page.getByRole('treeitem', { name: /sleep/i }).first().click()
     await page.locator('.scope-main h1, .scope-main h2').first().waitFor()
     assert(page.url().includes('#/doc/'))
-    await page.goto(at('view/' + seastar + '#/graph/shards-domain.md'))
+    await page.goto(at('view/' + seastar + '#/graph/seastar.shards-domain.md'))
     await page.locator('.gnode, [data-card]').first().waitFor()
   })
 
@@ -206,7 +206,7 @@ export async function view({ browser, at, test, trouble, pace }) {
   })
 
   await test('view: it can be used on a phone', async () => {
-    for (const address of ['', seastar, '?repo=no/repo', seastar + '#/doc/sleep-when-idle.md', seastar + '#/trace/sleep-when-idle.md/1?node=C4', seastar + '#/walkthrough/sleep-when-idle.md/2/V3', seastar + '#/graph/shards-domain.md']) {
+    for (const address of ['', seastar, '?repo=no/repo', seastar + '#/doc/sleep-when-idle.md', seastar + '#/trace/sleep-when-idle.md/1?node=C4', seastar + '#/walkthrough/sleep-when-idle.md/2/V3', seastar + '#/graph/seastar.shards-domain.md']) {
       const page = await open(address, { viewport: { width: 360, height: 740 }, hasTouch: true })
       await page.locator('.source, .viewer-form, [role=alert]').first().waitFor()
       await page.waitForLoadState('networkidle')

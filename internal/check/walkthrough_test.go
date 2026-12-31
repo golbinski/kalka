@@ -60,8 +60,8 @@ func TestWithout(t *testing.T) {
 		"C2": "B2 unrealized: no step below realizes it",
 		"C4": "C5 unestablished marked: not true on " + c5,
 		"C5": "C6 unestablished seen: not true on " + c5 + " → C6; C8 unestablished seen: not true on " + c8,
-		"C6": "shards#S1 no step of this plan guards it any more; C8 unestablished empty: not true on " + c8,
-		"C7": "shards.disk#D1 no step of this plan guards it any more; C8 unestablished agreed: not true on " + c8,
+		"C6": "seastar.shards#no-lost-message no step of this plan guards it any more; C8 unestablished empty: not true on " + c8,
+		"C7": "seastar.disk#awake-for-budget no step of this plan guards it any more; C8 unestablished agreed: not true on " + c8,
 	} {
 		r := seastarWith(t, func(s string) string { return strings.Replace(s, "without C6", "without "+step, 1) })
 		v3 := r.Walkthroughs[1].Stops[2]
@@ -82,7 +82,7 @@ func TestWithout(t *testing.T) {
 func TestWalkthroughResolved(t *testing.T) {
 	r := seastarWith(t, func(s string) string { return s })
 	w, v := r.Walkthroughs[0], r.Walkthroughs[1]
-	if s := w.Stops[2].Shows[0]; s.Kind != check.ShownInvariant || s.From != "shards" || s.Text != "A shard never sleeps while a message is waiting for it" {
+	if s := w.Stops[2].Shows[0]; s.Kind != check.ShownInvariant || s.From != "seastar.shards" || s.Text != "A shard never sleeps while a message is waiting for it" {
 		t.Errorf("%+v", s)
 	}
 	if len(w.NotTold) != 1 || w.NotTold[0].ID != "C2" || len(v.NotTold) != 1 {
@@ -141,11 +141,13 @@ func TestWithoutAsks(t *testing.T) {
 
 func TestStopReferences(t *testing.T) {
 	for ref, want := range map[string]string{
-		"shards#S9": "unknown-invariant stop W3: shows shards#S9: shards has no invariant S9",
-		"parent#G1": "parent-reference-without-parent",
-		"other#S1":  "unknown-invariant stop W3: shows other#S1",
+		"seastar.shards#S9": "unknown-invariant stop W3: shows seastar.shards#S9: seastar.shards has no invariant S9",
+		"parent#G1":         "parent-reference-without-parent",
+		"other#S1":          "unknown-invariant stop W3: shows other#S1",
 	} {
-		r := seastarWith(t, func(s string) string { return strings.Replace(s, "shows shards#S1", "shows "+ref, 1) })
+		r := seastarWith(t, func(s string) string {
+			return strings.Replace(s, "shows seastar.shards#no-lost-message", "shows "+ref, 1)
+		})
 		var got []string
 		for _, p := range r.Problems {
 			if p.Severity.Problem() {

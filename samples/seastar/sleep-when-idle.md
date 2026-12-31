@@ -1,6 +1,6 @@
 ---
 kalka_kind: blueprint
-kalka_parent: shards.disk
+kalka_parent: [seastar.shards, seastar.disk]
 repo: scylladb/seastar
 base_sha: 7cbf032d587ea37b9f4abb23e7635d6af2de88ec
 ---
@@ -64,14 +64,14 @@ step C6: Look for messages once more
   ref gh:src/core/reactor.cc#L3082-L3087
   requires seen
   ensures empty: no message came before the mark was seen
-  guards shards#S1
+  guards seastar.shards#no-lost-message
   next C7: there is none
   next C9: there is one
 step C7: Ask the other sources of work if the shard may sleep
   realizes B3
   ref gh:src/core/reactor.cc#L3559-L3572
   ensures agreed: every source will wake the shard
-  guards shards.disk#D1
+  guards seastar.disk#awake-for-budget
   next C8: all agree
   next C9: one has work
 step C8: Sleep until something happens
@@ -111,7 +111,7 @@ stop W3: Now it wants to sleep, and that is dangerous
   says A sleeping shard does not look at its messages. If another shard
     sends one now, somebody has to wake ours. Otherwise the message
     just lies there.
-  shows shards#S1
+  shows seastar.shards#no-lost-message
 
 stop W4: It puts up a sign
   says The shard marks itself as sleeping. A sender that sees the sign
