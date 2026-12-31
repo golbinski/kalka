@@ -3417,6 +3417,9 @@ button.item-id {
   border-top: 1px solid var(--line);
   padding: 6px 0;
 }
+.hand-edits {
+  max-height: none;
+}
 .hand-edit {
   margin: 10px 0;
 }

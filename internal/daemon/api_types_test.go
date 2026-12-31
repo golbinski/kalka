@@ -65,6 +65,7 @@ var apiTypes = map[string]apiType{
 	"Standing":          {of: check.Standing{}},
 	"GoalText":          {of: core.GoalText{}},
 	"PlanChoice":        {of: core.PlanChoice{}},
+	"ItemLink":          {of: core.ItemLink{}},
 	"DomainEdits":       {of: core.DomainEdits{}},
 	"ProposeLine":       {of: core.ProposeLine{}, unused: []string{"founding"}},
 	"ExportState":       {of: core.ExportState{}},

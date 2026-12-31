@@ -721,9 +721,9 @@ export function Review({
           {!narrow && !three && contents}
           <DiagnosticsPanel doc={doc} open={!narrow} />
           <InvariantsPanel doc={doc} open={!narrow} />
+          <RetiredPanel doc={doc} open={!narrow} />
           <TermsPanel doc={doc} open={!narrow} />
           <UsedByPanel doc={doc} open={!narrow} />
-          <RetiredPanel doc={doc} open={!narrow} />
           <DecidedPanel doc={doc} />
           <ImplementedPanel doc={doc} />
         </div>
