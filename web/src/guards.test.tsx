@@ -72,6 +72,27 @@ it('says nothing on the card when no step guards it, and does beside a domain', 
   expect(host.textContent).toContain('guarded by 3 steps in 2 plans')
 })
 
+it('says apart, on a closed line, which steps of implemented plans guarded it', async () => {
+  const d = doc([])
+  d.invariants[0].guarded_when_built_by = [step(1, 'C1'), step(1, 'C5')]
+  await card(d)
+  const line = host.querySelector('details')!
+  expect(line.open).toBe(false)
+  expect(line.querySelector('summary')!.textContent).toBe('guarded when built by 2 steps in 1 plan')
+  expect(links(line)).toEqual([
+    ['Plan 1', '#/doc/plans%2Fp1.md'],
+    ['C1 Lend it', '#/trace/plans%2Fp1.md/1?node=C1'],
+    ['C5 Lend it', '#/trace/plans%2Fp1.md/1?node=C5'],
+  ])
+  expect(host.querySelector('.kw')?.textContent ?? '').not.toBe('guarded by')
+  await panel(d)
+  expect(host.textContent).toContain('guarded when built by 2 steps in 1 plan')
+  expect(host.textContent).not.toContain('guarded by no step')
+  d.invariants[0].guarded_by = [step(2, 'S3')]
+  await panel(d)
+  expect(host.textContent).toContain('guarded by 1 step in 1 plan · guarded when built by 2 steps in 1 plan')
+})
+
 it("keeps a plan's own steps and its gap apart from other plans", async () => {
   const d = doc([step(1, 'C1')], { domain: undefined })
   d.invariants[0].gaps = ['unguarded']
@@ -89,7 +110,7 @@ it('lists in the graph the steps of plans that are not drawn', async () => {
     title: 'Loans',
     nodes: [
       { id: 'd', kind: 'domain', band: 'domain', domain: 'loans', title: 'Loans', rel: 'loans.md', focus: true },
-      { id: 'd/invariant:L1', kind: 'invariant', card: 'd', item: 'L1', text: 'One loan at a time', guarded_by: [step(1, 'C1'), step(2, 'S3', { pinned: 'loans@v1' })] },
+      { id: 'd/invariant:L1', kind: 'invariant', card: 'd', item: 'L1', text: 'One loan at a time', guarded_by: [step(1, 'C1'), step(2, 'S3', { pinned: 'loans@v1' })], guarded_when_built_by: [step(3, 'C4')] },
     ],
     edges: [],
     open: [],
@@ -104,4 +125,7 @@ it('lists in the graph the steps of plans that are not drawn', async () => {
     ['C1 Lend itPlan 1', '#/trace/plans%2Fp1.md/1?node=C1'],
     ['S3 Lend itPlan 2 (loans@v1)', '#/trace/plans%2Fp2.md/1?node=S3'],
   ])
+  const built = host.querySelectorAll('.glinks')[1]
+  expect(built.querySelector('.kw')!.textContent).toBe('guarded when built by')
+  expect(links(built)).toEqual([['C4 Lend itPlan 3', '#/trace/plans%2Fp3.md/1?node=C4']])
 })

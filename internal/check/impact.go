@@ -40,6 +40,9 @@ type Row struct {
 	// GuardedBy are the document's own steps, and those of other plans
 	// (Guards.AddGuards).
 	GuardedBy []Guard `json:"guarded_by"`
+	// GuardedWhenBuiltBy are the steps of implemented plans that guard it:
+	// true when the plan was built, and not known since.
+	GuardedWhenBuiltBy []Guard `json:"guarded_when_built_by,omitempty"`
 	// Gaps name what the checks found missing: unguarded.
 	Gaps []string `json:"gaps"`
 	// Standing is, for a domain's invariant, which plans brought it and

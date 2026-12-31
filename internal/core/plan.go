@@ -147,23 +147,18 @@ func (s storeDocs) Children(id string) []*bp.Document {
 	return out
 }
 
-// Plans implements check.Planner: what is held is always read.
-func (s storeDocs) Plans() ([]check.Held, bool) { return s.plans(false), true }
-
-// EveryPlan implements check.EveryPlan.
-func (s storeDocs) EveryPlan() ([]check.Held, bool) { return s.plans(true), true }
-
-func (s storeDocs) plans(implemented bool) []check.Held {
+// EveryPlan implements check.EveryPlan: what is held is always read.
+func (s storeDocs) EveryPlan() ([]check.Held, bool) {
 	var out []check.Held
 	for _, in := range s.d.Store.List() {
-		if in.Domain != "" || in.ParseError != "" || in.Duplicate || in.Archived || !implemented && in.Implemented != "" || !in.Kalka {
+		if in.Domain != "" || in.ParseError != "" || in.Duplicate || in.Archived || !in.Kalka {
 			continue
 		}
 		if f, err := s.d.Store.Load(in.Path); err == nil && !f.Doc.IsDomain() {
 			out = append(out, check.Held{Doc: s.d.released(f.Path, f.Doc), File: in.Rel, Docs: s.d.docsAt(f.Path)})
 		}
 	}
-	return out
+	return out, true
 }
 
 // released is the document at path as its latest release says (spec

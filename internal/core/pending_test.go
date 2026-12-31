@@ -338,3 +338,51 @@ func TestLinkToAnImplementedPlan(t *testing.T) {
 		t.Errorf("pending: %q", got)
 	}
 }
+
+// A rule that a plan brought names the plan's steps, by the name the domain's
+// owner gave it: while the plan is open, and apart once it is implemented.
+//
+// kalka: kalka.language#guards-follow-the-item, kalka.language#built-is-said-apart
+func TestGuardsOfAnAdoptedRule(t *testing.T) {
+	depot, courier, dpath, did := domainWith(t)
+	path, id, r := approvedPlan(t, courier, "renewals.md", renewalPlan+
+		"\n```trace\nlane code\nstep C1: Work out the due date\n  guards N1\n  change new\nstep C2: Count the renewals\n  guards L2\n  change new\n```\n")
+	courier.replicate(depot)
+	if _, err := depot.d.Adopt(AdoptRequest{Path: dpath, Proposal: r.Proposed[0].Proposal, Adopt: map[string]string{"N1": "same-due-date", "L2": "", "L3": "", "renewal": ""}}); err != nil {
+		t.Fatal(err)
+	}
+	// want is who guards the rules, as <rule> <steps> / <steps when built>.
+	want := func(when string, n *node, want string) {
+		t.Helper()
+		v, err := n.d.Document(t.Context(), n.d.rel(must(n.teamFile(did))))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, r := range v.Invariants {
+			s := r.ID
+			for _, g := range r.GuardedBy {
+				s += " " + g.Node
+			}
+			for _, g := range r.GuardedWhenBuiltBy {
+				s += " /" + g.Node
+			}
+			got = append(got, s)
+		}
+		if g := strings.Join(got, ", "); g != want {
+			t.Errorf("%s, %s: %s\nwant %s", when, n.email, g, want)
+		}
+	}
+	want("adopted, not released", depot, "L1, L2 C2, same-due-date C1")
+	depot.release(dpath, "")
+	depot.replicate(courier)
+	want("adopted", courier, "L1, L2 C2, same-due-date C1")
+	if _, err := courier.d.Implement(path, true); err != nil {
+		t.Fatal(err)
+	}
+	want("implemented", courier, "L1, L2 /C2, same-due-date /C1")
+	if _, err := courier.d.Implement(must(courier.teamFile(id)), false); err != nil {
+		t.Fatal(err)
+	}
+	want("the mark taken away", courier, "L1, L2 C2, same-due-date C1")
+}

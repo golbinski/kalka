@@ -76,7 +76,7 @@ func TestCheckParity(t *testing.T) {
 			t.Errorf("%s: glossary\n app   %+v\n check %+v", filepath.Base(p), v.Glossary, res.Glossary)
 		}
 		m := check.Matrix(doc, res.Context, folder)
-		check.FindGuards(folder.Tree(), folder).AddGuards(m, doc)
+		check.NewStandings(folder.Tree(), folder).Guards().AddGuards(m, doc)
 		if !doc.IsDomain() && !reflect.DeepEqual(v.Invariants, m) {
 			t.Errorf("%s: invariants\n app   %+v\n check %+v", filepath.Base(p), v.Invariants, m)
 		}

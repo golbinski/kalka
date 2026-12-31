@@ -11,7 +11,8 @@ import (
 	"github.com/golbinski/kalka/internal/docfolder"
 )
 
-// guardsOf is who guards each invariant of the file, as "S1: plan.md C4".
+// guardsOf is who guards each invariant of the file, as "S1: plan.md C4", and
+// "S1 when built: plan.md C4".
 func guardsOf(t *testing.T, folder, file string) string {
 	t.Helper()
 	f := docfolder.New(folder)
@@ -25,15 +26,15 @@ func guardsOf(t *testing.T, folder, file string) string {
 	}
 	r := check.Document(doc, check.Options{Domains: f.Tree(), Docs: f})
 	rows := check.Matrix(doc, r.Context, f)
-	g := check.FindGuards(f.Tree(), f)
+	g := check.NewStandings(f.Tree(), f).Guards()
 	if !g.Read() {
 		t.Error("the folder was not read")
 	}
 	g.AddGuards(rows, doc)
 	var out []string
-	for _, row := range rows {
-		for _, g := range row.GuardedBy {
-			s := row.Ref + ": "
+	list := func(name string, steps []check.Guard) {
+		for _, g := range steps {
+			s := name + ": "
 			if g.Doc != "" {
 				s += filepath.Base(g.Doc) + " "
 			}
@@ -50,6 +51,10 @@ func guardsOf(t *testing.T, folder, file string) string {
 			out = append(out, s)
 		}
 	}
+	for _, row := range rows {
+		list(row.Ref, row.GuardedBy)
+		list(row.Ref+" when built", row.GuardedWhenBuiltBy)
+	}
 	return strings.Join(out, "\n")
 }
 
@@ -63,7 +68,9 @@ func TestGuardsInSamples(t *testing.T) {
 		{"library", "team-lending-library-domain.md", "L1: return-creates-hold.md C1"},
 		{"library", "team-lending-library.reservations-domain.md", "R1: hold-blocks-lending.md C1\nR1: return-creates-hold.md C3"},
 		{"lending", "loans-domain.md", "I1: drop-box-returns.md S1 (loans@v1)\nI2: online-renewals.md B2 (loans@v1)\nI3: online-renewals.md B2 (loans@v1)\n" +
-			"I6: overdue-reminders.md S3 (loans@v1)\nI6: overdue-reminders.md D2 (loans@v1)"},
+			"I6: overdue-reminders.md S3 (loans@v1)\nI6: overdue-reminders.md D2 (loans@v1)\n" +
+			// Brought by the plan, so not in the version it reads.
+			"I7: online-renewals.md B3 (loans@v1)\nI7: online-renewals.md C2 (loans@v1)"},
 	} {
 		if got := guardsOf(t, filepath.Join("..", "..", "samples", c.folder), c.file); got != c.want {
 			t.Errorf("%s:\n%s\nwant\n%s", c.file, got, c.want)
@@ -71,6 +78,7 @@ func TestGuardsInSamples(t *testing.T) {
 	}
 }
 
+// kalka: kalka.language#built-is-said-apart
 func TestGuards(t *testing.T) {
 	dir := t.TempDir()
 	put := func(name, front, body string) {
@@ -101,16 +109,17 @@ func TestGuards(t *testing.T) {
 	put("d.md", "kalka_parent: loans", strings.Replace(own, "invariants\n", "invariants\nfor loans\n", 1)+step("C1", "guards N1")+step("C2", "guards loans#N1"))
 	// Another team's domain of the name.
 	put("e.md", "kalka_parent: archive/loans@v1", step("C1", "guards archive/loans#N1"))
-	// Not listed: archived or implemented, and a trace that was not read.
+	// Not listed: archived, and a trace that was not read. Apart: implemented,
+	// without the step it removed.
 	put("f.md", "kalka_parent: loans\nkalka_archived: 2026-01-02T03:04:05Z", step("C1", "guards loans#N1"))
-	put("done.md", "kalka_parent: loans\nkalka_implemented: 2026-01-02T03:04:05Z", step("C1", "guards loans#N1"))
+	put("done.md", "kalka_parent: loans\nkalka_implemented: 2026-01-02T03:04:05Z", step("C1", "guards loans#N1", "guards loans#L2")+step("C2", "guards loans#N1", "change removed"))
 	put("g.md", "kalka_parent: loans", step("C1", "guards loans#N1", "next C9"))
 	// A plan node above, and a story that has an N1 of its own.
 	put("epic.md", "kalka_id: "+epic+"\nkalka_parent: loans", own)
 	put("story.md", "kalka_parent: "+epic, own+step("C1", "guards parent#N1")+step("C2", "guards N1"))
 
 	for file, want := range map[string]string{
-		"loans.md": "N1: a.md C1 in trace 1 (a)\nN1: a.md C2 removed in trace 2 (a)\nN1: b.md C1\nN1: d.md C1 in trace 1 (d)\nN1: d.md C2 in trace 2 (d)",
+		"loans.md": "N1: a.md C1 in trace 1 (a)\nN1: a.md C2 removed in trace 2 (a)\nN1: b.md C1\nN1: d.md C1 in trace 1 (d)\nN1: d.md C2 in trace 2 (d)\nN1 when built: done.md C1 in trace 1 (done)\nL2 when built: done.md C1 in trace 1 (done)",
 		"epic.md":  "N1: story.md C1 in trace 1 (story)",
 		"c.md":     "N1: C1",
 		"story.md": "N1: C2\nparent#N1: C1",
@@ -119,6 +128,19 @@ func TestGuards(t *testing.T) {
 			t.Errorf("%s:\n%s\nwant\n%s", file, got, want)
 		}
 	}
+	// With its mark taken away, a plan guards as before.
+	put("done.md", "kalka_parent: loans", step("C1", "guards loans#L2")+step("C2", "guards loans#L2", "change removed"))
+	if got := guardsOf(t, dir, "loans.md"); !strings.HasSuffix(got, "\nL2: done.md C1 in trace 1 (done)\nL2: done.md C2 removed in trace 2 (done)") {
+		t.Errorf("the mark taken away:\n%s", got)
+	}
+	// A repository's domain has the rule of a plan when it is built: the name
+	// says that it is the plan's.
+	put("e2.md", "kalka_parent: loans\nkalka_implemented: 2026-01-02T03:04:05Z", "```invariants\nfor loans.desk\ninvariant D1: The desk is staffed\n```\n\n"+step("C1", "guards D1"))
+	put("desk.md", "kalka_kind: domain\nkalka_domain: loans.desk\nkalka_parent: loans", "```invariants\ninvariant D1: The desk is staffed\n```\n")
+	if got := guardsOf(t, dir, "desk.md"); got != "D1 when built: e2.md C1" {
+		t.Errorf("a rule its plan brought: %s", got)
+	}
+
 	// A team's document does not take the guards of a repository's.
 	if got := guardsOf(t, dir, "other-loans.md"); got != "N1: e.md C1" {
 		t.Errorf("another team's: %s", got)
@@ -132,7 +154,7 @@ func TestGuards(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := check.Matrix(doc, check.Document(doc, check.Options{Domains: f.Tree(), Docs: f}).Context, f)
-	check.FindGuards(f.Tree(), f).AddGuards(rows, doc)
+	check.NewStandings(f.Tree(), f).Guards().AddGuards(rows, doc)
 	if len(rows) != 1 || len(rows[0].Gaps) != 1 || len(rows[0].GuardedBy) != 1 {
 		t.Errorf("a gap and a guard elsewhere: %+v", rows)
 	}
@@ -152,10 +174,10 @@ func TestGuards(t *testing.T) {
 		}
 		return elsewhere, edges
 	}
-	if a, b := graph("loans.md"); a != 5 || b != 0 {
+	if a, b := graph("loans.md"); a != 7 || b != 0 {
 		t.Errorf("the domain's graph: %d elsewhere, %d drawn", a, b)
 	}
-	if a, b := graph("epic.md"); b != 2 || a != 5 {
+	if a, b := graph("epic.md"); b != 2 || a != 7 {
 		t.Errorf("the plan node's graph: %d elsewhere, %d drawn", a, b)
 	}
 }

@@ -162,6 +162,9 @@ type Brought struct {
 	// as it was proposed.
 	before, since int64
 	text          string
+	// name is what the plan calls the item, as what the domain does; both
+	// empty for a linked one.
+	name, as string
 }
 
 // Before is the domain's version that has the text from before.
@@ -257,6 +260,7 @@ func ItemsOf(id string, releases, entries []*Entry) ItemLog {
 			if _, rest, ok := strings.Cut(b.text, ":"); ok && it.Kind == ItemInvariant && it.Case != CaseRetire {
 				b.text = "invariant " + as + ":" + rest // by the domain's name for it
 			}
+			b.name, b.as = it.Name, as
 			steps = append(steps, step{at: byID[s.DecisionID], key: PhraseKey(as), b: b})
 		}
 	}
@@ -434,6 +438,21 @@ func (l ItemLog) Pending(name string, at int64, here bool, text func(v int64) *D
 		break
 	}
 	return p
+}
+
+// AdoptedAs are the names the domain gave the item that the plan with the
+// kalka_id proposed as name: usually one, none while it is not adopted.
+func (l ItemLog) AdoptedAs(plan, name string) []string {
+	var out []string
+	for _, bs := range l.items {
+		for _, b := range bs {
+			if b.name == name && strings.EqualFold(b.Plan.ID, plan) && !slices.Contains(out, b.as) {
+				out = append(out, b.as)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Names are the items the log knows, by key.

@@ -73,6 +73,11 @@ export const isQuestion = (c: string) => QUESTIONS.has(c)
  * It is said where its step is selected, and nowhere else. */
 export const QUIET: DivergenceClass = 'expanded'
 
+/** Who guards an invariant, in the words of kalka invariants: the steps of open
+ * plans, and those of implemented ones. */
+export const GUARDED_BY = 'guarded by'
+export const GUARDED_WHEN_BUILT_BY = 'guarded when built by'
+
 /** What "used by" and "parent" stand for in the file. */
 export const USED_BY = 'kalka_parent, read from the other end: the document names this domain version there.'
 export const PARENT = 'What kalka_parent in the file names.'

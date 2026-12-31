@@ -131,6 +131,11 @@ invariant grows-by-adding: A keyword a reader does not know is skipped with a wa
 invariant same-answer: The same files give the same checker output on every machine, with no network and no plugin
   why an agent and a reviewer must see the same problems
 
+invariant built-is-said-apart: A step of an implemented plan is listed as one that guarded a rule when the plan was built, never among those that guard it
+  why kalka does not know whether the code still does it
+
+invariant guards-follow-the-item: A step that guards an item its plan brings to a domain guards it there, by whatever name the domain gave it
+
 invariant not-read-is-said: What kalka did not read, it says it did not read; it never says there is none
   why a reader who is told "none" stops looking
 ```

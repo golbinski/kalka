@@ -10,7 +10,7 @@ import { isFrom, Matcher, phraseKey } from './glossary'
 import { goalNodes } from './goalTree'
 import { Icon, type IconName } from './icons'
 import { Kw } from './Kw'
-import { USED_BY } from './words'
+import { GUARDED_BY, GUARDED_WHEN_BUILT_BY, USED_BY } from './words'
 import { itemDef, linkPlain, termCounts, type ItemRef, type Linker } from './markdown'
 import { atHref, docHref, plural, traceHref } from './util'
 
@@ -69,14 +69,34 @@ function PlanGuards({ plans }: { plans: ReturnType<typeof guardPlans> }) {
 }
 
 /** GuardedElsewhere lists the steps of other plans that guard an invariant:
- * each plan by its title, its steps below it. */
+ * each plan by its title, its steps below it. Those of implemented plans are
+ * apart, on a closed line. */
 function GuardedElsewhere({ r }: { r: InvariantRow }) {
   const plans = guardPlans(r.guarded_by)
+  const built = guardPlans(r.guarded_when_built_by ?? [])
+  return (
+    <>
+      <OpenGuards plans={plans} />
+      {built.length > 0 && (
+        <details className="guard-plans">
+          <summary title="True when the plan was built. kalka does not know whether the code still does it">{stepsIn(GUARDED_WHEN_BUILT_BY, built)}</summary>
+          <PlanGuards plans={built} />
+        </details>
+      )}
+    </>
+  )
+}
+
+/** stepsIn counts guarding steps: guarded by 2 steps in 1 plan. */
+const stepsIn = (words: string, plans: ReturnType<typeof guardPlans>) =>
+  `${words} ${plural(plans.reduce((n, p) => n + p.steps.length, 0), 'step')} in ${plural(plans.length, 'plan')}`
+
+function OpenGuards({ plans }: { plans: ReturnType<typeof guardPlans> }) {
   if (plans.length === 0) return null
   const rest = plans.length - SHOWN
   return (
     <div className="guard-plans">
-      <span className="kw">guarded by</span>
+      <span className="kw">{GUARDED_BY}</span>
       <PlanGuards plans={plans.slice(0, SHOWN)} />
       {rest > 0 && (
         <details>
@@ -267,7 +287,9 @@ export function guardText(r: Pick<InvariantRow, 'guarded_by'>): string {
  * what one going through the rules one by one looks for. */
 function guardCount(doc: Doc, r: InvariantRow): string {
   const plans = guardPlans(r.guarded_by)
-  if (plans.length > 0) return `guarded by ${plural(plans.reduce((n, p) => n + p.steps.length, 0), 'step')} in ${plural(plans.length, 'plan')}`
+  const built = guardPlans(r.guarded_when_built_by ?? [])
+  const said = [plans.length > 0 && stepsIn(GUARDED_BY, plans), built.length > 0 && stepsIn(GUARDED_WHEN_BUILT_BY, built)].filter(Boolean)
+  if (said.length > 0) return said.join(' · ')
   return doc.domain ? 'guarded by no step held here' : ''
 }
 

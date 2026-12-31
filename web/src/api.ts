@@ -605,6 +605,8 @@ export interface InvariantRow {
   resolved: boolean
   /** The document's own steps, then those of the other plans held. */
   guarded_by: Guard[]
+  /** Steps of implemented plans: they guarded it when their plan was built. */
+  guarded_when_built_by?: Guard[]
   gaps: 'unguarded'[]
   /** For a domain's: see Standing. */
   pending?: Pending
@@ -999,6 +1001,7 @@ export interface GraphNode {
   divergences?: Divergence[]
   /** An invariant's guarding steps of plans the graph does not draw. */
   guarded_by?: Guard[]
+  guarded_when_built_by?: Guard[]
   markers?: string[]
   open?: number
   new?: number

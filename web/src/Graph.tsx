@@ -33,7 +33,7 @@ import { Icon, type IconName } from './icons'
 import { findingText, loud as isLoud } from './traceCard'
 import { groupDivs } from './traceLayout'
 import { atHref, docHref, graphHref, localTime, plural, traceHref } from './util'
-import { attentionText, COMPARES, NO_FINDINGS, QUIET, tally } from './words'
+import { attentionText, COMPARES, GUARDED_BY, GUARDED_WHEN_BUILT_BY, NO_FINDINGS, QUIET, tally } from './words'
 
 const STORE = 'kalka.graph.'
 
@@ -367,12 +367,17 @@ function Links({ g, id, onGo }: { g: Graph; id: string; onGo: (id: string) => vo
   const groups = new Map<string, Set<string>>()
   for (const e of connections(g, id)) {
     const out = mine.has(e.from)
-    const word = e.kind === 'guards' ? (out ? 'guards' : 'guarded by') : out ? 'realizes' : 'realized by'
+    const built = g.nodes.find((n) => n.id === g.nodes.find((x) => x.id === e.from)?.card)?.markers?.includes('implemented')
+    const word = e.kind === 'guards' ? (out ? 'guards' : built ? GUARDED_WHEN_BUILT_BY : GUARDED_BY) : out ? 'realizes' : 'realized by'
     groups.set(word, (groups.get(word) ?? new Set()).add(out ? e.to : e.from))
   }
   // The steps of plans that are not drawn: a domain can have a hundred.
-  const away = g.nodes.find((n) => n.id === id)?.guarded_by ?? []
-  if (away.length > 0 && !groups.has('guarded by')) groups.set('guarded by', new Set())
+  const node = g.nodes.find((n) => n.id === id)
+  const away = new Map([
+    [GUARDED_BY, node?.guarded_by ?? []],
+    [GUARDED_WHEN_BUILT_BY, node?.guarded_when_built_by ?? []],
+  ])
+  for (const [word, steps] of away) if (steps.length > 0 && !groups.has(word)) groups.set(word, new Set())
   return (
     <>
       {[...groups].map(([word, ids]) => (
@@ -392,20 +397,19 @@ function Links({ g, id, onGo }: { g: Graph; id: string; onGo: (id: string) => vo
               </button>
             )
           })}
-          {word === 'guarded by' &&
-            away.map((s) => (
-              <a key={s.doc + ' ' + s.trace + ' ' + s.node} className="gitem kind-step" href={guardHref(s)}>
-                <Icon name="step" />
-                <span className="gitem-text">
-                  <span className="gid">{s.node}</span> {s.text}
-                  {s.removed && ' (removed)'}
-                  <span className="muted small block">
-                    {s.title}
-                    {s.pinned && ` (${s.pinned})`}
-                  </span>
+          {away.get(word)?.map((s) => (
+            <a key={s.doc + ' ' + s.trace + ' ' + s.node} className="gitem kind-step" href={guardHref(s)}>
+              <Icon name="step" />
+              <span className="gitem-text">
+                <span className="gid">{s.node}</span> {s.text}
+                {s.removed && ' (removed)'}
+                <span className="muted small block">
+                  {s.title}
+                  {s.pinned && ` (${s.pinned})`}
                 </span>
-              </a>
-            ))}
+              </span>
+            </a>
+          ))}
         </div>
       ))}
     </>

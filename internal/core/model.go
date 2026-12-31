@@ -248,10 +248,10 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 	v.Problems, v.Glossary = res.Problems, res.Glossary
 	v.BlockTerms = check.BlockTerms(doc, res.Context)
 	v.Invariants = check.Matrix(doc, res.Context, d.docsAt(path))
-	if check.Guardable(doc) {
-		check.FindGuards(storeDomains{d}, d.docsAt(path)).AddGuards(v.Invariants, doc)
-	}
 	items := check.NewStandings(storeDomains{d}, d.docsAt(path))
+	if check.Guardable(doc) {
+		items.Guards().AddGuards(v.Invariants, doc)
+	}
 	items.AddStanding(v.Invariants, doc, res.Context, snapshot)
 	v.TermStanding = items.OfTerms(doc, v.Glossary, res.Context, snapshot)
 	if v.Headings == nil {

@@ -61,10 +61,10 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 	}
 	folder, _ := checkFolder(*domain, paths, paths, true)
 	res := check.Document(doc, check.Options{Domains: folder.Tree(), Docs: folder})
-	guards := check.FindGuards(folder.Tree(), folder)
+	standings := check.NewStandings(folder.Tree(), folder)
+	guards := standings.Guards()
 	out := invariantsOutput{File: paths[0], Invariants: check.Matrix(doc, res.Context, folder), PlansRead: guards.Read(), PlansIn: folder.Part(), Diagnostics: []bp.Problem{}}
 	guards.AddGuards(out.Invariants, doc)
-	standings := check.NewStandings(folder.Tree(), folder)
 	standings.AddStanding(out.Invariants, doc, res.Context, 0)
 	out.Retired = standings.Retired(doc, 0)
 	if res.Context.Nodes() > 0 {
@@ -154,7 +154,8 @@ func originText(o check.Origin, folder string) string {
 }
 
 // printGuards lists the steps that guard an invariant: on one line when the
-// document's own are all there are, else by plan. read says that the plans
+// document's own are all there are, else by plan; then those of implemented
+// plans, which guarded it when they were built. read says that the plans
 // that could guard it were read, and part which folder when only that was.
 func printGuards(w io.Writer, r check.Row, folder string, read bool, part string) {
 	mark := func(g check.Guard) string {
@@ -171,22 +172,28 @@ func printGuards(w io.Writer, r check.Row, folder string, read bool, part string
 	}
 	switch {
 	case len(own) < len(r.GuardedBy):
+		fmt.Fprintln(w, "    guarded by:")
+		printSteps(w, r.GuardedBy, folder, mark)
 	case len(own) > 0:
 		fmt.Fprintf(w, "    guarded by: %s\n", strings.Join(own, ", "))
-		return
+	case len(r.GuardedWhenBuiltBy) > 0:
 	case !read:
 		fmt.Fprintln(w, "    guarded by: no step here; other plans were not read, name their folder with --domain")
-		return
 	case part != "":
 		fmt.Fprintf(w, "    guarded by: no step in %s; plans elsewhere were not read, name their folder with --domain\n", part)
-		return
 	default:
 		fmt.Fprintln(w, "    guarded by: none")
-		return
 	}
-	fmt.Fprintln(w, "    guarded by:")
+	if len(r.GuardedWhenBuiltBy) > 0 {
+		fmt.Fprintln(w, "    guarded when built by:")
+		printSteps(w, r.GuardedWhenBuiltBy, folder, mark)
+	}
+}
+
+// printSteps lists guarding steps, plan by plan.
+func printSteps(w io.Writer, steps []check.Guard, folder string, mark func(check.Guard) string) {
 	last := ""
-	for _, g := range r.GuardedBy {
+	for _, g := range steps {
 		head := fileIn(folder, g.Doc)
 		if g.Doc == "" {
 			head = "this document"

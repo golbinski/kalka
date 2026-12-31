@@ -111,7 +111,19 @@ In the app, the rule on the domain's page lists the same steps, and each opens i
 
 When a plan brought or changed the rule in a `for` block, both also name that plan, and when it was implemented. That is where to read why the rule is there.
 
-kalka lists the steps that say they guard the rule, in plans that are not implemented or archived. It does not notice when one of them goes away.
+Once a plan is marked as implemented (step 7), its steps stand apart. With a built plan `late-fees.md` it would say:
+
+```text
+L1  A member gets at most one email a day about the same loan
+    guarded by:
+      reminders.md
+        B2  The member gets an email
+    guarded when built by:
+      late-fees.md
+        A3  Send one email for all books that are late
+```
+
+*guarded by* lists the steps of plans that are neither implemented nor archived. *guarded when built by* lists those of implemented plans, and says what was true when the plan was built: kalka does not know whether the code still does it. kalka reads what the plans say, and does not notice when a step goes away.
 
 ## 7. Keep it true
 

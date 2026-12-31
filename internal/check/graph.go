@@ -125,6 +125,8 @@ type GraphNode struct {
 	// GuardedBy are, for an invariant, the guarding steps of plans the graph
 	// does not draw; those it draws are edges.
 	GuardedBy []Guard `json:"guarded_by,omitempty"`
+	// GuardedWhenBuiltBy are those of implemented plans.
+	GuardedWhenBuiltBy []Guard `json:"guarded_when_built_by,omitempty"`
 	// Markers say what needs attention, and the quiet facts of a card.
 	Markers []string `json:"markers,omitempty"`
 	// Open counts the open items inside a card.
@@ -693,7 +695,7 @@ func (b *graphBuilder) elsewhere(docs []*bp.Document) {
 	if !slices.ContainsFunc(docs, Guardable) {
 		return
 	}
-	g := FindGuards(b.o.Domains, b.o.Docs)
+	g := NewStandings(b.o.Domains, b.o.Docs).Guards()
 	drawn := map[string]bool{}
 	for _, e := range b.g.Edges {
 		if e.Kind == EdgeGuards {
@@ -701,19 +703,22 @@ func (b *graphBuilder) elsewhere(docs []*bp.Document) {
 		}
 	}
 	for _, d := range docs {
-		for id, steps := range g.Of(d) {
-			n := b.node(b.cards[d] + "/invariant:" + id)
-			if n == nil {
-				continue
-			}
+		undrawn := func(steps []Guard, to string) (out []Guard) {
 			for _, s := range steps {
 				card := "plan:file:" + s.Doc
 				if s.KalkaID != "" {
 					card = "plan:" + s.KalkaID
 				}
-				if !drawn[stepKey(card, s.Trace, s.Node)+" "+n.ID] {
-					n.GuardedBy = append(n.GuardedBy, s)
+				if !drawn[stepKey(card, s.Trace, s.Node)+" "+to] {
+					out = append(out, s)
 				}
+			}
+			return out
+		}
+		now, built := g.Of(d)
+		for _, v := range d.Invariants() {
+			if n := b.node(b.cards[d] + "/invariant:" + v.ID); n != nil {
+				n.GuardedBy, n.GuardedWhenBuiltBy = undrawn(now[v.ID], n.ID), undrawn(built[v.ID], n.ID)
 			}
 		}
 	}

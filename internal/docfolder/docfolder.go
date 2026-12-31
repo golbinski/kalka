@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 
@@ -367,13 +366,8 @@ func (f *Folder) Searched() bool { return f.searched }
 // named on the command line.
 func (f *Folder) File(d *bp.Document) string { return fromHere(f.files[d]) }
 
-// Plans implements Planner: of two files with one kalka_id, the first.
-func (f *Folder) Plans() ([]check.Held, bool) {
-	all, read := f.EveryPlan()
-	return slices.DeleteFunc(all, func(h check.Held) bool { _, done := h.Doc.Implemented(); return done }), read
-}
-
-// EveryPlan implements check.EveryPlan.
+// EveryPlan implements check.EveryPlan: of two files with one kalka_id, the
+// first.
 func (f *Folder) EveryPlan() ([]check.Held, bool) {
 	out := make([]check.Held, 0, len(f.plans))
 	for _, h := range f.plans {

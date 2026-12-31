@@ -11,7 +11,8 @@ import (
 // Who guards an invariant (spec 6.15): the steps of the document itself, and
 // those of the other plans held, each read against its own domain path and
 // the plan nodes above it. The command, the page and the graph read this one
-// answer.
+// answer. Steps of implemented plans are apart: they say what was true when
+// their plan was built, and kalka does not know whether the code still does it.
 
 // Guard is a step that guards an invariant.
 type Guard struct {
@@ -37,21 +38,6 @@ type Held struct {
 	File string
 	// Docs finds the plan nodes above it.
 	Docs Docs
-}
-
-// Planner lists the plans held: no domain document, no duplicate and none
-// that is archived or implemented. read is false when no place was read that would hold
-// them, so that nobody takes an empty list for an answer.
-type Planner interface {
-	Plans() (plans []Held, read bool)
-}
-
-// plansOf is what docs lists as a Planner; nothing read when it is none.
-func plansOf(docs Docs) ([]Held, bool) {
-	if p, ok := docs.(Planner); ok {
-		return p.Plans()
-	}
-	return nil, false
 }
 
 // place is an invariant of one document: a domain node by its team and name,
@@ -80,55 +66,55 @@ type heldGuard struct {
 	Guard
 	// version is that of the domain the plan reads, 0 for none.
 	version int64
+	// built: the plan is implemented.
+	built bool
 }
 
-// FindGuards reads the plans docs lists. ds gives the domains they pin.
-func FindGuards(ds Domains, docs Docs) Guards {
-	plans, read := plansOf(docs)
-	g := Guards{read: read, at: map[place][]heldGuard{}}
-	slices.SortStableFunc(plans, func(a, b Held) int { return strings.Compare(a.File, b.File) })
-	for _, h := range plans {
-		g.add(h, ds)
+// Guards reads who guards what in the plans held.
+func (s *Standings) Guards() Guards {
+	g := Guards{at: map[place][]heldGuard{}}
+	for _, h := range s.every() {
+		g.add(h, s)
 	}
+	g.read = s.walked
 	return g
 }
 
 // Read reports whether the plans were read.
 func (g Guards) Read() bool { return g.read }
 
-func (g Guards) add(h Held, ds Domains) {
-	var c DomainContext
-	resolved := false
+func (g Guards) add(h Held, s *Standings) {
+	_, built := h.Doc.Implemented()
 	for _, t := range h.Doc.Traces() {
 		if !t.Valid() {
 			continue
 		}
 		for _, n := range t.Nodes {
+			if built && !n.Live() {
+				continue // the step is gone
+			}
 			seen := map[place]bool{}
 			for _, ref := range n.Guards {
 				r, ok := bp.ParseInvRef(ref)
 				if !ok {
 					continue
 				}
-				if !resolved {
-					c, resolved = domainContext(h.Doc, ds, h.Docs), true
-				}
-				for _, p := range placesOf(h.Doc, r, c) {
+				for _, p := range s.placesOf(h, r) {
 					if seen[p.place] {
 						continue
 					}
 					seen[p.place] = true
-					s := heldGuard{version: p.version, Guard: Guard{
+					hg := heldGuard{version: p.version, built: built, Guard: Guard{
 						TraceRefNode: bp.TraceRefNode{Trace: t.Index, Node: n.ID, Section: t.Section, Removed: !n.Live()},
 						Text:         n.Text, Doc: h.File, KalkaID: h.Doc.KalkaID(), Title: h.Doc.Title(),
 					}}
-					if s.Title == "" {
-						s.Title = path.Base(h.File)
+					if hg.Title == "" {
+						hg.Title = path.Base(h.File)
 					}
 					if len(h.Doc.Traces()) > 1 {
-						s.In = t.Where()
+						hg.In = t.Where()
 					}
-					g.at[p.place] = append(g.at[p.place], s)
+					g.at[p.place] = append(g.at[p.place], hg)
 				}
 			}
 		}
@@ -142,29 +128,21 @@ type landing struct {
 	version int64
 }
 
-// placesOf are the invariants of other documents that a reference in doc
-// names. An invariant a plan changes for a domain is the domain's too, by
-// whichever of its names a step guards it.
-func placesOf(doc *bp.Document, r bp.InvRef, c DomainContext) []landing {
-	// changed is the domain's invariant that v of a plan changes.
-	changed := func(v *bp.Invariant) []landing {
-		if v == nil || v.For == "" {
-			return nil
-		}
-		if n, _ := c.LookupNode(v.For); n != nil && n.Invariant(v.ID) != nil {
-			return []landing{{placeOf(n, v.ID), n.DomainVersion()}}
-		}
-		return nil
-	}
+// placesOf are the invariants of other documents that a reference in the
+// plan h names. An invariant a plan brings to a domain or changes there is the
+// domain's too, by whichever of its names a step guards it.
+func (s *Standings) placesOf(h Held, r bp.InvRef) []landing {
+	doc, c := h.Doc, s.context(h)
+	changed := func(plan *bp.Document, v *bp.Invariant) []landing { return s.inDomain(plan, v, c) }
 	switch {
 	case r.Domain == "":
-		return changed(doc.Invariant(r.ID))
+		return changed(doc, doc.Invariant(r.ID))
 	case doc.ItemFor(r) != nil:
-		return changed(doc.ItemFor(r))
+		return changed(doc, doc.ItemFor(r))
 	case r.IsParent():
 		for _, a := range slices.Backward(c.Plan) {
 			if v := a.Invariant(r.ID); v != nil {
-				return append([]landing{{place: placeOf(a, r.ID)}}, changed(v)...)
+				return append([]landing{{place: placeOf(a, r.ID)}}, changed(a, v)...)
 			}
 		}
 		return nil
@@ -193,21 +171,65 @@ func placesOf(doc *bp.Document, r bp.InvRef, c DomainContext) []landing {
 	return nil
 }
 
-// Of are the steps of other plans that guard each invariant of doc, by id.
-func (g Guards) Of(doc *bp.Document) map[string][]Guard {
-	out := map[string][]Guard{}
+// inDomain is the domain's invariant that v, in a for block of plan, brings or
+// changes. The domain's log says under which name it was adopted. Else it is
+// the one of that name: in the version the plan reads, or in a project folder,
+// which has no log.
+func (s *Standings) inDomain(plan *bp.Document, v *bp.Invariant, c DomainContext) []landing {
+	if v == nil || v.For == "" {
+		return nil
+	}
+	team, name, ok := bp.ParseNode(v.For)
+	if !ok {
+		return nil
+	}
+	var version int64
+	n, several := c.LookupNode(v.For)
+	switch {
+	case n != nil:
+		team, version = n.Team(), n.DomainVersion()
+	case len(several) > 0:
+		return nil
+	case team == "":
+		team = plan.Team() // a subdomain the plan founds
+	}
+	at := func(id string) landing { return landing{place{team: team, domain: name, id: id}, version} }
+	l := s.logOf(team, name, n)
+	if l != nil && !l.repo {
+		if names := l.AdoptedAs(plan.KalkaID(), v.ID); len(names) > 0 {
+			out := make([]landing, len(names))
+			for i, id := range names {
+				out[i] = at(id)
+			}
+			return out
+		}
+	}
+	if n != nil && n.Invariant(v.ID) != nil || l != nil && l.repo {
+		return []landing{at(v.ID)}
+	}
+	return nil
+}
+
+// Of are the steps of other plans that guard each invariant of doc, by id,
+// and those of implemented plans, which guarded it when they were built.
+func (g Guards) Of(doc *bp.Document) (now, built map[string][]Guard) {
+	now, built = map[string][]Guard{}, map[string][]Guard{}
 	if !doc.IsDomain() && doc.KalkaID() == "" {
-		return out // nothing can name it
+		return now, built // nothing can name it
 	}
 	for _, v := range doc.Invariants() {
 		for _, s := range g.at[placeOf(doc, v.ID)] {
 			if s.version > 0 && doc.DomainVersion() > 0 && s.version != doc.DomainVersion() {
 				s.Pinned = bp.AtVersion(doc.DomainName(), s.version)
 			}
-			out[v.ID] = append(out[v.ID], s.Guard)
+			if s.built {
+				built[v.ID] = append(built[v.ID], s.Guard)
+			} else {
+				now[v.ID] = append(now[v.ID], s.Guard)
+			}
 		}
 	}
-	return out
+	return now, built
 }
 
 // Guardable reports whether a step of another document could name an
@@ -219,10 +241,11 @@ func Guardable(doc *bp.Document) bool {
 // AddGuards puts the steps of other plans into the rows of doc's own
 // invariants, after the document's own steps.
 func (g Guards) AddGuards(rows []Row, doc *bp.Document) {
-	of := g.Of(doc)
+	now, built := g.Of(doc)
 	for i := range rows {
 		if rows[i].Domain == "" {
-			rows[i].GuardedBy = append(rows[i].GuardedBy, of[rows[i].ID]...)
+			rows[i].GuardedBy = append(rows[i].GuardedBy, now[rows[i].ID]...)
+			rows[i].GuardedWhenBuiltBy = built[rows[i].ID]
 		}
 	}
 }

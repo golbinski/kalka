@@ -15,8 +15,9 @@ import (
 // the domain with the code, so nothing is pending, and the plans are found by
 // their for blocks.
 
-// EveryPlan lists the plans held with those implemented, archived ones left
-// out; Planner leaves out both.
+// EveryPlan lists the plans held: no domain document, no duplicate and none
+// that is archived. read is false when no place was read that would hold
+// them, so that nobody takes an empty list for an answer.
 type EveryPlan interface {
 	EveryPlan() (plans []Held, read bool)
 }
@@ -92,13 +93,16 @@ type Retired struct {
 	Pending Pending `json:"pending"`
 }
 
-// Standings reads the standing of the items of domains.
+// Standings reads the standing of the items of domains, and who guards them
+// (Guards). It reads each plan and each log once, so one serves one answer.
 type Standings struct {
 	ds   Domains
 	docs Docs
 	logs map[string]*domainLog
 	all  []Held
-	read bool
+	// read: every was asked; walked: a place was read that holds plans.
+	read, walked bool
+	contexts     map[*bp.Document]DomainContext
 }
 
 type domainLog struct {
@@ -109,23 +113,41 @@ type domainLog struct {
 
 // NewStandings reads the logs that ds knows, and the plans of docs.
 func NewStandings(ds Domains, docs Docs) *Standings {
-	return &Standings{ds: ds, docs: docs, logs: map[string]*domainLog{}}
+	return &Standings{ds: ds, docs: docs, logs: map[string]*domainLog{}, contexts: map[*bp.Document]DomainContext{}}
 }
 
 func (s *Standings) log(dom *bp.Document) *domainLog {
-	k := dom.Team() + "/" + dom.DomainName()
+	return s.logOf(dom.Team(), dom.DomainName(), dom)
+}
+
+// logOf is the log of the domain team/name, read from dom when no live
+// document of it is here; nil when dom is nil too.
+func (s *Standings) logOf(team, name string, dom *bp.Document) *domainLog {
+	k := team + "/" + name
 	if l, ok := s.logs[k]; ok {
 		return l
 	}
-	live := dom
 	if logs, ok := s.ds.(Logs); ok {
-		if d := logs.DomainLog(dom.Team(), dom.DomainName()); d != nil {
-			live = d
+		if d := logs.DomainLog(team, name); d != nil {
+			dom = d
 		}
 	}
-	l := &domainLog{ItemLog: live.FileItems(), repo: live.Team() == "" && len(live.FileReleases()) == 0}
+	if dom == nil {
+		return nil
+	}
+	l := &domainLog{ItemLog: dom.FileItems(), repo: dom.Team() == "" && len(dom.FileReleases()) == 0}
 	s.logs[k] = l
 	return l
+}
+
+// context is what a plan held is read against.
+func (s *Standings) context(h Held) DomainContext {
+	c, ok := s.contexts[h.Doc]
+	if !ok {
+		c = domainContext(h.Doc, s.ds, h.Docs)
+		s.contexts[h.Doc] = c
+	}
+	return c
 }
 
 func (s *Standings) plan(p bp.PlanRef) PlanSeen {
@@ -221,7 +243,7 @@ func (s *Standings) every() []Held {
 	if !s.read {
 		s.read = true
 		if e, ok := s.docs.(EveryPlan); ok {
-			s.all, _ = e.EveryPlan()
+			s.all, s.walked = e.EveryPlan()
 		}
 		slices.SortStableFunc(s.all, func(a, b Held) int { return strings.Compare(a.File, b.File) })
 	}
@@ -233,8 +255,6 @@ func (s *Standings) forDomain(h Held, dom *bp.Document) []bp.Retire {
 	if h.Doc.IsDomain() || len(h.Doc.ForNodes()) == 0 {
 		return nil
 	}
-	var c DomainContext
-	resolved := false
 	var out []bp.Retire
 	for _, f := range h.Doc.ForNodes() {
 		team, name, ok := bp.ParseNode(f.Ref)
@@ -242,10 +262,7 @@ func (s *Standings) forDomain(h Held, dom *bp.Document) []bp.Retire {
 			continue
 		}
 		if team == "" {
-			if !resolved {
-				c, resolved = domainContext(h.Doc, s.ds, h.Docs), true
-			}
-			if n, _ := c.LookupNode(f.Ref); n != nil {
+			if n, _ := s.context(h).LookupNode(f.Ref); n != nil {
 				team = n.Team()
 			} else {
 				team = h.Doc.Team()
