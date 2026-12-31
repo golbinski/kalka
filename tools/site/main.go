@@ -119,9 +119,11 @@ func checker() error {
 }
 
 // viewLimit is the most that kalka's program may weigh for the page that
-// shows a folder on GitHub, packed. A visitor waits for it, and a package
-// that the page does not need (peers, updates, TLS) shows here first.
-const viewLimit = 3_700_000
+// shows a folder on GitHub, packed: about 3% more than it does. A visitor
+// waits for it, and what the page does not need shows here first. It is there
+// so that somebody asks why the program grew: an agent does not raise it by
+// itself, it says what came in, and asks.
+const viewLimit = 2_110_000
 
 // viewer builds the page that is kalka view in the browser, and its
 // program.
@@ -151,7 +153,9 @@ func program(pkg, dir, name, version string, limit int) error {
 	}
 	defer os.RemoveAll(tmp)
 	bin := filepath.Join(tmp, "program.wasm")
-	cmd := exec.Command("go", "build", "-trimpath", "-ldflags=-s -w -X main.version="+version, "-o", bin, pkg)
+	// kalka's own functions are not copied into their callers: smaller, and
+	// not slower. For all packages it would be: a document opens much later.
+	cmd := exec.Command("go", "build", "-trimpath", "-gcflags=github.com/golbinski/kalka/...=-l", "-ldflags=-s -w -X main.version="+version, "-o", bin, pkg)
 	cmd.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm",
 		// Go's older JSON code, which is smaller. Go may take this setting
 		// away: when the build fails for that reason, delete the line and
@@ -169,7 +173,7 @@ func program(pkg, dir, name, version string, limit int) error {
 	}
 	fmt.Printf("%s: %d bytes packed\n", name, len(packed))
 	if limit > 0 && len(packed) > limit {
-		return fmt.Errorf("%s has %d bytes packed, more than the %d allowed: go list -deps %s shows what came in", name, len(packed), limit, pkg)
+		return fmt.Errorf("%s has %d bytes packed, more than the %d allowed: go list -deps %s shows what came in. Ask before raising the limit", name, len(packed), limit, pkg)
 	}
 	if err := put(filepath.Join(dir, name), packed); err != nil {
 		return err

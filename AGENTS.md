@@ -14,3 +14,7 @@
 A domain holds no trace: that follows the code, and is soon out of date. A short plan is fine. A plan that repeats the request is not: say what the code will do and which rules it keeps.
 
 [design/README.md](design/README.md) says what is in the folder and how its files refer to each other and to the code.
+
+## The size of the web viewer
+
+A visitor of `kalka view` in the browser waits for its program, so `viewLimit` in [tools/site/main.go](tools/site/main.go) says how large it may be. When the build says that it is larger, find what came in with `GOOS=js GOARCH=wasm go list -deps ./tools/site/view`, and leave it out if the page does not need it. If it does, say what came in and ask. An agent does not raise the limit by itself.
