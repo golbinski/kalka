@@ -3418,12 +3418,18 @@ button.item-id {
   padding: 6px 0;
 }
 .hand-edit {
+  margin: 10px 0;
+}
+.hand-edit label {
   display: flex !important;
   flex-direction: row !important;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 6px 0;
+}
+.hand-edit pre {
+  margin: 4px 0 0;
+  padding: 6px 8px;
 }
 .hand-edit select {
   max-width: 60%;
@@ -4783,10 +4789,12 @@ button.link.trash-title {
 .linediff {
   flex-shrink: 0;
 }
-.diff-earlier {
+.diff-earlier,
+.diff-in {
   background: var(--ok-soft);
 }
-.diff-now {
+.diff-now,
+.diff-out {
   background: var(--danger-soft);
 }
 .diff-mark {

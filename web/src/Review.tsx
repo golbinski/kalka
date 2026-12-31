@@ -13,7 +13,8 @@ import { DiagnosticsPanel } from './Diagnostics'
 import { DocHeader } from './DocHeader'
 import { GoalsBlock, ownNodes } from './Goals'
 import { CommentButton, GlossaryBlock, InvariantBlock, InvariantsPanel, LinkContext, linkerOf, showItem, TermsPanel, UsedByPanel, ImplementedPanel, useLink } from './Aids'
-import { PendingLine, ReloadContext } from './Pending'
+import { PendingLine, ReloadContext, RetiredPanel } from './Pending'
+import { DecidedPanel } from './Proposals'
 import { KindIcon } from './icons'
 import { docHref, localTime, plural } from './util'
 import { inProject, readOnly as isReadOnly } from './readonly'
@@ -722,6 +723,8 @@ export function Review({
           <InvariantsPanel doc={doc} open={!narrow} />
           <TermsPanel doc={doc} open={!narrow} />
           <UsedByPanel doc={doc} open={!narrow} />
+          <RetiredPanel doc={doc} open={!narrow} />
+          <DecidedPanel doc={doc} />
           <ImplementedPanel doc={doc} />
         </div>
       </aside>

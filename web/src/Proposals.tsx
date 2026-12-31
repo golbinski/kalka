@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { act } from './actions'
 import { api, type AdoptSource, type Doc, type GoalText, type ProposalItem, type ProposalView, type ProposeLine } from './api'
+import { SideFold } from './Aids'
 import { Modal } from './Modal'
 import { PlanGoals } from './Pending'
 import { docHref, plural } from './util'
@@ -32,45 +33,62 @@ function Source({ p }: { p: ProposalView }) {
   )
 }
 
-/** Proposals lists a domain's proposals, open ones first, with Decide… for its owner. */
-export function Proposals({ doc, reload }: { doc: Doc; reload: () => void }) {
+/** proposalsOf parts a domain's proposals: those that wait for somebody, open
+ * ones first, and the settled ones, the latest first. A decided one waits for
+ * the owner's release. */
+function proposalsOf(doc: Doc): { waiting: ProposalView[]; settled: ProposalView[] } {
   const dm = doc.domain
+  if (!dm || dm.viewing) return { waiting: [], settled: [] }
+  const ps = (dm.proposals ?? []).filter((p) => !p.superseded)
+  const decided = ps.filter((p) => !p.open).reverse()
+  const toRelease = (p: ProposalView) => !!dm.can_adopt && !p.stamped && p.outcome !== 'declined'
+  return { waiting: [...ps.filter((p) => p.open), ...decided.filter(toRelease)], settled: decided.filter((p) => !toRelease(p)) }
+}
+
+function ProposalFold({ p, onDecide }: { p: ProposalView; onDecide?: () => void }) {
+  return (
+    <details open={p.open}>
+      <summary>
+        <span className={'tbadge ' + (p.open ? 'warn' : p.outcome === 'declined' ? 'outline' : 'ok')}>{proposalState(p)}</span> {plural(p.proposal.items.length, 'item')}{' '}
+        <Source p={p} /> <span className="muted small">{p.at.slice(0, 10)}</span>
+        {onDecide && (
+          <button type="button" className="primary small" {...act('domain.adopt')} onClick={onDecide}>
+            Decide…
+          </button>
+        )}
+      </summary>
+      <ul className="proposal-items">
+        {p.proposal.items.map((it) => {
+          const d = p.decision?.items.find((x) => x.name === it.name)
+          return (
+            <li key={it.name}>
+              <div className="small">
+                {itemLabel(it)}
+                {d && (d.adopted ? ` — adopted as ${d.as}` : ` — declined${d.reason ? ': ' + d.reason : ''}`)}
+              </div>
+              {it.case !== 'retire' && <pre className="small">{it.text}</pre>}
+            </li>
+          )
+        })}
+      </ul>
+    </details>
+  )
+}
+
+/** Proposals lists on top of a domain what waits: open proposals, with
+ * Decide… for its owner, and the owner's decisions that are not released. */
+export function Proposals({ doc, reload }: { doc: Doc; reload: () => void }) {
   const [deciding, setDeciding] = useState<ProposalView | null>(null)
-  const ps = dm?.proposals ?? []
-  if (!dm || dm.viewing || ps.length === 0) return null
-  const open = ps.filter((p) => p.open)
-  const rest = ps.filter((p) => !p.open && !p.superseded).reverse()
+  const { waiting } = proposalsOf(doc)
+  const open = waiting.filter((p) => p.open).length
+  if (waiting.length === 0) return null
   return (
     <section className="proposals" aria-label="Proposals">
       <h3>
-        Proposals <span className="muted small">{open.length > 0 ? plural(open.length, 'open') : 'none open'}</span>
+        Proposals {open > 0 && <span className="muted small">{plural(open, 'open')}</span>}
       </h3>
-      {[...open, ...rest].map((p) => (
-        <details key={p.id} open={p.open}>
-          <summary>
-            <span className={'tbadge ' + (p.open ? 'warn' : p.outcome === 'declined' ? 'outline' : 'ok')}>{proposalState(p)}</span> {plural(p.proposal.items.length, 'item')}{' '}
-            <Source p={p} /> <span className="muted small">{p.at.slice(0, 10)}</span>
-            {p.open && dm.can_adopt && (
-              <button type="button" className="primary small" {...act('domain.adopt')} onClick={() => setDeciding(p)}>
-                Decide…
-              </button>
-            )}
-          </summary>
-          <ul className="proposal-items">
-            {p.proposal.items.map((it) => {
-              const d = p.decision?.items.find((x) => x.name === it.name)
-              return (
-                <li key={it.name}>
-                  <div className="small">
-                    {itemLabel(it)}
-                    {d && (d.adopted ? ` — adopted as ${d.as}` : ` — declined${d.reason ? ': ' + d.reason : ''}`)}
-                  </div>
-                  {it.case !== 'retire' && <pre className="small">{it.text}</pre>}
-                </li>
-              )
-            })}
-          </ul>
-        </details>
+      {waiting.map((p) => (
+        <ProposalFold key={p.id} p={p} onDecide={p.open && doc.domain!.can_adopt ? () => setDeciding(p) : undefined} />
       ))}
       {deciding && (
         <DecideDialog
@@ -84,6 +102,21 @@ export function Proposals({ doc, reload }: { doc: Doc; reload: () => void }) {
         />
       )}
     </section>
+  )
+}
+
+/** DecidedPanel lists beside a domain the proposals that wait for nobody. */
+export function DecidedPanel({ doc }: { doc: Doc }) {
+  const { settled } = proposalsOf(doc)
+  if (settled.length === 0) return null
+  return (
+    <SideFold icon="version" tone="domain" name="Decided proposals" title="What was proposed to this domain, and what became of it, the latest first" count={settled.length} open={false}>
+      <div className="proposals">
+        {settled.map((p) => (
+          <ProposalFold key={p.id} p={p} />
+        ))}
+      </div>
+    </SideFold>
   )
 }
 

@@ -8,7 +8,7 @@ import { GlossaryBlock } from './Aids'
 import { EntryCard } from './Review'
 import { DomainStart } from './Team'
 import { DocHeader } from './DocHeader'
-import { AdoptFromDialog, AskDomainsDialog, Foundings, proposalState, Proposals } from './Proposals'
+import { AdoptFromDialog, AskDomainsDialog, DecidedPanel, Foundings, proposalState, Proposals } from './Proposals'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -63,7 +63,14 @@ it('words the states', () => {
 })
 
 it('lists the proposals; only the owner decides', async () => {
-  await act(async () => root.render(<Proposals doc={doc(false)} reload={() => {}} />))
+  await act(async () =>
+    root.render(
+      <>
+        <Proposals doc={doc(false)} reload={() => {}} />
+        <DecidedPanel doc={doc(false)} />
+      </>,
+    ),
+  )
   expect(host.textContent).toContain('1 open')
   expect(host.textContent).toContain('adopted as L4')
   expect(host.textContent).toContain('declined: the desk still uses it')
@@ -75,6 +82,38 @@ it('lists the proposals; only the owner decides', async () => {
   await act(async () => decline.click())
   await act(async () => (document.querySelector('form button[type=submit]') as HTMLButtonElement).click())
   expect(spy).toHaveBeenCalledWith('parcels/loans-domain.md', open.id, { N1: '' }, { 'loans#L3': '' })
+})
+
+it('keeps on top only what waits', async () => {
+  const at = (n: number, p: Partial<ProposalView> = {}): ProposalView => ({ ...decided, id: String(n).repeat(32), at: `2026-12-0${n}T10:00:00Z`, ...p })
+  const show = (proposals: ProposalView[], can = true) =>
+    act(async () => {
+      const d = doc(can)
+      d.domain!.proposals = proposals
+      root.render(
+        <>
+          <Proposals doc={d} reload={() => {}} />
+          <DecidedPanel doc={d} />
+        </>,
+      )
+    })
+  const top = () => host.querySelector('section.proposals')
+  const side = () => host.querySelector('details.side-fold') as HTMLDetailsElement
+  await show([at(1), at(2, { outcome: 'declined', stamped: undefined }), at(3)])
+  expect(top()).toBeNull()
+  expect(side().open).toBe(false)
+  expect(side().querySelector('.side-count')!.textContent).toBe('3')
+  expect([...side().querySelectorAll('.muted.small')].map((s) => s.textContent)).toEqual(['2026-12-03', '2026-12-02', '2026-12-01'])
+  // A decision to release waits for the owner, for nobody else.
+  await show([at(1), at(2, { stamped: undefined })])
+  expect(top()!.textContent).toContain('partial, not released yet')
+  expect(top()!.querySelector('h3')!.textContent!.trim()).toBe('Proposals')
+  expect(side().querySelector('.side-count')!.textContent).toBe('1')
+  await show([at(1), at(2, { stamped: undefined })], false)
+  expect(top()).toBeNull()
+  expect(side().textContent).toContain('partial, not released yet')
+  await show([open])
+  expect(side()).toBeNull()
 })
 
 it('lists founding requests; only an owner of the target team answers', async () => {

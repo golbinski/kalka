@@ -8,7 +8,7 @@ import { ReleaseImpact } from './Aids'
 import { ErrorConfirm } from './Diagnostics'
 import { confirmable } from './diag'
 import { act } from './actions'
-import { api, type BlueprintInfo, type Doc, type DomainInfo } from './api'
+import { api, type BlueprintInfo, type Doc, type DomainInfo, type ItemLink } from './api'
 import { docState, type Fact } from './docstate'
 import { goalsFact } from './Goals'
 import { Icon } from './icons'
@@ -18,7 +18,7 @@ import { Modal } from './Modal'
 import { attestedText } from './scope'
 import { TransferDialog } from './Transfer'
 import { archiveRole, ImplementedDialog, implementRole, MarkEndsNote } from './Issue'
-import { HandEdits, RetiredItems, SinceLine } from './Pending'
+import { HandEdits, SinceLine } from './Pending'
 import { ApproveDialog, approveRole, approveVersion } from './approval'
 import { AdoptFromDialog, AskDomainsDialog, Foundings, ProposeDialog, Proposals } from './Proposals'
 import { KeyEditsNote, PropertiesDialog, TrackDialog, canEditProperties, untracked } from './Properties'
@@ -335,7 +335,6 @@ export function DocHeader({ doc, activity, reload, onSeed, onPublish }: { doc: D
       {dm?.parent && !dm.viewing && <ParentLine dm={dm} />}
       <SinceLine doc={doc} />
       <Proposals doc={doc} reload={reload} />
-      <RetiredItems doc={doc} />
       <Foundings doc={doc} reload={reload} />
       {(doc.gaps ?? []).map((g) => (
         <div key={g} className="doc-head-line muted">
@@ -534,6 +533,7 @@ function ReleaseDialog({ doc, onClose, onDone }: { doc: Doc; onClose: () => void
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [links, setLinks] = useState<ItemLink[]>([])
   const next = (doc.domain?.version ?? 0) + 1
   const heading = (slug: string) => doc.headings.find((h) => h.slug === slug)?.text ?? slug
   const submit = async (ev: React.FormEvent) => {
@@ -541,7 +541,7 @@ function ReleaseDialog({ doc, onClose, onDone }: { doc: Doc; onClose: () => void
     setBusy(true)
     setErr('')
     try {
-      await api.release(doc.rel, note, [...picked])
+      await api.release(doc.rel, note, [...picked], false, links)
       onDone()
     } catch (e) {
       setErr((e as Error).message)
@@ -583,7 +583,7 @@ function ReleaseDialog({ doc, onClose, onDone }: { doc: Doc; onClose: () => void
         ) : (
           <p className="muted small">No open comments.</p>
         )}
-        <HandEdits doc={doc} />
+        <HandEdits doc={doc} busy={busy} onLinks={setLinks} />
         <ReleaseImpact doc={doc} />
         <ErrorConfirm doc={doc} verb="Release" />
         {err && <p className="error-text">{err}</p>}

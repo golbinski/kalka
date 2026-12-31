@@ -3,7 +3,8 @@
 // are the daemon's; the page only words them.
 import { createContext, useContext, useEffect, useState } from 'react'
 import { act } from './actions'
-import { api, type Doc, type DomainEdits, type Entry, type GoalText, type Origin, type Pending, type PlanChoice, type PlanSeen, type ProposeLine, type Standing } from './api'
+import { api, type Doc, type DomainEdits, type Entry, type GoalText, type ItemLink, type Origin, type Pending, type PlanChoice, type PlanSeen, type ProposeLine, type Standing } from './api'
+import { SideFold } from './Aids'
 import { Menu, type MenuItem } from './Menu'
 import { Modal } from './Modal'
 import { shortName } from './scope'
@@ -169,11 +170,12 @@ function LinkDialog({ doc, item, onClose, onDone }: { doc: Doc; item: string; on
 }
 
 /** HandEdits lists in the release dialog what was changed by hand, each with
- * the plan it belongs to. It asks for nothing: left alone, nothing is linked. */
-export function HandEdits({ doc }: { doc: Doc }) {
+ * the plan it belongs to. It asks for nothing: left alone, nothing is linked.
+ * It writes nothing either: onLinks hears what differs from what the domain
+ * says already, for the release to write. */
+export function HandEdits({ doc, busy, onLinks }: { doc: Doc; busy?: boolean; onLinks: (l: ItemLink[]) => void }) {
   const [e, setEdits] = useState<DomainEdits | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
+  const [plans, setPlans] = useState<Record<string, string>>({})
   useEffect(() => {
     let live = true
     api.domainEdits(doc.rel).then(
@@ -185,62 +187,74 @@ export function HandEdits({ doc }: { doc: Doc }) {
     }
   }, [doc.rel])
   if (!e || e.edits.length === 0 || e.plans.length === 0) return null
-  const link = async (names: string[], plan: string) => {
-    setBusy(true)
-    setErr('')
-    try {
-      for (const n of names) await api.link(doc.rel, n, plan)
-    } catch (x) {
-      setErr((x as Error).message)
-    }
-    await api.domainEdits(doc.rel).then(setEdits, () => {})
-    setBusy(false)
+  const planOf = (x: DomainEdits['edits'][number], of = plans) => of[x.name] ?? x.plan ?? ''
+  const choose = (names: string[], plan: string) => {
+    const now = { ...plans, ...Object.fromEntries(names.map((n) => [n, plan])) }
+    setPlans(now)
+    onLinks(e.edits.filter((x) => planOf(x, now) !== (x.plan ?? '')).map((x) => ({ item: x.name, plan: planOf(x, now) })))
   }
-  const first = e.plans[0]
-  const left = e.edits.filter((x) => x.plan !== first.kalka_id).map((x) => x.name)
+  // What was edited along with an adoption most likely belongs to its plan;
+  // with none or several nobody can say.
+  const adopted = e.plans.filter((p) => p.adopted)
+  const left = adopted.length === 1 ? e.edits.filter((x) => planOf(x) !== adopted[0].kalka_id).map((x) => x.name) : []
   return (
     <fieldset className="incorporate hand-edits">
       <legend>Changed by hand since version {doc.domain?.version}</legend>
       <p className="small muted">What belongs to a plan is pending implementation until that plan is built. You can also say so later.</p>
       {e.edits.map((x) => (
-        <label key={x.name} className="hand-edit">
-          <span>
-            <span className="item-id">{x.name}</span> <small className="muted">{x.case === 'new' ? 'new' : x.case === 'change' ? 'changed' : 'retired'}</small>
-          </span>
-          <select aria-label={`${x.name} belongs to a plan`} value={x.plan ?? ''} disabled={busy} {...act('domain.link')} onChange={(ev) => link([x.name], ev.target.value)}>
-            <option value="">Belongs to no plan</option>
-            {e.plans.map((p) => (
-              <option key={p.kalka_id} value={p.kalka_id}>
-                {p.title}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div key={x.name} className="hand-edit">
+          <label>
+            <span>
+              <span className="item-id">{x.name}</span> <small className="muted">{x.case === 'new' ? 'new' : x.case === 'change' ? 'changed' : 'retired'}</small>
+            </span>
+            <select aria-label={`${x.name} belongs to a plan`} value={planOf(x)} disabled={busy} {...act('domain.link')} onChange={(ev) => choose([x.name], ev.target.value)}>
+              <option value="">Belongs to no plan</option>
+              {e.plans.map((p) => (
+                <option key={p.kalka_id} value={p.kalka_id}>
+                  {p.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <pre className="linediff">
+            {x.was && (
+              <div className="diff-out">
+                <span className="diff-mark">− </span>
+                {x.was}
+              </div>
+            )}
+            {x.now && (
+              <div className="diff-in">
+                <span className="diff-mark">+ </span>
+                {x.now}
+              </div>
+            )}
+          </pre>
+        </div>
       ))}
       {left.length > 1 && (
-        <button type="button" className="link small" disabled={busy} onClick={() => link(left, first.kalka_id)}>
-          All to “{first.title}”
+        <button type="button" className="link small" disabled={busy} onClick={() => choose(left, adopted[0].kalka_id)}>
+          All to “{adopted[0].title}”
         </button>
       )}
-      {err && <p className="error-text">{err}</p>}
     </fieldset>
   )
 }
 
-/** RetiredItems lists what a domain no longer says and the code still keeps. */
-export function RetiredItems({ doc }: { doc: Doc }) {
+/** RetiredPanel lists beside a domain what it no longer says and the code
+ * still keeps. */
+export function RetiredPanel({ doc, open }: { doc: Doc; open: boolean }) {
   const rs = doc.domain?.retired ?? []
   if (rs.length === 0) return null
   return (
-    <section className="proposals" aria-label="Retired, not implemented yet">
-      <h3>Retired, not implemented yet</h3>
+    <SideFold icon="invariant" tone="domain" name="Retired, not implemented yet" title="Rules and terms this domain no longer has; the code still keeps them until the plan is built" count={rs.length} open={open}>
       {rs.map((r) => (
         <div key={r.name} className="retired-item">
           <span className="item-id">{r.name}</span>
           <ItemStanding doc={doc} name={r.name} s={{ pending: r.pending }} />
         </div>
       ))}
-    </section>
+    </SideFold>
   )
 }
 

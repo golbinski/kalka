@@ -7,7 +7,7 @@ import { api, type Doc, type DomainEdits, type Entry, type InvariantRow, type Pe
 import { GlossaryBlock, ImplementedPanel, InvariantBlock, linkerOf } from './Aids'
 import { ImplementedDialog } from './Issue'
 import { itemDef, termDef } from './markdown'
-import { HandEdits, PendingLine, PlanGoals, RetiredItems, SinceLine } from './Pending'
+import { HandEdits, PendingLine, PlanGoals, RetiredPanel, SinceLine } from './Pending'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -94,36 +94,61 @@ it('lets the owner link, unlink and say for a plan that it is built', async () =
   expect(link).toHaveBeenLastCalledWith('parcels/loans-domain.md', 'L1', 'x1')
 })
 
-it('lists hand edits before a release, links one or all, and asks for nothing', async () => {
+it('shows hand edits before a release, keeps the plans chosen, and writes nothing', async () => {
   const edits: DomainEdits = {
     edits: [
-      { name: 'L1', kind: 'invariant', case: 'change' },
-      { name: 'L4', kind: 'invariant', case: 'new' },
+      { name: 'L1', kind: 'invariant', case: 'change', now: 'invariant L1: At most six loans', was: 'invariant L1: At most ten loans' },
+      { name: 'L4', kind: 'invariant', case: 'new', now: 'invariant L4: The desk sees every loan' },
+      { name: 'L3', kind: 'invariant', case: 'retire', was: 'invariant L3: One loan at a time', plan: 'x2' },
     ],
     plans: [
       { kalka_id: 'x1', title: 'Desk limits', adopted: true },
       { kalka_id: 'x2', title: 'Night desk' },
     ],
   }
-  vi.spyOn(api, 'domainEdits').mockResolvedValue(edits)
   const link = vi.spyOn(api, 'link').mockResolvedValue({})
-  act(() => root.render(<HandEdits doc={doc(true)} />))
-  await settle()
+  const links = vi.fn()
+  const show = async (key: number, plans = edits.plans) => {
+    vi.spyOn(api, 'domainEdits').mockResolvedValue({ edits: edits.edits, plans })
+    act(() => root.render(<HandEdits key={key} doc={doc(true)} onLinks={links} />))
+    await settle()
+  }
+  await show(1)
   expect(host.textContent).toContain('Changed by hand since version 4')
   const selects = [...host.querySelectorAll('select')]
   expect(selects.map((s) => [s.value, s.required])).toEqual([
     ['', false],
     ['', false],
+    ['x2', false],
+  ])
+  expect([...host.querySelectorAll('.linediff')].map((d) => [...d.children].map((l) => l.textContent))).toEqual([
+    ['− invariant L1: At most ten loans', '+ invariant L1: At most six loans'],
+    ['+ invariant L4: The desk sees every loan'],
+    ['− invariant L3: One loan at a time'],
   ])
   await act(async () => button('All to “Desk limits”')!.click())
-  expect(link.mock.calls.map((c) => c.slice(1))).toEqual([
-    ['L1', 'x1'],
-    ['L4', 'x1'],
-  ])
+  expect(links).toHaveBeenLastCalledWith(['L1', 'L4', 'L3'].map((item) => ({ item, plan: 'x1' })))
+  expect(button('All to “Desk limits”')).toBeUndefined()
+  const pick = (i: number, v: string) =>
+    act(() => {
+      const s = host.querySelectorAll('select')[i]
+      s.value = v
+      s.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  // What the domain says already is no choice.
+  pick(0, '')
+  pick(2, 'x2')
+  expect(links).toHaveBeenLastCalledWith([{ item: 'L4', plan: 'x1' }])
+  pick(2, '')
+  expect(links).toHaveBeenLastCalledWith([{ item: 'L4', plan: 'x1' }, { item: 'L3', plan: '' }])
+  expect(link).not.toHaveBeenCalled()
+  // All to one plan only when exactly one was adopted.
+  await show(2, edits.plans.map((p) => ({ ...p, adopted: false })))
+  expect(host.textContent).not.toContain('All to')
+  await show(3, edits.plans.map((p) => ({ ...p, adopted: true })))
+  expect(host.textContent).not.toContain('All to')
   // Nothing by hand, or no plan it could belong to: not a word.
-  vi.spyOn(api, 'domainEdits').mockResolvedValue({ edits: edits.edits, plans: [] })
-  act(() => root.render(<HandEdits key="2" doc={doc(true)} />))
-  await settle()
+  await show(4, [])
   expect(host.textContent).toBe('')
 })
 
@@ -136,7 +161,7 @@ it('lists retired items, implemented plans, and those since the last release', (
   act(() =>
     root.render(
       <>
-        <RetiredItems doc={d} />
+        <RetiredPanel doc={d} open />
         <ImplementedPanel doc={d} />
         <SinceLine doc={d} />
       </>,

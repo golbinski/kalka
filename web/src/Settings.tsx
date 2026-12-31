@@ -387,7 +387,7 @@ export function SettingsPage({ tick, status, section, back, update: told }: { ti
             {s && (
               <Switch
                 name="Mark my plans as implemented when their ticket is done"
-                says="Off, kalka asks you when the ticket of a plan you own is closed."
+                says="kalka marks them by itself. When this is off, it asks you."
                 more="kalka asks your trackers once an hour, with your credentials. It marks an approved plan only when the tracker says that the work is done, tells you, and you can undo it. For any other closed ticket it asks. You can choose otherwise for one plan, in its menu. The setting stays on this computer."
                 checked={!!s.mark_when_done}
                 disabled={busy}

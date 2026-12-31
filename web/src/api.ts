@@ -666,8 +666,15 @@ export interface PlanChoice {
 
 /** What a release of a domain carries that no plan brought. */
 export interface DomainEdits {
-  edits: { name: string; kind: string; case: 'new' | 'change' | 'retire'; plan?: string }[]
+  /** now and was are an item's text and its text in the last release. */
+  edits: { name: string; kind: string; case: 'new' | 'change' | 'retire'; now?: string; was?: string; plan?: string }[]
   plans: PlanChoice[]
+}
+
+/** The plan an item belongs to, '' for none, as a release writes it. */
+export interface ItemLink {
+  item: string
+  plan: string
 }
 
 /** One check of kalka doctor (spec 12.5). */
@@ -1594,8 +1601,8 @@ export const api = {
   undoKeys: (path: string) => call<MetaResult>('POST', '/api/meta', { path, undo: true }),
   track: (path: string, kind: 'blueprint' | 'domain', name: string, parents: string[]) =>
     call<MetaResult>('POST', '/api/track', { path, kind, name, parents }),
-  release: (path: string, note: string, incorporates: string[], takeOver = false) =>
-    call<PublishResult>('POST', '/api/release', { path, note, incorporates, take_over: takeOver }),
+  release: (path: string, note: string, incorporates: string[], takeOver = false, links: ItemLink[] = []) =>
+    call<PublishResult>('POST', '/api/release', { path, note, incorporates, take_over: takeOver, links }),
   handoff: (path: string, email: string) => call<PublishResult>('POST', '/api/handoff', { path, email }),
   reassign: (path: string, email: string) => call<ReassignResult>('POST', '/api/reassign', { path, email }),
   domains: (of = '') => listed<DomainRow[]>('/api/domains', of),
