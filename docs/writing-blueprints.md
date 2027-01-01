@@ -261,7 +261,7 @@ An implemented plan stands apart in the tree, and `kalka context` does not give 
 
 ## Describing a system that exists
 
-The same documents describe a system as it is: [Describe an existing system](guide/existing-system.md).
+The same documents describe a system as it is: [Describe an existing system](guide/existing-system.md). For one with many parts, begin with its domains: [Map a large system](guide/existing-system.md#map-a-large-system).
 
 ## Domain documents
 
@@ -276,6 +276,15 @@ A domain is the design of the system. A plan says how the system gets from one s
 - **In prose, what cannot be a rule:** what this part is for, how it fits with the others, and what was decided against, with the reason.
 
 When a plan is implemented, somebody looks whether that prose is still true. An agent can draft the change; the domain's owner releases it, and in a repository the pull request reviews it.
+
+**What to write in the prose.** `kalka context` gives it to the agent that works on a plan, tables and examples included. These help most:
+
+- **Exact tables:** each command and its replies, each fault and what follows from it, the fields of a record. An invariant says what always holds; a table says which value belongs to which case.
+- **The order of checks,** when more than one thing can be wrong at the same time.
+- **One example with exact values,** such as a short dialogue or a small file. It is what is missing most often.
+- **What was left open on purpose,** so that nobody takes it for an oversight.
+
+Leave no rule that stands only in the prose. What must always hold is an invariant, since only an invariant can be guarded.
 
 **Which goals become rules.** Ask of each goal of a plan: does somebody else have to keep this later? "A member never gets two emails about one loan" is a goal before and a rule after, so put the rule into a `for` block, where it is reviewed with the plan. "The list shows the last ten loans" is nothing others must keep. kalka shows the goals to the domain's owner, and makes no rule of them.
 

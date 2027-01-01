@@ -75,6 +75,24 @@ That is right as it is: only the code needs C2, and its `why` says what for. In 
 
 An agent can write the first version, and [knows how](../agents.md). Read its invariants with care: they are claims about your code.
 
+## Map a large system
+
+A large system needs more than one plan. First write its words and its rules, as a tree of [domains](domains.md); then the plans stand on them. The sample in `samples/seastar` was made this way.
+
+1. **Begin with the documentation.** It has the words, and the promises: look where it says *must*, *never*, *only* and *at most*. Then look up each promise in the code. Leave out those that have exceptions nobody meant.
+2. **Put a domain below the one whose words it uses.** In Seastar, RPC and HTTP are below connections, because they speak of connections and streams. Two parts that merely work together are neighbours.
+3. **When the system breaks a rule of its own on purpose, say so in both places.** Shards in Seastar do not write to the same memory, "unless a domain says where and why". The domain of the disk says it: all shards take from one shared counter.
+4. **Put rules side by side.** "Every request gets a reply" stands beside "At most ten replies of a connection wait to be sent". So what happens to a reply when ten are waiting? kalka asks about that place:
+
+   ```console
+   $ kalka check samples/seastar/answer-requests.md
+   samples/seastar/answer-requests.md:42: divergence: step C3: unestablished place: not true on C1 → C2 → C4 → C5 → C6 → C7 → back C2 → C3
+   1 file checked: 1 divergence
+   ```
+
+5. **Say where you checked it.** In the sample, each domain ends with a section *Where this was checked*: for each rule a link into the code or the documentation, at a fixed commit. It is plain text on purpose. A domain has no keyword for code, because the list says what somebody saw on one day. Nobody has to keep it up to date.
+6. **Two things that happen at the same time need two plans.** "Read mixed requests" and "Send replies as they are ready" are two, because a trace has one order.
+
 Plans of ten real systems are in [Learn from real projects](samples.md). To send yours to somebody, see [Show a plan to somebody](share.md).
 
 Next: [explain it step by step](walkthrough.md).

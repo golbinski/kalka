@@ -169,7 +169,7 @@ Failure: the call list stays empty. Rollback: switch off `call-list`.
 
 ## Domain documents
 
-A domain is the design of the system: words, rules, and in prose what cannot be a rule (what it is for, how it fits, what was decided against). No code references and no trace: both are soon out of date.
+A domain is the design of the system: words, rules, and in prose what cannot be a rule: what it is for, what was decided against, exact tables, an example. No code references and no trace: both are soon out of date.
 
 ````markdown
 ---
@@ -215,7 +215,7 @@ base_sha: 3f9c2a1
 
 ## Describing a system that exists
 
-Goals say what the system does for its users, invariants what its code really keeps, and the trace has no `change` lines. Check every invariant against the code; one that holds only sometimes is not an invariant. Put weaknesses in prose. A trace shows order, not time.
+Goals say what the system does for its users, invariants what its code really keeps, and the trace has no `change` lines. Check every invariant against the code; one that holds only sometimes is not an invariant. Put weaknesses in prose. A trace shows order, not time. [Large systems](https://golbinski.github.io/kalka/guide/existing-system/#map-a-large-system) begin with domains.
 
 ## Checking
 
