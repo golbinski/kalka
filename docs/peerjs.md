@@ -22,26 +22,35 @@ kalka's client (`internal/rtc`) is about 200 lines on
 on `pion/webrtc` v3 and implements the browser data protocol kalka does
 not need.
 
-## The public cloud is stricter about OFFER
+## The public cloud is stricter
 
-The public PeerJS cloud closes the sender's socket (close code 1000),
-without relaying, when an OFFER payload lacks `label` or `serialization`,
-or when its SDP is not well formed. ANSWER and CANDIDATE pass in kalka's
-shape, and `reliable` is optional. Stock `peerjs-server` checks none of
-this.
+The public PeerJS cloud refuses messages that stock `peerjs-server`
+passes on:
 
-This was found by driving the official PeerJS 1.5.5 browser client in two
-tabs, capturing its WebSocket frames, comparing them field by field with
-kalka's, and toggling each field against the cloud.
+- **OFFER.** It closes the sender's socket (close code 1008), without
+  relaying, when the payload lacks `label` or `serialization`, or when the
+  SDP lacks a data channel (`m=application`), ICE credentials or a
+  fingerprint. The last two may stand for the whole session or for the
+  medium. `reliable` is optional.
+- **ANSWER and CANDIDATE.** It passes them on, in both directions, only
+  for a `connectionId` that one of the two peers offered the other before.
+  Others are dropped, and nobody is told.
+
+This was found by recording the WebSocket frames of the official PeerJS
+1.5.5 browser client, comparing them field by field with kalka's, and
+toggling each field against the cloud, last on 2027-01-01. The cloud is run
+by others and its rules change without notice. It treats the same frames
+alike from a browser and from kalka.
 
 So kalka's OFFER carries `serialization: "raw"` next to `label:
-"kalka/1"`, and `kalka-rendezvous` applies the cloud's rules, so that a
-client passing kalka's own tests also passes the cloud.
-`TestOfferShapeForPeerJSCloud` pins the fields; `TestCloudRelay` checks
-the live cloud:
+"kalka/1"`, and its question whether a peer is online is an OFFER too
+(below). `kalka-rendezvous` applies the cloud's rules, so that a client
+passing kalka's own tests also passes the cloud.
+`TestOfferShapeForPeerJSCloud` pins the fields; the `TestCloud` tests check
+the live cloud, once a day in CI:
 
 ```sh
-KALKA_CLOUD_TEST=1 go test ./internal/rtc/ -run Cloud
+KALKA_CLOUD_TEST=1 go test ./internal/rtc/ -run '^TestCloud'
 ```
 
 The Go WebSocket handshake is accepted by the cloud.
@@ -50,9 +59,13 @@ The Go WebSocket handshake is accepted by the cloud.
 
 Dialing an absent peer fails with "peer is offline" after about 5.6 s
 through stock `peerjs-server` (the expire timeout plus the sweep), and
-after about 40 ms through the public cloud, which reports absent ids at
-once. With `kalka-rendezvous` the timeout is configurable. Presence
-probing (§9.3) has the same latency.
+after about 5.3 s through the public cloud. With `kalka-rendezvous` the
+timeout is configurable.
+
+Asking whether a peer is online (§9.3) has the same latency when it is not.
+The question is an OFFER with the least SDP the cloud accepts, under a
+connection id that begins with `probe_`. A kalka that gets it opens no
+connection: it answers at once with an empty CANDIDATE under the same id.
 
 ## Closing a connection
 

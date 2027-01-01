@@ -50,7 +50,12 @@ func recv(c *rtc.Client, d time.Duration) (peerjs.Message, bool) {
 	}
 }
 
-const sdpOffer = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\na=mid:0\r\n"
+const sdpOffer = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\na=mid:0\r\n" + sdpICE + sdpPrint
+
+const (
+	sdpICE   = "a=ice-ufrag:abcd\r\na=ice-pwd:abcdefghijklmnopqrstuv\r\n"
+	sdpPrint = "a=fingerprint:sha-256 00:11\r\n"
+)
 
 func offer(label, ser *string, sdp string) map[string]any {
 	p := map[string]any{"type": "data", "connectionId": "dc_1", "sdp": map[string]string{"type": "offer", "sdp": sdp}}
@@ -73,6 +78,8 @@ func TestOfferRules(t *testing.T) {
 		"no serialization": offer(&label, nil, sdpOffer),
 		"bad sdp":          offer(&label, &ser, "not sdp"),
 		"no media":         offer(&label, &ser, "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n"),
+		"no fingerprint":   offer(&label, &ser, strings.Replace(sdpOffer, sdpPrint, "", 1)),
+		"no ice":           offer(&label, &ser, strings.Replace(sdpOffer, sdpICE, "", 1)),
 	} {
 		t.Run(name, func(t *testing.T) {
 			a, err := dial(t, info, "a-"+strings.ReplaceAll(name, " ", "-"))
@@ -99,6 +106,44 @@ func TestOfferRules(t *testing.T) {
 	m, ok := recv(b, 3*time.Second)
 	if !ok || m.Type != peerjs.Offer || m.Src != "good-a" {
 		t.Fatalf("good offer: %+v %v", m, ok)
+	}
+}
+
+// An ANSWER or CANDIDATE passes, either way, only for a connection that one
+// of the two offered the other.
+//
+// kalka: kalka.teams#own-server-as-strict
+func TestOnlyOfferedConnections(t *testing.T) {
+	info := serve(t, &Server{})
+	label, ser, ctx := "kalka/1", "raw", context.Background()
+	a, _ := dial(t, info, "a")
+	b, _ := dial(t, info, "b")
+	c, _ := dial(t, info, "c")
+	of := func(conn string) map[string]any { return map[string]any{"type": "data", "connectionId": conn} }
+	for _, typ := range []string{peerjs.Answer, peerjs.Candidate} {
+		_ = a.Send(ctx, typ, "b", of("dc_1"))
+	}
+	if m, ok := recv(b, 300*time.Millisecond); ok {
+		t.Fatalf("relayed without an offer: %+v", m)
+	}
+	_ = a.Send(ctx, peerjs.Offer, "b", offer(&label, &ser, sdpOffer))
+	if m, ok := recv(b, 3*time.Second); !ok || m.Type != peerjs.Offer {
+		t.Fatalf("offer: %+v %v", m, ok)
+	}
+	_ = a.Send(ctx, peerjs.Candidate, "b", of("dc_2"))
+	_ = c.Send(ctx, peerjs.Candidate, "b", of("dc_1"))
+	if m, ok := recv(b, 300*time.Millisecond); ok {
+		t.Fatalf("relayed for another connection: %+v", m)
+	}
+	_ = a.Send(ctx, peerjs.Candidate, "b", of("dc_1"))
+	if m, ok := recv(b, 3*time.Second); !ok || m.Type != peerjs.Candidate || m.Src != "a" {
+		t.Fatalf("candidate after the offer: %+v %v", m, ok)
+	}
+	for _, typ := range []string{peerjs.Answer, peerjs.Candidate} {
+		_ = b.Send(ctx, typ, "a", of("dc_1"))
+		if m, ok := recv(a, 3*time.Second); !ok || m.Type != typ || m.Src != "b" {
+			t.Fatalf("%s back: %+v %v", typ, m, ok)
+		}
 	}
 }
 
@@ -129,8 +174,11 @@ func TestQueueCap(t *testing.T) {
 	s := &Server{MaxQueue: 3, ExpireTimeout: time.Hour}
 	info := serve(t, s)
 	a, _ := dial(t, info, "sender")
+	label, ser := "kalka/1", "raw"
 	for i := 0; i < 10; i++ {
-		_ = a.Send(context.Background(), peerjs.Candidate, "absent", map[string]int{"n": i})
+		p := offer(&label, &ser, sdpOffer)
+		p["n"] = i
+		_ = a.Send(context.Background(), peerjs.Offer, "absent", p)
 	}
 	time.Sleep(300 * time.Millisecond)
 	s.mu.Lock()
@@ -144,7 +192,7 @@ func TestQueueCap(t *testing.T) {
 		m, ok := recv(b, 2*time.Second)
 		var p struct{ N int }
 		_ = json.Unmarshal(m.Payload, &p)
-		if !ok || m.Type != peerjs.Candidate || p.N != i {
+		if !ok || m.Type != peerjs.Offer || p.N != i {
 			t.Fatalf("queued message %d: %+v", i, m)
 		}
 	}

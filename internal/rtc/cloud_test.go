@@ -56,3 +56,21 @@ func TestCloudProbe(t *testing.T) {
 		t.Fatalf("bob again: %s", p)
 	}
 }
+
+// TestCloudConnection checks that two kalkas connect through the public
+// PeerJS cloud: offer, answer and candidates all pass. Opt-in:
+// KALKA_CLOUD_TEST=1.
+func TestCloudConnection(t *testing.T) {
+	if os.Getenv("KALKA_CLOUD_TEST") == "" {
+		t.Skip("set KALKA_CLOUD_TEST=1 to test against the public PeerJS cloud")
+	}
+	srv, _ := peerjs.ParseRendezvous("peerjs-cloud")
+	h := &harness{info: srv}
+	a, b := h.node(t, "alice@corp.com", Options{}), h.node(t, "bob@corp.com", Options{})
+	ca, cb, ea, eb := connect(t, a, b)
+	if ea != nil || eb != nil {
+		t.Fatal(ea, eb)
+	}
+	ca.Close()
+	cb.Close()
+}

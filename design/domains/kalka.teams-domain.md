@@ -42,6 +42,9 @@ term peer: Another member's machine, known by the key the team log binds to thei
 term rendezvous: The server that introduces machines and relays their traffic; it stores nothing and sees no content
   alias kalka server
 
+term probe: The question to a peer, about once a minute, whether it is online
+  form probes
+
 term transfer: A copy or move of a document into another team, accepted there by a team owner
   form transfers
 ```
@@ -62,6 +65,12 @@ invariant server-sees-nothing: The rendezvous stores nothing and sees no documen
 
 invariant proof-stays-here: The proof and the token of a connection to the rendezvous are in no error, log or page
   why people send screenshots and logs to somebody who helps them
+
+invariant asking-opens-nothing: A probe opens no connection to the peer, and the peer answers it at once
+  why every member is asked about once a minute, and a connection costs both sides much more
+
+invariant own-server-as-strict: Our own rendezvous refuses every message that the public PeerJS cloud is known to refuse
+  why a kalka that works in our tests must also work there, and the public cloud drops messages without saying so
 
 invariant teams-apart: Nothing crosses from one team to another except a transfer the receiving team accepts
 

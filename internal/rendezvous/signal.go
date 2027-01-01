@@ -4,9 +4,10 @@
 // by the server, queueing for absent ids and EXPIRE after ExpireTimeout.
 //
 // It also enforces what the public PeerJS cloud enforces and stock
-// peerjs-server does not (docs/peerjs.md): an OFFER without label
-// and serialization, or with SDP that does not parse, closes the sender's
-// socket and is not relayed. A client that works here works on the cloud.
+// peerjs-server does not (docs/peerjs.md): an OFFER without label and
+// serialization, or whose SDP describes no connection, closes the sender's
+// socket and is not relayed; an ANSWER or CANDIDATE of a connection that no
+// OFFER opened is dropped. A client that works here works on the cloud.
 // Limits on clients and queued messages keep one misbehaving client from
 // exhausting memory.
 package rendezvous
@@ -62,7 +63,22 @@ type client struct {
 	conn  *websocket.Conn
 	send  chan []byte
 	seen  time.Time
+	// offers is the connections this client offered lately, by connection
+	// id.
+	offers map[string]offered
 }
+
+type offered struct {
+	dst string
+	at  time.Time
+}
+
+// offersKept is how long an offer opens the way for the messages of its
+// connection, and maxOffers how many one client has open.
+const (
+	offersKept = time.Minute
+	maxOffers  = 1024
+)
 
 type queued struct {
 	m  peerjs.Message
@@ -165,7 +181,10 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		// The same client reconnecting: the new socket wins.
 		old.conn.CloseNow()
 	}
-	c := &client{token: token, conn: conn, send: make(chan []byte, 64), seen: time.Now()}
+	c := &client{token: token, conn: conn, send: make(chan []byte, 64), seen: time.Now(), offers: map[string]offered{}}
+	if held {
+		c.offers = old.offers
+	}
 	s.clients[id] = c
 	pending := s.queue[id]
 	delete(s.queue, id)
@@ -226,8 +245,12 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		case peerjs.Offer:
 			if !validOffer(m.Payload) {
 				// What the public cloud does: close, relay nothing.
-				conn.Close(websocket.StatusNormalClosure, "")
+				conn.Close(websocket.StatusPolicyViolation, "")
 				return
+			}
+		case peerjs.Answer, peerjs.Candidate:
+			if !s.opened(m) {
+				continue
 			}
 		}
 		if m.Dst == "" || m.Dst == id {
@@ -262,6 +285,9 @@ func (s *Server) Deliver(m peerjs.Message) {
 	data, _ := json.Marshal(m)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if c, id := s.clients[m.Src], connectionID(m.Payload); m.Type == peerjs.Offer && c != nil && id != "" && len(c.offers) < maxOffers {
+		c.offers[id] = offered{dst: m.Dst, at: time.Now()}
+	}
 	if c, ok := s.clients[m.Dst]; ok {
 		select {
 		case c.send <- data:
@@ -277,8 +303,34 @@ func (s *Server) Deliver(m peerjs.Message) {
 	}
 }
 
+// opened reports whether one of the two sides of m offered its connection to
+// the other.
+func (s *Server) opened(m peerjs.Message) bool {
+	id := connectionID(m.Payload)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	by := func(src, dst string) bool {
+		c := s.clients[src]
+		return c != nil && id != "" && c.offers[id].dst == dst
+	}
+	return by(m.Src, m.Dst) || by(m.Dst, m.Src)
+}
+
+// connectionID is the id of the connection a payload is about, "" when it
+// has none of a sensible length.
+func connectionID(p json.RawMessage) string {
+	var v struct {
+		ConnectionID string `json:"connectionId"`
+	}
+	if json.Unmarshal(p, &v) != nil || len(v.ConnectionID) > 128 {
+		return ""
+	}
+	return v.ConnectionID
+}
+
 // validOffer applies the public cloud's OFFER rules: a label, a
-// serialization, and an SDP that parses.
+// serialization, and an SDP with a medium, ICE credentials and a
+// fingerprint.
 func validOffer(p json.RawMessage) bool {
 	var o struct {
 		Label         *string `json:"label"`
@@ -292,7 +344,17 @@ func validOffer(p json.RawMessage) bool {
 		return false
 	}
 	var d sdp.SessionDescription
-	return d.UnmarshalString(o.SDP.SDP) == nil && len(d.MediaDescriptions) > 0
+	if d.UnmarshalString(o.SDP.SDP) != nil || len(d.MediaDescriptions) == 0 {
+		return false
+	}
+	for _, name := range []string{"ice-ufrag", "ice-pwd", "fingerprint"} {
+		_, all := d.Attribute(name)
+		_, one := d.MediaDescriptions[0].Attribute(name)
+		if !all && !one {
+			return false
+		}
+	}
+	return true
 }
 
 // sweep expires queued messages and drops silent clients, like
@@ -325,6 +387,11 @@ func (s *Server) sweep() {
 				if now.Sub(c.seen) > s.AliveTimeout {
 					c.conn.CloseNow()
 					delete(s.clients, id)
+				}
+				for conn, o := range c.offers {
+					if now.Sub(o.at) > offersKept {
+						delete(c.offers, conn)
+					}
 				}
 			}
 			s.mu.Unlock()

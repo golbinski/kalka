@@ -74,7 +74,7 @@ type sigPayload struct {
 	Reliable     bool                       `json:"reliable,omitempty"`
 	// Serialization is meaningless to kalka, but the public PeerJS cloud
 	// closes the sender's socket on an OFFER without label and
-	// serialization (found 2026-11-12, docs/peerjs.md).
+	// serialization (docs/peerjs.md).
 	Serialization string `json:"serialization,omitempty"`
 }
 
@@ -313,7 +313,7 @@ func (e *Endpoint) dispatch() {
 			if json.Unmarshal(m.Payload, &p) != nil {
 				continue
 			}
-			if m.Type == peerjs.Candidate && e.onProbe(m.Src, p.ConnectionID) {
+			if e.onProbe(m.Type, m.Src, p.ConnectionID) {
 				continue
 			}
 			e.mu.Lock()
@@ -368,7 +368,7 @@ func (e *Endpoint) dispatch() {
 
 func (e *Endpoint) onOffer(m peerjs.Message) {
 	var p sigPayload
-	if json.Unmarshal(m.Payload, &p) != nil || p.SDP == nil || p.ConnectionID == "" {
+	if json.Unmarshal(m.Payload, &p) != nil || p.SDP == nil || p.ConnectionID == "" || e.onProbe(m.Type, m.Src, p.ConnectionID) {
 		return
 	}
 	pc, err := e.api.NewPeerConnection(e.config())

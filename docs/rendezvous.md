@@ -15,7 +15,7 @@ It is a binary of its own, apart from the `kalka` client: download `kalka-rendez
 | TURN, UDP and TCP on `--turn-port` (3478) | The relay. Only on with `--turn-ip`. |
 | TURN over TLS on `--turn-tls-port` (5349) | Only with `--tls-cert`. Use 443 on a separate IP where only HTTPS gets out. |
 
-The server applies the same OFFER rules as the public PeerJS cloud: an OFFER needs `label`, `serialization` and parseable SDP. Otherwise the sender's socket is closed. It also limits clients (10 000) and messages queued for an offline peer (64 per peer).
+The server applies the same rules as the public PeerJS cloud ([peerjs.md](peerjs.md)): an OFFER needs `label`, `serialization` and an SDP with a data channel, ICE credentials and a fingerprint. Otherwise the sender's socket is closed. An ANSWER or CANDIDATE passes only for a connection that one of the two offered the other within the last minute. It also limits clients (10 000) and messages queued for an offline peer (64 per peer).
 
 Each kalka registers one id, derived from its public key (`kalka-k…`, §9.2). The server accepts it only with a fresh signature by that key (the `kproof` query parameter, §9.6), so nobody can occupy a teammate's id to keep them offline. The check keeps no state and needs no clock beyond a 5-minute window, so keep the host's clock in sync. On the public cloud or a plain `peerjs-server` the parameter is ignored and anyone holding a public key could take that id; a squatter is still caught in the handshake, since its key is not the one the team log binds.
 

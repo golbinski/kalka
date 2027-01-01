@@ -441,6 +441,7 @@ func TestOfferShapeForPeerJSCloud(t *testing.T) {
 	}
 }
 
+// kalka: kalka.teams#asking-opens-nothing
 func TestProbe(t *testing.T) {
 	h := newHarness(t, &rendezvous.Server{ExpireTimeout: 500 * time.Millisecond})
 	a := h.node(t, "alice@corp.com", Options{})
@@ -453,6 +454,14 @@ func TestProbe(t *testing.T) {
 	}
 	if d := time.Since(t0); d > 500*time.Millisecond {
 		t.Fatalf("online probe took %v", d)
+	}
+	for _, e := range []*Endpoint{a.ep, b.ep} {
+		e.mu.Lock()
+		n := len(e.sessions)
+		e.mu.Unlock()
+		if n != 0 {
+			t.Fatalf("the probe opened %d connections", n)
+		}
 	}
 	if p := a.ep.Probe(ctx, transport.KeyPeerID(newKey().Public().(ed25519.PublicKey))); p != transport.Offline {
 		t.Fatalf("absent peer: %s", p)

@@ -860,7 +860,7 @@ key_id = "kalka-k" + hex(SHA-256("kalka-key-v1|" + pubkey))[0:32]
 
 ### 9.3 Presence
 
-PeerJS servers do not list peers. Presence is learned from probes and from replication: every member of every team held is probed about once a minute, and one found online again starts a round (20.3). A pending join probes the inviting owner's key ID once a minute until the invite expires (19.7). The Team view shows each member of the selected team as online, or when they were last reached. `kalka status` and the tray count distinct members reached across all teams.
+PeerJS servers do not list peers. Presence is learned from probes and from replication. A probe is an `OFFER` whose connection ID begins with `probe_`; the other side opens no connection and answers with an empty `CANDIDATE` under the same ID. Every member of every team held is probed about once a minute, and one found online again starts a round (20.3). A pending join probes the inviting owner's key ID once a minute until the invite expires (19.7). The Team view shows each member of the selected team as online, or when they were last reached. `kalka status` and the tray count distinct members reached across all teams.
 
 ### 9.4 ICE
 
@@ -910,7 +910,7 @@ The responder dispatches on the first message after `auth`: `team_sync` starts a
 
 A separate binary for a team or organisation to host, with no client code, no configuration directory and no UI:
 
-- PeerJS-compatible signaling, state in memory only.
+- PeerJS-compatible signaling, state in memory only. It refuses what the public PeerJS cloud refuses ([docs/peerjs.md](docs/peerjs.md)).
 - Embedded TURN relay (`pion/turn`) with time-limited credentials exposed at `/kalka/ice`.
 - `--allow-origin` / reverse-proxy friendly, so SSO or network policy can sit in front. No built-in user database.
 - TLS via flags or behind a proxy.
