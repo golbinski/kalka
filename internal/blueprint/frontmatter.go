@@ -57,8 +57,23 @@ func (f *Frontmatter) Get(key string) (string, bool) {
 	if i < 0 {
 		return "", false
 	}
-	m := fmKeyRe.FindStringSubmatch(content(f.Lines[i]))
-	return scalar(m[2]), true
+	v, _ := keyValue(content(f.Lines[i]), key)
+	return scalar(v), true
+}
+
+// keyValue is what a line gives key, as fmKeyRe reads it; false for a line of
+// another key. Keys are asked for so often that the expression would be slow.
+func keyValue(line, key string) (string, bool) {
+	rest, ok := strings.CutPrefix(line, key)
+	if !ok {
+		return "", false
+	}
+	v, ok := strings.CutPrefix(strings.TrimLeft(rest, " \t"), ":")
+	if !ok {
+		return "", false
+	}
+	text := strings.Trim(v, " \t")
+	return text, text == "" || v[0] == ' ' || v[0] == '\t'
 }
 
 // Set replaces the line holding key, or inserts it after the opening fence.
@@ -103,11 +118,7 @@ var managedKeys = []string{name.FrontmatterID, name.FrontmatterOwner}
 
 func (f *Frontmatter) find(key string) int {
 	for i := 1; i < len(f.Lines)-1; i++ {
-		if !strings.HasPrefix(f.Lines[i], key) {
-			continue
-		}
-		m := fmKeyRe.FindStringSubmatch(content(f.Lines[i]))
-		if m != nil && m[1] == key {
+		if _, ok := keyValue(content(f.Lines[i]), key); ok {
 			return i
 		}
 	}

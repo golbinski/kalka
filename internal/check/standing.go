@@ -144,6 +144,9 @@ func (s *Standings) logOf(team, name string, dom *bp.Document) *domainLog {
 	return l
 }
 
+// known puts in what doc is read against, when it was worked out already.
+func (s *Standings) known(doc *bp.Document, c DomainContext) { s.contexts[doc] = c }
+
 // context is what a plan held is read against.
 func (s *Standings) context(h Held) DomainContext {
 	c, ok := s.contexts[h.Doc]

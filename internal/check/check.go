@@ -100,6 +100,7 @@ func Document(doc *bp.Document, o Options) Result {
 	if items == nil {
 		items = NewStandings(o.Domains, o.Docs)
 	}
+	items.known(doc, r.Context)
 	ps = append(ps, items.planned(doc, o.Docs)...)
 	ps = append(ps, termProblems(doc, r.Glossary)...)
 	ps = append(ps, qualifyProblems(doc, r.Context, r.Glossary)...)
