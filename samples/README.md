@@ -2,7 +2,7 @@
 
 ## Real projects
 
-Plans of ten projects that people use: what plans look like for real code, and what kalka says about them.
+Plans of eleven projects that people use: what plans look like for real code, and what kalka says about them.
 
 | Sample | What it is about | Look at it for |
 |---|---|---|
@@ -16,6 +16,7 @@ Plans of ten projects that people use: what plans look like for real code, and w
 | [conan](conan/README.md) | A download that is killed, and the cache after it | a plan for a change, tried in the code: killed at every step, before and after |
 | [quickfixj](quickfixj/README.md) | Trading programs that must not lose an order, or get one twice | the map of a whole part of a program: a plan above five others, a domain with a subdomain, two walkthroughs, and a change that adds a rule |
 | [grpc](grpc/README.md) | One call that ends once, whatever happens on the way | a map of both sides of a large program: two halves with their own words, and four stories. Two open problems are places on it |
+| [tanstack-query](tanstack-query/README.md) | When an app asks the server again, and when not | a whole library with many options that act on each other: eleven domains with 75 rules and tables, and a plan for each thing that happens |
 
 Start with healthchecks. It is small.
 
@@ -29,7 +30,8 @@ Open one in the browser, with nothing to install:
 [codex-rewind](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/codex-rewind),
 [conan](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/conan),
 [quickfixj](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/quickfixj),
-[grpc](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/grpc).
+[grpc](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/grpc),
+[tanstack-query](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/tanstack-query).
 
 Or start with a story: [how a shard falls asleep](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/seastar#/walkthrough/sleep-when-idle.md/1), the walkthrough of seastar.
 

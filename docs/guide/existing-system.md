@@ -93,6 +93,6 @@ A large system needs more than one plan. First write its words and its rules, as
 5. **Say where you checked it.** In the sample, each domain ends with a section *Where this was checked*: for each rule a link into the code or the documentation, at a fixed commit. It is plain text on purpose. A domain has no keyword for code, because the list says what somebody saw on one day. Nobody has to keep it up to date.
 6. **Two things that happen at the same time need two plans.** "Read mixed requests" and "Send replies as they are ready" are two, because a trace has one order.
 
-Plans of ten real systems are in [Learn from real projects](samples.md). To send yours to somebody, see [Show a plan to somebody](share.md).
+Plans of eleven real systems are in [Learn from real projects](samples.md). To send yours to somebody, see [Show a plan to somebody](share.md).
 
 Next: [explain it step by step](walkthrough.md).

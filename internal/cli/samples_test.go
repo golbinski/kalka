@@ -150,6 +150,10 @@ func TestRealSamples(t *testing.T) {
 			"notice-a-dead-connection.md:80: divergence: step M4: unestablished clean: not true on M1 → M2 → M4",
 		"grpc": "say-goodbye.md:91: divergence: step M6: unestablished held: not true on M1 → M3 → M4 → M5 → M6\n" +
 			"stop-a-server.md:30: divergence: step Q2: scattered: X6 runs between X4 and X5",
+		"tanstack-query": "fetch-with-retries.md:29: divergence: step A4: scattered: C2 runs among C3, C5, C6 and C7\n" +
+			"mount-a-component.md:48: divergence: step C3: merged: realizes A2 and A3\n" +
+			"run-a-mutation.md:24: divergence: step A2: scattered: C4 runs between C3 and C9\n" +
+			"suspend-a-component.md:55: divergence: step C4: merged: realizes A3 and A4",
 	} {
 		if got := said(filepath.Join(root, dir), checkClean); got != want {
 			t.Errorf("%s:\n%s\nwant\n%s", dir, got, want)
