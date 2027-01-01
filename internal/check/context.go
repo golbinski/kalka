@@ -56,6 +56,10 @@ type AgentContext struct {
 	// nearest first.
 	Prose    []ContextProse `json:"prose"`
 	Problems []string       `json:"problems,omitempty"`
+	// OtherDomains are those held that the plan does not rest on. namedIn is
+	// the plan above whose kalka_parent names the domains, if there is one.
+	OtherDomains []OtherDomain `json:"other_domains,omitempty"`
+	namedIn      string
 	// domains counts those on the paths, with prose or without.
 	domains int
 	// traces counts the document's, so that one of several is named.
@@ -271,6 +275,7 @@ func Context(file string, doc *bp.Document, o Options, full bool) AgentContext {
 	x.planInvariants()
 	x.domainInvariants()
 	x.prose()
+	x.others()
 	x.terms()
 	x.ownPending()
 	return c
@@ -1104,6 +1109,7 @@ func (c AgentContext) Markdown() string {
 		}
 	}
 	c.writeProseGaps(&b)
+	c.writeOthers(&b)
 	b.WriteString("\n")
 
 	if len(c.Goals) > 0 {

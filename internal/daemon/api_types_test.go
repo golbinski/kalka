@@ -117,6 +117,7 @@ var apiTypes = map[string]apiType{
 	"AdoptSource":       {of: core.AdoptSource{}},
 	"AdoptResult":       {of: core.AdoptResult{}},
 	"DomainRefView":     {of: core.DomainRefView{}},
+	"OtherDomain":       {of: core.OtherDomain{}},
 	"DomainRow":         {of: core.DomainRow{}},
 	"TeamDep":           {of: core.TeamDep{}},
 	"DepsView":          {of: core.DepsView{}},

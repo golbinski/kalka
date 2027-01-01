@@ -897,6 +897,8 @@ export interface Doc {
   team?: TeamDocState
   domain?: DomainInfo
   domain_refs?: DomainRefView[]
+  /** The domains here that a blueprint does not rest on. */
+  other_domains?: OtherDomain[]
   /** A document that came by a copy or a move, or is being moved away (spec 20.7). */
   transfer?: TransferInfo
   /** The issue kalka_issue names, and whether you can export to it (spec 10.5). */
@@ -1209,6 +1211,12 @@ export interface DomainRefView {
   held: boolean
   missing?: boolean
   ambiguous?: boolean
+}
+/** A domain a plan does not rest on, as kalka_parent would name it. */
+export interface OtherDomain {
+  name: string
+  title: string
+  rel: string
 }
 export interface DomainRow {
   team: string

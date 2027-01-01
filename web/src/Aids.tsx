@@ -402,6 +402,22 @@ export function UsedByPanel({ doc, open }: { doc: Doc; open: boolean }) {
   )
 }
 
+/** OtherDomains lists the domains that a plan does not rest on: whoever writes
+ * it may have forgotten one, and nothing else would say that it exists. */
+export function OtherDomains({ doc }: { doc: Doc }) {
+  const others = doc.other_domains ?? []
+  if (others.length === 0) return null
+  return (
+    <SideFold icon="domain" tone="domain" name="Other domains" title="Domains here that this plan does not name. Name one in kalka_parent if the plan could break its rules" count={others.length} open={false}>
+      {others.map((o) => (
+        <div key={o.name} className="side-row">
+          <a href={docHref(o.rel)}>{o.title}</a> <small className="mono">{o.name}</small>
+        </div>
+      ))}
+    </SideFold>
+  )
+}
+
 /** ImplementedPanel lists the implemented plans below a domain, or with a for
  * block for it, the latest first: how its rules came to be so. */
 export function ImplementedPanel({ doc }: { doc: Doc }) {

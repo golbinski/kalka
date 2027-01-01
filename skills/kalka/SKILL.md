@@ -234,7 +234,7 @@ Goals say what the system does for its users, invariants what its code really ke
 
 ## Working on a plan
 
-1. `kalka context <file>`: the goals above, the invariants that bind it, the terms, what is missing, and the prose of its domains with their tables. `--term <word>` for one term, `--prose <domain>` for a domain whose prose was not printed. A rule *pending implementation* is not in the code yet.
+1. `kalka context <file>`: the goals above, the invariants that bind it, the terms, what is missing, and the prose of its domains with their tables. `--term <word>` for one term, `--prose <domain>` for a domain whose prose was not printed. Read its list of other domains, and name in `kalka_parent` each one whose rules the plan could break. A rule *pending implementation* is not in the code yet.
 2. Before you write code for a plan, run `kalka tests <file>` and write a test for each entry, the changed ones first, named after what happens, plan and route in a comment. Check `Always` in every test. Add your code's edge cases. An entry you cannot test is unclear in the plan: say so.
 3. In a team, only the owner (`kalka_owner`) edits the body and releases (`kalka release`) and approves (`kalka approve`). Others write entries: `kalka comment <file> --anchor <heading-slug>#<name> -m "…"`, and `--kind deviation` where the code departs from the plan.
 4. The `## Review log` is signed and append-only. Never edit it, nor the `kalka_` keys kalka wrote.

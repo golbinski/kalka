@@ -417,6 +417,20 @@ func (f *Folder) domainChildren(team, domain string) []*bp.Document {
 	return out
 }
 
+// EveryDomain implements check.EveryDomain: the domains with a version, or
+// in a repository without one.
+func (f *Folder) EveryDomain() []check.HeldDomain {
+	var out []check.HeldDomain
+	for k, doc := range f.logs {
+		if _, archived := doc.Archived(); archived || len(f.byKey[k]) == 0 {
+			continue
+		}
+		team, name, _ := strings.Cut(k, "/")
+		out = append(out, check.HeldDomain{Team: team, Name: name, Title: doc.Title()})
+	}
+	return out
+}
+
 // FolderSiblings adapts a Folder to Siblings.
 type folderSiblings struct{ *Folder }
 

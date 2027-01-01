@@ -4,6 +4,7 @@
 // release refuses it.
 import { useState } from 'react'
 import { act } from './actions'
+import { OtherDomains } from './Aids'
 import { api, type Doc } from './api'
 import { Modal } from './Modal'
 
@@ -69,6 +70,7 @@ export function PropertiesDialog({ doc, onClose, onDone }: { doc: Doc; onClose: 
             <textarea rows={3} value={parents} onChange={(e) => setParents(e.target.value)} />
           </label>
         )}
+        <OtherDomains doc={doc} />
         <label>
           Issue <span className="muted">(optional, scheme:id)</span>
           <input value={issue} onChange={(e) => setIssue(e.target.value)} />

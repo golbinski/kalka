@@ -139,6 +139,9 @@ invariant guards-follow-the-item: A step that guards an item its plan brings to 
 invariant prose-is-not-cut: The prose of a domain is given to an agent whole, or named with its size and its headings, and never cut or chosen by what it means
   why half a table misleads more than none, and kalka cannot judge which paragraph matters
 
+invariant other-domains-are-named: The context of a plan names the domains here that the plan does not rest on, and never says that the plan needs one
+  why a forgotten domain is found by nobody who does not know of it, and kalka cannot know whether the plan could break its rules
+
 invariant not-read-is-said: What kalka did not read, it says it did not read; it never says there is none
   why a reader who is told "none" stops looking
 ```

@@ -211,3 +211,32 @@ func TestOpenedByManyAtOnce(t *testing.T) {
 		return err == nil && len(v.Invariants[0].GuardedBy) == 0 && len(v.Invariants[1].GuardedBy) == 7
 	})
 }
+
+// The document view lists the domains that a plan does not rest on, as kalka
+// context does, and none for a file that is no plan.
+//
+// kalka: kalka.language#other-domains-are-named
+func TestOtherDomainsInTheView(t *testing.T) {
+	dir := t.TempDir()
+	for file, text := range map[string]string{
+		"loans.md": "---\nkalka_kind: domain\nkalka_domain: loans\n---\n# Loans\n", "desk.md": "---\nkalka_kind: domain\nkalka_domain: desk\n---\n# The desk\n",
+		"plan.md": "---\nkalka_parent: loans\n---\n# Plan\n", "note.md": "# Note\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d, err := OpenProject(dir, Options{ConfigDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]string{"plan.md": "[{{desk The desk  desk} desk.md}]", "loans.md": "[]", "note.md": "[]"} {
+		v, err := d.Document(t.Context(), filepath.Join(dir, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprint(v.OtherDomains); got != want {
+			t.Errorf("%s: %s", file, got)
+		}
+	}
+}

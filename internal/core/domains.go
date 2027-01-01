@@ -237,6 +237,25 @@ func (r *reading) domainRefs(doc *bp.Document) []DomainRefView {
 	return out
 }
 
+// OtherDomain is a domain that a plan does not rest on, and its document.
+type OtherDomain struct {
+	check.OtherDomain
+	Rel string `json:"rel"`
+}
+
+func (r *reading) otherDomains(doc *bp.Document, c check.DomainContext) []OtherDomain {
+	if len(doc.Frontmatter().KalkaKeys())+len(doc.Goals())+len(doc.Invariants())+len(doc.Traces()) == 0 {
+		return nil // any Markdown file, no plan
+	}
+	var out []OtherDomain
+	for _, o := range check.OtherDomains(doc, c, r.domains()) {
+		if docs := r.findDomain(o.Team, o.Domain); len(docs) > 0 {
+			out = append(out, OtherDomain{o, docs[0].Rel})
+		}
+	}
+	return out
+}
+
 func (r *reading) domainRef(ref bp.DomainRef) DomainRefView {
 	d := r.d
 	v := DomainRefView{Ref: ref.String(), Team: ref.Team, Domain: ref.Domain, Version: ref.Version}
@@ -347,6 +366,22 @@ func (s storeDomains) versions(team, domain string) map[int64]*bp.Document {
 			if sd, ok := s.r.d.Store.ReadVersion(m.dir, m.stub.KalkaID(), r.Version); ok && sd.PlanHash() == r.Plan {
 				put(r.Version, sd, true)
 			}
+		}
+	}
+	return out
+}
+
+// EveryDomain implements check.EveryDomain: a domain of a team has a version
+// once it was released.
+func (s storeDomains) EveryDomain() []check.HeldDomain {
+	var out []check.HeldDomain
+	for _, in := range s.r.all() {
+		if in.Domain == "" || in.Duplicate || in.Archived || in.ParseError != "" || in.Team != "" && in.DomainVersion == 0 {
+			continue
+		}
+		h := check.HeldDomain{Team: in.Team, Name: in.Domain, Title: in.Title}
+		if !slices.ContainsFunc(out, func(o check.HeldDomain) bool { return o.Team == h.Team && o.Name == h.Name }) {
+			out = append(out, h)
 		}
 	}
 	return out

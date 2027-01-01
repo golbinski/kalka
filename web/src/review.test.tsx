@@ -113,6 +113,16 @@ it('counts what could not run as unchecked, by the name of the severity', async 
   expect(checks.textContent).not.toContain('not checked')
 })
 
+it('lists the other domains closed, and nothing when there are none', async () => {
+  await show(doc({ other_domains: [{ name: 'parcels.returns', title: 'Returns', rel: 'returns.md' }] }))
+  const fold = [...host.querySelectorAll('details')].find((d) => d.textContent?.includes('Other domains'))!
+  expect(fold.open).toBe(false)
+  expect(fold.querySelector('summary')!.textContent).toBe('Other domains1')
+  expect(fold.querySelector('a')!.getAttribute('href')).toContain('returns.md')
+  await show(doc({}))
+  expect(host.textContent).not.toContain('Other domains')
+})
+
 it('says of every domain the plan names when a newer version is here', async () => {
   const ref = (domain: string, latest: number) => ({ ref: `lending/${domain}@v1`, team: 'lending', domain, version: 1, latest, rel: `${domain}.md`, held: true })
   const kept = new Map<string, string>()

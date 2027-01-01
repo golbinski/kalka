@@ -79,6 +79,9 @@ type DocView struct {
 	// that names domains in kalka_parent, each in its order (spec 6.12).
 	Domain     *DomainInfo     `json:"domain,omitempty"`
 	DomainRefs []DomainRefView `json:"domain_refs,omitempty"`
+	// OtherDomains are the domains held that a blueprint does not rest on,
+	// as kalka context lists them.
+	OtherDomains []OtherDomain `json:"other_domains,omitempty"`
 	// Transfer is set for a document that came by a copy or a move, or
 	// that is being moved away (spec 20.7).
 	Transfer *TransferInfo `json:"transfer,omitempty"`
@@ -311,6 +314,7 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 		v.Domain.Retired = items.Retired(doc, snapshot)
 	}
 	v.DomainRefs = r.domainRefs(doc)
+	v.OtherDomains = r.otherDomains(doc, res.Context)
 	var th *held
 	var att *merge.Attestation
 	if v.Team != nil && v.Team.Held {
