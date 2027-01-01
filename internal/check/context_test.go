@@ -400,3 +400,61 @@ func TestContextTermsOfPlansWithoutDomain(t *testing.T) {
 		t.Errorf("the epic: %v %v", c.Terms, c.TermsLeftOut)
 	}
 }
+
+// A rule or a term that a plan above changes stands once, under its domain and
+// as that plan gives it; one that it brings stands under the plan path. The
+// message about a rule that is new above says how to name it.
+func TestContextOfChangesAbove(t *testing.T) {
+	const top, mid = "8d1c0f2a-4b7e-4c39-9a51-000000000001", "8d1c0f2a-4b7e-4c39-9a51-000000000002"
+	epic := "---\nkalka_id: " + top + "\nkalka_parent: lib\n---\n# The epic\n\n~~~glossary\nfor lib\nterm loan: A copy lent for a week\nterm slip: A paper\n~~~\n\n~~~invariants\nfor lib\ninvariant L1: At most two loans at a time\n  why there are more copies now\ninvariant new-one: A slip for each loan\n~~~\n"
+	story := func(id, parent string) string {
+		return "---\n" + id + "kalka_parent: " + parent + "\n---\n# Story\n\n~~~trace\nlane code\nstep C1: Lend\n  guards parent#L1\n  guards lib#new-one\n  next C2\nstep C2: Print\n  guards lib#L1\n~~~\n"
+	}
+	dir := proseFolder(t, map[string]string{
+		"lib-domain.md": domainText("lib", "", "~~~glossary\nterm loan: A copy lent\n  form loans\n~~~\n\n~~~invariants\ninvariant L1: One loan at a time\n  why there is one copy\n~~~"),
+		"epic.md":       epic,
+		"story.md":      story("kalka_id: "+mid+"\n", top),
+		"below.md":      story("", mid),
+	})
+	for _, file := range []string{"story.md", "below.md"} {
+		md := contextIn(t, dir, file, false).Markdown()
+		for _, s := range []string{
+			"### Plan path\n\n- parent#new-one: A slip for each loan (of \"The epic\")\n\n",
+			"- lib#L1: At most two loans at a time (C1, C2 guards it; as \"The epic\" changes it)\n",
+			"- lib#loan: A copy lent for a week (as \"The epic\" changes it)\n",
+		} {
+			if !strings.Contains(md, s) {
+				t.Errorf("%s lacks %q:\n%s", file, s, md)
+			}
+		}
+		if strings.Contains(md, "parent#L1") || strings.Count(md, "At most two loans") != 1 || strings.Count(md, "A copy lent") != 1 {
+			t.Errorf("%s: twice:\n%s", file, md)
+		}
+		if md := contextIn(t, dir, file, true).Markdown(); strings.Count(md, "why there are more copies now") != 1 || strings.Contains(md, "why there is one copy") {
+			t.Errorf("%s in full:\n%s", file, md)
+		}
+		f := docfolder.New(dir)
+		d := parseFile(t, filepath.Join(dir, file))
+		var found []bp.Problem
+		for _, p := range check.Document(d, check.Options{Domains: f.Tree(), Docs: f}).Problems {
+			if p.Rule == "unknown-invariant" {
+				found = append(found, p)
+			}
+		}
+		const want = `lib#new-one: lib has no invariant new-one yet: it is new in "The epic", so name it parent#new-one`
+		if len(found) != 1 || found[0].Message != want || found[0].Fix == nil || found[0].Fix.Text != "parent#new-one" {
+			t.Fatalf("%s: %+v", file, found)
+		}
+		raw, _ := os.ReadFile(filepath.Join(dir, file))
+		if l := strings.Split(string(raw), "\n")[found[0].Fix.Line-1]; l[found[0].Fix.Column-1:found[0].Fix.EndColumn-1] != "lib#new-one" {
+			t.Errorf("%s: the fix is for %q %+v", file, l, found[0].Fix)
+		}
+	}
+	// With the domain not here, the plan path has the rule.
+	if err := os.Remove(filepath.Join(dir, "lib-domain.md")); err != nil {
+		t.Fatal(err)
+	}
+	if md := contextIn(t, dir, "story.md", false).Markdown(); !strings.Contains(md, "- parent#L1: At most two loans at a time (of \"The epic\"; C1 guards it)") {
+		t.Errorf("without the domain:\n%s", md)
+	}
+}

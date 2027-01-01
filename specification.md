@@ -631,7 +631,7 @@ Plans form a tree: a *plan node* (an epic, say) holds goals and invariants; the 
   | --- | --- | --- |
   | The focus | title, issue key, approval state and latest release, open structural items; the agent reads the document itself | its blocks, prose and frontmatter |
   | Plan ancestors' goals | the goals the focus realizes (`realizes parent#…` of its goals and steps), and upwards the goals those realize, level by level to the root | the other goals, by id on one line |
-  | Plan ancestors' invariants | all, one line each: inherited, they bind the focus | `why` |
+  | Plan ancestors' invariants | those they bring, one line each: inherited, they bind the focus. One that they change stands under its domain, with the text they give, as a changed term does | `why` |
   | Contracts | for a trace that uses them (6.10): each condition with its text and the steps that ensure, require and end it, what each lane assumes, and its unestablished, dropped, unguarded-change, partly-reached and assumed findings, in the words of `kalka check` | nothing is said of a trace without them |
   | Domain invariants | all on the domain path, one line each, those the focus `guards` marked | `why` |
   | Domain terms | those *used*, each with its definition and aliases | the other terms, by name on one line |

@@ -285,6 +285,37 @@ func (c DomainContext) changedAbove(r bp.InvRef) (*bp.Invariant, *bp.Document) {
 	return nil, nil
 }
 
+// itemAbove is the nearest plan node above with an invariant of this name in
+// a block for the domain, nil when none has one.
+func (c DomainContext) itemAbove(r bp.InvRef) *bp.Document {
+	for _, a := range slices.Backward(c.Plan) {
+		if a.ItemFor(r) != nil {
+			return a
+		}
+	}
+	return nil
+}
+
+// termAbove is a domain's term as the nearest plan node above changes it, and
+// that plan node; nil when none does.
+func (c DomainContext) termAbove(node, term string) (*bp.Term, *bp.Document) {
+	n, _ := c.LookupNode(node)
+	if nodeTerm(n, term) == nil {
+		return nil, nil
+	}
+	for _, a := range slices.Backward(c.Plan) {
+		for _, t := range a.Glossary() {
+			if t.For == "" || bp.PhraseKey(t.Term) != bp.PhraseKey(term) {
+				continue
+			}
+			if at, _ := c.LookupNode(t.For); at == n {
+				return &t, a
+			}
+		}
+	}
+	return nil, nil
+}
+
 // namesOf are the names a node's invariant has beside its id, for one the
 // plan changes in a block for the node: with the node's team, and without
 // it where that says one node.

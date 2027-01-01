@@ -173,6 +173,11 @@ func invariantProblems(doc *bp.Document, c DomainContext, ds Domains, refs []bp.
 		}
 		out = append(out, p)
 	}
+	// addFix is add of a name to write instead.
+	addFix := func(a bp.InvUse, name, format string, args ...any) {
+		add(rules.UnknownInvariant, a, format, args...)
+		out[len(out)-1].Fix = doc.UseFix(a, name)
+	}
 	var onPath []string
 	for _, p := range c.Paths {
 		for _, n := range p.Names() {
@@ -208,7 +213,10 @@ func invariantProblems(doc *bp.Document, c DomainContext, ds Domains, refs []bp.
 		case dom == nil:
 			// domain-not-here says a version is not here.
 		case dom.Invariant(a.Ref.ID) == nil && doc.ItemFor(a.Ref) != nil:
-			add(rules.UnknownInvariant, a, "%s has no invariant %s yet: it is new in this plan, so name it %s", bp.AtVersion(a.Ref.Node(), dom.DomainVersion()), a.Ref.ID, a.Ref.ID)
+			addFix(a, a.Ref.ID, "%s has no invariant %s yet: it is new in this plan, so name it %s", bp.AtVersion(a.Ref.Node(), dom.DomainVersion()), a.Ref.ID, a.Ref.ID)
+		case dom.Invariant(a.Ref.ID) == nil && c.itemAbove(a.Ref) != nil:
+			name := bp.ParentRef + "#" + a.Ref.ID
+			addFix(a, name, "%s has no invariant %s yet: it is new in %q, so name it %s", bp.AtVersion(a.Ref.Node(), dom.DomainVersion()), a.Ref.ID, c.itemAbove(a.Ref).Title(), name)
 		case dom.Invariant(a.Ref.ID) == nil:
 			add(rules.UnknownInvariant, a, "%s has no invariant %s%s", bp.AtVersion(a.Ref.Node(), dom.DomainVersion()), a.Ref.ID, bp.CaseHint(a.Ref.ID, a.Ref.Node()+"#", dom.InvariantIDs()))
 		case newer[k] != nil && newer[k].Invariant(a.Ref.ID) == nil:

@@ -300,6 +300,28 @@ func (d *Document) invRefs(keep func(InvRef) bool) []InvUse {
 	return out
 }
 
+// UseFix writes another name in the place of a reference that a step guards
+// or a stop shows; nil when its line is not found.
+func (d *Document) UseFix(a InvUse, name string) *Fix {
+	word := "guards"
+	if a.Stop != "" {
+		word = "shows"
+	}
+	lines := splitLines(strings.TrimPrefix(d.raw, "\uFEFF"))
+	for i := max(a.Line-1, 0); i < len(lines); i++ {
+		l := content(lines[i])
+		if f := strings.Fields(l); len(f) != 2 || f[0] != word || f[1] != a.Text {
+			if strings.HasPrefix(strings.TrimSpace(l), "```") {
+				break // the end of the block
+			}
+			continue
+		}
+		at := utf8.RuneCountInString(l[:strings.LastIndex(l, a.Text)]) + 1
+		return &Fix{Text: name, Line: i + 1, Column: at, EndLine: i + 1, EndColumn: at + utf8.RuneCountInString(a.Text)}
+	}
+	return nil
+}
+
 // HasInvariant reports whether slug#id names an invariant under that
 // heading: a comment anchor (spec 6.15).
 func (d *Document) HasInvariant(slug, id string) bool {

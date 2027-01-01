@@ -235,6 +235,9 @@ type ContextTerm struct {
 	Forms      []string      `json:"forms,omitempty"`
 	See        []string      `json:"see,omitempty"`
 	Rules      []bp.TermRule `json:"rules,omitempty"`
+	// ChangedBy is the plan node above that changes the term: Definition is
+	// the one it gives.
+	ChangedBy string `json:"changed_by,omitempty"`
 	// Pending: the domain says it, and the code does not do so yet.
 	Pending *Pending `json:"pending,omitempty"`
 }
@@ -715,8 +718,12 @@ func (x *ctx) contracts() {
 // focus changes it, in a block for its node.
 func (x *ctx) marks(l *InvariantLine) {
 	ref, _ := bp.ParseInvRef(l.Ref)
-	if up, by := x.lens.Domains.changedAbove(ref); up != nil {
+	up, by := x.lens.Domains.changedAbove(ref)
+	if up != nil {
 		l.Statement, l.ChangedBy = up.Statement, x.docOf(by).Ref()
+		if x.full {
+			l.Why = up.Why
+		}
 	}
 	own := x.doc.ItemFor(ref)
 	if own != nil {
@@ -724,6 +731,9 @@ func (x *ctx) marks(l *InvariantLine) {
 	}
 	names := func(g string) bool {
 		r, _ := bp.ParseInvRef(g)
+		if up != nil && r == (bp.InvRef{Domain: bp.ParentRef, ID: up.ID}) {
+			return x.invariantAbove(up.ID) == by // the plan above that changes it
+		}
 		return r == ref || own != nil && (r == bp.InvRef{ID: own.ID} || x.doc.ItemFor(r) == own)
 	}
 	for _, t := range x.doc.Traces() {
@@ -739,6 +749,17 @@ func (x *ctx) marks(l *InvariantLine) {
 			}
 		}
 	}
+}
+
+// invariantAbove is the plan node that parent#<id> names: the nearest one
+// with an invariant of this name.
+func (x *ctx) invariantAbove(id string) *bp.Document {
+	for _, d := range slices.Backward(x.lens.Plan) {
+		if d.Invariant(id) != nil {
+			return d
+		}
+	}
+	return nil
 }
 
 func norm(ref string) string {
@@ -763,6 +784,9 @@ func (x *ctx) planInvariants() {
 	}
 	for _, d := range x.lens.Plan {
 		for _, v := range d.Invariants() {
+			if v.For != "" && ItemKind(v, x.lens.Domains) == bp.ItemChanged {
+				continue // it stands under its domain, with this text
+			}
 			l := x.line(bp.ParentRef+"#"+v.ID, x.docOf(d).Ref(), v)
 			if x.full && v.For != "" {
 				l.Kind, l.For = ItemKind(v, domainContext(d, x.o.Domains, x.o.Docs)), v.For
@@ -904,7 +928,7 @@ func (x *ctx) terms() {
 			t.Rules = slices.DeleteFunc(slices.Clone(t.Rules), func(r bp.TermRule) bool { return !strings.Contains(r.Ref, "#") })
 		}
 		if used[i] || x.full {
-			ct := termOf(t)
+			ct := x.termOf(t)
 			ct.Pending = x.pendingTerm(t)
 			x.c.Terms = append(x.c.Terms, ct)
 		} else if !slices.Contains(x.c.TermsLeftOut, t.Term) {
@@ -919,6 +943,21 @@ func termOf(t bp.Term) ContextTerm {
 		ref = t.Domain + "#" + ref
 	}
 	return ContextTerm{Ref: ref, Term: t.Term, Definition: t.Definition, Aliases: t.Aliases, Rules: t.Rules}
+}
+
+// termOf is a term as the context gives it: as a plan node above changes it.
+func (x *ctx) termOf(t bp.Term) ContextTerm {
+	ct := termOf(t)
+	if t.Domain != "" {
+		if up, by := x.lens.Domains.termAbove(t.Domain, t.Term); up != nil {
+			t.Forms, t.See = up.Forms, up.See
+			ct.Definition, ct.Aliases, ct.ChangedBy = up.Definition, up.Aliases, x.docOf(by).Ref()
+		}
+	}
+	if x.c == nil { // one term alone has them too
+		ct.Forms, ct.See = t.Forms, t.See
+	}
+	return ct
 }
 
 // pendingTerm is whether a domain's term is pending implementation.
@@ -971,8 +1010,7 @@ func TermContext(doc *bp.Document, o Options, name string) (ContextTerm, error) 
 		}
 		return ContextTerm{}, fmt.Errorf("%q is a term of more than one domain; ask for %s", name, strings.Join(refs, " or "))
 	}
-	t := termOf(hits[0])
-	t.Forms, t.See = hits[0].Forms, hits[0].See
+	t := x.termOf(hits[0])
 	t.Pending = x.pendingTerm(hits[0])
 	return t, nil
 }
@@ -987,6 +1025,9 @@ func TermMarkdown(t ContextTerm) string {
 	fmt.Fprintf(&b, "%s: %s\n\n", t.Term, t.Definition)
 	if t.Pending != nil {
 		fmt.Fprintf(&b, "- %s\n", t.Pending.Text())
+	}
+	if t.ChangedBy != "" {
+		fmt.Fprintf(&b, "- as %s changes it\n", t.ChangedBy)
 	}
 	if len(t.Forms) > 0 {
 		fmt.Fprintf(&b, "- form: %s\n", strings.Join(t.Forms, ", "))
@@ -1186,6 +1227,9 @@ func (c AgentContext) Markdown() string {
 			}
 			if t.Pending != nil {
 				fmt.Fprintf(&b, " (%s)", t.Pending.Text())
+			}
+			if t.ChangedBy != "" {
+				fmt.Fprintf(&b, " (as %s changes it)", t.ChangedBy)
 			}
 			b.WriteString("\n")
 		}
