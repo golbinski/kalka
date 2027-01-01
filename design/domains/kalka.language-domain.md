@@ -15,7 +15,7 @@ term typed block: A fenced block whose info string names a kind kalka reads: goa
   form typed blocks
   alias structured block
 
-term prose: Everything in a document's body outside its typed blocks: rendered and linked, never read as a claim
+term prose: Everything in a document's body outside its typed blocks: rendered, linked and, for a domain, given to an agent, never read as a claim
   see typed block
 
 term goal: An outcome a plan wants, at any level, from an epic's down to a concrete case
@@ -135,6 +135,9 @@ invariant built-is-said-apart: A step of an implemented plan is listed as one th
   why kalka does not know whether the code still does it
 
 invariant guards-follow-the-item: A step that guards an item its plan brings to a domain guards it there, by whatever name the domain gave it
+
+invariant prose-is-not-cut: The prose of a domain is given to an agent whole, or named with its size and its headings, and never cut or chosen by what it means
+  why half a table misleads more than none, and kalka cannot judge which paragraph matters
 
 invariant not-read-is-said: What kalka did not read, it says it did not read; it never says there is none
   why a reader who is told "none" stops looking

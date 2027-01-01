@@ -218,6 +218,13 @@ type fence struct {
 	source string
 }
 
+// infoWord is the first word of a fence's info string: the kind of a typed
+// block, or a language.
+func infoWord(info string) string {
+	word, _, _ := strings.Cut(strings.ReplaceAll(strings.TrimSpace(info), "\t", " "), " ")
+	return word
+}
+
 // findFences collects the typed blocks from a parsed
 // part of the body. lineAt maps a byte offset of src to a 0-based line of
 // the part, and keep filters by that line (to leave out the review log).
@@ -240,7 +247,7 @@ func findFences(root ast.Node, src []byte, lineAt func(int) int, base int, keep 
 			}
 			raw = strings.TrimRight(string(src[a:b]), "\r")
 		}
-		word, _, _ := strings.Cut(strings.ReplaceAll(info, "\t", " "), " ")
+		word := infoWord(info)
 		if !slices.Contains(Kinds, word) {
 			return ast.WalkSkipChildren, nil
 		}

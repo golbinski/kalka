@@ -12,7 +12,8 @@ import (
 // The agent context (spec 6.18, `kalka context`): what the focus
 // document's work needs from the documents of its lens, how current each
 // part is, and what is missing. The lens selects the documents; items are
-// selected after it, from typed blocks and frontmatter only. The focus's
+// selected after it, from typed blocks and frontmatter only, and the prose of
+// a domain is given whole. The focus's
 // own blocks, prose and frontmatter are never repeated: the agent reads
 // the document itself.
 
@@ -50,8 +51,13 @@ type AgentContext struct {
 	TermsLeftOut []string `json:"terms_left_out"`
 	// Pending are the items of a domain that is the document itself, and
 	// that the code does not keep yet.
-	Pending  []PendingItem `json:"pending,omitempty"`
-	Problems []string      `json:"problems,omitempty"`
+	Pending []PendingItem `json:"pending,omitempty"`
+	// Prose is the text of the domains outside their typed blocks, the
+	// nearest first.
+	Prose    []ContextProse `json:"prose"`
+	Problems []string       `json:"problems,omitempty"`
+	// domains counts those on the paths, with prose or without.
+	domains int
 	// traces counts the document's, so that one of several is named.
 	traces int
 }
@@ -114,6 +120,9 @@ type ContextGaps struct {
 	Claims []ClaimGroup `json:"claims"`
 	// Unclaimed are the direct parent's goals nothing claims.
 	Unclaimed *UnclaimedGoals `json:"unclaimed,omitempty"`
+	// ParentProse is what the direct parent says outside its typed blocks:
+	// it belongs to another piece of work, and is not in the context.
+	ParentProse *ParentProse `json:"parent_prose,omitempty"`
 }
 
 // ClaimGroup is one document's goals with the children that claim them.
@@ -247,7 +256,7 @@ type ctx struct {
 // focused, or with full every goal, invariant and term on the paths.
 func Context(file string, doc *bp.Document, o Options, full bool) AgentContext {
 	c := AgentContext{Document: file, Mode: ContextFocused, Authority: slices.Clone(AuthorityNote), Goals: []GoalLevel{},
-		Invariants: ContextInvariants{Plan: []InvariantLine{}, Domains: []DomainPathCtx{}}, Terms: []ContextTerm{}, TermsLeftOut: []string{},
+		Invariants: ContextInvariants{Plan: []InvariantLine{}, Domains: []DomainPathCtx{}}, Terms: []ContextTerm{}, TermsLeftOut: []string{}, Prose: []ContextProse{},
 		Gaps: ContextGaps{NotHere: []string{}, Claims: []ClaimGroup{}}}
 	if full {
 		c.Mode = ContextFull
@@ -261,6 +270,7 @@ func Context(file string, doc *bp.Document, o Options, full bool) AgentContext {
 	x.contracts()
 	x.planInvariants()
 	x.domainInvariants()
+	x.prose()
 	x.terms()
 	x.ownPending()
 	return c
@@ -829,8 +839,8 @@ func (x *ctx) pathTerms() []bp.Term {
 
 // terms selects the terms used: those Document.TermUses finds in the
 // focus (and, for a domain document, in its own glossary), then one more
-// pass over the inherited statements printed, so none of them arrives
-// with a term undefined. A qualified use selects its domain's term; an
+// pass over the inherited statements and the prose printed, so none of them
+// arrives with a term undefined. A qualified use selects its domain's term; an
 // unqualified one every term written that way.
 func (x *ctx) terms() {
 	terms := x.pathTerms()
@@ -879,6 +889,9 @@ func (x *ctx) terms() {
 		for _, l := range dp.Invariants {
 			match(l.Statement)
 		}
+	}
+	for _, p := range x.c.Prose {
+		m.MatchProse(p.Text, pick)
 	}
 	for i, t := range terms {
 		if x.doc.IsDomain() {
@@ -996,7 +1009,7 @@ func TermMarkdown(t ContextTerm) string {
 
 // Markdown is the context as text an agent reads, in a fixed order:
 // the authority note, the focus, gaps and boundaries, the goal chain,
-// invariants, terms.
+// invariants, terms, the prose of the domains.
 func (c AgentContext) Markdown() string {
 	var b strings.Builder
 	b.WriteString("# Agent context\n\n")
@@ -1090,6 +1103,7 @@ func (c AgentContext) Markdown() string {
 			fmt.Fprintf(&b, "- Unclaimed goals of %s: %s.\n", u.Of, strings.Join(u.Goals, ", "))
 		}
 	}
+	c.writeProseGaps(&b)
 	b.WriteString("\n")
 
 	if len(c.Goals) > 0 {
@@ -1178,6 +1192,7 @@ func (c AgentContext) Markdown() string {
 		}
 		fmt.Fprintf(&b, "Terms left out: %s. Ask for one with `kalka context %s --term <name>`.\n", left, c.Document)
 	}
+	c.writeProse(&b)
 	return b.String()
 }
 

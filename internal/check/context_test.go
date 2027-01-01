@@ -205,10 +205,11 @@ func TestContextTermSelection(t *testing.T) {
 		}
 	}
 	write("desk-domain.md", "---\nkalka_kind: domain\nkalka_domain: desk\nkalka_version: 1\n---\n# Desk\n\n```glossary\nterm loan slip: The paper a member signs for a loan\n  alias chit\nterm shelf: Where returned copies wait\n```\n")
-	write("lone.md", "---\nkalka_parent: team-lending/library.reservations@v1\n---\n# Lone\n\nThe queue head gets the copy.\n")
+	write("counter-domain.md", "---\nkalka_kind: domain\nkalka_domain: counter\nkalka_version: 1\n---\n# Counter\n\n```glossary\nterm queue: The members who wait\nterm queue head: The first of them\n```\n")
+	write("lone.md", "---\nkalka_parent: team-lending/counter@v1\n---\n# Lone\n\nThe queue head gets the copy.\n")
 	write("slip.md", "---\nkalka_parent: team-lending/desk@v1\n---\n# Slip\n\nPrint a chit at the desk.\n")
 	c := contextIn(t, dir, "lone.md", false)
-	if got := termRefs(c); !slices.Contains(got, "library.reservations#queue head") || slices.Contains(got, "library.reservations#queue") {
+	if got := termRefs(c); !slices.Equal(got, []string{"counter#queue head"}) {
 		t.Errorf("queue head selects queue: %v", got)
 	}
 	c = contextIn(t, dir, "slip.md", false)

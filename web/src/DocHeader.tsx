@@ -454,8 +454,8 @@ export function AgentContextDialog({ doc, onClose }: { doc: Doc; onClose: () => 
     <PrintedDialog title="Context for an agent" load={load} onClose={onClose}>
       <p className="muted small">
         {full
-          ? 'Every goal, invariant and term on the plan path and the domain path, at the pinned versions.'
-          : 'Only what this document’s work needs: the goals it realizes, the invariants that bind it, the terms it uses, and what is missing.'}{' '}
+          ? 'Every goal, invariant and term on the plan path and the domain path, and all prose of the domains, at the pinned versions.'
+          : 'Only what this document’s work needs: the goals it realizes, the invariants that bind it, the terms it uses, what is missing, and the prose of its domains.'}{' '}
         The same as <code>kalka context {doc.rel}{full ? ' --full' : ''}</code>.
       </p>
       <label className="check">

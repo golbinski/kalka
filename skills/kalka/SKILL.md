@@ -5,11 +5,11 @@ description: Write, check, review and implement kalka documents (Markdown plans 
 
 # kalka
 
-kalka is a tool for reviewing implementation plans before the code is written. A plan, a *blueprint*, is one Markdown file. kalka takes meaning only from the frontmatter and from five kinds of fenced block: `goals`, `invariants`, `glossary`, `trace`, `walkthrough`. Prose is for people. kalka compares names and follows arrows, so the same file gives the same findings everywhere; whether the plan is right is for a person to judge.
+kalka is a tool for reviewing implementation plans before the code is written. A plan, a *blueprint*, is one Markdown file. kalka takes meaning only from the frontmatter and from five kinds of fenced block: `goals`, `invariants`, `glossary`, `trace`, `walkthrough`. Prose claims nothing. kalka compares names and follows arrows; whether the plan is right is for a person to judge.
 
 **After every edit to a kalka file, run `kalka check <file>` and fix the errors before you go on.** An error in a trace makes kalka skip the whole trace.
 
-Three ways to use it: in a repository (`kalka check`, `kalka view`; no setup, review in pull requests), with an agent (`kalka context`, `kalka what-if`, `kalka tests`), and as a team (documents go encrypted from machine to machine).
+It works in a repository, with no setup and review in pull requests, and as a team, where documents go encrypted from machine to machine.
 
 ## The language
 
@@ -98,7 +98,7 @@ step C3: Put the member on the desk's call list
 
 ## Walkthrough
 
-A `walkthrough` block tells one way through a trace as a story for people. Each `stop W1: text` has `says` (the story), `shows` (a step, goal or invariant; repeat it), `how` (a sentence beside the code) and `without` (a step taken away, to show what then goes wrong). It claims nothing. When you change a step that a stop names, read that stop again. Write one only when the user asks; the `kalka-walkthrough` skill says how.
+A `walkthrough` block tells one way through a trace as a story for people. Each `stop W1: text` has `says` (the story), `shows` (a step, goal or invariant; repeat it), `how` (a sentence beside the code) and `without` (a step taken away, to show what then goes wrong). When you change a step that a stop names, read that stop again. Write one only when the user asks; the `kalka-walkthrough` skill says how.
 
 ## A whole plan
 
@@ -116,7 +116,7 @@ base_sha: 3f9c2a1
 
 # Call members whose notice bounces
 
-A notice that cannot be delivered is only logged today, and the copy waits for nobody.
+A notice that cannot be delivered is only logged today.
 
 ## Scope
 
@@ -164,8 +164,7 @@ step C2: Put the member on the call list
 
 ## Operations
 
-- Failure: the call list stays empty. Watch the number of bounces against the number of calls.
-- Rollback: switch off `call-list`. Nothing is migrated.
+Failure: the call list stays empty. Rollback: switch off `call-list`.
 `````
 
 ## Domain documents
@@ -235,7 +234,7 @@ Goals say what the system does for its users, invariants what its code really ke
 
 ## Working on a plan
 
-1. `kalka context <file>`: the goals above, the invariants that bind it, the terms, what is missing. `--term <word>` for one term. A rule *pending implementation* is not in the code yet.
+1. `kalka context <file>`: the goals above, the invariants that bind it, the terms, what is missing, and the prose of its domains with their tables. `--term <word>` for one term, `--prose <domain>` for a domain whose prose was not printed. A rule *pending implementation* is not in the code yet.
 2. Before you write code for a plan, run `kalka tests <file>` and write a test for each entry, the changed ones first, named after what happens, plan and route in a comment. Check `Always` in every test. Add your code's edge cases. An entry you cannot test is unclear in the plan: say so.
 3. In a team, only the owner (`kalka_owner`) edits the body and releases (`kalka release`) and approves (`kalka approve`). Others write entries: `kalka comment <file> --anchor <heading-slug>#<name> -m "…"`, and `--kind deviation` where the code departs from the plan.
 4. The `## Review log` is signed and append-only. Never edit it, nor the `kalka_` keys kalka wrote.

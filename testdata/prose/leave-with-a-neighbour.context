@@ -1,0 +1,82 @@
+# Agent context
+
+Domain terms and invariants are binding at the pinned versions.
+An approved blueprint describes an intended change as of its approval; the code may have moved since.
+
+## Focus: Leave it with a neighbour
+
+Approval not applicable, unreleased. Read the document itself for its own goals, trace, invariants and prose.
+
+Open items: none.
+
+## Gaps and boundaries
+
+- Not here: nothing; every document on the paths is held.
+- Prose of 2 domains at the end, 116 words.
+
+## Invariants
+
+### Domain path parcels.returns
+
+Pinned: parcels, parcels.returns.
+
+- parcels#one-label: A parcel has one label
+- parcels.returns#back-to-the-sender: A returned parcel goes to its sender, and to nobody else
+
+### Domain path parcels.delivery
+
+Pinned: parcels, parcels.delivery.
+
+- parcels.delivery#three-tries: A parcel is tried at most three times
+
+## Terms used
+
+- parcels#parcel: A thing that is sent, with one label
+- parcels#label: The sheet that says where a parcel goes
+- parcels#depot: A building where parcels wait
+
+Terms left out: scale, round, redelivery. Ask for one with `kalka context leave-with-a-neighbour.md --term <name>`.
+
+## Prose of the domains
+
+It explains, with tables and examples. Where it does not fit an invariant, the invariant counts.
+
+### parcels.delivery: Delivery
+
+#### What a courier does at the door
+
+| At the door | The courier |
+|---|---|
+| somebody opens | hands it over |
+| nobody opens | leaves a note, see the rules |
+| the address is wrong | brings it back |
+
+The checks are made in this order:
+
+1. the address
+2. the name
+3. the weight
+
+##### A note
+
+```text
+# We missed you
+Your parcel is with your neighbour.
+```
+
+#### Rules
+
+Left open on purpose: who pays for a fourth try.
+
+### parcels: Parcels
+
+A parcel goes from a sender to a receiver. The words follow the postal union, and the desk has [a list](desk.md).
+
+#### What a label looks like
+
+```text
+# 4711
+To: 12 Mill Lane
+```
+
+The line that begins with `#` is the number. Every depot can read it.

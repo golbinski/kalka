@@ -51,8 +51,23 @@ func TestContextCommand(t *testing.T) {
 	if code, _, _ := runCLI("context", leaf, "--domain", lib, "--term", "fee"); code == exitOK {
 		t.Error("an unknown term")
 	}
-	if code, _, _ := runCLI("context", leaf, "--full", "--term", "hold"); code != exitUsage {
-		t.Errorf("--full with --term: %d", code)
+	// --prose: the prose of one domain on the paths.
+	code, out, _ = runCLI("context", leaf, "--domain", lib, "--prose", "library")
+	if code != exitOK || !strings.HasPrefix(out, "# Prose of library: ") || strings.Contains(out, "```") {
+		t.Errorf("prose:\n%s", out)
+	}
+	var p check.ContextProse
+	code, out, _ = runCLI("context", leaf, "--domain", lib, "--prose", "library", "--json")
+	if err := json.Unmarshal([]byte(out), &p); err != nil || code != exitOK || p.Name != "library" || p.Version != 2 || p.Words == 0 {
+		t.Errorf("prose as JSON: %d %v %s", code, err, out)
+	}
+	if code, _, _ := runCLI("context", leaf, "--domain", lib, "--prose", "parcels"); code == exitOK {
+		t.Error("the prose of a domain that is not on the paths")
+	}
+	for _, two := range [][]string{{"--full", "--term", "hold"}, {"--full", "--prose", "library"}, {"--prose", "library", "--term", "hold"}} {
+		if code, _, _ := runCLI(append([]string{"context", leaf}, two...)...); code != exitUsage {
+			t.Errorf("%v: %d", two, code)
+		}
 	}
 	if code, _, _ := runCLI("context"); code != exitUsage {
 		t.Fatalf("no file: %d", code)

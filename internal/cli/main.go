@@ -109,7 +109,7 @@ func usage(w io.Writer) {
   %[1]s meta <file> [--parent <id|pin>]… [--no-parent] [--issue <ref>] [--json]   set kalka_ keys (a team document is released)
   %[1]s meta <file> --undo [--json]   restore kalka_ keys edited by hand
   %[1]s track <file> [--as blueprint|domain] [--name <domain>] [--parent <id|pin>]…   give a Personal note its kind
-  %[1]s context <file> [--full | --term <name>] [--domain <path>] [--json]   what the document's work needs, for an agent
+  %[1]s context <file> [--full | --term <name> | --prose <domain>] [--domain <path>] [--json]   what the document's work needs, for an agent
   %[1]s what-if <file> [--step <id>] [--domain <path>] [--json]   questions to ask of each step of a trace, and what the plan says about it
   %[1]s tests <file> [--domain <path>] [--json]   the least to test, from the ways through the first lane of each trace
   %[1]s graph <file> [--domain <path>] [--json]     the graph canvas's lens: documents, items, open items
