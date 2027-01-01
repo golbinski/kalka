@@ -3,10 +3,10 @@
 // from the review log; the page lists them and never computes one.
 import { useEffect, useState } from 'react'
 import { act } from './actions'
-import { api, type AdoptSource, type Doc, type GoalText, type ProposalItem, type ProposalView, type ProposeLine } from './api'
+import { api, type AdoptSource, type Doc, type GoalText, type ProposalItem, type ProposalView, type ProposeLine, type WouldBe } from './api'
 import { SideFold } from './Aids'
 import { Modal } from './Modal'
-import { PlanGoals } from './Pending'
+import { PlanGoals, WouldBeNote } from './Pending'
 import { docHref, plural } from './util'
 
 /** proposalState words where a proposal stands. */
@@ -122,7 +122,7 @@ export function DecidedPanel({ doc }: { doc: Doc }) {
 
 /** useChoices is the owner's answer per item: adopt, with the name a new
  * invariant gets, or decline with a reason. */
-function useChoices(items: ProposalItem[]) {
+function useChoices(items: ProposalItem[], others?: Record<string, WouldBe>) {
   const [declined, setDeclined] = useState<Record<string, boolean>>({})
   const [ids, setIds] = useState<Record<string, string>>({})
   const [reasons, setReasons] = useState<Record<string, string>>({})
@@ -139,6 +139,12 @@ function useChoices(items: ProposalItem[]) {
     <fieldset key={it.name} className="decide-item">
       <legend>{itemLabel(it)}</legend>
       {it.case !== 'retire' && <pre className="small">{it.text}</pre>}
+      {others?.[it.name] && (
+        <div className="small" role="note">
+          Another open plan wants something else. Only one can hold.
+          <WouldBeNote b={others[it.name]} beside />
+        </div>
+      )}
       <label>
         <input type="radio" checked={!declined[it.name]} onChange={() => setDeclined({ ...declined, [it.name]: false })} /> Adopt
       </label>
@@ -157,8 +163,8 @@ function useChoices(items: ProposalItem[]) {
 }
 
 /** AdoptForm decides on items: a proposal's, or a blueprint's. */
-function AdoptForm({ items, goals, send, onClose, onDone, setBusy: tell }: { items: ProposalItem[]; goals?: GoalText[]; send: (adopt: Record<string, string>, decline: Record<string, string>) => Promise<unknown>; onClose: () => void; onDone: () => void; setBusy: (b: boolean) => void }) {
-  const { fields, answer } = useChoices(items)
+function AdoptForm({ items, others, goals, send, onClose, onDone, setBusy: tell }: { items: ProposalItem[]; others?: Record<string, WouldBe>; goals?: GoalText[]; send: (adopt: Record<string, string>, decline: Record<string, string>) => Promise<unknown>; onClose: () => void; onDone: () => void; setBusy: (b: boolean) => void }) {
+  const { fields, answer } = useChoices(items, others)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const set = (b: boolean) => {
@@ -202,7 +208,7 @@ export function DecideDialog({ doc, p, onClose, onDone }: { doc: Doc; p: Proposa
   const [busy, setBusy] = useState(false)
   return (
     <Modal title="Decide on the proposal" busy={busy} wide onClose={onClose}>
-      <AdoptForm items={p.proposal.items} goals={p.goals} send={(a, d) => api.adopt(doc.rel, p.id, a, d)} onClose={onClose} onDone={onDone} setBusy={setBusy} />
+      <AdoptForm items={p.proposal.items} others={p.others} goals={p.goals} send={(a, d) => api.adopt(doc.rel, p.id, a, d)} onClose={onClose} onDone={onDone} setBusy={setBusy} />
     </Modal>
   )
 }
@@ -246,7 +252,7 @@ export function AdoptFromDialog({ doc, onClose, onDone }: { doc: Doc; onClose: (
               ))}
             </select>
           </label>
-          <AdoptForm key={id} items={src.items} goals={src.goals} send={(a, d) => api.adoptFrom(doc.rel, id, a, d)} onClose={onClose} onDone={onDone} setBusy={setBusy} />
+          <AdoptForm key={id} items={src.items} others={src.others} goals={src.goals} send={(a, d) => api.adoptFrom(doc.rel, id, a, d)} onClose={onClose} onDone={onDone} setBusy={setBusy} />
         </>
       )}
       {!src && (

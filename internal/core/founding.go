@@ -79,7 +79,7 @@ func (d *Node) foundingCheck(path string, doc *bp.Document) error {
 	if err != nil {
 		return nil
 	}
-	ctx := check.Document(doc, d.reading().options(path)).Context
+	ctx := check.ContextOf(doc, d.reading().options(path))
 	f := &store.File{Path: path, Doc: doc}
 	for _, fn := range doc.ForNodes() {
 		if n, amb := ctx.LookupNode(fn.Ref); n != nil || amb != nil {

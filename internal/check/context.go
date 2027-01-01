@@ -213,6 +213,8 @@ type InvariantLine struct {
 	For  string `json:"for,omitempty"`
 	// Pending: the domain says it, and the code does not keep it yet.
 	Pending *Pending `json:"pending,omitempty"`
+	// The open plans that want something else of a rule the focus guards.
+	WouldBe
 }
 
 // DomainPathCtx is one domain path at the pinned versions, root first.
@@ -827,6 +829,9 @@ func (x *ctx) domainInvariants() {
 			for _, v := range n.Invariants() {
 				l := x.line(label+"#"+v.ID, k, v)
 				l.Pending = x.items.Of(n, v.ID, n.DomainVersion()).Pending
+				if len(l.GuardedBy) > 0 && !x.doc.IsDomain() {
+					l.WouldBe = x.items.WouldBe(n, v.ID, l.Statement, Held{Doc: x.doc, Docs: x.o.Docs})
+				}
 				dp.Invariants = append(dp.Invariants, l)
 			}
 		}
@@ -1300,6 +1305,12 @@ func writeInvariant(b *strings.Builder, l InvariantLine, plan bool) {
 	}
 	if len(l.RemovedGuards) > 0 {
 		notes = append(notes, "guarded by "+strings.Join(l.RemovedGuards, ", ")+", which the plan removes")
+	}
+	for _, p := range l.Changed {
+		notes = append(notes, fmt.Sprintf("%q would change it to: %s", p.Title, p.Text))
+	}
+	for _, p := range l.Retired {
+		notes = append(notes, fmt.Sprintf("%q would retire it", p.Title))
 	}
 	if l.Pending != nil {
 		notes = append(notes, l.Pending.Text())

@@ -313,6 +313,15 @@ var all = []Rule{
 		Why:     "The story was written for the step as it was. Read the stop again.",
 		Wrong:   "(the text of C2 changed, and the stop that shows it did not)", Right: "(read the stop, and change it where it is no longer true)"},
 
+	{Name: ChangedByTwoPlans, ID: "MODEL45", Severity: Warning,
+		Meaning: "Two open plans, neither above the other, want different things of one item of a domain: another text for a rule, another definition for a term, or one changes what the other retires. Each of them is warned. An item no longer counts once the domain's owner declined it, or adopted it and released the domain, or when the domain says it already. Needs the other plans: it compares those found in the folder.",
+		Why:     "Each plan is fine alone, and only one of them can come true.",
+		Wrong:   "(two open plans)\ninvariant L1: At most three loans at a time\ninvariant L1: At most ten loans at a time", Right: "(one text in both, or one of the plans archived)"},
+	{Name: GuardsChangingRule, ID: "MODEL46", Severity: Note,
+		Meaning: "A step guards a rule of a domain that another open plan would change or retire; the note has the planned text.",
+		Why:     "Whoever builds the step should know that the text it relies on may not stay. It is no mistake: several people plan at once.",
+		Wrong:   "(nothing is wrong)", Right: "(read the planned text, and ask the author of that plan when the step would break it)"},
+
 	{Name: FileUnreadable, ID: "DOC01", Severity: Blocking,
 		Meaning: "The file cannot be read, is not UTF-8 text kalka can parse, or is over the limits (2 MiB).",
 		Why:     "Nothing else can be checked.",

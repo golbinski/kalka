@@ -84,6 +84,21 @@ it('lists the proposals; only the owner decides', async () => {
   expect(spy).toHaveBeenCalledWith('parcels/loans-domain.md', open.id, { N1: '' }, { 'loans#L3': '' })
 })
 
+// kalka: kalka.language#one-text-can-hold
+it('tells the owner what another open plan wants, before they choose', async () => {
+  const d = doc(true)
+  const plan = { title: 'Longer loans', doc: 'parcels/longer.md' }
+  d.domain!.proposals = [{ ...open, others: { N1: { would_be_changed_by: [{ ...plan, text: 'Desk renewals give a later due date' }], would_be_retired_by: [plan] } } }]
+  await act(async () => root.render(<Proposals doc={d} reload={() => {}} />))
+  await act(async () => (host.querySelector('[data-action="domain.adopt"]') as HTMLButtonElement).click())
+  const [n1, l3] = [...document.querySelectorAll('fieldset')]
+  expect(n1.textContent).toContain('Another open plan wants something else. Only one can hold.')
+  expect(n1.textContent).toContain('would be changed by Longer loansDesk renewals give a later due date')
+  expect(n1.textContent).toContain('would be retired by Longer loans')
+  expect(n1.querySelector('a')!.target).toBe('_blank')
+  expect(l3.textContent).not.toContain('Another open plan')
+})
+
 it('keeps on top only what waits', async () => {
   const at = (n: number, p: Partial<ProposalView> = {}): ProposalView => ({ ...decided, id: String(n).repeat(32), at: `2026-12-0${n}T10:00:00Z`, ...p })
   const show = (proposals: ProposalView[], can = true) =>

@@ -69,6 +69,23 @@ type ProposalView struct {
 	SourceTitle string `json:"source_title,omitempty"`
 	// Goals are the plan's, to read when an open one is decided.
 	Goals []GoalText `json:"goals,omitempty"`
+	// Others are, for an open one, the other open plans that want something
+	// else of an item, by its name.
+	Others map[string]check.WouldBe `json:"others,omitempty"`
+}
+
+// othersOf are the open plans that want something else of proposed items.
+func othersOf(items *check.Standings, dom *bp.Document, source string, proposed []bp.ProposalItem) map[string]check.WouldBe {
+	var out map[string]check.WouldBe
+	for _, it := range proposed {
+		if b := items.Others(dom, source, it); !b.None() {
+			if out == nil {
+				out = map[string]check.WouldBe{}
+			}
+			out[it.Name] = b
+		}
+	}
+	return out
 }
 
 // DomainRefView is one domain a blueprint names in kalka_parent (spec 6.12).
@@ -213,6 +230,9 @@ func (r *reading) domainInfo(live string, doc *bp.Document, viewing int64, items
 				continue // a founding request: Foundings lists it
 			}
 			v := ProposalView{ProposalState: s, Outcome: s.Outcome(), Open: s.Open()}
+			if v.Open {
+				v.Others = othersOf(items, doc, s.Proposal.SourceID, s.Proposal.Items)
+			}
 			if id := s.Proposal.SourceID; id != "" {
 				if v.Open {
 					v.Goals = d.goalsOf(id, s.Proposal.SourceVersion)

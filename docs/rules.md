@@ -133,6 +133,8 @@ Does what the plan **says** hold together: its names and words, the flow, the li
 | `without-finds-nothing` | `MODEL42` | warning | `without` of a stop takes steps away, and nothing goes wrong that does not go wrong with them: no other divergence, and no invariant that only those steps guard. Not run while a trace of the document has an error. |
 | `steps-not-told` | `MODEL43` | note | No walkthrough of the document tells these steps. It looks at the lowest lane from which a stop shows a step; a step is told when a stop shows it, or shows a step that it realizes, directly or through others. A step with `change removed` does not count, and a trace that no walkthrough shows a step of gets no note. |
 | `stop-older-than-step` | `MODEL44` | note | Only with `kalka check --base <commit>`: a step that a stop names in `shows` or `without` changed since that commit, in its text or a line other than `ref`, and the stop did not. |
+| `changed-by-two-plans` | `MODEL45` | warning | Two open plans, neither above the other, want different things of one item of a domain: another text for a rule, another definition for a term, or one changes what the other retires. Each of them is warned. An item no longer counts once the domain's owner declined it, or adopted it and released the domain, or when the domain says it already. Needs the other plans: it compares those found in the folder. |
+| `guards-changing-rule` | `MODEL46` | note | A step guards a rule of a domain that another open plan would change or retire; the note has the planned text. |
 
 ## DOC
 

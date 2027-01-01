@@ -4,7 +4,7 @@
 // blueprints.
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { api, type Affected, type Doc, type Entry, type Guard, type InvariantRow, type Term } from './api'
-import { ItemStanding, pendingText, termStanding } from './Pending'
+import { ItemStanding, pendingText, termStanding, wouldBeText } from './Pending'
 import { ruleText } from './diag'
 import { isFrom, Matcher, phraseKey } from './glossary'
 import { goalNodes } from './goalTree'
@@ -303,7 +303,7 @@ export function InvariantsPanel({ doc, open }: { doc: Doc; open: boolean }) {
     <SideFold icon="invariant" tone="domain" name="Invariants" count={gaps > 0 ? `${rows.length}, ${gaps} with gaps` : rows.length} open={gaps > 0 || (open && !doc.domain)}>
       {rows.map((r) => {
         const n = notesOn(doc.entries, invAnchor(r))
-        const more = [guardText(r), r.domain ? '' : guardCount(doc, r), n > 0 ? plural(n, 'comment') : '', r.pending ? 'pending implementation' : ''].filter(Boolean)
+        const more = [guardText(r), r.domain ? '' : guardCount(doc, r), n > 0 ? plural(n, 'comment') : '', r.pending ? 'pending implementation' : '', wouldBeText(r)].filter(Boolean)
         return (
           <div key={r.ref} className="side-row" id={'row-' + invElementId(r.ref)}>
             <button type="button" className="link item-id" onClick={() => showInvariant(r.ref)}>

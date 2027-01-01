@@ -320,9 +320,8 @@ type Logs interface {
 // open (proposal-open). They read the domain's review log as the file says;
 // an item never proposed, or whose domain is not held, has no line.
 func adoptionProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Problem {
-	logs, ok := ds.(Logs)
 	id := strings.ToLower(doc.KalkaID())
-	if !ok || doc.IsDomain() || id == "" {
+	if doc.IsDomain() || id == "" {
 		return nil
 	}
 	var out []bp.Problem
@@ -332,36 +331,13 @@ func adoptionProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Proble
 			continue
 		}
 		team, name, _ := bp.ParseNode(f.Ref)
-		var log *bp.Document
-		if node != nil {
-			if team == "" {
-				team = node.Team()
-			}
-			name = node.DomainName()
-			log = logs.DomainLog(team, name)
-		} else {
-			// A node to found: the request lies in this blueprint's log when
-			// its own team is asked, else in the parent's.
-			if team == "" {
-				team = doc.Team()
-			}
-			if parent := c.FoundingParent(team, name); parent != nil && team == doc.Team() {
-				log = doc
-			} else if parent != nil && team == parent.Team() {
-				log = logs.DomainLog(team, parent.DomainName())
-			}
+		switch {
+		case node != nil:
+			team, name = node.Team(), node.DomainName()
+		case team == "":
+			team = doc.Team()
 		}
-		if log == nil {
-			continue
-		}
-		// A log can carry requests to found other nodes too.
-		var states []bp.ProposalState
-		for _, s := range log.FileProposals() {
-			founds := s.Proposal.Found != ""
-			if founds && s.Proposal.Target == team+"/"+name || !founds && node != nil {
-				states = append(states, s)
-			}
-		}
+		states := proposalStates(doc, ds, team, name, node, c)
 		for _, it := range doc.ProposalItems(f.Ref, node) {
 			s, item := latestFor(states, id, it.Name, name)
 			if s == nil {
@@ -390,6 +366,37 @@ func adoptionProblems(doc *bp.Document, c DomainContext, ds Domains) []bp.Proble
 		}
 	}
 	return out
+}
+
+// proposalStates are the proposals to the domain team/name, as its log says
+// them; for one the plan founds, node nil, the requests for that.
+func proposalStates(doc *bp.Document, ds Domains, team, name string, node *bp.Document, c DomainContext) []bp.ProposalState {
+	logs, ok := ds.(Logs)
+	if !ok || doc.KalkaID() == "" {
+		return nil
+	}
+	var log *bp.Document
+	if node != nil {
+		log = logs.DomainLog(team, name)
+	} else if parent := c.FoundingParent(team, name); parent != nil && team == doc.Team() {
+		// The request lies in this blueprint's log when its own team is
+		// asked, else in the parent's.
+		log = doc
+	} else if parent != nil && team == parent.Team() {
+		log = logs.DomainLog(team, parent.DomainName())
+	}
+	if log == nil {
+		return nil
+	}
+	// A log can carry requests to found other nodes too.
+	var states []bp.ProposalState
+	for _, s := range log.FileProposals() {
+		founds := s.Proposal.Found != ""
+		if founds && s.Proposal.Target == team+"/"+name || !founds && node != nil {
+			states = append(states, s)
+		}
+	}
+	return states
 }
 
 // latestFor is the latest proposal of the source holding the item, by its

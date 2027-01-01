@@ -438,6 +438,8 @@ The model names a few things the documents leave implicit:
 | `without-finds-nothing` | `MODEL42` | warning | model | K18: the records of the trace with the steps removed, less those of the trace, are none. |
 | `steps-not-told` | `MODEL43` | note | model | K18: the live steps of the lane told that are shown by no stop and realize no shown step (in R⁺). |
 | `stop-older-than-step` | `MODEL44` | note | administrative | Compares two versions of the document (`kalka check --base`). |
+| `changed-by-two-plans` | `MODEL45` | warning | reader-dependent | Compares the plan with the other open plans held. |
+| `guards-changing-rule` | `MODEL46` | note | reader-dependent | What another open plan held would change. |
 | `file-unreadable` | `DOC01` | blocking | administrative | The body or its review log. |
 | `frontmatter-not-closed` | `DOC02` | blocking | administrative | Frontmatter. |
 | `body-not-closed` | `DOC03` | blocking | administrative | The body or its review log. |

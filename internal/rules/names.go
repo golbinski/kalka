@@ -80,6 +80,8 @@ const (
 	WithoutFindsNothing          = "without-finds-nothing"
 	StepsNotTold                 = "steps-not-told"
 	StopOlderThanStep            = "stop-older-than-step"
+	ChangedByTwoPlans            = "changed-by-two-plans"
+	GuardsChangingRule           = "guards-changing-rule"
 
 	FileUnreadable          = "file-unreadable"
 	FrontmatterNotClosed    = "frontmatter-not-closed"

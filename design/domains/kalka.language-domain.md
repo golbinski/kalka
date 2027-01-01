@@ -142,6 +142,12 @@ invariant prose-is-not-cut: The prose of a domain is given to an agent whole, or
 invariant other-domains-are-named: The context of a plan names the domains here that the plan does not rest on, and never says that the plan needs one
   why a forgotten domain is found by nobody who does not know of it, and kalka cannot know whether the plan could break its rules
 
+invariant one-text-can-hold: Two open plans that want different things of one item of a domain are both told, each with what the other wants
+  why each is fine alone, and only one of them can come true
+
+invariant would-be-changed-is-said: A rule that an open plan would change is shown with the planned text where it is read, and is no warning
+  why several people plan at once, and that is no mistake
+
 invariant not-read-is-said: What kalka did not read, it says it did not read; it never says there is none
   why a reader who is told "none" stops looking
 ```

@@ -30,6 +30,9 @@ func TestInvariantsFromPlans(t *testing.T) {
 L2  A loan ends
     from:
       “Open”, not implemented (plans/open.md)
+    would be changed by:
+      plans/other.md
+        A loan ends some day
     guarded by: none
 `
 	if !strings.HasPrefix(out, want) || strings.Contains(out, "pending") {

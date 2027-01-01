@@ -60,8 +60,8 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 		return checkErrors
 	}
 	folder, _ := checkFolder(*domain, paths, paths, true)
-	res := check.Document(doc, check.Options{Domains: folder.Tree(), Docs: folder})
 	standings := check.NewStandings(folder.Tree(), folder)
+	res := check.Document(doc, check.Options{Domains: folder.Tree(), Docs: folder, Items: standings})
 	guards := standings.Guards()
 	out := invariantsOutput{File: paths[0], Invariants: check.Matrix(doc, res.Context, folder), PlansRead: guards.Read(), PlansIn: folder.Part(), Diagnostics: []bp.Problem{}}
 	guards.AddGuards(out.Invariants, doc)
@@ -102,6 +102,7 @@ func cmdInvariants(args []string, stdout, stderr io.Writer) int {
 				fmt.Fprintf(stdout, "    the domain says: %s\n", r.Was)
 			}
 			printStanding(stdout, r.Standing, *domain)
+			printWouldBe(stdout, r.WouldBe, *domain)
 			printGuards(stdout, r, *domain, out.PlansRead || !check.Guardable(doc), part)
 			if len(r.Gaps) > 0 {
 				fmt.Fprintf(stdout, "    gaps: %s: no step of this plan guards it\n", strings.Join(r.Gaps, ", "))
@@ -129,6 +130,27 @@ func printStanding(w io.Writer, s check.Standing, folder string) {
 	for _, o := range s.From {
 		fmt.Fprintf(w, "      %s\n", originText(o, folder))
 	}
+}
+
+// printWouldBe lists the open plans that want something else of an item.
+func printWouldBe(w io.Writer, b check.WouldBe, folder string) {
+	list := func(head string, ps []check.Planned) {
+		if len(ps) > 0 {
+			fmt.Fprintf(w, "    %s:\n", head)
+		}
+		for _, p := range ps {
+			file := p.Title
+			if p.Doc != "" {
+				file = fileIn(folder, p.Doc)
+			}
+			fmt.Fprintf(w, "      %s\n", file)
+			if p.Text != "" {
+				fmt.Fprintf(w, "        %s\n", p.Text)
+			}
+		}
+	}
+	list("would be changed by", b.Changed)
+	list("would be retired by", b.Retired)
 }
 
 // originText is one plan an item comes from: what it did, its title, whether it

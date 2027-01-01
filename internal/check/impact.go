@@ -57,10 +57,16 @@ func (s *Standings) AddStanding(rows []Row, doc *bp.Document, c DomainContext, a
 		switch {
 		case r.Domain == "" && doc.IsDomain():
 			rows[i].Standing = s.Of(doc, r.ID, at)
+			if at == 0 {
+				rows[i].WouldBe = s.WouldBe(doc, r.ID, "", Held{})
+			}
 		case r.Domain != "" && r.Domain != bp.ParentRef && r.Resolved:
 			ref, _ := bp.ParseInvRef(r.Ref)
 			if n, _ := c.Lookup(ref.Team, ref.Domain); n != nil {
 				rows[i].Standing = s.Of(n, r.ID, n.DomainVersion())
+				if !doc.IsDomain() {
+					rows[i].WouldBe = s.WouldBe(n, r.ID, r.Statement, Held{Doc: doc, Docs: s.docs})
+				}
 			}
 		}
 	}

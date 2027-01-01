@@ -125,6 +125,17 @@ L1  A member gets at most one email a day about the same loan
 
 *guarded by* lists the steps of plans that are neither implemented nor archived. *guarded when built by* lists those of implemented plans, and says what was true when the plan was built: kalka does not know whether the code still does it. kalka reads what the plans say, and does not notice when a step goes away.
 
+**A rule that is about to change.** When an open plan changes the rule in a `for` block, the rule says so, with the planned text:
+
+```text
+L1  A member gets at most one email a day about the same loan
+    would be changed by:
+      weekly-mail.md
+        A member gets at most one email a week about the same loan
+```
+
+That is no mistake: several people plan at once. If your plan guards the rule, read the new text and ask whether your step still keeps it. But when two open plans give one rule different texts, only one can hold. Then `kalka check` warns in both, and names the other. Agree on one text, or archive one of the plans. In a team, the domain's owner also sees the other text in *Decide…*.
+
 ## 7. Keep it true
 
 The domain is the design of your system: what holds, whichever plan brought it. A plan is over when it is built. So a domain also says, in prose, what cannot be a rule: what this part is for, how it fits with the others, what you decided against.

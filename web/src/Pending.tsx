@@ -3,7 +3,7 @@
 // are the daemon's; the page only words them.
 import { createContext, useContext, useEffect, useState } from 'react'
 import { act } from './actions'
-import { api, type Doc, type DomainEdits, type Entry, type GoalText, type ItemLink, type Origin, type Pending, type PlanChoice, type PlanSeen, type ProposeLine, type Standing } from './api'
+import { api, type Doc, type DomainEdits, type Entry, type GoalText, type ItemLink, type Origin, type Pending, type PlanChoice, type PlanSeen, type ProposeLine, type Standing, type WouldBe } from './api'
 import { SideFold } from './Aids'
 import { Menu, type MenuItem } from './Menu'
 import { Modal } from './Modal'
@@ -13,8 +13,8 @@ import { docHref, localTime } from './util'
 /** ReloadContext reloads the document after a change made deep in its page. */
 export const ReloadContext = createContext<() => void>(() => {})
 
-function PlanName({ p }: { p: PlanSeen }) {
-  if (p.doc) return <a href={docHref(p.doc)}>{p.title || p.doc}</a>
+function PlanName({ p, beside }: { p: PlanSeen; beside?: boolean }) {
+  if (p.doc) return <a href={docHref(p.doc)} target={beside ? '_blank' : undefined} rel={beside ? 'noreferrer' : undefined}>{p.title || p.doc}</a>
   return <span title={`${p.team}/${p.kalka_id}`}>{p.title || `a plan of ${p.team} that is not here`}</span>
 }
 
@@ -44,6 +44,27 @@ function PendingNote({ p, linked }: { p: Pending; linked?: boolean }) {
   )
 }
 
+/** WouldBeNote lists the open plans that want something else of an item. In a
+ * dialog a plan opens beside it, so that nothing chosen there is lost. */
+export function WouldBeNote({ b, beside }: { b?: WouldBe; beside?: boolean }) {
+  const list = (said: string, plans: WouldBe['would_be_changed_by'] = []) =>
+    plans.map((p, i) => (
+      <div key={said + i} className="pending-note">
+        <span className="tbadge outline">{said}</span> <PlanName p={p} beside={beside} />
+        {p.text && <div>{p.text}</div>}
+      </div>
+    ))
+  return (
+    <>
+      {list('would be changed by', b?.would_be_changed_by)}
+      {list('would be retired by', b?.would_be_retired_by)}
+    </>
+  )
+}
+
+/** wouldBeText says it in a few words, for a line with little room. */
+export const wouldBeText = (b: WouldBe) => (b.would_be_retired_by?.length ? 'would be retired' : b.would_be_changed_by?.length ? 'would be changed' : '')
+
 const did = { new: 'brought by', change: 'changed by', retire: 'retired by' }
 /** byHand says that an item is in none of the plan's for blocks. */
 const byHand = (c?: Origin['case']) => (c === 'new' ? ', added at the adoption' : ', by hand at the adoption')
@@ -71,7 +92,7 @@ export function ItemStanding({ doc, name, s }: { doc: Doc; name: string; s?: Sta
   const pending = s?.pending
   // The plan it waits for is named by the note already.
   const before = pending ? from.slice(0, -1) : from
-  if (!own && !pending && from.length === 0) return null
+  if (!own && !pending && from.length === 0 && !(s && wouldBeText(s))) return null
   const run = (f: Promise<unknown>) => {
     setErr('')
     f.then(reload, (e: Error) => setErr(e.message))
@@ -86,6 +107,7 @@ export function ItemStanding({ doc, name, s }: { doc: Doc; name: string; s?: Sta
   return (
     <div className="item-from">
       {pending && <PendingNote p={pending} linked={last?.linked} />}
+      <WouldBeNote b={s} />
       {before.length > 0 && (
         <ul className="plain">
           {before.map((o, i) => (

@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type Doc, type DomainEdits, type Entry, type InvariantRow, type Pending } from './api'
-import { GlossaryBlock, ImplementedPanel, InvariantBlock, linkerOf } from './Aids'
+import { GlossaryBlock, ImplementedPanel, InvariantBlock, InvariantsPanel, linkerOf } from './Aids'
 import { ImplementedDialog } from './Issue'
 import { itemDef, termDef } from './markdown'
 import { HandEdits, PendingLine, PlanGoals, RetiredPanel, SinceLine } from './Pending'
@@ -200,4 +200,17 @@ it('words the entries of the log, and why one is ignored', () => {
   expect(say('linked', { item: 'L9', plan: 'b', plan_title: 'Desk limits', ignored: 'only dana links' })).toMatch(/^Linked L9 to Desk limits · .* · ignored: only dana links$/)
   expect(say('linked', { item: 'L9', undone: true })).toMatch(/^Unlinked L9 {1,2}· /)
   expect(say('implemented', { undone: true, plan: 'b', plan_title: 'Desk limits' })).toMatch(/^No longer implemented: Desk limits · /)
+})
+
+// kalka: kalka.language#would-be-changed-is-said
+it('says under an item which plan would change it, and to what', () => {
+  const d = doc(false)
+  d.invariants = [row('L1', 3, { would_be_changed_by: [{ ...plan, text: 'Ten loans, or twelve' }] }), row('L2', 4, {})]
+  act(() => root.render(<InvariantBlock doc={d} line={1} end={8} source="" />))
+  const [l1, l2] = [...host.querySelectorAll('.inv-card')]
+  expect(l1.textContent).toContain('would be changed by Online renewalsTen loans, or twelve')
+  expect(l1.querySelector('a')?.getAttribute('href')).toContain('renewals.md')
+  expect(l2.querySelector('.item-from')).toBeNull()
+  act(() => root.render(<InvariantsPanel doc={d} open />))
+  expect(host.textContent).toContain('would be changed')
 })

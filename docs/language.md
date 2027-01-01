@@ -147,6 +147,8 @@ A plan answers for its own invariants, for the invariants its trace steps `guard
 
 A blueprint's own invariants and terms are the plan's: they hold for its work and sit below its domain path, never replacing a word or rule there (`term-redefined`, MODEL17). What the plan does to a domain node is said in a block whose first line is `for <node>` (`for-misplaced`, SYNTAX25), naming a node on the blueprint's domain path or a new child of one (`for-off-path`, MODEL39). In it items are named plainly, as the node names its own: an item with a name the node has at the pinned version changes that item, and any other is new to the node, and a changed one is named `L3` or, as before, `library.loans#L3` in the plan: both say the text the plan gives it; `retires <name>` removes one, an invariant by its id, a term by its name (`retires-unknown-item`, MODEL09 when the node has no such item). Change and new are not written; the checker labels each item with what it does (`for-item-effect`, MODEL40): new, changes it with the text it has now, or retires it with the text it removes. `retires` outside a `for` block is `retires-without-for` (SYNTAX26). Domain documents use none of these (`for-in-domain`, SYNTAX27): their history is their versions. Nor do they point at code: a step's `ref` in a domain document is `ref-in-domain` (SYNTAX19).
 
+Two open plans may say different things about one item of a domain: another text, or one retires what the other changes. Only one can come true, so both get `changed-by-two-plans` (MODEL45). A plan and the plans above it are not compared. A step that guards a rule which another open plan would change gets a note, `guards-changing-rule` (MODEL46).
+
 ```invariants
 for library.loans
 

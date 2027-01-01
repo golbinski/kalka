@@ -190,6 +190,7 @@ func cmdCheck(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	folder, near := checkFolder(*domain, paths, files, true)
 	opt := check.Options{Domains: folder.Tree(), Docs: folder}
+	opt.Items = check.NewStandings(opt.Domains, opt.Docs)
 	was := func(string) *bp.Document { return nil }
 	if *base != "" {
 		roots := slices.Concat(paths, near)

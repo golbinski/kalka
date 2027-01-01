@@ -611,6 +611,8 @@ export interface InvariantRow {
   /** For a domain's: see Standing. */
   pending?: Pending
   from?: Origin[]
+  would_be_changed_by?: Planned[]
+  would_be_retired_by?: Planned[]
 }
 
 /** A plan as the reader can find it: title and doc are missing when it is not here. */
@@ -646,8 +648,26 @@ export interface Origin {
   implemented?: string
 }
 
+/** An open plan that would change or retire an item of a domain; text is missing when it retires it. */
+export interface Planned {
+  kalka_id?: string
+  team?: string
+  version?: number
+  title?: string
+  doc?: string
+  text?: string
+}
+
+/** The open plans that want something else of a domain's item (spec 6.21). */
+export interface WouldBe {
+  would_be_changed_by?: Planned[]
+  would_be_retired_by?: Planned[]
+}
+
 /** What is known of a domain's item beyond its text. */
 export interface Standing {
+  would_be_changed_by?: Planned[]
+  would_be_retired_by?: Planned[]
   pending?: Pending
   from?: Origin[]
 }
@@ -1152,6 +1172,8 @@ export interface DecisionItem {
 
 /** A proposal on a domain and what became of it (spec 6.21). */
 export interface ProposalView {
+  /** For an open one: the other open plans that want something else of an item, by its name. */
+  others?: Record<string, WouldBe>
   id: string
   author: string
   at: string
@@ -1184,6 +1206,8 @@ export interface ProposalView {
 
 /** An approved blueprint with items for a domain that were not proposed. */
 export interface AdoptSource {
+  /** See ProposalView. */
+  others?: Record<string, WouldBe>
   kalka_id: string
   rel: string
   title: string

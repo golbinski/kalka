@@ -248,11 +248,13 @@ func (d *Node) docView(_ context.Context, path string, doc *bp.Document, snapsho
 		Entries: []EntryView{},
 	}
 	r := d.reading()
-	res := check.Document(doc, r.options(path))
+	items := check.NewStandings(r.domains(), r.docsAt(path))
+	o := r.options(path)
+	o.Items = items
+	res := check.Document(doc, o)
 	v.Problems, v.Glossary = res.Problems, res.Glossary
 	v.BlockTerms = check.BlockTerms(doc, res.Context)
 	v.Invariants = check.Matrix(doc, res.Context, r.docsAt(path))
-	items := check.NewStandings(r.domains(), r.docsAt(path))
 	if check.Guardable(doc) {
 		items.Guards().AddGuards(v.Invariants, doc)
 	}

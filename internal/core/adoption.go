@@ -217,7 +217,7 @@ func (d *Node) proposeFrom(path string, owner bool, only string, put putProposal
 		}
 		doc = snap
 	}
-	ctx := check.Document(doc, d.reading().options(f.Path)).Context
+	ctx := check.ContextOf(doc, d.reading().options(f.Path))
 	src := bp.Proposal{SourceTeam: h.dir.Name, SourceID: strings.ToLower(f.Doc.KalkaID()), SourceVersion: version, SourcePlan: plan}
 	if by := d.releasedBy(h, f.Doc, version); !bp.SameEmail(by, d.self.Email) {
 		src.SourceOwner = by
@@ -594,6 +594,8 @@ type AdoptSource struct {
 	Version int64             `json:"version"`
 	Items   []bp.ProposalItem `json:"items"`
 	Goals   []GoalText        `json:"goals,omitempty"`
+	// Others: see ProposalView.
+	Others map[string]check.WouldBe `json:"others,omitempty"`
 }
 
 // AdoptSources lists what AdoptFrom can start from for the domain document
@@ -607,6 +609,8 @@ func (d *Node) AdoptSources(path string) ([]AdoptSource, error) {
 		return nil, fmt.Errorf("%s is not a domain document", d.rel(f.Path))
 	}
 	out := []AdoptSource{}
+	r := d.reading()
+	items := check.NewStandings(r.domains(), r.docsAt(f.Path))
 	for _, in := range d.Store.List() {
 		if in.Team == "" || in.Domain != "" || in.Duplicate || in.ParseError != "" {
 			continue
@@ -618,7 +622,8 @@ func (d *Node) AdoptSources(path string) ([]AdoptSource, error) {
 		// A refusal means that there is nothing to adopt from it.
 		_, _ = d.proposeFrom(in.Path, false, f.Doc.Team()+"/"+f.Doc.DomainName(), func(_ *domainTarget, p bp.Proposal, line ProposeLine, _ string) ProposeLine {
 			if p.Found == "" && len(p.Items) > 0 {
-				out = append(out, AdoptSource{KalkaID: b.Doc.KalkaID(), Rel: in.Rel, Title: b.Doc.Title(), Version: p.SourceVersion, Items: p.Items, Goals: d.goalsOf(b.Doc.KalkaID(), p.SourceVersion)})
+				out = append(out, AdoptSource{KalkaID: b.Doc.KalkaID(), Rel: in.Rel, Title: b.Doc.Title(), Version: p.SourceVersion, Items: p.Items, Goals: d.goalsOf(b.Doc.KalkaID(), p.SourceVersion),
+					Others: othersOf(items, f.Doc, b.Doc.KalkaID(), p.Items)})
 			}
 			return line
 		})

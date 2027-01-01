@@ -84,6 +84,7 @@ type Origin struct {
 type Standing struct {
 	Pending *Pending `json:"pending,omitempty"`
 	From    []Origin `json:"from,omitempty"`
+	WouldBe
 }
 
 // Retired is an item the domain has no more, while the code still keeps it.
@@ -104,6 +105,8 @@ type Standings struct {
 	read, walked bool
 	contexts     map[*bp.Document]DomainContext
 	blocks       map[*bp.Document]map[string][]Origin
+	// wanted is what the open plans want, by item; nil before it was read.
+	wanted map[string][]heldWanted
 }
 
 type domainLog struct {
@@ -258,18 +261,7 @@ func (s *Standings) forDomain(h Held, dom *bp.Document) []bp.Retire {
 	}
 	var out []bp.Retire
 	for _, f := range h.Doc.ForNodes() {
-		team, name, ok := bp.ParseNode(f.Ref)
-		if !ok || name != dom.DomainName() {
-			continue
-		}
-		if team == "" {
-			if n, _ := s.context(h).LookupNode(f.Ref); n != nil {
-				team = n.Team()
-			} else {
-				team = h.Doc.Team()
-			}
-		}
-		if team == dom.Team() {
+		if team, name, _, ok := s.target(h, f.Ref); ok && name == dom.DomainName() && team == dom.Team() {
 			out = append(out, f)
 		}
 	}
@@ -368,7 +360,14 @@ func (s *Standings) OfTerms(doc *bp.Document, g Glossary, c DomainContext, at in
 		if doc.IsDomain() && n.DomainName() == doc.DomainName() && n.Team() == doc.Team() {
 			n, v = doc, at
 		}
-		if st := s.Of(n, t.Term, v); st.Pending != nil || len(st.From) > 0 {
+		st := s.Of(n, t.Term, v)
+		switch {
+		case !doc.IsDomain():
+			st.WouldBe = s.WouldBe(n, t.Term, "", Held{Doc: doc, Docs: s.docs})
+		case at == 0:
+			st.WouldBe = s.WouldBe(n, t.Term, "", Held{})
+		}
+		if st.Pending != nil || len(st.From) > 0 || !st.None() {
 			out[t.Domain+"#"+t.Term] = st
 		}
 	}

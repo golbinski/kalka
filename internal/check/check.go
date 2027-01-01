@@ -35,6 +35,9 @@ type Options struct {
 	Domains Domains
 	// Docs is where the plan graph is looked up; nil means it is not.
 	Docs Docs
+	// Items is what is known of the domains' items and of the plans held, so
+	// that one reading serves several answers; nil reads Domains and Docs.
+	Items *Standings
 	// Plugins, when set, resolves reference targets (--with-plugins).
 	Plugins Plugins
 	Ctx     context.Context
@@ -75,6 +78,11 @@ type Result struct {
 	Walkthroughs []Walkthrough
 }
 
+// ContextOf is what doc is read against, without running a rule.
+func ContextOf(doc *bp.Document, o Options) DomainContext {
+	return domainContext(doc, o.Domains, o.Docs)
+}
+
 // Document runs every rule on doc.
 func Document(doc *bp.Document, o Options) Result {
 	var r Result
@@ -88,6 +96,11 @@ func Document(doc *bp.Document, o Options) Result {
 	ps = append(ps, forProblems(doc, r.Context, o.Domains)...)
 	ps = append(ps, movedProblems(doc, o.Domains)...)
 	ps = append(ps, adoptionProblems(doc, r.Context, o.Domains)...)
+	items := o.Items
+	if items == nil {
+		items = NewStandings(o.Domains, o.Docs)
+	}
+	ps = append(ps, items.planned(doc, o.Docs)...)
 	ps = append(ps, termProblems(doc, r.Glossary)...)
 	ps = append(ps, qualifyProblems(doc, r.Context, r.Glossary)...)
 	ps = append(ps, invariantProblems(doc, r.Context, o.Domains, doc.DomainRefs())...)

@@ -63,6 +63,8 @@ var apiTypes = map[string]apiType{
 	"Pending":           {of: check.Pending{}},
 	"Origin":            {of: check.Origin{}},
 	"Standing":          {of: check.Standing{}},
+	"Planned":           {of: check.Planned{}},
+	"WouldBe":           {of: check.WouldBe{}},
 	"GoalText":          {of: core.GoalText{}},
 	"PlanChoice":        {of: core.PlanChoice{}},
 	"ItemLink":          {of: core.ItemLink{}},
