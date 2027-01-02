@@ -13,10 +13,14 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
+	"strings"
 	"syscall"
 
 	"github.com/golbinski/kalka/internal/config"
 	"github.com/golbinski/kalka/internal/daemon"
+	"github.com/golbinski/kalka/internal/docfolder"
+	"github.com/golbinski/kalka/internal/fsutil"
 	"github.com/golbinski/kalka/internal/ghcli"
 	"github.com/golbinski/kalka/internal/github"
 	"github.com/golbinski/kalka/internal/name"
@@ -25,8 +29,8 @@ import (
 	"github.com/golbinski/kalka/internal/teamlog"
 )
 
-// cmdOpen opens whatever kalka can show: the app, a project folder from
-// this machine or from GitHub, what a link to the website's page shows, or
+// cmdOpen opens whatever kalka can show: the app, a project folder or a
+// document from this machine or from GitHub, what a link to the website's page shows, or
 // the join screen for an invitation (spec 14.1, 19.7).
 func cmdOpen(args []string, stdout, stderr io.Writer) int { return open(false, args, stdout, stderr) }
 
@@ -42,7 +46,7 @@ func open(old bool, args []string, stdout, stderr io.Writer) int {
 	fs.IntVar(&o.port, "port", 0, "the loopback port to serve a folder on (default: any free one)")
 	rest, err := parseInterspersed(fs, args)
 	if err != nil || len(rest) > 1 {
-		fmt.Fprintf(stderr, "usage: %s open [<folder>|<address on GitHub>|<link>] [--print] [--standalone] [--port <n>]\n", name.Binary)
+		fmt.Fprintf(stderr, "usage: %s open [<folder>|<document>|<address on GitHub>|<link>] [--print] [--standalone] [--port <n>]\n", name.Binary)
 		return exitUsage
 	}
 	if old {
@@ -55,9 +59,11 @@ func open(old bool, args []string, stdout, stderr io.Writer) int {
 	what := ""
 	if len(rest) == 1 {
 		what = rest[0]
-		// A folder of that name on this machine goes first.
+		// What has that name on this machine goes first.
 		if st, err := os.Stat(what); err == nil && st.IsDir() {
-			return openDir(what, o, stdout, stderr)
+			return openDir(what, "", o, stdout, stderr)
+		} else if err == nil && st.Mode().IsRegular() {
+			return openDocument(what, o, stdout, stderr)
 		}
 		at, hash, page, err := github.ParsePage(what)
 		if !page && github.IsAddress(what) {
@@ -78,16 +84,21 @@ func open(old bool, args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "open:", err) // it says what is wrong with it
 			return exitProblems
 		} else if err != nil {
-			fmt.Fprintf(stderr, "open: %s is not a folder, an address on GitHub or an invitation\n", what)
+			fmt.Fprintf(stderr, "open: %s is not a folder, a document, an address on GitHub or an invitation\n", what)
 			return exitProblems
 		}
 		route = daemon.JoinRoute(what)
 	}
 	if o.alone || o.port != 0 {
-		fmt.Fprintln(stderr, "open: --standalone and --port are for a folder or an address on GitHub")
-		return exitUsage
+		return notServed(stderr)
 	}
 	return openApp(route, o.print, stdout, stderr)
+}
+
+// notServed refuses the flags for a page of its own where the app answers.
+func notServed(stderr io.Writer) int {
+	fmt.Fprintln(stderr, "open: --standalone and --port are for a project folder, a document in one or an address on GitHub")
+	return exitUsage
 }
 
 // shown is how something is opened.
@@ -104,14 +115,19 @@ func until() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 }
 
-// openDir shows a folder of this machine.
-func openDir(dir string, o shown, stdout, stderr io.Writer) int {
+// openDir shows a folder of this machine, at the document rel in it, "" for
+// none.
+func openDir(dir, rel string, o shown, stdout, stderr io.Writer) int {
 	ctx, stop := until()
 	defer stop()
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		fmt.Fprintln(stderr, "open:", err)
 		return exitProblems
+	}
+	page := ""
+	if rel != "" {
+		page = docRoute(rel)
 	}
 	// A running kalka shows it in its own window, beside the teams.
 	cfgDir, _ := config.Dir()
@@ -124,13 +140,102 @@ func openDir(dir string, o shown, stdout, stderr io.Writer) int {
 				fmt.Fprintln(stderr, "open:", err)
 				return exitProblems
 			}
+			route += strings.TrimPrefix(page, "#/")
 			if !o.print && c.ShowRoute(ctx, route) == nil {
 				return exitOK
 			}
 			return showPage(c.URL()+route, o.print, stdout)
 		}
 	}
-	return serveProject(ctx, daemon.ProjectOptions{Dir: abs, Plugins: installed(cfgDir)}, abs, "", o.port, o.print, stdout, stderr)
+	return serveProject(ctx, daemon.ProjectOptions{Dir: abs, Plugins: installed(cfgDir)}, abs, page, o.port, o.print, stdout, stderr)
+}
+
+// docRoute is the page of a document, by its path in its folder. Only what
+// ValidRoute lets through stays as it is.
+func docRoute(rel string) string {
+	return "#/doc/" + strings.ReplaceAll(url.QueryEscape(filepath.ToSlash(rel)), "+", "%20")
+}
+
+// openDocument shows a document of this machine: where it belongs when it
+// lies in the folder of blueprints, else in the project folder around it.
+func openDocument(file string, o shown, stdout, stderr io.Writer) int {
+	refuse := func(why string) int {
+		fmt.Fprintln(stderr, "open:", file, why)
+		return exitProblems
+	}
+	hidden := func(rel string) bool {
+		return slices.ContainsFunc(strings.Split(filepath.ToSlash(rel), "/"), func(n string) bool { return strings.HasPrefix(n, ".") })
+	}
+	switch ext := strings.ToLower(filepath.Ext(file)); {
+	case ext == ".markdown":
+		return refuse("is not read by kalka: the name of a document ends in .md")
+	case ext != ".md":
+		return refuse("is not a Markdown file")
+	case hidden(filepath.Base(file)):
+		return refuse("is hidden: kalka leaves out names that begin with a dot")
+	}
+	if cfg, err := config.Load(); err == nil && cfg.Folder != "" {
+		if rel, ok := fsutil.Within(cfg.Folder, file); ok {
+			if hidden(rel) {
+				return refuse("is hidden: kalka leaves out names that begin with a dot")
+			}
+			if o.alone || o.port != 0 {
+				return notServed(stderr)
+			}
+			return openInApp(docRoute(rel), o.print, stdout, stderr)
+		}
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		fmt.Fprintln(stderr, "open:", err)
+		return exitProblems
+	}
+	if !kalkaFile(raw) {
+		return refuse("is not a document of kalka: it has no kalka_ key and no typed block")
+	}
+	abs, err := filepath.Abs(file)
+	if err != nil {
+		fmt.Fprintln(stderr, "open:", err)
+		return exitProblems
+	}
+	dir := folderAround(abs)
+	rel, err := filepath.Rel(dir, abs)
+	if err != nil || hidden(rel) {
+		// A page over the folder above would not list it.
+		dir, rel = filepath.Dir(abs), filepath.Base(abs)
+	}
+	return openDir(dir, rel, o, stdout, stderr)
+}
+
+// folderAround is the project folder to show a document in: the first one
+// on the way up that holds what the document names, found as kalka check
+// finds it (spec 12.4), else its own.
+func folderAround(file string) string {
+	own := filepath.Dir(file)
+	doc, err := readDocument(file)
+	if err != nil {
+		return own // its page says what is wrong with it
+	}
+	f := docfolder.New()
+	f.Add(file)
+	missing := func() bool { return namesWhatIsNotHere(doc, f) }
+	if dir, cut := f.Near(file, missing); dir != "" && !cut && !missing() {
+		return dir
+	}
+	return own
+}
+
+// openInApp shows a page of the app, in its window when there is one, and
+// starts kalka if it does not run.
+func openInApp(route string, print bool, stdout, stderr io.Writer) int {
+	if cfgDir, err := config.Dir(); err == nil && !print {
+		ctx, cancel := context.WithTimeout(context.Background(), startTimeout)
+		defer cancel()
+		if c := answering(ctx, cfgDir); c != nil && c.ShowRoute(ctx, route) == nil {
+			return exitOK
+		}
+	}
+	return openApp(route, print, stdout, stderr)
 }
 
 // openAddress shows a folder of a repository, at hash when there is one.
@@ -184,7 +289,7 @@ func serveAddress(ctx context.Context, at github.Address, page, tmp string, port
 		what += ", " + src.Path
 	}
 	if f.File != "" && page == "" {
-		page = "#/doc/" + url.PathEscape(f.File)
+		page = docRoute(f.File)
 	}
 	for _, l := range f.Left {
 		fmt.Fprintln(stderr, "open: left out", l)

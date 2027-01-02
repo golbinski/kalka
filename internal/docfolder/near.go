@@ -16,17 +16,18 @@ const (
 // With missing, it goes on to the next folder up while missing says that
 // something the file names is not there yet, to the root of the repository;
 // without a repository it does not go up. What is nearer to the file counts
-// first. It returns the highest folder read, "" for none.
+// first. It returns the highest folder read, "" for none, and whether the
+// limit cut the search short.
 //
 // The documents are read as if their folder had been given: one not found is
 // not known to be missing (Searched), as nobody said where they are.
-func (f *Folder) Near(file string, missing func() bool) string {
+func (f *Folder) Near(file string, missing func() bool) (highest string, cut bool) {
 	abs, err := filepath.Abs(file)
 	if err != nil {
-		return ""
+		return "", false
 	}
 	if _, err := os.Stat(abs); err != nil {
-		return ""
+		return "", false
 	}
 	dir := filepath.Dir(abs)
 	root := repository(dir)
@@ -37,7 +38,7 @@ func (f *Folder) Near(file string, missing func() bool) string {
 			if dir != root || left.reached() {
 				f.part = dir
 			}
-			return dir
+			return dir, left.reached()
 		}
 		dir = filepath.Dir(dir)
 		f.level++

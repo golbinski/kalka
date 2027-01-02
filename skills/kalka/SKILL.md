@@ -240,7 +240,8 @@ Goals say what the system does for its users, invariants what its code really ke
 4. The `## Review log` is signed and append-only. Never edit it, nor the `kalka_` keys kalka wrote.
 5. When an approved plan is built, its owner runs `kalka implemented <file>`; in a repository, write `kalka_implemented: <UTC time>`. Its text stays. Then draft for its domain what is no longer true.
 6. Work outside the scope becomes a *seed*: `kalka seed <file> --title "…"`.
+7. When the plan is written, give the person `kalka open <file>` with its path: that shows it.
 
 Useful prose: *Scope*, *Critical sections* (wrong-looking on purpose), *Operations* (failure, rollback).
 
-A team starts with `kalka setup`, `kalka team create <name>`, `kalka team invite <email>`; the other side runs `kalka join <link>`; `kalka publish <file> --team <name>` shares a plan. `kalka open <folder>` shows a folder in the browser.
+A team starts with `kalka setup`, `kalka team create <name>`, `kalka team invite <email>`; the other side runs `kalka join <link>`; `kalka publish <file> --team <name>` shares a plan.

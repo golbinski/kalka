@@ -283,7 +283,7 @@ func checkFolder(flagged string, named, files []string, up bool) (f *docfolder.F
 			}
 			missing = func() bool { return namesWhatIsNotHere(doc, f) }
 		}
-		if dir := f.Near(p, missing); dir != "" {
+		if dir, _ := f.Near(p, missing); dir != "" {
 			near = append(near, dir)
 		}
 	}

@@ -92,10 +92,10 @@ A `stop` is one step of the story. `says` tells it, `shows` names what it is abo
 ## 2. Read it
 
 ```sh
-kalka open docs/systems
+kalka open docs/systems/reminders.md
 ```
 
-Open the plan and choose *Walkthrough*. *Next* goes on, *Show me how* opens the code of the step, and *The picture so far* shows the steps you know already.
+Choose *Walkthrough*. *Next* goes on, *Show me how* opens the code of the step, and *The picture so far* shows the steps you know already.
 
 The last stop takes C2 away. Below it stands what goes wrong then: no step keeps the promise N1 any more, that a member gets at most one email a day.
 

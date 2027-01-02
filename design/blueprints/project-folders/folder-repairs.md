@@ -2,6 +2,7 @@
 kalka_parent: 09372c02-7e40-4ee1-bf21-e3f062af904f
 repo: golbinski/kalka
 base_sha: 05a54e29bd7203f2fc17200ed352320f9a983e6a
+kalka_implemented: 2027-01-02T16:38:49Z
 ---
 
 # A folder without the team's notices, and a document opened by its name
@@ -129,3 +130,8 @@ step C9: Open the folder that was found, at the document
 - What the notices say, and when they show in Personal and in teams.
 - A single file on GitHub: its own folder is read, as now.
 - *Open project folder…* in the app.
+
+## What came out differently
+
+- Where a file lies is looked at before what is in it: a plain note in Personal is a document there, so it opens, although it has no `kalka_` key.
+- Two more files get a sentence of their own: one whose name begins with a dot, which no list shows, and one that ends in `.markdown`, which kalka does not read.

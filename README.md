@@ -93,7 +93,8 @@ language as helps. Terms and invariants that several plans share live in
 ## Three ways to use it
 
 - **In a repository.** `kalka check docs/plans` checks a folder of plans, on
-  your machine or in CI, and `kalka open docs/plans` shows it in the app.
+  your machine or in CI, and `kalka open docs/plans` shows it in the app (or a plan alone, by its
+  file name).
   It needs no setup and no team, and review happens in your pull
   requests.
 - **With an agent.** `kalka context <file>` prints the goals above a plan,

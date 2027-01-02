@@ -77,9 +77,9 @@ $ kalka check docs/plans
 ## 5. Look at it
 
 ```sh
-kalka open docs/plans
+kalka open docs/plans/hold-notice.md
 ```
 
-This opens the folder in kalka. Choose the plan, then *Trace*: the library's steps are on the left, the code's on the right, and lines join what belongs together. If kalka was not running, it opens in your browser; stop it with Ctrl+C.
+This opens the plan in kalka, in the folder that holds it. Choose *Trace*: the library's steps are on the left, the code's on the right, and lines join what belongs together. If kalka was not running, it opens in your browser; stop it with Ctrl+C.
 
 Next: [write a plan of your own](../guide/write-a-plan.md).

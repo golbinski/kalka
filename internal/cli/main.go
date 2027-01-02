@@ -89,9 +89,9 @@ func usage(w io.Writer) {
   %[1]s path add|remove [<folder>] [--json]   add kalka's folder (or <folder>) to your PATH, or
                                    take it out (Windows; the installer runs it)
   %[1]s open [--print]        open the app, and start kalka if needed
-  %[1]s open <folder>|<address on GitHub>|<link> [--print] [--standalone] [--port <n>]
-                                   show a folder of documents, from here or from GitHub (no setup
-                                   needed), what a link shows, or an invitation
+  %[1]s open <folder>|<document>|<address on GitHub>|<link> [--print] [--standalone] [--port <n>]
+                                   show a folder of documents or one document, from here or from GitHub
+                                   (no setup needed), what a link shows, or an invitation
   %[1]s setup --email <e> --rendezvous <url|peerjs-cloud> --folder <dir>
   %[1]s setup --key <file> | --new-key   when this computer's key is gone
   %[1]s check <files or folders>... [--json] [--verbose] [--strict]

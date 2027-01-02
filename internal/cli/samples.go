@@ -35,7 +35,7 @@ func cmdSamples(args []string, stdout, stderr io.Writer) int {
 		return failed(err)
 	}
 	if *open {
-		return openDir(dir, shown{print: *print}, stdout, stderr)
+		return openDir(dir, "", shown{print: *print}, stdout, stderr)
 	}
 	fmt.Fprintf(stdout, "the samples are in %s\n", dir)
 	ctx, cancel := context.WithTimeout(context.Background(), startTimeout)

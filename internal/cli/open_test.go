@@ -132,18 +132,29 @@ func TestOpenNothing(t *testing.T) {
 	t.Setenv("KALKA_CONFIG_DIR", t.TempDir())
 	t.Setenv(NoStartEnv, "1")
 	t.Chdir(t.TempDir())
-	if err := os.WriteFile("plan.md", []byte("# A plan\n"), 0o600); err != nil {
-		t.Fatal(err)
+	for file, why := range map[string]string{
+		"README.md":     "is not a document of kalka: it has no kalka_ key and no typed block",
+		"main.go":       "is not a Markdown file",
+		"plan":          "is not a Markdown file",
+		"plan.markdown": "is not read by kalka: the name of a document ends in .md",
+		".plan.md":      "is hidden: kalka leaves out names that begin with a dot",
+	} {
+		if err := os.WriteFile(file, []byte("# A plan\n\n```sh\nkalka open\n```\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if code, out, errs := runCLI("open", file); code != exitProblems || out != "" || errs != "open: "+file+" "+why+"\n" {
+			t.Errorf("%s: %d %q %q", file, code, out, errs)
+		}
 	}
-	for _, given := range []string{"docs/plnas", "plan.md", "https://gitlab.com/a/b", "kalka://join/abc", "abcd"} {
-		want := "open: " + given + " is not a folder, an address on GitHub or an invitation\n"
+	for _, given := range []string{"docs/plnas", "docs/plnas.md", "https://gitlab.com/a/b", "kalka://join/abc", "abcd"} {
+		want := "open: " + given + " is not a folder, a document, an address on GitHub or an invitation\n"
 		if code, out, errs := runCLI("open", given); code != exitProblems || out != "" || errs != want {
 			t.Errorf("%s: %d %q %q", given, code, out, errs)
 		}
 	}
 	token := testInvite().Token()
 	for _, args := range [][]string{{"--port", "8080"}, {"--standalone"}, {token, "--standalone"}} {
-		if code, out, errs := runCLI(append([]string{"open"}, args...)...); code != exitUsage || out != "" || errs != "open: --standalone and --port are for a folder or an address on GitHub\n" {
+		if code, out, errs := runCLI(append([]string{"open"}, args...)...); code != exitUsage || out != "" || errs != "open: --standalone and --port are for a project folder, a document in one or an address on GitHub\n" {
 			t.Errorf("%v: %d %q %q", args, code, out, errs)
 		}
 	}

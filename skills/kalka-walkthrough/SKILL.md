@@ -58,4 +58,4 @@ stop W1: Some members already have their email
 2. Read only the stop texts and `says`, from first to last. Somebody who never saw the code must be able to follow.
 3. Compare every sentence with the code once more. Does one say that something cannot happen, or who wins? Then find the line that makes it so, and think the case through. kalka cannot tell whether the story is true.
 
-Then answer in a few lines, and do not tell the story again: what it is about, how to open it (`kalka open <folder>`, the plan, *Walkthrough*), what you corrected in the plan, and what you left out or were not sure of.
+Then answer in a few lines, and do not tell the story again: what it is about, how to open it (`kalka open <file>`, then *Walkthrough*), what you corrected in the plan, and what you left out or were not sure of.
