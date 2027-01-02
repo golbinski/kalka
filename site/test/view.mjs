@@ -57,17 +57,23 @@ export async function imitate(context, asked) {
 export async function moved(page, at) {
   const old = []
   page.on('response', (r) => r.url().startsWith(at('view/')) && old.push(r.body().catch(() => Buffer.alloc(0))))
-  await page.goto(at('guide/share/'))
+  // Each page is there in full before it is left: Firefox reports a script
+  // that no longer comes.
+  const start = () => page.getByRole('heading', { name: 'Read plans on GitHub' }).waitFor()
+  await page.goto(at('github/'), { waitUntil: 'networkidle' })
   await page.evaluate((to) => location.assign(to), at('view/?repo=golbinski/kalka&path=samples/seastar&ref=main#/trace/sleep-when-idle.md/1?node=C5'))
   await page.locator('[data-node="C5"]').first().waitFor()
   assert.equal(page.url(), at('github/?repo=golbinski/kalka&path=samples/seastar&ref=main#/trace/sleep-when-idle.md/1?node=C5'))
   const bodies = await Promise.all(old)
   assert.equal(bodies.length, 2, 'the old page is a page and a script')
   assert(bodies.reduce((n, b) => n + b.length, 0) < 2000, 'the old page is small')
-  await page.goBack()
-  await page.waitForURL(at('guide/share/'))
+  await page.waitForLoadState('networkidle')
+  await page.goBack({ waitUntil: 'networkidle' })
+  await start()
+  assert.equal(page.url(), at('github/'))
   await page.goto(at('view/'))
-  await page.getByRole('heading', { name: 'Read plans on GitHub' }).waitFor()
+  await page.waitForURL(at('github/'))
+  await start()
   assert.equal(page.url(), at('github/'))
 }
 
