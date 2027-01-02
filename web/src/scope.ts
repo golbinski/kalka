@@ -8,7 +8,7 @@ export const PERSONAL = 'personal'
 /** The one scope of the page of kalka view on its own (spec 14.1). */
 export const PROJECT = 'project'
 
-/** isFolder: the scope is a project folder, which is read only. */
+/** isFolder: the scope is a project folder, which kalka only reads. */
 export const isFolder = (scope: string) => scope === PROJECT || folderID(scope) !== ''
 
 /** teamKey is how routes and ?team= name a team: its name, or its hash

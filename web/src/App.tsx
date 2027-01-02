@@ -80,7 +80,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
   const routeScope = place ? folderScope(place) : 'scope' in route ? route.scope : ''
   // A document of a team says which team only once it is read.
   const scope = alone ? PROJECT : inDoc && !routeScope && folderID(remembered) ? '' : resolveScope(routeScope, remembered, teams)
-  // A project folder opened from the app is one more scope, read only.
+  // A project folder opened from the app is one more scope.
   const folder = alone ? '' : folderID(scope)
   const [folders, setFolders] = useState<ProjectEntry[]>([])
   const [opened, setOpened] = useState<{ id: string; project?: Project; err?: ApiError } | null>(null)

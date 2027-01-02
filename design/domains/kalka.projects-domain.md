@@ -29,7 +29,7 @@ term samples: The plans that come with kalka to learn from, unpacked into a proj
 term reader: The role of every document of a project folder: read here, never written
 ```
 
-Words of the root that need a team, such as owner, member, comment and approval, have no meaning in a project folder: its documents carry no review log, and the repository's history is their history.
+Words of the root that need a team, such as owner, member, comment and approval, have no meaning in a project folder: its documents carry no review log, and the repository's history is their history. The page says where the documents are changed, and not that something is forbidden: nothing is missing here.
 
 ## Invariants
 

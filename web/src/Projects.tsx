@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { act } from './actions'
 import { api, type ApiError, type Project, type ProjectEntry } from './api'
+import { FolderName } from './icons'
 import { folderScope, scopeHref } from './util'
 
 /** ProjectBar names the folder in the top bar of kalka view on its own. */
@@ -12,9 +13,8 @@ export function ProjectBar({ project }: { project: Project }) {
     <div className="project-bar">
       <span className="brand">kalka</span>
       <span className="switcher-scope" title={project.source ? undefined : project.dir}>
-        {project.name}
+        <FolderName name={project.name} />
       </span>
-      <span className="badge">read only</span>
     </div>
   )
 }
@@ -113,7 +113,7 @@ export function ProjectRows({ scope, list, onChange, onChosen }: { scope: string
       {list.map((p) => (
         <div key={p.id} className={'switcher-row' + (scope === folderScope(p.id) ? ' current' : '')}>
           <a href={scopeHref(folderScope(p.id))} data-item title={p.dir} aria-current={scope === folderScope(p.id) ? 'true' : undefined} onClick={onChosen}>
-            {p.name}
+            <FolderName name={p.name} />
             {p.missing && <span className="muted small"> · not found</span>}
           </a>
           <button

@@ -17,7 +17,7 @@ export interface Status {
   paused?: boolean
   error?: string
   notice?: string
-  /** Set when the page shows a project folder, read only (spec 14.1). */
+  /** Set when the page shows a project folder (spec 14.1). */
   project?: Project
   /** The blueprint folder is not there, and nothing is written. */
   folder_away?: boolean

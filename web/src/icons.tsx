@@ -4,6 +4,7 @@
 const PATHS = {
   domain: 'M12 6.5C10 5 7 4.4 3 5v13c4-.6 7 0 9 1.5 2-1.5 5-2.1 9-1.5V5c-4-.6-7 0-9 1.5zM12 6.5v13',
   blueprint: 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5',
+  folder: 'M3 6h6l2 2.5h10V19H3z',
   seed: 'M12 21v-9M12 13c0-4-3-6-8-6 0 4 3 6 8 6zM12 11c0-4 3-6 8-6 0 4-3 6-8 6z',
   goal: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
   invariant: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4',
@@ -29,6 +30,18 @@ export function Icon({ name }: { name: IconName }) {
     <svg className="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
       <path d={PATHS[name]} />
     </svg>
+  )
+}
+
+/** FolderName is the name of a project folder, wherever it could be taken for
+ * a team: with its icon, and in words for a screen reader. */
+export function FolderName({ name }: { name: string }) {
+  return (
+    <span className="folder-name">
+      <Icon name="folder" />
+      <span className="sr-only">Project folder </span>
+      {name}
+    </span>
   )
 }
 

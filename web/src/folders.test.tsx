@@ -127,14 +127,15 @@ describe('the window', () => {
 
   it('changes to a folder and back without loading the page again', async () => {
     expect(scope()).toContain('depot')
-    expect(scope()).toContain('read only')
+    expect(scope()).toMatch(/^kalkaProject folder \w/)
+    expect(host.textContent).not.toMatch(/read.only/i)
     expect(wire.asked).toContain(`GET /p/${A}/api/blueprints`)
     // The teams are still there: the state of sync, the count, Settings.
     expect(host.querySelector('.settings-link')).not.toBeNull()
     expect(host.querySelector('.needs-link')!.textContent).toBe('Needs you 2')
     await go('#/t/lending/')
     expect(scope()).toContain('lending')
-    expect(scope()).not.toContain('read only')
+    expect(scope()).not.toContain('Project folder')
     expect(wire.asked).toContain('GET /api/blueprints?team=lending')
   })
   // kalka: kalka.projects#own-place
@@ -192,11 +193,11 @@ describe('the window', () => {
     expect(host.textContent).toContain('No kalka documents in this folder.')
   })
   it('says of the samples that a change goes into Personal, not into a repository', async () => {
-    expect(host.querySelector('.project-note')!.textContent).toContain('Change them in the repository')
+    expect(host.querySelector('.project-note')!.textContent).toContain('Edit the files in the repository')
     wire.folder.body = { project: { name: 'samples', dir: '/c/samples', samples: true } }
     await go('#/t/personal/')
     await go(`#/p/${A}/`)
-    expect(host.querySelector('.project-note')!.textContent).toMatch(/^The samples that come with kalka, read only: .*copy its file into Personal\./)
+    expect(host.querySelector('.project-note')!.textContent).toMatch(/^Samples that come with kalka\. To change one, copy its file into Personal\./)
   })
   it('groups a folder with the plans of several projects by domain, until told otherwise', async () => {
     const heads = () => [...host.querySelectorAll('.tree-row.head')].map((r) => r.querySelector('.tree-name')!.textContent)

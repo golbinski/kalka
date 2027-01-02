@@ -82,7 +82,9 @@ export async function view({ browser, at, test, trouble, pace }) {
     asked.length = 0
     const page = await open(seastar)
     await page.locator('.source').getByText('golbinski/kalka, samples/seastar').waitFor()
-    await page.getByText('read only', { exact: true }).waitFor()
+    assert.match(await page.locator('.project-bar').innerText(), /^kalka\s+Project folder\s+seastar$/)
+    await page.getByText('Edit the files in the repository').waitFor()
+    assert.equal(await page.getByText(/read.only/i).count(), 0)
     assert.equal(asked.filter((a) => a.startsWith('api')).length, 2)
     assert.equal(await page.locator('.source a').getAttribute('href'), `https://github.com/golbinski/kalka/tree/${commit}/samples/seastar`)
     assert.equal(await page.locator('.source a').getAttribute('rel'), 'noopener noreferrer')

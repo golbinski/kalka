@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { act } from './actions'
 import { api, type Join, type ProjectEntry, type Team } from './api'
+import { FolderName } from './icons'
 import { isFolder, joiningLines, switcherRows, teamSlug } from './scope'
 import { ProjectRows } from './Projects'
 
@@ -71,8 +72,7 @@ export function Switcher({
     <div className="switcher" ref={box} onKeyDown={onKey}>
       <button ref={button} type="button" className="switcher-button" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="brand">kalka</span>
-        <span className="switcher-scope">{where}</span>
-        {isFolder(scope) && <span className="badge">read only</span>}
+        <span className="switcher-scope">{isFolder(scope) ? <FolderName name={where} /> : where}</span>
         <span className="caret" aria-hidden>
           ▾
         </span>

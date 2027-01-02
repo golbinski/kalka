@@ -4011,7 +4011,7 @@ button.tree-twist,
 .begin p {
   margin: 0 0 14px;
 }
-/* The top bar of a phone is one line; a folder's banner says "read only". */
+/* The top bar of a phone is one line. */
 @media (max-width: 500px) {
   header.top {
     gap: 8px;
@@ -4019,9 +4019,6 @@ button.tree-twist,
   }
   .switcher-button {
     gap: 6px;
-  }
-  .switcher-button .badge {
-    display: none;
   }
 }
 @media (max-width: 1000px) {
@@ -4236,12 +4233,16 @@ ul.goal-claimants {
 .decide-item input:not([type='radio']) { flex: 1 1 240px; max-width: 480px; }
 .decide-item pre { flex-basis: 100%; }
 
-/* A project folder's page (spec 14.1): which folder, read only. */
+/* A project folder's page (spec 14.1): which folder. */
 .project-bar {
   display: flex;
   align-items: baseline;
   gap: 10px;
   min-width: 0;
+}
+.folder-name .icon-svg {
+  margin-right: 6px;
+  vertical-align: -0.15em;
 }
 .project-bar .switcher-scope {
   overflow: hidden;
