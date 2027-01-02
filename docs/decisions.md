@@ -114,6 +114,7 @@ Decisions taken where the design left a choice, with the reason.
 68. **A tracker may remind, and only an order lets it mark.** The owner forgets to mark a plan, and the ticket knows. But a tracker is not under review and everybody can close a ticket. So kalka asks, unless the owner said beforehand that a done ticket is enough. The mark is then the owner's own.
 69. **Closed is not done.** A ticket is also closed when nobody will do the work. Plugins may say which it was, and kalka asks when they do not. It never guesses from the name of a status.
 70. **Undo ends the order for that plan.** Otherwise the same ticket would set the mark again an hour later. The order for the other plans stays.
+71. **Each host gets a page of its own, and its address names the host.** Today there is one, `/kalka/github/`. So the address says what kalka can read, `repo` is never ambiguous, and the policy of a page names only the servers of its own host. An address exists when it works, and nothing is prepared for a second one: that one will show what the two have in common. The address before, `/kalka/view/`, stays for good and leads to the new one.
 
 ### Future work
 

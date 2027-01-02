@@ -137,7 +137,7 @@ func viewer(version string) error {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("the page for GitHub: %w\n%s", err, out)
 	}
-	return program("./tools/site/view", filepath.Join("site", "public", "view"), "kalka.wasm.zst", version, viewLimit)
+	return program("./tools/site/view", filepath.Join("site", "public", "github"), "kalka.wasm.zst", version, viewLimit)
 }
 
 // program compiles a package to WebAssembly into dir, packed here so that

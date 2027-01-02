@@ -26,10 +26,10 @@ afterEach(() => document.body.replaceChildren())
 
 describe('a folder read from GitHub', () => {
   it('names the full commit in the link', () => {
-    expect(viewAddress('https://x.test/view/', source, '#/trace/a.md/1?node=C6')).toBe(
-      'https://x.test/view/?repo=golbinski/kalka&path=samples/my%20plans&ref=7f357a92ab35f4332851483584e1c4b77115cb9b#/trace/a.md/1?node=C6',
+    expect(viewAddress('https://x.test/github/', source, '#/trace/a.md/1?node=C6')).toBe(
+      'https://x.test/github/?repo=golbinski/kalka&path=samples/my%20plans&ref=7f357a92ab35f4332851483584e1c4b77115cb9b#/trace/a.md/1?node=C6',
     )
-    expect(viewAddress('/view/', { ...source, path: undefined }, '')).toBe('/view/?repo=golbinski/kalka&ref=' + source.commit)
+    expect(viewAddress('/github/', { ...source, path: undefined }, '')).toBe('/github/?repo=golbinski/kalka&ref=' + source.commit)
   })
 
   it('says where it is from and what is missing', async () => {

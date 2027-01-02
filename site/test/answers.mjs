@@ -39,7 +39,7 @@ async function inPage(browser, at) {
     let take
     Object.defineProperty(globalThis, 'kalkaReady', { get: () => take && ((p) => take((globalThis.program = p))), set: (f) => (take = f) })
   })
-  await page.goto(at('view/?repo=golbinski/kalka&path=' + folder))
+  await page.goto(at('github/?repo=golbinski/kalka&path=' + folder))
   await page.locator('.source').waitFor()
   return { stop: () => context.close(), ask: (method, path) => page.evaluate(([m, p]) => globalThis.program.call(m, p, ''), [method, path]) }
 }

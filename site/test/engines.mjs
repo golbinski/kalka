@@ -1,12 +1,13 @@
 // The page on the website, in each engine that Playwright has and BROWSERS
-// names: the bar moves, a sample opens, and a download that breaks off says so.
+// names: the bar moves, a sample opens, a download that breaks off
+// says so, and an old link shows what it did.
 import assert from 'node:assert/strict'
 import playwright from 'playwright'
 import { at, pace, server } from './serve.mjs'
-import { imitate } from './view.mjs'
+import { imitate, moved } from './view.mjs'
 
-const program = 'view/kalka.wasm.zst'
-const sample = at('view/?repo=golbinski/kalka&path=samples/seastar')
+const program = 'github/kalka.wasm.zst'
+const sample = at('github/?repo=golbinski/kalka&path=samples/seastar')
 
 async function engine(name) {
   const browser = await playwright[name].launch(name === 'chromium' && process.env.CHROME ? { executablePath: process.env.CHROME } : name === 'chromium' ? { channel: 'chrome' } : {})
@@ -51,6 +52,7 @@ async function engine(name) {
     pace.slow = null
     await broken.getByRole('button', { name: 'Try again' }).click()
     await broken.locator('.source').waitFor()
+    await moved(await open(), at)
     assert.deepEqual(trouble, [])
     console.log('ok', name, browser.version())
   } finally {

@@ -2,6 +2,7 @@
 kalka_parent: 09372c02-7e40-4ee1-bf21-e3f062af904f
 repo: golbinski/kalka
 base_sha: e93ca4c92125188fba7654c1aa6812b803e249d6
+kalka_implemented: 2027-01-02T10:15:21Z
 ---
 
 # One command opens everything, and the page on the website says what it reads
@@ -105,3 +106,9 @@ step C6: Lead an old address to the new one, with its query and the part behind 
 
 - A page for another host than GitHub.
 - The names of teams, Personal and project folders.
+
+## What came out differently
+
+- On a phone, the line of a folder read from GitHub still begins with *Read from …* and not with *Project folder.*: both do not fit into one row, and the icon above says that it is a folder.
+- On a phone, a long name in the top bar is now cut, since the icon takes its place there too.
+- An invitation that a newer kalka made gets its own error, because there the reader can do something: update kalka.

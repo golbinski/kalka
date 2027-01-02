@@ -8,7 +8,7 @@ import react from '@vitejs/plugin-react'
 // entry (page/). `go run ./tools/site` puts kalka's program
 // beside it.
 const here = fileURLToPath(new URL('.', import.meta.url))
-const outDir = resolve(here, '../site/public/view')
+const outDir = resolve(here, '../site/public/github')
 
 // The frame that draws diagrams is loaded with a policy of its own, sent as
 // a header by the app (internal/daemon/web.go) and written into it here. Its
@@ -19,7 +19,7 @@ const framePolicy = `default-src 'none'; script-src 'self' ${site}; style-src 's
 
 export default defineConfig({
   root: resolve(here, 'page'),
-  // The page finds its files from where it is, below /kalka/view/.
+  // The page finds its files from where it is, below /kalka/github/.
   base: './',
   publicDir: resolve(here, 'public'),
   plugins: [

@@ -60,6 +60,9 @@ invariant left-out-is-named: Files left out of a folder on GitHub, because it ho
 invariant asks-only-github: The page in the browser asks nobody but GitHub, and sends nothing it reads to anyone
   why people open plans of their own work with it
 
+invariant links-stay: A link to a page on the website that was given out keeps leading to what it showed
+  why it stands in issues and messages of other people, where nobody can change it
+
 invariant kalka-documents-only: A project folder lists only kalka's documents: a file with a kalka key or a typed block
   why a repository's README and changelog are not plans
 ```

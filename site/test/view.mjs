@@ -52,6 +52,25 @@ export async function imitate(context, asked) {
   })
 }
 
+/** moved checks that a link to the page's old address still shows what it
+ * did, and that Back leads to where the reader was. */
+export async function moved(page, at) {
+  const old = []
+  page.on('response', (r) => r.url().startsWith(at('view/')) && old.push(r.body().catch(() => Buffer.alloc(0))))
+  await page.goto(at('guide/share/'))
+  await page.evaluate((to) => location.assign(to), at('view/?repo=golbinski/kalka&path=samples/seastar&ref=main#/trace/sleep-when-idle.md/1?node=C5'))
+  await page.locator('[data-node="C5"]').first().waitFor()
+  assert.equal(page.url(), at('github/?repo=golbinski/kalka&path=samples/seastar&ref=main#/trace/sleep-when-idle.md/1?node=C5'))
+  const bodies = await Promise.all(old)
+  assert.equal(bodies.length, 2, 'the old page is a page and a script')
+  assert(bodies.reduce((n, b) => n + b.length, 0) < 2000, 'the old page is small')
+  await page.goBack()
+  await page.waitForURL(at('guide/share/'))
+  await page.goto(at('view/'))
+  await page.getByRole('heading', { name: 'Read plans on GitHub' }).waitFor()
+  assert.equal(page.url(), at('github/'))
+}
+
 /** view runs the checks; open and at come from browser.mjs. */
 export async function view({ browser, at, test, trouble, pace }) {
   const asked = []
@@ -63,9 +82,9 @@ export async function view({ browser, at, test, trouble, pace }) {
     page.on('pageerror', (e) => trouble.push(`view ${address}: ${e.message}`))
     page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && trouble.push(`view ${address}: ${m.text()}`))
     page.on('request', (r) => {
-      if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(at('view/')) && !/^https:\/\/(api\.github|raw\.githubusercontent)\.com\//.test(r.url())) outside.push(r.url())
+      if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(at('github/')) && !/^https:\/\/(api\.github|raw\.githubusercontent)\.com\//.test(r.url())) outside.push(r.url())
     })
-    await page.goto(at('view/' + address))
+    await page.goto(at('github/' + address))
     return page
   }
   const seastar = '?repo=golbinski/kalka&path=samples/seastar'
@@ -96,7 +115,7 @@ export async function view({ browser, at, test, trouble, pace }) {
     await page.getByRole('treeitem', { name: /sleep/i }).first().click()
     await page.locator('.scope-main h1, .scope-main h2').first().waitFor()
     assert(page.url().includes('#/doc/'))
-    await page.goto(at('view/' + seastar + '#/graph/seastar.shards-domain.md'))
+    await page.goto(at('github/' + seastar + '#/graph/seastar.shards-domain.md'))
     await page.locator('.gnode, [data-card]').first().waitFor()
   })
 
@@ -113,7 +132,7 @@ export async function view({ browser, at, test, trouble, pace }) {
     await page.getByRole('button', { name: 'Copy link' }).click()
     await page.getByRole('button', { name: 'Copied' }).waitFor()
     const link = await page.evaluate(() => navigator.clipboard.readText())
-    assert.equal(link, at(`view/?repo=golbinski/kalka&path=samples/seastar&ref=${commit}#/trace/sleep-when-idle.md/1?node=C3`))
+    assert.equal(link, at(`github/?repo=golbinski/kalka&path=samples/seastar&ref=${commit}#/trace/sleep-when-idle.md/1?node=C3`))
   })
 
   await test('view: a walkthrough, with the keyboard only, and a link to its stop', async () => {
@@ -136,7 +155,7 @@ export async function view({ browser, at, test, trouble, pace }) {
     assert((await page.locator('.walk-nav').boundingBox()).y < 900, 'Next is on the screen')
     await page.getByRole('button', { name: 'Copy link' }).click()
     await page.getByRole('button', { name: 'Copied' }).waitFor()
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), at(`view/?repo=golbinski/kalka&path=samples/seastar&ref=${commit}#/walkthrough/sleep-when-idle.md/1/W4`))
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), at(`github/?repo=golbinski/kalka&path=samples/seastar&ref=${commit}#/walkthrough/sleep-when-idle.md/1/W4`))
     // The last look, taken away.
     const last = await open(seastar + '#/walkthrough/sleep-when-idle.md/2/V3')
     await last.locator('.walk-find').getByText('unestablished empty').waitFor()
@@ -182,13 +201,13 @@ export async function view({ browser, at, test, trouble, pace }) {
       const context = await browser.newContext()
       const page = await context.newPage()
       await page.route(lost, (r) => r.abort())
-      await page.goto(at('view/' + seastar))
+      await page.goto(at('github/' + seastar))
       await page.getByRole('alert').getByText(/connection|reach/).waitFor()
       assert.equal(await page.getByRole('link', { name: 'Look at it on GitHub' }).getAttribute('href'), 'https://github.com/golbinski/kalka/tree/HEAD/samples/seastar')
     }
     const old = await (await browser.newContext()).newPage()
     await old.addInitScript(() => delete globalThis.WebAssembly)
-    await old.goto(at('view/' + seastar))
+    await old.goto(at('github/' + seastar))
     await old.getByRole('alert').getByText('cannot run WebAssembly').waitFor()
     await old.getByRole('link', { name: 'Look at it on GitHub' }).waitFor()
   })
@@ -215,6 +234,8 @@ export async function view({ browser, at, test, trouble, pace }) {
       await page.locator('.source, .viewer-form, [role=alert]').first().waitFor()
       await page.waitForLoadState('networkidle')
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360, address)
+      const rows = await page.evaluate(() => ['.top', '.project-note'].map((s) => document.querySelector(s)?.offsetHeight ?? 0))
+      assert(rows[0] < 70 && rows[1] < 50, `${address}: the bar and the line below take ${rows}`)
       // Fonts differ from system to system: a wide one has to fit too.
       await page.evaluate(() => document.querySelector('.docbar')?.style.setProperty('font-family', 'Verdana, "DejaVu Sans", sans-serif'))
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360, address + ' in a wide font')
@@ -222,7 +243,7 @@ export async function view({ browser, at, test, trouble, pace }) {
   })
 
   await test('view: a slow line shows how far it is, from before the script to the reading', async () => {
-    const program = 'view/kalka.wasm.zst'
+    const program = 'github/kalka.wasm.zst'
     let sent = 0 // requests for the program
     const gate = () => {
       let open
@@ -231,7 +252,7 @@ export async function view({ browser, at, test, trouble, pace }) {
     }
     const [script, half, rest, github] = [gate(), gate(), gate(), gate()]
     pace.slow = async (path, body, res) => {
-      if (/^view\/assets\/.*\.js$/.test(path)) await script.shut
+      if (/^github\/assets\/.*\.js$/.test(path)) await script.shut
       if (path !== program) return false
       sent++
       res.writeHead(200, { 'Content-Type': 'application/zstd', 'Content-Length': body.length })
@@ -252,7 +273,7 @@ export async function view({ browser, at, test, trouble, pace }) {
       page.on('console', (m) => m.type() !== 'log' && trouble.push('view, slow: ' + m.text()))
       const places = () => page.evaluate(() => ['.brand-big', '.viewer-load p', 'progress'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top)))
       const bar = page.getByRole('progressbar', { name: 'Loading kalka' })
-      const going = page.goto(at('view/' + seastar))
+      const going = page.goto(at('github/' + seastar))
       await bar.waitFor()
       const before = await places()
       // Asked for before the page's own script is there.
@@ -291,7 +312,7 @@ export async function view({ browser, at, test, trouble, pace }) {
   await test('view: a download that breaks off can be tried again', async () => {
     let broken = 0
     pace.slow = async (path, body, res) => {
-      if (path !== 'view/kalka.wasm.zst' || broken++) return false
+      if (path !== 'github/kalka.wasm.zst' || broken++) return false
       res.writeHead(200, { 'Content-Length': body.length })
       res.write(body.subarray(0, 500_000), () => setTimeout(() => res.destroy(), 200))
       return true
@@ -305,6 +326,21 @@ export async function view({ browser, at, test, trouble, pace }) {
     } finally {
       pace.slow = null
     }
+  })
+
+  await test('view: an old link shows what it did', async () => {
+    const context = await browser.newContext()
+    await imitate(context, asked)
+    const page = await context.newPage()
+    page.on('pageerror', (e) => trouble.push('view, moved: ' + e.message))
+    page.on('console', (m) => m.type() === 'error' && trouble.push('view, moved: ' + m.text()))
+    await moved(page, at)
+    // Without JavaScript there is a link.
+    const plain = await (await browser.newContext({ javaScriptEnabled: false })).newPage()
+    await plain.goto(at('view/'))
+    await plain.getByText('This page has moved to kalka/github').waitFor()
+    await plain.getByRole('link').click()
+    await plain.waitForURL(at('github/'))
   })
 
   await test('view: nobody but GitHub is asked', () => assert.deepEqual(outside, []))

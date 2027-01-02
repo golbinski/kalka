@@ -4011,14 +4011,29 @@ button.tree-twist,
 .begin p {
   margin: 0 0 14px;
 }
-/* The top bar of a phone is one line. */
+/* The top bar of a phone is one line: a long name is cut. */
 @media (max-width: 500px) {
   header.top {
     gap: 8px;
     padding: 0 12px 0 6px;
+    flex-wrap: nowrap;
+  }
+  header.top > :not(.grow) {
+    flex: none;
+  }
+  header.top > .switcher:not(.grow),
+  header.top > .project-bar:not(.grow) {
+    flex: 0 1 auto;
+    min-width: 0;
   }
   .switcher-button {
     gap: 6px;
+    max-width: 100%;
+  }
+  .switcher-scope {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 @media (max-width: 1000px) {
