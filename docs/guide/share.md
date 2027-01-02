@@ -4,7 +4,7 @@ Plans in a public repository on GitHub open in any browser, with nothing to inst
 
 ## 1. Open the folder
 
-Go to [kalka view](https://golbinski.github.io/kalka/view/) and paste the address of the folder from GitHub. Or write the page's address yourself:
+Open [kalka](https://golbinski.github.io/kalka/view/) in your browser and paste the address of the folder from GitHub. Or write the page's address yourself:
 
 ```text
 https://golbinski.github.io/kalka/view/?repo=example/library&path=docs/plans&ref=main

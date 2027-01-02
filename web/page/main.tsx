@@ -1,4 +1,4 @@
-// kalka view in the browser (spec 14.1): a folder of a repository on GitHub,
+// The page on the website (spec 14.1): a folder of a repository on GitHub,
 // shown by the web UI of kalka with kalka's own program in the page.
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -45,7 +45,7 @@ function Frame({ children }: { children: ReactNode }) {
     <main className="page narrow viewer">
       <div className="viewer-head">
         <a className="brand-big" href="./">
-          kalka view
+          kalka
         </a>
         <About version={version} />
       </div>
@@ -121,6 +121,9 @@ function Start() {
           </li>
         ))}
       </ul>
+      <p>
+        To write plans and review them with a team, <a href="https://golbinski.github.io/kalka/start/install/">install kalka</a>.
+      </p>
     </Frame>
   )
 }

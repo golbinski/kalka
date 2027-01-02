@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// kalka view in the browser, a page of the documentation site: the web UI
-// with its own entry (page/). `go run ./tools/site` puts kalka's program
+// The page on the website, kalka in the browser: the web UI with its own
+// entry (page/). `go run ./tools/site` puts kalka's program
 // beside it.
 const here = fileURLToPath(new URL('.', import.meta.url))
 const outDir = resolve(here, '../site/public/view')

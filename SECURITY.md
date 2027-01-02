@@ -49,7 +49,7 @@ It fails unless the file was built by this repository's release workflow; with `
 
 The key's secret is held only as a secret of the repository's `release` environment, which only `v*` tags may use, and offline by the maintainer. A new key is announced here and built into kalka (`internal/update/minisign.go`) one release before releases are signed with it, so the updater of every supported version keeps verifying.
 
-## kalka view in the browser
+## The page on the website
 
 `https://golbinski.github.io/kalka/view/` shows documents written by strangers, so this is what it does:
 

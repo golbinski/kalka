@@ -1,4 +1,4 @@
-// kalka view in the browser, as it is built into the site. GitHub is never
+// The page on the website, as it is built into the site. GitHub is never
 // asked: every request to it is answered here, from the repository's own
 // files. A request nobody foresaw is a failure.
 import assert from 'node:assert/strict'
@@ -155,6 +155,8 @@ export async function view({ browser, at, test, trouble, pace }) {
 
   await test('view: the start page takes an address from GitHub', async () => {
     const page = await open('')
+    assert.equal(await page.title(), 'kalka')
+    await page.getByText('To write plans and review them with a team, install kalka.').waitFor()
     assert.equal(await page.locator('.viewer li a').count(), 11)
     await page.getByLabel('Address on GitHub').fill('https://gitlab.com/a/b')
     await page.getByRole('button', { name: 'Open' }).click()
@@ -163,7 +165,7 @@ export async function view({ browser, at, test, trouble, pace }) {
     await page.keyboard.press('Enter')
     await page.locator('.source').waitFor()
     await page.getByRole('button', { name: 'About' }).click()
-    assert.match(await page.locator('dialog').innerText(), /Version (dev|\d+\.\d+\.\d+)/)
+    assert.match(await page.locator('dialog').innerText(), /About kalka\s+kalka (dev|\d+\.\d+\.\d+), in the browser\. There is no server behind it\./)
   })
 
   await test('view: when it does not work it says why, and what to do', async () => {

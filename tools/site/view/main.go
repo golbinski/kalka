@@ -1,9 +1,9 @@
 //go:build js && wasm
 
-// Command view is kalka view in a browser: the program of the site's page
-// that shows a folder of a repository on GitHub, read only (spec 14.1).
+// Command view is kalka in a browser: the program of the website's page
+// that shows a folder of a repository on GitHub (spec 14.1).
 // There is no server. It reads the folder into the page's memory, opens it
-// as `kalka view` opens a folder, and answers the page's requests from the
+// as `kalka open` opens a folder, and answers the page's requests from the
 // same list of routes. web/page/kalka.ts is the other side.
 package main
 

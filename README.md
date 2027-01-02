@@ -316,7 +316,7 @@ as a draft, signs its checksums, attests its provenance and publishes it
 | `internal/github`, `internal/ghref`, `internal/ghcli` | Reading a folder and lines of code from GitHub; what a `gh:` reference names; the `gh` program |
 | `internal/daemon`, `internal/cli` | The local HTTP API and the commands |
 | `internal/transport`, `internal/rtc`, `internal/peerjs`, `internal/rendezvous` | The protocol between peers, the WebRTC that carries it, signaling and the server side |
-| `web` | The web UI (React, TypeScript), served by the daemon; `web/page` is kalka view in the browser, with `tools/site/view` as its Go side |
+| `web` | The web UI (React, TypeScript), served by the daemon; `web/page` is the page on the website, with `tools/site/view` as its Go side |
 | `docs/start`, `docs/guide`, `site` | The guide's pages; the documentation site around them (Starlight) |
 | `internal/site`, `tools/site` | The site's list of pages and its live examples; the program that writes its content from `docs` |
 | `tools/release`, `tools/sign`, `tools/winicon` | The reproducible release build; signing `SHA256SUMS` with the release key; the Windows icon resources of the desktop app |

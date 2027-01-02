@@ -5,7 +5,7 @@ import type { Join, JoinPreview, Team, TransferInfo, WaitingItem } from './api'
 import { folderID, plural, scopeHref } from './util'
 
 export const PERSONAL = 'personal'
-/** The one scope of the page of kalka view on its own (spec 14.1). */
+/** The one scope of the page that shows one folder alone (spec 14.1). */
 export const PROJECT = 'project'
 
 /** isFolder: the scope is a project folder, which kalka only reads. */

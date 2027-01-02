@@ -125,7 +125,7 @@ func checker() error {
 // itself, it says what came in, and asks.
 const viewLimit = 2_110_000
 
-// viewer builds the page that is kalka view in the browser, and its
+// viewer builds the page on the website that reads from GitHub, and its
 // program.
 func viewer(version string) error {
 	if version == "" {
@@ -135,7 +135,7 @@ func viewer(version string) error {
 	cmd.Dir = "web"
 	cmd.Env = append(os.Environ(), "VITE_KALKA_VERSION="+version)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("the page of kalka view: %w\n%s", err, out)
+		return fmt.Errorf("the page for GitHub: %w\n%s", err, out)
 	}
 	return program("./tools/site/view", filepath.Join("site", "public", "view"), "kalka.wasm.zst", version, viewLimit)
 }

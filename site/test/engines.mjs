@@ -1,4 +1,4 @@
-// kalka view in the browser, in each engine that Playwright has and BROWSERS
+// The page on the website, in each engine that Playwright has and BROWSERS
 // names: the bar moves, a sample opens, and a download that breaks off says so.
 import assert from 'node:assert/strict'
 import playwright from 'playwright'

@@ -70,7 +70,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
   const [unreadCount, setUnreadCount] = useState(0)
   const [notices, setNotices] = useState<(Notice & { at: string })[]>([])
   const [remembered, setRemembered] = useState(rememberedScope)
-  // alone: kalka view on its own, whose page has the one folder (spec 14.1).
+  // alone: a page that shows one folder and nothing else (spec 14.1).
   const alone = status?.project
   const inDoc = route.view === 'doc' || route.view === 'trace' || route.view === 'walkthrough' || route.view === 'graph'
   const place = (!alone && 'place' in route && route.place) || ''

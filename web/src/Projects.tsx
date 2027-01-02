@@ -7,7 +7,7 @@ import { api, type ApiError, type Project, type ProjectEntry } from './api'
 import { FolderName } from './icons'
 import { folderScope, scopeHref } from './util'
 
-/** ProjectBar names the folder in the top bar of kalka view on its own. */
+/** ProjectBar names the folder in the top bar of a page that shows only it. */
 export function ProjectBar({ project }: { project: Project }) {
   return (
     <div className="project-bar">

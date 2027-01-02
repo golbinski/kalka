@@ -45,7 +45,7 @@ site:
 site-test:
 	cd site && npm test
 
-# kalka view in the browser in the engines of the others too. It downloads
+# The page on the website in the engines of the others too. It downloads
 # them: Firefox, and WebKit, which is Safari's.
 site-engines:
 	cd site && npx playwright install --with-deps firefox webkit

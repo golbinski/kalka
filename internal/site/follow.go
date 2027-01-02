@@ -78,7 +78,7 @@ func Follow(built fs.FS) ([]string, error) {
 			}
 			if _, err := fs.Stat(built, to); err != nil {
 				bad = append(bad, fmt.Sprintf("%s: %s: there is no %s", from, h, to))
-			} else if ids[to] != nil && !ids[to][u.Fragment] && !strings.HasPrefix(u.Fragment, "/") { // #/… is a page inside kalka view
+			} else if ids[to] != nil && !ids[to][u.Fragment] && !strings.HasPrefix(u.Fragment, "/") { // #/… is a page inside kalka
 				bad = append(bad, fmt.Sprintf("%s: %s: %s has no #%s", from, h, to, u.Fragment))
 			}
 		}

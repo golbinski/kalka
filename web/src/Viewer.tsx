@@ -108,9 +108,9 @@ export function About({ version }: Viewer) {
         About
       </button>
       {open && (
-        <Modal title="About kalka view" onClose={() => setOpen(false)}>
+        <Modal title="About kalka" onClose={() => setOpen(false)}>
           <p>
-            Version <span className="mono">{version || 'dev'}</span>. This page is kalka itself, running in your browser: there is no server behind it.
+            kalka {version || 'dev'}, in the browser. There is no server behind it.
           </p>
           <p>It reads public repositories from GitHub and asks nobody else. What it reads stays in this tab and is gone when you close it.</p>
           <p>
