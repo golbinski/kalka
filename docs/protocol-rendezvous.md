@@ -21,7 +21,7 @@ client works against three servers:
 |---|---|---|---|
 | `kalka-rendezvous` | checked | `/kalka/ice` | teams; the recommended setup |
 | stock `peerjs-server` | ignored | no (STUN default) | trying it out on a LAN |
-| the public PeerJS cloud (`peerjs-cloud`) | ignored | the library's defaults | demos only; the app shows a permanent notice |
+| the public PeerJS cloud (`peerjs-cloud`) | ignored | the library's defaults | demos only; the app shows a permanent notice, except on a project folder's pages |
 
 Only signaling is PeerJS. What flows on the data channel is kalka's own
 protocol; browser PeerJS clients cannot take part.

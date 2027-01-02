@@ -80,6 +80,10 @@ export function App({ viewer }: { viewer?: Viewer }) {
   const routeScope = place ? folderScope(place) : 'scope' in route ? route.scope : ''
   // A document of a team says which team only once it is read.
   const scope = alone ? PROJECT : inDoc && !routeScope && folderID(remembered) ? '' : resolveScope(routeScope, remembered, teams)
+  // The notices of the teams stand everywhere but on the pages of a project
+  // folder (spec 14.1). The address says so: Needs you and Settings keep the
+  // folder as their scope, and are none of its pages.
+  const ofTeams = !alone && !folderID(routeScope)
   // A project folder opened from the app is one more scope.
   const folder = alone ? '' : folderID(scope)
   const [folders, setFolders] = useState<ProjectEntry[]>([])
@@ -503,8 +507,8 @@ export function App({ viewer }: { viewer?: Viewer }) {
         )}
         {!alone && status.folder_away && <FolderBanner status={status} reload={loadStatus} />}
         {!alone && status.copies_error && <div className="banner warn">kalka cannot keep copies of your texts: {status.copies_error}</div>}
-        {status.notice && <div className="banner notice">{status.notice}</div>}
-        {!alone && status.paused && (
+        {ofTeams && status.notice && <div className="banner notice">{status.notice}</div>}
+        {ofTeams && status.paused && (
           <div className="banner warn">
             Sync is paused: kalka is offline and nothing reaches your teammates until you resume. Your own work is kept and sent then.{' '}
             <button type="button" className="link" {...act('sync.pause')} onClick={() => api.setPaused(false).then(loadStatus, (e: Error) => toast(e.message))}>
@@ -512,7 +516,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
             </button>
           </div>
         )}
-        {!alone && !status.online && !status.paused && (
+        {ofTeams && !status.online && !status.paused && (
           <div className="banner danger">
             Cannot reach your team's kalka server. Nothing is sent or received until it is back; kalka keeps trying.
             {status.error && (
@@ -523,7 +527,7 @@ export function App({ viewer }: { viewer?: Viewer }) {
             )}
           </div>
         )}
-        {!alone && notifyPerm === 'default' && !notifyAsked && (
+        {ofTeams && notifyPerm === 'default' && !notifyAsked && (
           <div className="banner notice">
             Turn on desktop notifications so you hear of comments and team changes while this tab is in the background.{' '}
             <button type="button" className="link" onClick={() => requestPermission().then(setNotifyPerm)}>

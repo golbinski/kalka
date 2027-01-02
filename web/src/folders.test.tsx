@@ -42,6 +42,9 @@ const wire = {
   list: undefined as object[] | undefined,
   waiting: [] as object[],
   asked: [] as string[],
+  status: {} as object, // what the daemon says beside its usual state
+  update: {} as object,
+  live: (() => {}) as (open: boolean) => void,
   tell: (() => {}) as (type: string, data: string) => void,
   folder: { status: 200, body: { project: { name: 'depot', dir: '/work/depot' } } as object },
 }
@@ -51,8 +54,9 @@ const doc = (title: string, scope: string, role: string) => ({
 })
 const answers = (path: string): unknown => {
   const [, folder, rest] = path.match(/^\/p\/([^/]+)(\/.*)$/) ?? ['', '', path]
-  if (rest === '/api/status') return folder ? wire.folder.body : { email: 'ida@library.example', online: true, folder: '/x', rendezvous: 'peerjs-cloud' }
+  if (rest === '/api/status') return folder ? wire.folder.body : { email: 'ida@library.example', online: true, folder: '/x', rendezvous: 'peerjs-cloud', ...wire.status }
   if (rest.startsWith('/api/doc?')) return folder ? doc('In the folder', 'project', 'reader') : { ...doc('In the team', 'lending', 'viewer'), kalka_id: 'k1', rel: wire.moved || 'a.md' }
+  if (rest === '/api/update') return wire.update
   if (rest === '/api/plugins') return { dirs: {}, plugins: [] }
   if (rest === '/api/agents') return { tools: [] }
   if (rest.startsWith('/api/waiting')) return wire.waiting
@@ -80,12 +84,15 @@ describe('the window', () => {
   beforeEach(async () => {
     const kept = new Map<string, string>()
     vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) })
+    vi.stubGlobal('Notification', { permission: 'default' })
     window.innerWidth = 1200
     wire.asked = []
     wire.empty = false
     wire.moved = ''
     wire.list = undefined
     wire.waiting = []
+    wire.status = {}
+    wire.update = {}
     wire.folder = { status: 200, body: { project: { name: 'depot', dir: '/work/depot' } } }
     setBackend({
       send: async (method, path) => {
@@ -95,6 +102,7 @@ describe('the window', () => {
       },
       events: (on, onState) => {
         wire.tell = on
+        wire.live = onState
         onState(true)
         return () => {}
       },
@@ -165,6 +173,36 @@ describe('the window', () => {
     expect(scope()).toContain('depot')
     await go('#/settings')
     expect(host.querySelector('.settings-link.active')).not.toBeNull()
+  })
+  // kalka: kalka.projects#no-team-notices
+  it('shows the notices of the teams everywhere but in a folder', async () => {
+    const everywhere = ['kalka was updated to 9.9.9', 'The folder', 'kalka cannot keep copies', 'Lost the connection to kalka']
+    const teams = ['Public PeerJS cloud', "Cannot reach your team's kalka server", 'Turn on desktop notifications']
+    const shown = (of: string[]) => of.filter((t) => [...host.querySelectorAll('.banners > *')].some((b) => b.textContent!.includes(t)))
+    const offline = { online: false, notice: 'Public PeerJS cloud: a demo', folder_away: true, copies_error: 'the disk is full' }
+    wire.status = offline
+    wire.update = { current: '9.9.9', updated: '9.9.8', state: 'none' }
+    await act(async () => wire.live(true))
+    await settle()
+    await act(async () => wire.live(false))
+    await settle()
+    // There and back; Needs you and Settings keep the folder as the scope.
+    for (const at of [`#/p/${A}/doc/a.md`, '#/settings', `#/p/${A}/`, '#/needs', `#/p/${A}/trace/a.md/1`, '#/t/personal/', '#/join', '#/t/lending/', '#/doc/a.md']) {
+      await go(at)
+      expect([at, shown(everywhere)]).toEqual([at, everywhere])
+      expect([at, shown(teams)]).toEqual([at, at.startsWith('#/p/') ? [] : teams])
+      if (at.startsWith('#/p/')) expect(host.querySelector('.project-note')).not.toBeNull()
+      // The state of sync is in the top bar wherever one is.
+      expect(host.querySelector('.sync-chip')).not.toBeNull()
+    }
+    // Nothing else of a folder's own: one notice. And it set no Not now.
+    wire.status = { ...offline, folder_away: false, copies_error: '', paused: true }
+    wire.update = {}
+    await act(async () => wire.live(true))
+    await go(`#/p/${A}/doc/a.md`)
+    expect([...host.querySelectorAll('.banners > *')].map((b) => b.className)).toEqual(['banner notice project-note'])
+    await go('#/t/personal/')
+    expect(shown(['Sync is paused', ...teams])).toEqual(['Sync is paused', teams[0], teams[2]])
   })
   it('leads the addresses of pages it had to the start pane', async () => {
     for (const old of ['#/t/lending/seeds', '#/t/lending/domains', '#/t/lending/waiting', '#/seeds', '#/']) {

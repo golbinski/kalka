@@ -45,6 +45,9 @@ invariant own-place: A request or a link about a project folder's document names
 invariant no-identity: Reading a project folder needs no email, key or team, and nothing but the folder itself: no network when it is on this machine
   why anyone who has the repository, or a link to it, should read its plans at once
 
+invariant no-team-notices: A notice above a document of a project folder is about the folder, kalka itself or a text at risk, never about a team or the connection to one
+  why a folder needs no network, and a warning that does not concern the page hides the one that does
+
 invariant history-is-git: kalka keeps no versions of a project folder's documents; the repository's history is theirs, and a version someone wrote by hand is only read
   why two version histories of one file drift apart the first time someone forgets to bump one
 
