@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/golbinski/kalka/internal/github"
 )
 
 func TestWrite(t *testing.T) {
@@ -81,6 +83,22 @@ func TestFollow(t *testing.T) {
 	}
 	if want := "index.html: #gone: index.html has no #gone\nindex.html: /b/: b/index.html is not below /kalka/\nindex.html: /kalka/c/: there is no c/index.html"; strings.Join(bad, "\n") != strings.Replace(want, "/b/: b/index.html is", "/b/ is", 1) {
 		t.Errorf("%s", strings.Join(bad, "\n"))
+	}
+}
+
+// The page's old address is there for links given out before, not for ours,
+// and kalka open knows both.
+//
+// kalka: kalka.projects#links-stay
+func TestOldAddress(t *testing.T) {
+	if github.Site != Address {
+		t.Errorf("kalka open knows links below %s, the site is at %s", github.Site, Address)
+	}
+	pages := fstest.MapFS{"github/index.html": {}, "view/index.html": {Data: []byte(`<a href="/kalka/github/">moved</a>`)}}
+	pages["index.html"] = &fstest.MapFile{Data: []byte(strings.Repeat(`<a href="/kalka/github/?repo=a/b#/doc/c.md">b</a>`, 100) + `<a href="` + Address + `view/?repo=a/b&amp;path=c#/doc/d.md">old</a>`)}
+	bad, err := Follow(pages)
+	if want := "index.html: " + Address + "view/?repo=a/b&path=c#/doc/d.md: the page is at /kalka/github/ now"; err != nil || strings.Join(bad, "\n") != want {
+		t.Errorf("%v %s", err, strings.Join(bad, "\n"))
 	}
 }
 

@@ -51,7 +51,7 @@ The key's secret is held only as a secret of the repository's `release` environm
 
 ## The page on the website
 
-`https://golbinski.github.io/kalka/view/` shows documents written by strangers, so this is what it does:
+`https://golbinski.github.io/kalka/github/` shows documents written by strangers, so this is what it does:
 
 - **It loads** only its own files, built from the tag of a release with the rest of the site: the web UI, and kalka compiled to WebAssembly. It has no server, no analytics, and no script or font from elsewhere.
 - **It asks** `api.github.com` and `raw.githubusercontent.com`, as a visitor who is not signed in, and nobody else. A policy in the page (`Content-Security-Policy`) lets the browser refuse any other request. The parts of a link that name a repository, a ref and a path are checked before an address is made of them.

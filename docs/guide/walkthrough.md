@@ -115,7 +115,7 @@ The finding is the one from before: a walkthrough changes nothing about the plan
 
 Send the link of a stop, as [Show a plan to somebody](share.md) says. The story is part of the plan: it is reviewed with it, and a comment can stand on a single stop.
 
-To see a longer one about real code, open [How a shard falls asleep](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/seastar#/walkthrough/sleep-when-idle.md/1).
+To see a longer one about real code, open [How a shard falls asleep](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/seastar#/walkthrough/sleep-when-idle.md/1).
 
 [The language](../language.md) lists every line of a walkthrough.
 

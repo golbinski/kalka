@@ -6,7 +6,7 @@ It shows two things: how the promises of a large system fit into a tree of domai
 
 ## Start with a story
 
-[How a shard falls asleep](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/seastar#/walkthrough/sleep-when-idle.md/1) is a walkthrough in nine stops. You need to know nothing about Seastar, and the code is one click away at every stop. On your machine: `kalka open samples/seastar`, *Sleep when there is nothing to do*, *Walkthrough*.
+[How a shard falls asleep](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/seastar#/walkthrough/sleep-when-idle.md/1) is a walkthrough in nine stops. You need to know nothing about Seastar, and the code is one click away at every stop. On your machine: `kalka open samples/seastar`, *Sleep when there is nothing to do*, *Walkthrough*.
 
 Try this: the last stop of *What if a message comes just then?* takes step C6 away, and kalka finds what goes wrong. Write `without C7` there instead, and see what it finds then.
 

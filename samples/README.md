@@ -21,19 +21,19 @@ Plans of eleven projects that people use: what plans look like for real code, an
 Start with healthchecks. It is small.
 
 Open one in the browser, with nothing to install:
-[healthchecks](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/healthchecks),
-[certmagic](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/certmagic),
-[seastar](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/seastar),
-[agnesse](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/agnesse),
-[hermes-agent](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/hermes-agent),
-[beads](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/beads),
-[codex-rewind](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/codex-rewind),
-[conan](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/conan),
-[quickfixj](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/quickfixj),
-[grpc](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/grpc),
-[tanstack-query](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/tanstack-query).
+[healthchecks](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/healthchecks),
+[certmagic](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/certmagic),
+[seastar](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/seastar),
+[agnesse](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/agnesse),
+[hermes-agent](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/hermes-agent),
+[beads](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/beads),
+[codex-rewind](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/codex-rewind),
+[conan](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/conan),
+[quickfixj](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/quickfixj),
+[grpc](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/grpc),
+[tanstack-query](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/tanstack-query).
 
-Or start with a story: [how a shard falls asleep](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/seastar#/walkthrough/sleep-when-idle.md/1), the walkthrough of seastar.
+Or start with a story: [how a shard falls asleep](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/seastar#/walkthrough/sleep-when-idle.md/1), the walkthrough of seastar.
 
 ## A lending library
 

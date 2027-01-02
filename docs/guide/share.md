@@ -4,10 +4,10 @@ Plans in a public repository on GitHub open in any browser, with nothing to inst
 
 ## 1. Open the folder
 
-Open [kalka](https://golbinski.github.io/kalka/view/) in your browser and paste the address of the folder from GitHub. Or write the page's address yourself:
+Open [kalka](https://golbinski.github.io/kalka/github/) in your browser and paste the address of the folder from GitHub. Or write the page's address yourself:
 
 ```text
-https://golbinski.github.io/kalka/view/?repo=example/library&path=docs/plans&ref=main
+https://golbinski.github.io/kalka/github/?repo=example/library&path=docs/plans&ref=main
 ```
 
 `path` is a folder or one file. `ref` is a branch, a tag or a commit; without it you see the default branch.
@@ -22,14 +22,14 @@ This is how it looks in an issue:
 A suite can wait forever when a test system does not start
 
 The step that waits is C5, and the route to it is in the plan:
-https://golbinski.github.io/kalka/view/?repo=example/library&path=docs/plans&ref=3f9c2a1b5d7e9f0a1c3e5b7d9f1a3c5e7b9d1f3a#/trace/nightly-tests.md/1?node=C5
+https://golbinski.github.io/kalka/github/?repo=example/library&path=docs/plans&ref=3f9c2a1b5d7e9f0a1c3e5b7d9f1a3c5e7b9d1f3a#/trace/nightly-tests.md/1?node=C5
 ```
 
 A plan with a [walkthrough](walkthrough.md) can be shown to somebody who never saw one. Open the view *Walkthrough* and copy the link there. It opens at the stop you were at, with the code one click away:
 
 ```text
 How we remind members, from the first step:
-https://golbinski.github.io/kalka/view/?repo=example/library&path=docs/systems&ref=3f9c2a1b5d7e9f0a1c3e5b7d9f1a3c5e7b9d1f3a#/walkthrough/reminders.md/1/W1
+https://golbinski.github.io/kalka/github/?repo=example/library&path=docs/systems&ref=3f9c2a1b5d7e9f0a1c3e5b7d9f1a3c5e7b9d1f3a#/walkthrough/reminders.md/1/W1
 ```
 
 ## What it cannot do
@@ -43,7 +43,7 @@ https://golbinski.github.io/kalka/view/?repo=example/library&path=docs/systems&r
   A link to the page works there too, and opens at the same place. So you can send one for a private repository: whoever may read the repository opens it with kalka. Put the link in quotes, because a shell reads `&` and `#` as its own:
 
   ```sh
-  kalka open "https://golbinski.github.io/kalka/view/?repo=example/library&path=docs/plans#/trace/nightly-tests.md/1?node=C5"
+  kalka open "https://golbinski.github.io/kalka/github/?repo=example/library&path=docs/plans#/trace/nightly-tests.md/1?node=C5"
   ```
 
 - **Many folders in a short time.** GitHub lets a visitor ask 60 times an hour, and each folder takes two of them. The page says when you can go on.

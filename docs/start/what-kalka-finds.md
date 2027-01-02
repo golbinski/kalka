@@ -48,7 +48,7 @@ The library promises that the member is told. The code only picks the member.
 
 ## A plan can also explain itself
 
-A trace shows everything at once. For somebody who sees the system for the first time, a plan can also tell its story, one stop at a time. Read [How a shard falls asleep](https://golbinski.github.io/kalka/view/?repo=golbinski/kalka&path=samples/seastar#/walkthrough/sleep-when-idle.md/1): nine stops through the code of a real project, with nothing to install.
+A trace shows everything at once. For somebody who sees the system for the first time, a plan can also tell its story, one stop at a time. Read [How a shard falls asleep](https://golbinski.github.io/kalka/github/?repo=golbinski/kalka&path=samples/seastar#/walkthrough/sleep-when-idle.md/1): nine stops through the code of a real project, with nothing to install.
 
 ## Go on
 
