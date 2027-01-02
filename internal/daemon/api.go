@@ -29,7 +29,7 @@ const CookieName = "kalka_token"
 
 // CookieFor is the token cookie of the listener on port: a browser sends a
 // cookie to every port of a host, so each listener (the daemon, a page of
-// kalka view on its own) keeps its own.
+// a folder on its own) keeps its own.
 func CookieFor(port string) string { return CookieName + "_" + port }
 
 // Endpoint is the content of daemon.json.

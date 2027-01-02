@@ -419,9 +419,12 @@ func TestCLIClasses(t *testing.T) {
 	if code != 0 || !strings.HasSuffix(strings.TrimSpace(out), "#/join/"+token) || !strings.Contains(out, "?token=") {
 		t.Fatalf("open --print <link>: %d %q %s", code, out, errs)
 	}
-	code, out, _ = w.kalka("open", "--print", "kalka://join/"+token+"?x=1")
-	if code != 0 || !strings.HasSuffix(strings.TrimSpace(out), "#/join/") {
-		t.Fatalf("open --print <bad link>: %d %q", code, out)
+	if code, out, _ = w.kalka("open", "--print", token); code != 0 || !strings.HasSuffix(strings.TrimSpace(out), "#/join/"+token) {
+		t.Fatalf("open --print <token>: %d %q", code, out)
+	}
+	code, out, errs = w.kalka("open", "--print", "kalka://join/"+token+"?x=1")
+	if code != exitProblems || out != "" || !strings.Contains(errs, "or an invitation") {
+		t.Fatalf("open --print <bad link>: %d %q %s", code, out, errs)
 	}
 	code, out, errs = w.kalka("join", "--show", link, "--json")
 	var pv core.JoinPreview

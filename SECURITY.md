@@ -58,7 +58,7 @@ The key's secret is held only as a secret of the repository's `release` environm
 - **It keeps** nothing it read: the files are in the memory of the tab. Your browser remembers how you set up the page, such as a folded list, and for documents with a `kalka_id` which of their notices you closed.
 - **A document runs nothing.** Raw HTML is shown as text, links that are no web addresses are not links, and diagrams are drawn in a sandboxed frame that cannot reach the page.
 
-`kalka view <address on GitHub>` asks GitHub through your `gh` login when you have one, and removes the files when it ends.
+`kalka open <address on GitHub>` asks GitHub through your `gh` login when you have one, and removes the files when it ends.
 
 ## Copies on your computer
 

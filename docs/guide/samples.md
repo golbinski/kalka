@@ -35,7 +35,7 @@ A walkthrough is written into the plan. [Explain it step by step](walkthrough.md
 
 ## In the app
 
-Choose *Open samples* in the switcher, or run `kalka samples`. All samples open as one project folder, read only. The folder belongs to kalka: a change you make there is lost.
+Choose *Open samples* in the switcher, or run `kalka samples`. All samples open as one project folder. The folder belongs to kalka: a change you make there is lost.
 
 To change a sample or publish it to a team, copy its file into Personal. A plan of the library or of lending also names a team and an owner, and has a review log. To publish it, first remove the lines `kalka_team` and `kalka_owner`, and the section *Review log*.
 

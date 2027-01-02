@@ -180,7 +180,7 @@ func TestReadErrors(t *testing.T) {
 		kind       string
 		page, says string
 	}{
-		{Address{Repo: "org/secret"}, NotFound, "org/secret does not exist, or it is private. If it is private, open it on your machine: kalka view https://github.com/org/secret",
+		{Address{Repo: "org/secret"}, NotFound, "org/secret does not exist, or it is private. If it is private, open it on your machine: kalka open https://github.com/org/secret",
 			"org/secret does not exist, or it is private: to read a private repository, sign in with gh auth login"},
 		{Address{Repo: "org/svc", Ref: "nope", Path: "docs/plans"}, NotFound, "The branch, tag or commit nope in org/svc does not exist", "The branch, tag or commit nope in org/svc does not exist"},
 		{Address{Repo: "org/svc", Path: "docs/none"}, NotFound, "docs/none in org/svc does not exist", "docs/none in org/svc does not exist"},

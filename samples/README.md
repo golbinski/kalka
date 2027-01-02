@@ -46,10 +46,10 @@ Two invented samples show what a team does with its plans.
 
 ## On your machine
 
-Open one in the app, read only:
+Open one in the app:
 
 ```sh
-kalka view samples/seastar
+kalka open samples/seastar
 ```
 
 Or check it:

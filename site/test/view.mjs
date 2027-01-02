@@ -167,7 +167,7 @@ export async function view({ browser, at, test, trouble, pace }) {
   })
 
   await test('view: when it does not work it says why, and what to do', async () => {
-    await says('?repo=no/repo&path=docs', 'does not exist, or it is private', 'kalka view https://github.com/no/repo')
+    await says('?repo=no/repo&path=docs', 'does not exist, or it is private', 'kalka open https://github.com/no/repo')
     await says('?repo=golbinski/kalka&ref=nope', 'nope')
     await says('?repo=golbinski/kalka&path=nope', 'nope in golbinski/kalka does not exist')
     await says('?repo=busy/repo', 'limit for visitors who are not signed in', 'Try again after')

@@ -18,7 +18,7 @@ import (
 func TestSamplesBeforeSetup(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("KALKA_CONFIG_DIR", dir)
-	want := "the samples are in " + samples.Folder(dir) + "\nto read them: kalka view \"" + samples.Folder(dir) + "\"\n"
+	want := "the samples are in " + samples.Folder(dir) + "\nto read them: kalka open \"" + samples.Folder(dir) + "\"\n"
 	for range 2 {
 		if code, out, errs := runCLI("samples"); code != 0 || out != want || errs != "" {
 			t.Fatalf("%d %q %s", code, out, errs)
@@ -56,11 +56,17 @@ func TestSamplesOpenInTheApp(t *testing.T) {
 	}
 }
 
-// --view shows them without kalka running, as at the end of the Windows
+// --open shows them without kalka running, as at the end of the Windows
 // installer.
-func TestSamplesView(t *testing.T) {
+func TestSamplesOpen(t *testing.T) {
+	for _, option := range []string{"--open", "--view"} {
+		t.Run(option, func(t *testing.T) { samplesOpen(t, option) })
+	}
+}
+
+func samplesOpen(t *testing.T, option string) {
 	t.Setenv("KALKA_CONFIG_DIR", t.TempDir())
-	cmd := kalkaCmd("samples", "--view", "--print")
+	cmd := kalkaCmd("samples", option, "--print")
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)

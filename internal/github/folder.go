@@ -62,7 +62,7 @@ type Error struct {
 	SignedIn bool
 }
 
-// Error is what `kalka view` says.
+// Error is what `kalka open` says.
 func (e *Error) Error() string {
 	if e.Kind == NotFound {
 		if e.SignedIn {
@@ -80,7 +80,7 @@ func (e *Error) Error() string {
 func (e *Error) Page() string {
 	switch e.Kind {
 	case NotFound:
-		return e.What + " does not exist, or it is private. If it is private, open it on your machine: kalka view " + e.Address.URL()
+		return e.What + " does not exist, or it is private. If it is private, open it on your machine: kalka open " + e.Address.URL()
 	case Limit:
 		return "GitHub's limit for visitors who are not signed in is reached. Try again " + e.when() + "."
 	case NoPlans:

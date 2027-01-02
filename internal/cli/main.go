@@ -88,14 +88,16 @@ func usage(w io.Writer) {
                                    if installed; --headless: no window)
   %[1]s path add|remove [<folder>] [--json]   add kalka's folder (or <folder>) to your PATH, or
                                    take it out (Windows; the installer runs it)
-  %[1]s open [--print] [<link>]  open the running daemon's UI; with a kalka:// link, its join screen
-  %[1]s view [<folder>|<address on GitHub>] [--print] [--standalone] [--port <n>]   read a project folder in the app, read only; needs no setup
+  %[1]s open [--print]        open the app, and start kalka if needed
+  %[1]s open <folder>|<address on GitHub>|<link> [--print] [--standalone] [--port <n>]
+                                   show a folder of documents, from here or from GitHub (no setup
+                                   needed), what a link shows, or an invitation
   %[1]s setup --email <e> --rendezvous <url|peerjs-cloud> --folder <dir>
   %[1]s setup --key <file> | --new-key   when this computer's key is gone
   %[1]s check <files or folders>... [--json] [--verbose] [--strict]
           [--with-plugins] [--domain <path>] | check --explain <rule> | check --hook
   %[1]s invariants <file> [--json] [--domain <path>]   the invariants matrix
-  %[1]s samples               open the samples, plans of real projects to learn from (--view: show them at once)
+  %[1]s samples               open the samples, plans of real projects to learn from (--open: show them at once)
   %[1]s doctor [--json]       check this installation: config, key, daemon, network, clock, folder, plugins
   %[1]s plugins [--check] [--json]   the installed plugins, where each was found, and their state
   %[1]s plugin settings <scheme> [--check] [--json]   a plugin's state and settings

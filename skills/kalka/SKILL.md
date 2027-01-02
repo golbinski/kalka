@@ -243,4 +243,4 @@ Goals say what the system does for its users, invariants what its code really ke
 
 Useful prose: *Scope*, *Critical sections* (wrong-looking on purpose), *Operations* (failure, rollback).
 
-A team starts with `kalka setup`, `kalka team create <name>`, `kalka team invite <email>`; the other side runs `kalka join <link>`; `kalka publish <file> --team <name>` shares a plan. `kalka view <folder>` shows a folder in the browser, read only.
+A team starts with `kalka setup`, `kalka team create <name>`, `kalka team invite <email>`; the other side runs `kalka join <link>`; `kalka publish <file> --team <name>` shares a plan. `kalka open <folder>` shows a folder in the browser.

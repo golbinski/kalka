@@ -3,17 +3,17 @@
 kalka's domains and plans, written in the kalka language and kept here as a project folder: the repository shares them and pull requests review them. They describe kalka itself, and using them is how the language is tried on a real project.
 
 ```
-kalka view design
+kalka open design
 ```
 
-opens them in the browser, read only. `kalka check --domain design design` checks them, and `TestDesignFolder` keeps them passing with no problem.
+shows them. `kalka check --domain design design` checks them, and `TestDesignFolder` keeps them passing with no problem.
 
 ## What is here
 
 - `domains/`: the domain tree. `kalka` is the root; `kalka.language`, `kalka.documents`, `kalka.teams`, `kalka.projects` and `kalka.agents` are below it.
 - `blueprints/`: plans. `project-folders/` is a plan node with its stories below it; the others stand alone. One with `kalka_implemented` is built, and stays as it was; the app lists it under *Implemented*. A plan without `change` lines was rewritten when it was built, and describes the code of its `base_sha`.
 
-This README is not listed by `kalka view`: it has no `kalka_` key and no typed block.
+This README is not listed there: it has no `kalka_` key and no typed block.
 
 ## Changing them
 

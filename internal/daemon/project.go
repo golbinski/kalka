@@ -1,7 +1,7 @@
 package daemon
 
 // Project folders (spec 14.1): documents kept with the code, read only.
-// `kalka view` serves a page over one on its own; the daemon answers for
+// `kalka open` serves a page over one on its own; the daemon answers for
 // those opened from the app under /p/<id>/api/, beside its own requests,
 // and remembers them in state.yaml.
 

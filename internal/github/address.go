@@ -1,6 +1,6 @@
 // Package github reads a folder of plans, and the lines of code they point
-// to, from a repository on GitHub. It asks through a Client, so kalka's page
-// in a browser asks as a visitor and `kalka view` with the login of the gh
+// to, from a repository on GitHub. It asks through a Client, so the page on
+// the website asks as a visitor and `kalka open` with the login of the gh
 // program. What a link says is checked here before an address is built from
 // it.
 package github
@@ -32,8 +32,36 @@ var errNoAddress = errors.New("this is not an address of a repository on GitHub:
 // IsAddress reports whether s is written as an address on GitHub rather
 // than as a folder of this computer.
 func IsAddress(s string) bool {
-	s = strings.ToLower(s)
-	return strings.HasPrefix(s, "https://") || strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "github.com/") || strings.HasPrefix(s, "www.github.com/")
+	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://")
+	s = strings.TrimPrefix(s, "www.")
+	return s == "github.com" || strings.HasPrefix(s, "github.com/")
+}
+
+// Site is where the website is; its page for GitHub is below it, and was at
+// view/ before.
+const Site = "https://golbinski.github.io/kalka/"
+
+// ParsePage reads a link to the website's page: the folder it names, and
+// the part behind # as it stands, "" when there is none. ok is false when s
+// is no such link.
+func ParsePage(s string) (a Address, hash string, ok bool, err error) {
+	u, err := url.Parse(strings.TrimSpace(s))
+	if err != nil || u.User != nil || u.Scheme != "https" && u.Scheme != "http" {
+		return Address{}, "", false, nil
+	}
+	rest, below := strings.CutPrefix("https://"+strings.ToLower(u.Host)+strings.TrimSuffix(u.Path, "index.html")+"/", Site)
+	if page := strings.Trim(rest, "/"); !below || page != "github" && page != "view" {
+		return Address{}, "", false, nil
+	}
+	if u.Query().Get("repo") == "" {
+		return Address{}, "", true, errors.New("the link names no repository: open the page, choose a folder there, and use Copy link")
+	}
+	if strings.HasPrefix(u.Fragment, "/") {
+		hash = "#" + u.EscapedFragment()
+	}
+	a, err = FromQuery(u.Query())
+	return a, hash, true, err
 }
 
 // ParseURL reads what people copy from the address bar of a repository:

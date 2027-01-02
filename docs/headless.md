@@ -23,7 +23,7 @@ The command line works with or without a running daemon (spec §12). Views (`sta
 
 ## The page
 
-`kalka open` opens the web UI in the browser; `kalka open --print` prints its address with the session token, for opening it elsewhere on the same machine. It is the same UI the desktop window shows.
+`kalka open` opens the web UI in the browser; `kalka open --print` prints its address with the session token, for opening it elsewhere on the same machine. It is the same UI the desktop window shows. With a folder, an address on GitHub or a link, `kalka open` shows that.
 
 Options for the daemon:
 

@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"strconv"
 
 	"github.com/golbinski/kalka/internal/config"
 	"github.com/golbinski/kalka/internal/name"
@@ -17,8 +16,9 @@ import (
 func cmdSamples(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("samples", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	view := fs.Bool("view", false, "show them now, in the browser when kalka does not run")
-	print := fs.Bool("print", false, "with --view: print the address instead of opening a browser")
+	open := fs.Bool("open", false, "show them now, in the browser when kalka does not run")
+	fs.BoolVar(open, "view", false, "the old spelling of --open")
+	print := fs.Bool("print", false, "with --open: print the address instead of opening a browser")
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
 		return exitUsage
 	}
@@ -34,8 +34,8 @@ func cmdSamples(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return failed(err)
 	}
-	if *view {
-		return cmdView([]string{dir, "--print=" + strconv.FormatBool(*print)}, stdout, stderr)
+	if *open {
+		return openDir(dir, shown{print: *print}, stdout, stderr)
 	}
 	fmt.Fprintf(stdout, "the samples are in %s\n", dir)
 	ctx, cancel := context.WithTimeout(context.Background(), startTimeout)
@@ -47,6 +47,6 @@ func cmdSamples(args []string, stdout, stderr io.Writer) int {
 			return exitOK
 		}
 	}
-	fmt.Fprintf(stdout, "to read them: %s view \"%s\"\n", name.Binary, dir)
+	fmt.Fprintf(stdout, "to read them: %s open \"%s\"\n", name.Binary, dir)
 	return exitOK
 }

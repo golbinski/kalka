@@ -17,10 +17,7 @@ import (
 func TestJoinShowOffline(t *testing.T) {
 	setup(t, doc)
 	t.Setenv(NoStartEnv, "1")
-	pub, _, _ := ed25519.GenerateKey(nil)
-	iv := teamlog.Invite{TeamName: "lending", Team: strings.Repeat("ab", 32), Owner: teamlog.EncodeKey(pub),
-		Inviter: "desk@library.example", Email: "bob@corp.com", Secret: bytes.Repeat([]byte{3}, 32),
-		Expires: time.Now().Add(time.Hour).UTC().Truncate(time.Second), Rendezvous: "peerjs-cloud"}
+	iv := testInvite()
 	code, out, errs := call("", "join", "--show", iv.Link(), "--json")
 	var p core.JoinPreview
 	if code != 0 || json.Unmarshal([]byte(out), &p) != nil || p.Inviter != "desk@library.example" || p.Problem != "" || !strings.Contains(p.Message, "not running") {
@@ -30,4 +27,11 @@ func TestJoinShowOffline(t *testing.T) {
 	if code != exitProblems || !strings.Contains(out, `"kind": "invite-token"`) {
 		t.Fatalf("another scheme: %d %s", code, out)
 	}
+}
+
+func testInvite() teamlog.Invite {
+	pub, _, _ := ed25519.GenerateKey(nil)
+	return teamlog.Invite{TeamName: "lending", Team: strings.Repeat("ab", 32), Owner: teamlog.EncodeKey(pub),
+		Inviter: "desk@library.example", Email: "bob@corp.com", Secret: bytes.Repeat([]byte{3}, 32),
+		Expires: time.Now().Add(time.Hour).UTC().Truncate(time.Second), Rendezvous: "peerjs-cloud"}
 }

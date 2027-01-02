@@ -37,7 +37,13 @@ https://golbinski.github.io/kalka/view/?repo=example/library&path=docs/systems&r
 - **Private repositories.** Open those on your own machine, where kalka uses your login of the `gh` program:
 
   ```sh
-  kalka view https://github.com/example/library/tree/main/docs/plans
+  kalka open https://github.com/example/library/tree/main/docs/plans
+  ```
+
+  A link to the page works there too, and opens at the same place. So you can send one for a private repository: whoever may read the repository opens it with kalka. Put the link in quotes, because a shell reads `&` and `#` as its own:
+
+  ```sh
+  kalka open "https://golbinski.github.io/kalka/view/?repo=example/library&path=docs/plans#/trace/nightly-tests.md/1?node=C5"
   ```
 
 - **Many folders in a short time.** GitHub lets a visitor ask 60 times an hour, and each folder takes two of them. The page says when you can go on.

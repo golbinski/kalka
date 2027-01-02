@@ -329,7 +329,7 @@ func TestDaemonOpensProjects(t *testing.T) {
 
 // A browser sends a host's cookies to every port, so opening one page must
 // not replace the sign-in of another: the main page, and project folders
-// served on their own by `kalka view`, whose tokens differ (the invariant
+// served on their own by `kalka open`, whose tokens differ (the invariant
 // own-cookie of design/blueprints/project-folders).
 func TestPagesKeepTheirSignIn(t *testing.T) {
 	n := newWorld(t).node("ida@library.example")

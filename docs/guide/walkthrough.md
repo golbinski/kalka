@@ -92,7 +92,7 @@ A `stop` is one step of the story. `says` tells it, `shows` names what it is abo
 ## 2. Read it
 
 ```sh
-kalka view docs/systems
+kalka open docs/systems
 ```
 
 Open the plan and choose *Walkthrough*. *Next* goes on, *Show me how* opens the code of the step, and *The picture so far* shows the steps you know already.

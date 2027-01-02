@@ -8,7 +8,7 @@ kalka_parent: kalka
 
 Documents kept with the code, usually a folder in a repository on this machine or on GitHub, which the repository shares and pull requests review. kalka only reads them: the same checks, glossary, plan graph and traces as for a team, with none of a team's identity, sync, comments or approvals. Specification 14.1 describes it in full.
 
-This folder is one: `kalka view design` shows it. A folder on GitHub can be read without a clone, with `kalka view <address>` or in kalka view in the browser, where kalka itself runs in the page.
+This folder is one: `kalka open design` shows it. A folder on GitHub can be read without a clone, with `kalka open <address>` or on the page on the website, where kalka itself runs in the browser.
 
 ## Glossary
 

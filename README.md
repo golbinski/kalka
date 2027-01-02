@@ -93,8 +93,8 @@ language as helps. Terms and invariants that several plans share live in
 ## Three ways to use it
 
 - **In a repository.** `kalka check docs/plans` checks a folder of plans, on
-  your machine or in CI, and `kalka view docs/plans` shows it in the app,
-  read only. It needs no setup and no team, and review happens in your pull
+  your machine or in CI, and `kalka open docs/plans` shows it in the app.
+  It needs no setup and no team, and review happens in your pull
   requests.
 - **With an agent.** `kalka context <file>` prints the goals above a plan,
   the invariants that bind it, the terms it uses and what is missing.
@@ -109,7 +109,7 @@ language as helps. Terms and invariants that several plans share live in
 
 [samples](samples/README.md) has plans of real projects to learn from.
 kalka's own domains and plans are in [design](design): try
-`kalka view design`.
+`kalka open design`.
 
 ## Sharing with your team
 

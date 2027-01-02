@@ -508,21 +508,8 @@ func readEndpoint(dir string) (daemon.Endpoint, error) {
 	return e, json.Unmarshal(raw, &e)
 }
 
-// cmdOpen opens the daemon's UI, starting the daemon if needed; with a
-// kalka:// link, on the join screen (spec 19.7).
-func cmdOpen(args []string, stdout, stderr io.Writer) int {
-	print, route := false, ""
-	for _, a := range args {
-		switch {
-		case a == "--print":
-			print = true
-		case route == "" && !strings.HasPrefix(a, "-"):
-			route = daemon.JoinRoute(a)
-		default:
-			fmt.Fprintf(stderr, "usage: %s open [--print] [<link>]\n", name.Binary)
-			return exitUsage
-		}
-	}
+// openApp opens the daemon's UI at route, starting the daemon if needed.
+func openApp(route string, print bool, stdout, stderr io.Writer) int {
 	if c, code := daemonFor(false, stdout, stderr); c == nil {
 		return code
 	}

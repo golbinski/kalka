@@ -12,11 +12,11 @@ import { imitate } from './view.mjs'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const folder = 'samples/seastar'
 
-/** onMachine starts kalka view on the folder and asks it. */
+/** onMachine starts kalka open on the folder and asks it. */
 async function onMachine(tmp) {
   const kalka = join(tmp, 'kalka')
   execFileSync('go', ['build', '-o', kalka, './cmd/kalka'], { cwd: root })
-  const run = spawn(kalka, ['view', folder, '--print', '--standalone'], { cwd: root, env: { ...process.env, KALKA_CONFIG_DIR: join(tmp, 'config') } })
+  const run = spawn(kalka, ['open', folder, '--print', '--standalone'], { cwd: root, env: { ...process.env, KALKA_CONFIG_DIR: join(tmp, 'config') } })
   let page
   for await (const line of createInterface({ input: run.stdout })) if ((page = line.match(/http:\/\/\S+/)?.[0])) break
   const cookie = (await fetch(page, { redirect: 'manual' })).headers.getSetCookie().map((c) => c.split(';')[0]).join('; ')
